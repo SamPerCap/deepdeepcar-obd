@@ -1,0 +1,24 @@
+{
+  "IDE00193": {
+    "name": "Presión Refrigerante HVAC",
+    "type": "LINEAR",
+    "scale": 0.5,
+    "offset": 0,
+    "unit": "bar",
+    "normalRange": { "min": 5, "max": 16 }
+  },
+  "IDE00201": {
+    "name": "Corriente N280 Compresor",
+    "type": "LINEAR",
+    "scale": 1,
+    "offset": 0,
+    "unit": "mA",
+    "normalRange": { "min": 0, "max": 300 }
+  },
+  "IDE00202": {
+    "name": "Estado Activación Compresor",
+    "type": "BITFIELD",
+    "bitPosition": 0,
+    "unit": "boolean"
+  }
+}

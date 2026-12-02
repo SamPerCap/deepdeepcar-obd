@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>REVLINK — Telemetría y diagnóstico OBD</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="topnav" data-od-id="topnav">
+  <div class="topnav-inner">
+    <div class="brand" data-od-id="brand">
+      <svg class="brand-mark" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M15 2 L27 9 V21 L15 28 L3 21 V9 Z" stroke="var(--accent)" stroke-width="1.6"/>
+        <path d="M15 2 V28 M3 9 L27 21 M27 9 L3 21" stroke="var(--accent)" stroke-width="0.8" opacity="0.45"/>
+        <circle cx="15" cy="15" r="3.2" fill="var(--accent)"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">REVLINK</span>
+        <span class="brand-tag">TELEMETRÍA OBD</span>
+      </div>
+    </div>
+
+    <div class="topnav-right">
+      <button class="conn-pill" id="connPill" data-state="connected" data-od-id="connection-status" aria-live="polite">
+        <span class="conn-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2L18 7.5L12 12L18 16.5L12 22V12L6 16.5V7.5L12 12V2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label" id="connLabel">Conectado · OBD-II</span>
+      </button>
+
+      <div class="profile" id="profileMenu" data-od-id="user-profile">
+        <button class="profile-trigger" id="profileTrigger" aria-haspopup="true" aria-expanded="false">
+          <span class="avatar">JS</span>
+          <span class="profile-name">J. Serra</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="profile-dropdown" id="profileDropdown" role="menu">
+          <a href="#" role="menuitem">Mi garaje</a>
+          <a href="telemetria-avanzada.html" role="menuitem">Telemetría avanzada</a>
+          <a href="ajustes.html" role="menuitem">Ajustes</a>
+          <a href="#" role="menuitem">Historial de diagnósticos</a>
+          <a href="#" role="menuitem" class="danger">Cerrar sesión</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <section class="hero" data-od-id="hero-section">
+    <div class="hero-inner">
+      <div class="hero-widget" id="heroWidget" data-od-id="vehicle-widget">
+        <svg class="hero-silhouette" viewBox="0 0 480 160" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M20 118 C 30 90, 60 82, 95 80 C 115 62, 150 46, 195 46 C 235 46, 260 56, 285 74 C 330 72, 380 78, 430 96 C 448 100, 458 106, 460 118 L 452 122 L 30 122 Z" stroke="var(--accent)" stroke-width="1.4" opacity="0.55"/>
+          <circle cx="108" cy="122" r="19" stroke="var(--accent)" stroke-width="1.4" opacity="0.7"/>
+          <circle cx="372" cy="122" r="19" stroke="var(--accent)" stroke-width="1.4" opacity="0.7"/>
+          <line x1="0" y1="122" x2="480" y2="122" stroke="var(--border-strong)" stroke-width="1"/>
+        </svg>
+
+        <div class="hero-content">
+          <span class="hero-eyebrow">Vehículo detectado</span>
+          <h1 class="hero-title">BMW M4 <span class="hero-year">(2024)</span></h1>
+          <div class="hero-meta">
+            <span class="meta-chip">Motor <b>S58 3.0L Bi-Turbo</b></span>
+            <span class="meta-chip">VIN <b class="mono">WBS••••••4M2091</b></span>
+            <span class="meta-chip">Matrícula <b>—</b></span>
+          </div>
+        </div>
+
+        <div class="hero-badge" id="heroBadge">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          Enlace activo
+        </div>
+      </div>
+
+      <div class="health-cards">
+        <article class="health-card" data-od-id="card-battery">
+          <div class="health-head">
+            <span class="health-label">Voltaje de batería</span>
+            <span class="health-status ok" id="battStatus">Óptimo</span>
+          </div>
+          <div class="health-value mono" id="battValue">12.6<span class="unit">V</span></div>
+          <div class="health-bar"><span style="width:82%" id="battBar"></span></div>
+        </article>
+
+        <article class="health-card" data-od-id="card-coolant">
+          <div class="health-head">
+            <span class="health-label">Temperatura del refrigerante</span>
+            <span class="health-status ok" id="coolStatus">Normal</span>
+          </div>
+          <div class="health-value mono" id="coolValue">91<span class="unit">°C</span></div>
+          <div class="health-bar"><span style="width:58%" id="coolBar"></span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="actions" data-od-id="quick-actions">
+    <div class="actions-inner">
+      <button class="action-btn primary" id="btnConnect" data-od-id="btn-connect">
+        <span class="action-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 2L18 7.5L12 12L18 16.5L12 22V12L6 16.5V7.5L12 12V2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="action-label">
+          <b id="btnConnectLabel">Dispositivo conectado</b>
+          <small>Centralita ELM327 · puerto activo</small>
+        </span>
+      </button>
+
+      <button class="action-btn ghost" id="btnPair" data-od-id="btn-pair">
+        <span class="action-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="7" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/><path d="M10.2 12H13.8" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2 2"/></svg>
+        </span>
+        <span class="action-label">
+          <b>Emparejar nuevo OBD</b>
+          <small>Buscar otra centralita cercana</small>
+        </span>
+      </button>
+
+      <button class="action-btn danger" id="btnClearDtc" data-od-id="btn-clear-dtc">
+        <span class="action-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 3L21 19H3L12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 9.5V13.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="16.2" r="0.9" fill="currentColor"/></svg>
+        </span>
+        <span class="action-label">
+          <b>Borrar códigos de error (DTC)</b>
+          <small id="dtcCountLabel">4 códigos activos</small>
+        </span>
+      </button>
+    </div>
+  </section>
+
+  <section class="telemetry" data-od-id="telemetry-section">
+    <div class="telemetry-inner">
+      <div class="section-head">
+        <h2>Telemetría principal</h2>
+        <div class="telemetry-toolbar">
+          <span class="live-tag"><span class="pulse-dot" aria-hidden="true"></span>En vivo</span>
+          <button type="button" class="tlm-btn" id="btnAddTelemetry" data-od-id="btn-add-telemetry">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 5V19M5 12H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Añadir
+          </button>
+          <button type="button" class="tlm-btn" id="btnRemoveTelemetry" data-od-id="btn-remove-telemetry">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 12H19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            Quitar
+          </button>
+          <button type="button" class="tlm-btn" id="btnEditTelemetry" data-od-id="btn-edit-telemetry">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M15.5 4.5L19.5 8.5L8 20H4V16L15.5 4.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            Modificar
+          </button>
+          <a class="tlm-btn tlm-btn-link" href="telemetria-avanzada.html" data-od-id="link-advanced-telemetry">
+            Telemetría avanzada
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+      </div>
+
+      <div class="widgets-grid" id="widgetsGrid" data-od-id="widgets-grid"></div>
+
+      <article class="panel panel-alerts" data-od-id="panel-alerts">
+        <div class="panel-head">
+          <h3>Alertas recientes del motor</h3>
+          <span class="alert-count mono" id="alertCount">4</span>
+        </div>
+        <ul class="alert-list" id="alertList"></ul>
+        <div class="alert-empty" id="alertEmpty" hidden>Sin códigos activos. Todo en rango.</div>
+      </article>
+    </div>
+  </section>
+
+</main>
+
+<div class="modal-backdrop" id="tlmBackdrop" hidden>
+  <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="tlmTitle" data-od-id="modal-telemetry">
+    <div class="modal-head">
+      <h3 id="tlmTitle">Añadir telemetría</h3>
+      <button class="modal-close" id="tlmClose" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="modal-sub" id="tlmSub"></p>
+    <ul class="tlm-option-list" id="tlmBody"></ul>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="pairBackdrop" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pairTitle" data-od-id="modal-pair">
+    <div class="modal-head">
+      <h3 id="pairTitle">Emparejar nuevo OBD</h3>
+      <button class="modal-close" id="pairClose" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="modal-sub" id="pairSub">Buscando centralitas Bluetooth cercanas…</p>
+    <ul class="device-list" id="deviceList"></ul>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="dtcBackdrop" hidden>
+  <div class="modal modal-danger" role="dialog" aria-modal="true" aria-labelledby="dtcTitle" data-od-id="modal-clear-dtc">
+    <div class="modal-head">
+      <h3 id="dtcTitle">Borrar códigos de diagnóstico</h3>
+      <button class="modal-close" id="dtcClose" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="modal-sub">Se borrarán los 4 códigos DTC almacenados en la centralita. El testigo de motor (MIL) se apagará. Esta acción no se puede deshacer.</p>
+    <div class="modal-actions">
+      <button class="btn-secondary" id="dtcCancel">Cancelar</button>
+      <button class="btn-danger" id="dtcConfirm">Borrar códigos</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/catalog.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

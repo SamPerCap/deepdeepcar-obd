@@ -1,0 +1,1089 @@
+:root {
+  --bg: oklch(13% 0.02 255);
+  --bg-wash: oklch(16% 0.03 235);
+  --surface: oklch(18% 0.024 255);
+  --surface-2: oklch(22% 0.03 255);
+  --fg: oklch(93% 0.01 255);
+  --muted: oklch(65% 0.02 255);
+  --border: oklch(100% 0 0 / 8%);
+  --border-strong: oklch(100% 0 0 / 14%);
+
+  --accent: oklch(78% 0.16 195);
+  --accent-dim: oklch(78% 0.16 195 / 14%);
+  --accent-line: oklch(78% 0.16 195 / 55%);
+
+  --data-2: oklch(80% 0.15 80);
+
+  --success: oklch(74% 0.16 150);
+  --success-dim: oklch(74% 0.16 150 / 14%);
+  --warn: oklch(80% 0.15 80);
+  --warn-dim: oklch(80% 0.15 80 / 14%);
+  --danger: oklch(64% 0.21 25);
+  --danger-dim: oklch(64% 0.21 25 / 14%);
+
+  --font-display: 'Orbitron', -apple-system, 'Segoe UI', sans-serif;
+  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --nav-h: 72px;
+
+  /* Back-compat: reglas existentes de #devices/#dashboard usan --panel/--fg-muted.
+     Aliasarlos evita reescribir cada selector y mantiene CA8 (SPEC 0018). */
+  --panel: var(--surface);
+  --fg-muted: var(--muted);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  background-image:
+    radial-gradient(1100px 520px at 82% -10%, var(--bg-wash), transparent 60%),
+    radial-gradient(900px 480px at -10% 30%, oklch(20% 0.03 230 / 60%), transparent 55%);
+  color: var(--fg);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  min-height: 100vh;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; }
+a { color: inherit; }
+
+.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+.scanlines {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: repeating-linear-gradient(
+    to bottom, oklch(0% 0 0 / 0%) 0px, oklch(0% 0 0 / 0%) 2px,
+    oklch(100% 0 0 / 1.2%) 3px, oklch(0% 0 0 / 0%) 4px
+  );
+  opacity: 0.5;
+}
+
+/* ============ Top nav (SPEC 0018, portado del diseño REVLINK) ============ */
+.topnav {
+  position: sticky; top: 0; z-index: 40;
+  height: var(--nav-h);
+  background: oklch(13% 0.02 255 / 82%);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+}
+.topnav-inner {
+  max-width: 1440px; margin: 0 auto; height: 100%;
+  padding: 0 28px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-mark { flex-shrink: 0; filter: drop-shadow(0 0 6px var(--accent-line)); }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 19px; letter-spacing: 0.04em; color: var(--fg);
+}
+.brand-tag {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase;
+}
+
+.topnav-right { display: flex; align-items: center; gap: 14px; }
+
+.conn-pill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px 8px 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 999px; font-size: 12.5px; font-weight: 550;
+}
+.conn-icon { display: inline-flex; color: var(--muted); }
+.conn-pill[data-state="connected"] .conn-icon { color: var(--success); }
+.conn-pill[data-state="connecting"] .conn-icon { color: var(--warn); }
+.conn-pill[data-state="disconnected"] .conn-icon { color: var(--muted); }
+.conn-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: var(--muted); flex-shrink: 0;
+}
+.conn-pill[data-state="connected"] .conn-dot {
+  background: var(--success); box-shadow: 0 0 0 0 var(--success);
+  animation: dot-pulse 1.8s ease-out infinite;
+}
+.conn-pill[data-state="connecting"] .conn-dot { background: var(--warn); animation: dot-pulse 0.7s ease-out infinite; }
+@keyframes dot-pulse {
+  0% { box-shadow: 0 0 0 0 oklch(74% 0.16 150 / 55%); }
+  70% { box-shadow: 0 0 0 6px oklch(74% 0.16 150 / 0%); }
+  100% { box-shadow: 0 0 0 0 oklch(74% 0.16 150 / 0%); }
+}
+.conn-label { letter-spacing: 0.01em; white-space: nowrap; }
+
+.profile { position: relative; }
+.profile-trigger {
+  display: flex; align-items: center; gap: 8px;
+  background: transparent; border: 1px solid transparent; padding: 6px 8px;
+  border-radius: var(--radius-sm);
+}
+.profile-trigger:hover { background: var(--surface); border-color: var(--border); }
+.avatar {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent-dim); color: var(--accent);
+  display: grid; place-items: center;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+  border: 1px solid var(--border-strong);
+}
+.profile-name { font-size: 13px; font-weight: 550; }
+.profile-dropdown {
+  position: absolute; right: 0; top: calc(100% + 8px);
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); min-width: 200px; padding: 6px;
+  box-shadow: 0 16px 40px oklch(0% 0 0 / 45%);
+  display: none; flex-direction: column; gap: 1px;
+}
+.profile-dropdown.open { display: flex; }
+.profile-dropdown a { padding: 9px 10px; border-radius: 7px; font-size: 13.5px; text-decoration: none; }
+.profile-dropdown a:hover { background: var(--surface); }
+.profile-dropdown a.danger { color: var(--danger); }
+
+/* ============ Hero (SPEC 0018) ============ */
+.hero-inner { display: grid; grid-template-columns: 1.5fr 1fr; gap: 22px; }
+
+.hero-widget {
+  position: relative; overflow: hidden;
+  background: linear-gradient(160deg, var(--surface) 0%, var(--surface-2) 100%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 30px 32px 24px;
+  min-height: 260px;
+  display: flex; flex-direction: column; justify-content: flex-end;
+}
+.hero-silhouette {
+  /* The source PNG has a wide transparent margin baked in (the car itself
+     only spans ~69% width / ~50% height of the 1536x1024 canvas) -- cover
+     alone still leaves that margin visible, so we crop into it with a
+     scale centered on the actual artwork's bounding-box center (~56% 50%). */
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 56% 50%;
+  transform: scale(-1.6, 1.6); /* mirrored so the car faces right */
+  transform-origin: 51.5% 50%;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.hero-badge {
+  position: absolute; top: 22px; left: 32px;
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--success-dim); color: var(--success);
+  border: 1px solid oklch(74% 0.16 150 / 30%);
+  padding: 6px 12px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+  width: max-content;
+}
+.pulse-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  animation: dot-pulse 1.8s ease-out infinite;
+}
+.hero-content { position: relative; z-index: 2; }
+.hero-eyebrow {
+  display: block; font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px;
+}
+.hero-title {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(32px, 3.4vw, 46px); letter-spacing: -0.01em; margin: 0 0 14px;
+  color: var(--fg);
+}
+.hero-year { color: var(--muted); font-weight: 700; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.meta-chip {
+  background: oklch(100% 0 0 / 5%); border: 1px solid var(--border);
+  padding: 7px 12px; border-radius: 8px; font-size: 12px; color: var(--muted);
+}
+.meta-chip b { color: var(--fg); font-weight: 550; margin-left: 4px; }
+
+.health-cards { display: flex; flex-direction: column; gap: 14px; }
+.health-card {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px 20px; flex: 1;
+  display: flex; flex-direction: column; gap: 10px; justify-content: center;
+}
+.health-head { display: flex; align-items: center; justify-content: space-between; }
+.health-label { font-size: 12.5px; color: var(--muted); }
+.health-status {
+  font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 3px 8px; border-radius: 999px;
+}
+.health-status.ok { background: var(--success-dim); color: var(--success); }
+.health-status.warn { background: var(--warn-dim); color: var(--warn); }
+.health-status.danger { background: var(--danger-dim); color: var(--danger); }
+.health-value { font-size: 30px; font-weight: 600; letter-spacing: -0.01em; }
+.health-value .unit { font-size: 15px; color: var(--muted); margin-left: 3px; font-family: var(--font-body); }
+.health-bar { height: 4px; background: oklch(100% 0 0 / 8%); border-radius: 999px; overflow: hidden; }
+.health-bar span { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.6s ease; }
+
+/* ============ Quick actions (SPEC 0018) ============ */
+.actions-inner { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.action-btn {
+  display: flex; align-items: center; gap: 14px; text-align: left;
+  padding: 16px 18px; border-radius: var(--radius);
+  background: var(--surface); border: 1px solid var(--border-strong);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.action-btn:hover { transform: translateY(-1px); }
+.action-icon {
+  flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px;
+  display: grid; place-items: center;
+  background: oklch(100% 0 0 / 5%); color: var(--muted);
+}
+.action-label { display: flex; flex-direction: column; gap: 2px; }
+.action-label b { font-size: 14px; font-weight: 600; }
+.action-label small { font-size: 11.5px; color: var(--muted); }
+
+.action-btn.primary {
+  background: linear-gradient(160deg, var(--accent-dim), oklch(78% 0.16 195 / 6%));
+  border-color: var(--accent-line);
+}
+.action-btn.primary .action-icon { background: var(--accent-dim); color: var(--accent); }
+.action-btn.primary:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-line), 0 0 24px var(--accent-dim); }
+
+.action-btn.ghost:hover { border-color: var(--border-strong); background: var(--surface-2); }
+.action-btn.ghost .action-icon { color: var(--muted); }
+
+.action-btn.danger .action-icon { background: var(--danger-dim); color: var(--danger); }
+.action-btn.danger:hover { border-color: oklch(64% 0.21 25 / 55%); }
+
+/* ============ Panel / alertas (SPEC 0018) ============ */
+.panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px 22px;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+.panel h3 { font-size: 14px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+.alert-count {
+  font-size: 12px; background: var(--danger-dim); color: var(--danger);
+  padding: 3px 9px; border-radius: 999px; font-weight: 600;
+}
+.alert-list { display: flex; flex-direction: column; gap: 2px; max-height: 210px; overflow-y: auto; }
+.alert-row {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.alert-row:last-child { border-bottom: none; }
+.sev {
+  flex-shrink: 0; margin-top: 5px; width: 8px; height: 8px; border-radius: 50%;
+}
+.sev.critico { background: var(--danger); }
+.sev.aviso { background: var(--warn); }
+.sev.info { background: var(--accent); }
+.alert-body { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.alert-top { display: flex; align-items: center; gap: 8px; }
+.alert-code { font-family: var(--font-mono); font-size: 12px; font-weight: 600; }
+.alert-time { font-size: 10.5px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.alert-desc { font-size: 12.5px; color: var(--muted); }
+.alert-empty { padding: 30px 4px; text-align: center; color: var(--muted); font-size: 13px; }
+
+.app-nav {
+  display: flex;
+  gap: 1.25rem;
+  flex: 1;
+  justify-content: center;
+}
+
+.app-nav a {
+  color: var(--fg-muted);
+  text-decoration: none;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.app-nav a:hover {
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.app-nav a[aria-current="page"] {
+  color: var(--accent);
+  background: rgba(46, 204, 113, 0.12);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.status::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status--connected {
+  color: var(--accent);
+}
+
+.status--disconnected {
+  color: var(--danger);
+}
+
+/* #connection-status es la fuente de estado (la escribe app.js:refreshHealth);
+   el conn-pill es lo visible. Se conserva oculto en el DOM (SPEC 0018). */
+#connection-status[hidden] {
+  display: none;
+}
+
+.app-main {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 36px 28px 72px;
+  position: relative;
+  z-index: 2;
+}
+
+.view h2 {
+  margin-top: 0;
+  font-size: 1.5rem;
+}
+
+.view p {
+  color: var(--fg-muted);
+  max-width: 60ch;
+}
+
+/* ---- Devices view ---- */
+
+.device-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.device-input {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.95rem;
+}
+
+.device-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.btn {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
+.btn:disabled,
+.device-favorite:disabled,
+.device-reconnect:disabled,
+.device-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.device-toolbar {
+  margin-bottom: 1rem;
+}
+
+.device-error {
+  margin-bottom: 1rem;
+}
+
+.device-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.device-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.device-name {
+  font-weight: 600;
+  flex: 1 1 auto;
+}
+
+.device-address,
+.device-last-connected {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+.device-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.device-status--connected {
+  color: var(--accent);
+}
+
+.device-status--disconnected {
+  color: var(--danger);
+}
+
+.device-favorite {
+  background: transparent;
+  border: none;
+  color: var(--accent);
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 0.1rem 0.35rem;
+}
+
+.device-reconnect,
+.device-delete {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.device-empty {
+  color: var(--fg-muted);
+  padding: 0.75rem 0.25rem;
+}
+
+.device-message {
+  padding: 0.5rem 0.25rem;
+}
+
+.device-message--error {
+  color: var(--danger);
+}
+
+.device-message--info {
+  color: var(--fg-muted);
+}
+
+/* ---- Dashboard (Telemetría) view ---- */
+
+.dashboard-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.dashboard-interval {
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.95rem;
+}
+
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.sensor-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sensor-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sensor-card__value {
+  font-size: 1.4rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sensor-card__degraded {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  font-style: italic;
+}
+
+.sensor-gauge {
+  position: relative;
+  height: 0.6rem;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.sensor-gauge__fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.sensor-gauge--in .sensor-gauge__fill {
+  background: var(--accent);
+}
+
+.sensor-gauge--out .sensor-gauge__fill {
+  background: var(--danger);
+}
+
+.sensor-chart {
+  height: 120px;
+  width: 100%;
+}
+
+.sensor-bitfield {
+  align-self: flex-start;
+  padding: 0.3rem 0.9rem;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  border: 1px solid var(--border);
+}
+
+.sensor-bitfield--on {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.sensor-bitfield--off {
+  color: var(--fg-muted);
+  background: transparent;
+}
+
+/* SPEC 0015 — Home */
+
+.home-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 1.5rem;
+}
+
+/* El grid antiguo de tarjetas se traslada a este wrapper para que hero/actions/
+   alertas apilen a ancho completo (SPEC 0018). */
+.home-legacy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.vehicle-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.vehicle-card__title {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.vehicle-card__make {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.vehicle-card__model {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.vehicle-card__platform {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+.home-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: start;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+
+.home-connection::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.home-connection--connected {
+  color: var(--accent);
+}
+
+.home-connection--disconnected {
+  color: var(--fg-muted);
+}
+
+.home-connection--unknown {
+  color: var(--danger);
+}
+
+.sensor-menu {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.sensor-menu__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.65rem 0.9rem;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.sensor-menu__item:last-child {
+  border-bottom: none;
+}
+
+.sensor-menu__item:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.sensor-menu__name {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sensor-menu__unit {
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+
+.vehicle-3d-slot {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vehicle-3d-slot__fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.vehicle-3d-slot__placeholder {
+  width: 100%;
+  min-height: 140px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.vehicle-3d-slot__label {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+/* 3D viewer canvas fills the slot (SPEC 0016). */
+.vehicle-3d-slot canvas {
+  display: block;
+  width: 100%;
+  min-height: 220px;
+  border-radius: 6px;
+}
+
+.home-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-content: start;
+}
+
+.home-nav__card {
+  flex: 1 1 auto;
+  text-align: center;
+  background: var(--panel);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.home-nav__card:hover {
+  color: var(--accent);
+  background: rgba(46, 204, 113, 0.08);
+}
+
+/* ============ Telemetría anclada (SPEC 0019, portado del diseño REVLINK) ============ */
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.section-head h2 {
+  font-family: var(--font-display); font-size: 20px; font-weight: 700;
+  letter-spacing: -0.01em; margin: 0;
+}
+
+/* Toolbar */
+.telemetry-toolbar { display: flex; align-items: center; gap: 8px; }
+.tlm-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--surface); border: 1px solid var(--border-strong);
+  color: var(--fg); padding: 7px 12px; border-radius: 8px;
+  font-size: 12.5px; font-weight: 550;
+}
+.tlm-btn svg { color: var(--muted); flex-shrink: 0; }
+.tlm-btn:hover { background: var(--surface-2); border-color: var(--accent-line); }
+.tlm-btn:hover svg { color: var(--accent); }
+
+/* Widgets grid */
+.widgets-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px;
+}
+.widget-card { display: flex; flex-direction: column; min-height: 236px; }
+.widget-value { display: flex; align-items: baseline; gap: 4px; }
+.widget-value b { font-size: 20px; font-weight: 600; }
+.widget-value small { color: var(--muted); font-size: 11px; }
+.widget-chart { width: 100%; flex: 1; display: block; min-height: 0; }
+
+.widget-empty {
+  background: transparent; border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius); min-height: 236px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  color: var(--muted); font-size: 13px; font-weight: 550;
+}
+.widget-empty svg { color: var(--muted); }
+.widget-empty:hover { border-color: var(--accent-line); color: var(--accent); }
+.widget-empty:hover svg { color: var(--accent); }
+
+/* Gauge */
+.gauge-wrap { position: relative; width: 168px; height: 168px; margin: 6px auto 0; flex-shrink: 0; }
+.gauge-wrap.small { width: 148px; height: 148px; margin-top: 10px; }
+.gauge { width: 100%; height: 100%; transform: rotate(-90deg); }
+.gauge-track { fill: none; stroke: oklch(100% 0 0 / 8%); stroke-width: 12; }
+.gauge-fill {
+  fill: none; stroke: var(--accent); stroke-width: 12; stroke-linecap: round;
+  stroke-dasharray: 515.2; stroke-dashoffset: 515.2;
+  transition: stroke-dashoffset 0.5s ease, stroke 0.4s ease;
+}
+.gauge-center {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px;
+}
+.gauge-value { font-size: 30px; font-weight: 600; line-height: 1; }
+.gauge-unit { font-size: 10.5px; letter-spacing: 0.1em; color: var(--muted); margin-top: 4px; }
+.gauge-status { font-size: 11px; color: var(--success); margin-top: 8px; font-weight: 550; }
+
+/* ============ Modal de telemetría (SPEC 0019) ============ */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: oklch(0% 0 0 / 55%); backdrop-filter: blur(3px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-backdrop[hidden] { display: none; }
+.modal {
+  width: 100%; max-width: 420px; background: var(--surface-2);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 22px 24px; box-shadow: 0 30px 80px oklch(0% 0 0 / 55%);
+}
+.modal.modal-wide { max-width: 480px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.modal-head h3 { font-size: 16px; margin: 0; font-weight: 650; }
+.modal-close { background: transparent; border: none; color: var(--muted); font-size: 15px; padding: 4px; }
+.modal-sub { font-size: 13px; color: var(--muted); margin: 0 0 16px; line-height: 1.55; }
+
+.tlm-option-list { display: flex; flex-direction: column; gap: 8px; max-height: 340px; overflow-y: auto; }
+.tlm-option-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 12px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 9px; font-size: 13px;
+}
+.tlm-option-meta { font-size: 11.5px; color: var(--muted); }
+.tlm-option-row button {
+  background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-line);
+  padding: 5px 11px; border-radius: 7px; font-size: 12px; font-weight: 600; flex-shrink: 0;
+}
+.tlm-option-row button.danger {
+  background: var(--danger-dim); color: var(--danger); border-color: oklch(64% 0.21 25 / 40%);
+}
+.tlm-select {
+  background: var(--surface-2); color: var(--fg); border: 1px solid var(--border-strong);
+  border-radius: 7px; padding: 6px 8px; font-size: 12.5px; font-family: var(--font-body);
+  flex: 1; min-width: 0;
+}
+
+/* ============ Telemetría avanzada (SPEC 0020, portado de advanced.css) ============ */
+.adv-header { max-width: 720px; }
+.adv-header h1 {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(26px, 2.8vw, 34px); letter-spacing: -0.01em;
+  margin: 0 0 10px; color: var(--fg);
+}
+.adv-sub { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
+
+.adv-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 20px; }
+.filter-chip {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  color: var(--muted); padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 550;
+}
+.filter-chip:hover { border-color: var(--border-strong); background: var(--surface-2); color: var(--fg); }
+.filter-chip.active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-line); }
+
+.sensor-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: 40px; }
+.sensor-row {
+  display: grid; grid-template-columns: 1.4fr 160px 150px 150px;
+  align-items: center; gap: 20px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 22px;
+}
+.sensor-row[hidden] { display: none; }
+
+.sensor-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sensor-category-tag {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.sensor-info h3 { font-size: 14.5px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+
+.sensor-viz { position: relative; display: flex; align-items: center; justify-content: center; height: 40px; min-width: 0; }
+/* Encaje del mini-chart 0019 en la fila (evita la .sensor-canvas/.sensor-gauge del diseño).
+   min-width:0 + overflow:hidden: el canvas uPlot es de ancho fijo (400px) y sin esto su
+   min-content estira el track del grid y provoca scroll-x (NF). El botón Ampliar queda fuera
+   de .widget-chart (hermano en .sensor-viz), así que el recorte no lo afecta. */
+.sensor-viz .widget-chart { width: 100%; height: 40px; min-width: 0; overflow: hidden; }
+.sensor-viz .gauge-wrap.small { width: 40px; height: 40px; margin: 0; }
+.sensor-viz .sensor-bitfield { align-self: center; }
+
+.sensor-expand-btn {
+  position: absolute; top: -2px; right: -2px; width: 22px; height: 22px;
+  display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: 6px; color: var(--muted); opacity: 0.75;
+}
+.sensor-expand-btn:hover { opacity: 1; color: var(--accent); border-color: var(--accent-line); }
+
+.sensor-value { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.sensor-value-num { font-size: 17px; font-weight: 600; }
+.sensor-value small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+
+.sensor-pin-btn {
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--fg); padding: 8px 14px; border-radius: 8px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; justify-self: end;
+}
+.sensor-pin-btn:hover:not(:disabled) { border-color: var(--accent-line); color: var(--accent); }
+.sensor-pin-btn.pinned {
+  background: var(--success-dim); color: var(--success);
+  border-color: oklch(74% 0.16 150 / 30%);
+}
+.sensor-pin-btn.pinned:hover { border-color: oklch(74% 0.16 150 / 55%); color: var(--success); }
+.sensor-pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Expanded chart modal (uPlot <div> mount, no hand-drawn axes — RF5). */
+.modal.modal-wide.modal-chart { max-width: 640px; }
+.chart-expanded { display: flex; gap: 10px; margin-top: 4px; }
+.chart-canvas-wrap {
+  flex: 1; min-width: 0; background: oklch(100% 0 0 / 3%);
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+}
+.chart-expanded-mount { width: 100%; height: 240px; display: block; }
+
+/* ============ Responsive (SPEC 0018, portado del diseño REVLINK) ============ */
+@media (max-width: 1080px) {
+  .hero-inner { grid-template-columns: 1fr; }
+  .widgets-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 760px) {
+  .topnav-inner { padding: 0 16px; }
+  .brand-tag { display: none; }
+  .profile-name { display: none; }
+  .app-main { padding: 24px 16px 60px; }
+  .actions-inner { grid-template-columns: 1fr; }
+  .hero-widget { padding: 24px 20px 20px; }
+  .hero-silhouette { display: none; }
+  .conn-label { display: none; }
+  .conn-pill { padding: 8px; }
+  .widgets-grid { grid-template-columns: 1fr; }
+  .section-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .telemetry-toolbar { flex-wrap: wrap; }
+}
+
+/* Telemetría avanzada — responsive (SPEC 0020, sin scroll-x). */
+@media (max-width: 900px) {
+  .sensor-row {
+    grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+    row-gap: 12px;
+  }
+  .sensor-info { grid-column: 1 / -1; }
+  .sensor-viz { grid-column: 1; justify-content: flex-start; }
+  .sensor-value { grid-column: 2; }
+  .sensor-pin-btn { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
+}
+@media (max-width: 520px) {
+  .sensor-row { padding: 14px 16px; }
+  .adv-filters { gap: 6px; }
+  .filter-chip { padding: 6px 11px; font-size: 12px; }
+  .modal.modal-wide.modal-chart { max-width: 100%; }
+  .chart-expanded-mount { height: 180px; }
+}
+
+/* ============ Ajustes / descubrimiento de PIDs-DIDs (SPEC 0021, portado de settings.css) ============ */
+.btn.primary {
+  background: var(--accent); border-color: var(--accent); color: var(--bg);
+}
+.btn.primary:hover { background: var(--accent); opacity: 0.9; }
+
+.discovery-panel {
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 26px 28px 28px; margin-top: 8px;
+}
+
+.discovery-head {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 24px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.discovery-head h2 {
+  font-family: var(--font-display); font-size: 19px; font-weight: 700;
+  letter-spacing: -0.01em; margin: 0 0 8px; color: var(--fg);
+}
+.discovery-intro { color: var(--muted); font-size: 13.5px; line-height: 1.6; max-width: 560px; margin: 0; }
+
+.discovery-controls { display: flex; align-items: center; gap: 10px; flex-shrink: 0; flex-wrap: wrap; }
+
+.discovery-progress { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
+.progress-track {
+  flex: 1; height: 6px; border-radius: 999px; overflow: hidden;
+  background: oklch(100% 0 0 / 8%);
+}
+.progress-fill {
+  display: block; height: 100%; width: 0%; border-radius: 999px;
+  background: var(--accent); transition: width 0.2s ease;
+}
+.progress-label { color: var(--muted); font-size: 12px; flex-shrink: 0; }
+
+.discovery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+.discovery-log-wrap, .discovery-table-wrap {
+  background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 14px 16px; min-width: 0;
+}
+.discovery-log-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11.5px; color: var(--muted); letter-spacing: 0.04em;
+  margin-bottom: 10px;
+}
+
+.discovery-log {
+  background: oklch(9% 0.015 255); border: 1px solid var(--border);
+  border-radius: 8px; padding: 12px 14px; height: 360px; overflow-y: auto;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.7;
+}
+.discovery-log-line { margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--fg); }
+
+.table-scroll { height: 360px; overflow-y: auto; }
+.pid-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pid-table thead th {
+  position: sticky; top: 0; background: var(--surface-2);
+  text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--muted); padding: 6px 8px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.pid-table tbody td {
+  padding: 8px; border-bottom: 1px solid var(--border);
+  color: var(--fg); vertical-align: middle;
+}
+.pid-table tbody tr:last-child td { border-bottom: none; }
+.pid-table .pid-code { font-family: var(--font-mono); font-weight: 600; color: var(--accent); }
+.pid-table .pid-unit { color: var(--muted); font-family: var(--font-mono); font-size: 11.5px; }
+
+.pid-badge {
+  display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700;
+  letter-spacing: 0.05em; padding: 3px 8px; border-radius: 999px;
+}
+.pid-badge.status-supported { background: var(--success-dim); color: var(--success); }
+.pid-badge.status-not-supported { background: oklch(100% 0 0 / 8%); color: var(--muted); }
+.pid-badge.status-locked { background: var(--warn-dim); color: var(--warn); }
+.pid-badge.status-negative { background: var(--danger-dim); color: var(--danger); }
+.pid-badge.status-inconclusive { background: var(--accent-dim); color: var(--accent); }
+
+@media (max-width: 900px) {
+  .discovery-grid { grid-template-columns: 1fr; }
+  .discovery-log, .table-scroll { height: 280px; }
+}
+@media (max-width: 520px) {
+  .discovery-panel { padding: 20px 18px 22px; }
+  .discovery-controls { width: 100%; flex-direction: column; align-items: stretch; }
+}

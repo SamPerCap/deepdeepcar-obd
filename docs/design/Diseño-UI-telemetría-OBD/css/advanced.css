@@ -1,0 +1,110 @@
+/* ============ Advanced telemetry page ============ */
+
+.adv-header { max-width: 720px; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 13px; font-weight: 550;
+  text-decoration: none; margin-bottom: 18px;
+}
+.back-link:hover { color: var(--accent); }
+.adv-header h1 {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(26px, 2.8vw, 34px); letter-spacing: -0.01em;
+  margin: 0 0 10px; color: var(--fg);
+}
+.adv-sub { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0; }
+
+.adv-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 20px; }
+.filter-chip {
+  background: var(--surface); border: 1px solid var(--border-strong);
+  color: var(--muted); padding: 7px 14px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 550;
+}
+.filter-chip:hover { border-color: var(--border-strong); background: var(--surface-2); color: var(--fg); }
+.filter-chip.active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-line); }
+
+.sensor-list { display: flex; flex-direction: column; gap: 10px; padding-bottom: 40px; }
+.sensor-row {
+  display: grid; grid-template-columns: 1.4fr 160px 150px 150px;
+  align-items: center; gap: 20px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 14px 22px;
+}
+
+.sensor-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sensor-category-tag {
+  font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+  letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.sensor-info h3 { font-size: 14.5px; font-weight: 600; margin: 0; letter-spacing: 0.01em; }
+
+.sensor-viz { position: relative; display: flex; align-items: center; justify-content: center; height: 40px; }
+.sensor-canvas { width: 100%; height: 40px; display: block; }
+.sensor-gauge {
+  width: 40px; height: 40px; transform: rotate(-90deg); flex-shrink: 0;
+}
+
+.sensor-expand-btn {
+  position: absolute; top: -2px; right: -2px; width: 22px; height: 22px;
+  display: grid; place-items: center;
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  border-radius: 6px; color: var(--muted); opacity: 0.75;
+}
+.sensor-expand-btn:hover { opacity: 1; color: var(--accent); border-color: var(--accent-line); }
+
+.sensor-value {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+}
+.sensor-value-num { font-size: 17px; font-weight: 600; }
+.sensor-value small { color: var(--muted); font-size: 11px; margin-left: 4px; }
+.sensor-status { font-size: 11px; font-weight: 550; color: var(--muted); }
+
+.sensor-pin-btn {
+  background: var(--surface-2); border: 1px solid var(--border-strong);
+  color: var(--fg); padding: 8px 14px; border-radius: 8px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; justify-self: end;
+}
+.sensor-pin-btn:hover:not(:disabled) { border-color: var(--accent-line); color: var(--accent); }
+.sensor-pin-btn.pinned {
+  background: var(--success-dim); color: var(--success);
+  border-color: oklch(74% 0.16 150 / 30%);
+}
+.sensor-pin-btn.pinned:hover { border-color: oklch(74% 0.16 150 / 55%); color: var(--success); }
+.sensor-pin-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-width: 900px) {
+  .sensor-row {
+    grid-template-columns: 1fr auto; grid-template-rows: auto auto;
+    row-gap: 12px;
+  }
+  .sensor-info { grid-column: 1 / -1; }
+  .sensor-viz { grid-column: 1; justify-content: flex-start; }
+  .sensor-value { grid-column: 2; }
+  .sensor-pin-btn { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
+}
+@media (max-width: 520px) {
+  .sensor-row { padding: 14px 16px; }
+  .adv-filters { gap: 6px; }
+  .filter-chip { padding: 6px 11px; font-size: 12px; }
+}
+
+/* ============ Expanded chart modal ============ */
+.modal.modal-wide.modal-chart { max-width: 640px; }
+.chart-expanded { display: flex; gap: 10px; margin-top: 4px; }
+.chart-y-axis {
+  display: flex; flex-direction: column; justify-content: space-between;
+  width: 58px; flex-shrink: 0; padding: 2px 0 2px 2px; text-align: right;
+}
+.chart-y-axis span { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); line-height: 1; }
+.chart-canvas-wrap {
+  flex: 1; min-width: 0; background: oklch(100% 0 0 / 3%);
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+}
+.chart-canvas-big { width: 100%; height: 240px; display: block; }
+.chart-x-axis { display: flex; justify-content: space-between; margin: 8px 0 0 66px; }
+.chart-x-axis span { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); }
+
+@media (max-width: 520px) {
+  .modal.modal-wide.modal-chart { max-width: 100%; }
+  .chart-canvas-big { height: 180px; }
+}

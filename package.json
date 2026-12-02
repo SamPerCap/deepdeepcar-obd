@@ -1,0 +1,26 @@
+{
+  "name": "deepdeepcar",
+  "version": "0.1.0",
+  "description": "Universal OBD II diagnostic platform (TypeScript full-stack)",
+  "private": true,
+  "workspaces": [
+    "packages/backend",
+    "packages/mobile",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace @deepdeepcar/backend",
+    "dev:mobile": "npm run start --workspace @deepdeepcar/mobile",
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test:mobile",
+    "test:backend": "npm run test --workspace @deepdeepcar/backend",
+    "test:mobile": "npm run test --workspace @deepdeepcar/mobile",
+    "type-check": "npm exec --workspace @deepdeepcar/mobile --workspace @deepdeepcar/shared -- tsc --noEmit",
+    "type-check:backend": "npm exec --workspace @deepdeepcar/backend -- tsc --noEmit",
+    "lint": "npm run lint --workspace @deepdeepcar/mobile"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

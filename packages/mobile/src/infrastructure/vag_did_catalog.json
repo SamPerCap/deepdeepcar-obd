@@ -1,0 +1,5 @@
+[
+  { "kind": "DID", "code": "0093", "source": "vag_curated", "odxId": "IDE00193", "name": "Presión Refrigerante HVAC", "unit": "bar", "decode": { "type": "LINEAR", "scale": 0.5, "offset": 0 }, "category": "Climatización", "min": 5, "max": 16, "vizKind": "gauge", "decimals": 1, "thresholds": { "warnHigh": 18, "dangerHigh": 25, "basis": "Presión de alta del circuito HVAC (R1234yf): 10-18 bar en funcionamiento normal; más de 25 bar indica condensador obstruido o exceso de carga. Mismos límites que el gauge previo a SPEC 0032." } },
+  { "kind": "DID", "code": "0001", "source": "vag_curated", "odxId": "IDE00201", "name": "Corriente N280 Compresor", "unit": "mA", "decode": { "type": "LINEAR", "scale": 1, "offset": 0 }, "category": "Climatización", "min": 0, "max": 300, "vizKind": "line", "decimals": 0 },
+  { "kind": "DID", "code": "0002", "source": "vag_curated", "odxId": "IDE00202", "name": "Estado Activación Compresor", "unit": "boolean", "decode": { "type": "BITFIELD", "bitPosition": 0 }, "category": "Climatización", "vizKind": "boolean", "decimals": 0 }
+]

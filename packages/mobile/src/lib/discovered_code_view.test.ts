@@ -1,0 +1,75 @@
+/**
+ * SPEC 0028 (contract §7.2) — discovered_code_view.ts: pure presentation
+ * helpers (codeLabel/sensorNameForCode/STATUS_LABELS) that back RF6/CA5's
+ * results list. `sensorNameForCode`'s cross-match is best-effort (contract's
+ * hardware note, §7): SENSOR_CATALOG's 'IDE00193' ends with the scanner's
+ * 4-hex '0193', so that pair is used here as the matching case.
+ */
+import { codeLabel, sensorNameForCode, STATUS_LABELS, sampleBytesHex } from './discovered_code_view';
+import { DiscoveredCode, CodeStatus } from '@/core/value_objects/discovered_code';
+
+describe('codeLabel', () => {
+  it('labels a PID code as "PID <id>"', () => {
+    const code = DiscoveredCode.create({ kind: 'PID', id: '0C', ecuAddress: '7E0', status: 'NOT_SUPPORTED' });
+
+    expect(codeLabel(code)).toBe('PID 0C');
+  });
+
+  it('labels a DID code as "IDE<id>"', () => {
+    const code = DiscoveredCode.create({ kind: 'DID', id: '0093', ecuAddress: '7E0', status: 'NOT_SUPPORTED' });
+
+    expect(codeLabel(code)).toBe('IDE0093');
+  });
+});
+
+describe('sensorNameForCode', () => {
+  it('returns the SENSOR_CATALOG name when a DID code matches (IDE00193 ends with the scanner id 0193)', () => {
+    const code = DiscoveredCode.create({
+      kind: 'DID',
+      id: '0193',
+      ecuAddress: '7E0',
+      status: 'SUPPORTED',
+      payloadLength: 1,
+      sampleBytes: [0x18]
+    });
+
+    expect(sensorNameForCode(code)).toBe('Presión Refrigerante HVAC');
+  });
+
+  it('returns undefined for a DID code with no catalog match', () => {
+    const code = DiscoveredCode.create({ kind: 'DID', id: 'FFFF', ecuAddress: '7E0', status: 'NOT_SUPPORTED' });
+
+    expect(sensorNameForCode(code)).toBeUndefined();
+  });
+
+  it('returns undefined for a PID code regardless of its id', () => {
+    const code = DiscoveredCode.create({ kind: 'PID', id: '0C', ecuAddress: '7E0', status: 'NOT_SUPPORTED' });
+
+    expect(sensorNameForCode(code)).toBeUndefined();
+  });
+});
+
+describe('STATUS_LABELS', () => {
+  it('covers the 5 CodeStatus values with the expected Spanish labels', () => {
+    const expected: Record<CodeStatus, string> = {
+      SUPPORTED: 'Disponible',
+      LOCKED: 'Protegido',
+      NEGATIVE: 'Rechazado',
+      NOT_SUPPORTED: 'No soportado',
+      INCONCLUSIVE: 'Sin respuesta'
+    };
+
+    expect(STATUS_LABELS).toEqual(expected);
+  });
+});
+
+describe('sampleBytesHex (SPEC 0034)', () => {
+  it('formatea bytes como pares hex mayúsculas separados por espacio', () => {
+    expect(sampleBytesHex([0x1a, 0xf8])).toBe('1A F8');
+    expect(sampleBytesHex([0x05])).toBe('05');
+  });
+
+  it('devuelve el guion largo para un payload vacío', () => {
+    expect(sampleBytesHex([])).toBe('—');
+  });
+});

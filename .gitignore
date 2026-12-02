@@ -1,0 +1,73 @@
+# Dependencies
+# npm is the official package manager (2026-07-11); package-lock.json IS
+# committed intentionally, do not ignore it.
+node_modules/
+yarn.lock
+.yarn/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+coverage/
+.nyc_output/
+*.lcov
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Expo
+.expo/
+.expo-shared/
+dist/
+
+# Android
+android/
+
+# Temporary
+tmp/
+temp/
+.cache/
+
+# Docker
+.docker/
+.dockerignore
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Optional npm cache directory
+.npm
+
+# Optional eslint cache
+.eslintcache
+
+# Claude Code local settings (user-specific, never commit)
+.claude/settings.local.json
+.claude/worktrees/
+.claude/plans/

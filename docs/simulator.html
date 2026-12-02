@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coche — OBD II Simulator</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary: #667eea;
+      --secondary: #764ba2;
+      --success: #48bb78;
+      --warning: #ed8936;
+      --error: #f56565;
+      --gray-50: #f9fafb;
+      --gray-100: #f3f4f6;
+      --gray-700: #374151;
+      --gray-800: #1f2937;
+      --gray-900: #111827;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--gray-900);
+      color: var(--gray-100);
+      padding: 1rem;
+    }
+
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+
+    /* LADO IZQUIERDO: SIMULADOR MÓVIL */
+    .mobile-simulator {
+      background: var(--gray-800);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      max-width: 500px;
+      margin: 0 auto;
+      border: 8px solid #333;
+    }
+
+    .phone-header {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+      padding: 1.5rem;
+      color: white;
+      text-align: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .phone-header h2 {
+      font-size: 1.3rem;
+      margin-bottom: 0.3rem;
+    }
+
+    .phone-header p {
+      font-size: 0.85rem;
+      opacity: 0.9;
+    }
+
+    .phone-screen {
+      height: 600px;
+      overflow-y: auto;
+      padding: 1.5rem;
+      background: linear-gradient(180deg, #1a1a2e 0%, var(--gray-800) 100%);
+    }
+
+    .screen {
+      display: none;
+      animation: fadeIn 0.3s;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* SCREEN: BLE DISCOVERY */
+    .ble-discovery h3 {
+      margin-bottom: 1rem;
+      color: var(--primary);
+    }
+
+    .device-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem;
+    }
+
+    .device-item {
+      background: rgba(102, 126, 234, 0.1);
+      border: 1px solid rgba(102, 126, 234, 0.3);
+      padding: 1rem;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+
+    .device-item:hover {
+      background: rgba(102, 126, 234, 0.2);
+      border-color: var(--primary);
+      transform: translateX(5px);
+    }
+
+    .device-item.connected {
+      background: rgba(72, 187, 120, 0.1);
+      border-color: var(--success);
+    }
+
+    .device-name {
+      font-weight: 600;
+      margin-bottom: 0.3rem;
+    }
+
+    .device-meta {
+      font-size: 0.85rem;
+      color: #999;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .rssi {
+      color: var(--warning);
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 0.3rem 0.8rem;
+      border-radius: 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: rgba(72, 187, 120, 0.3);
+      color: var(--success);
+    }
+
+    .status-badge.connecting {
+      background: rgba(237, 137, 54, 0.3);
+      color: var(--warning);
+    }
+
+    /* SCREEN: DASHBOARD */
+    .dashboard {
+      display: grid;
+      gap: 1rem;
+    }
+
+    .device-header {
+      background: rgba(102, 126, 234, 0.1);
+      padding: 1rem;
+      border-radius: 10px;
+      border-left: 4px solid var(--primary);
+      margin-bottom: 1rem;
+    }
+
+    .device-header h3 {
+      margin-bottom: 0.3rem;
+      color: white;
+    }
+
+    .device-header p {
+      font-size: 0.85rem;
+      color: #999;
+    }
+
+    .gauge-container {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+
+    .gauge {
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 1rem;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .gauge-value {
+      position: absolute;
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--primary);
+      text-align: center;
+    }
+
+    .gauge-unit {
+      position: absolute;
+      bottom: 10px;
+      font-size: 0.9rem;
+      color: #999;
+    }
+
+    .alert-banner {
+      background: rgba(245, 101, 101, 0.1);
+      border-left: 4px solid var(--error);
+      padding: 1rem;
+      border-radius: 5px;
+      color: var(--error);
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+    }
+
+    .alert-banner.warning {
+      background: rgba(237, 137, 54, 0.1);
+      border-color: var(--warning);
+      color: var(--warning);
+    }
+
+    .alert-banner.success {
+      background: rgba(72, 187, 120, 0.1);
+      border-color: var(--success);
+      color: var(--success);
+    }
+
+    .chart-container {
+      position: relative;
+      height: 200px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 10px;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+
+    .controls-section {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 0.8rem;
+      margin-bottom: 0.5rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s;
+      font-size: 0.9rem;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+
+    .btn-secondary {
+      background: rgba(102, 126, 234, 0.2);
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-danger {
+      background: var(--error);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      background: #e53e3e;
+    }
+
+    /* LADO DERECHO: CONTROL PANEL */
+    .control-panel {
+      background: var(--gray-800);
+      border-radius: 10px;
+      padding: 1.5rem;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+
+    .control-panel h2 {
+      margin-bottom: 1.5rem;
+      color: var(--primary);
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 0.5rem;
+    }
+
+    .control-group {
+      margin-bottom: 2rem;
+    }
+
+    .control-group h3 {
+      font-size: 0.95rem;
+      color: #999;
+      text-transform: uppercase;
+      margin-bottom: 0.8rem;
+      letter-spacing: 1px;
+    }
+
+    .control-btn {
+      background: rgba(102, 126, 234, 0.1);
+      border: 1px solid var(--primary);
+      color: var(--primary);
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 0.5rem;
+      width: 100%;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+
+    .control-btn:hover {
+      background: var(--primary);
+      color: white;
+      transform: translateX(5px);
+    }
+
+    .control-btn.active {
+      background: var(--primary);
+      color: white;
+      box-shadow: 0 0 20px rgba(102, 126, 234, 0.4);
+    }
+
+    .status-indicator {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .status-indicator .label {
+      font-size: 0.9rem;
+      color: #999;
+    }
+
+    .status-indicator .value {
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .status-indicator.online .value {
+      color: var(--success);
+    }
+
+    .status-indicator.offline .value {
+      color: var(--error);
+    }
+
+    .sensor-value-display {
+      background: rgba(0, 0, 0, 0.3);
+      padding: 1.5rem;
+      border-radius: 10px;
+      text-align: center;
+      margin: 1rem 0;
+    }
+
+    .sensor-value-display .label {
+      font-size: 0.85rem;
+      color: #999;
+      margin-bottom: 0.5rem;
+    }
+
+    .sensor-value-display .value {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--primary);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      margin: 0.5rem 0;
+      cursor: pointer;
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    .loading {
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    @media (max-width: 1200px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- LADO IZQUIERDO: SIMULADOR MÓVIL -->
+    <div class="mobile-simulator">
+      <div class="phone-header">
+        <h2>Coche</h2>
+        <p id="screen-title">OBD II Scanner</p>
+      </div>
+      <div class="phone-screen">
+        <!-- SCREEN 1: BLE DISCOVERY -->
+        <div class="screen active ble-discovery">
+          <h3>📡 Dispositivos Disponibles</h3>
+          <p style="font-size: 0.9rem; color: #999; margin-bottom: 1rem;">Buscando dispositivos BLE...</p>
+          <div class="device-list" id="device-list">
+            <!-- Devices populated by JavaScript -->
+          </div>
+        </div>
+
+        <!-- SCREEN 2: DASHBOARD -->
+        <div class="screen dashboard">
+          <div class="device-header">
+            <h3 id="connected-device">Vgate iCar Pro</h3>
+            <p id="connected-mac">MAC: XX:XX:XX:XX:XX:XX</p>
+          </div>
+
+          <div id="alert-banner"></div>
+
+          <div class="gauge-container">
+            <h4 style="margin-bottom: 1rem; color: #999;">Presión HVAC</h4>
+            <div class="gauge">
+              <svg class="gauge-svg" viewBox="0 0 200 200">
+                <!-- Gauge background -->
+                <circle cx="100" cy="100" r="90" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2"/>
+                <!-- Gauge arc (180 degrees, from 180 to 360 degrees)-->
+                <path id="gauge-arc" d="M 10 100 A 90 90 0 1 1 190 100" fill="none" stroke="var(--primary)" stroke-width="12" stroke-linecap="round"/>
+                <!-- Needle -->
+                <g id="needle-group">
+                  <line x1="100" y1="100" x2="100" y2="20" stroke="white" stroke-width="4" stroke-linecap="round"/>
+                  <circle cx="100" cy="100" r="6" fill="white"/>
+                </g>
+                <!-- Scale marks -->
+                <text x="100" y="180" text-anchor="middle" font-size="10" fill="#999">0</text>
+                <text x="170" y="110" text-anchor="middle" font-size="10" fill="#999">25</text>
+              </svg>
+              <div class="gauge-value" id="gauge-value">12.0</div>
+              <div class="gauge-unit">bar</div>
+            </div>
+          </div>
+
+          <div style="background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+              <span style="color: #999;">Estado</span>
+              <span style="color: var(--success);">✓ Normal (5-16 bar)</span>
+            </div>
+            <div style="display: flex; justify-content: space-between;">
+              <span style="color: #999;">Última actualización</span>
+              <span id="last-update" style="color: var(--primary);">hace 2s</span>
+            </div>
+          </div>
+
+          <div class="chart-container">
+            <canvas id="pressure-chart"></canvas>
+          </div>
+
+          <div class="controls-section">
+            <button class="btn btn-secondary" onclick="app.switchScreen('discovery')">← Volver</button>
+            <button class="btn btn-danger" onclick="app.disconnect()">Desconectar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LADO DERECHO: CONTROL PANEL -->
+    <div class="control-panel">
+      <h2>🎮 Control Panel</h2>
+
+      <div class="control-group">
+        <h3>Estado General</h3>
+        <div class="status-indicator online" id="connection-status">
+          <span class="label">Conexión:</span>
+          <span class="value">Desconectado</span>
+        </div>
+        <div class="status-indicator" id="ble-status">
+          <span class="label">BLE Scan:</span>
+          <span class="value">Inactivo</span>
+        </div>
+        <div class="status-indicator" id="data-status">
+          <span class="label">Datos:</span>
+          <span class="value">Parado</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>1️⃣ BLE Discovery Simulator</h3>
+        <button class="control-btn" onclick="app.startScan()">▶ Iniciar Escaneo BLE</button>
+        <button class="control-btn" onclick="app.addDevice('Vgate iCar Pro', 'D2:34:5F:12:AB:CD', -55)">➕ Añadir Dispositivo (Vgate)</button>
+        <button class="control-btn" onclick="app.addDevice('Generic OBD', 'A1:B2:C3:D4:E5:F6', -75)">➕ Añadir Dispositivo 2 (Generic)</button>
+        <button class="control-btn" onclick="app.stopScan()">⏹ Detener Escaneo</button>
+      </div>
+
+      <div class="control-group">
+        <h3>2️⃣ Pairing & Connection</h3>
+        <button class="control-btn" onclick="app.connect('Vgate iCar Pro', 'D2:34:5F:12:AB:CD')">🔗 Conectar a Vgate</button>
+        <button class="control-btn active" id="connection-toggle" onclick="app.toggleConnection()">✓ Conectado</button>
+        <button class="control-btn" onclick="app.simulateConnectionError()">❌ Simular Error de Conexión</button>
+      </div>
+
+      <div class="control-group">
+        <h3>3️⃣ Sensor Data Simulator</h3>
+        <div style="margin: 1rem 0;">
+          <label style="display: block; margin-bottom: 0.5rem; color: #999; font-size: 0.85rem;">
+            Presión HVAC (bar): <span id="pressure-value" style="color: var(--primary); font-weight: 600;">12.0</span>
+          </label>
+          <input type="range" id="pressure-slider" min="0" max="25" step="0.1" value="12.0"
+                 oninput="app.setPressure(this.value)">
+          <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
+            Normal: 5-16 bar | Alarma: &lt;2 ó &gt;25
+          </div>
+        </div>
+
+        <div style="margin: 1rem 0;">
+          <label style="display: block; margin-bottom: 0.5rem; color: #999; font-size: 0.85rem;">
+            Auto-actualización (cada Xs):
+          </label>
+          <input type="range" id="update-interval" min="100" max="5000" step="100" value="1000">
+          <span id="update-interval-display" style="color: var(--primary); font-size: 0.85rem;">1000ms</span>
+        </div>
+
+        <button class="control-btn" onclick="app.toggleAutoUpdate()">▶ Activar Auto-Update</button>
+        <button class="control-btn" onclick="app.simulatePressureDrop()">📉 Caída de Presión</button>
+        <button class="control-btn" onclick="app.simulatePressureSpike()">📈 Pico de Presión</button>
+      </div>
+
+      <div class="control-group">
+        <h3>4️⃣ Historial & Almacenamiento</h3>
+        <div class="sensor-value-display">
+          <div class="label">Registros en Historial</div>
+          <div class="value" id="history-count">0</div>
+        </div>
+        <button class="control-btn" onclick="app.clearHistory()">🗑 Limpiar Historial</button>
+        <button class="control-btn" onclick="app.downloadData()">⬇ Descargar Datos (JSON)</button>
+      </div>
+
+      <div class="control-group">
+        <h3>📊 Estadísticas</h3>
+        <div class="status-indicator">
+          <span class="label">Lecturas:</span>
+          <span class="value" id="reading-count">0</span>
+        </div>
+        <div class="status-indicator">
+          <span class="label">Mín Presión:</span>
+          <span class="value" id="min-pressure">-</span>
+        </div>
+        <div class="status-indicator">
+          <span class="label">Máx Presión:</span>
+          <span class="value" id="max-pressure">-</span>
+        </div>
+        <div class="status-indicator">
+          <span class="label">Promedio:</span>
+          <span class="value" id="avg-pressure">-</span>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <h3>🔧 Herramientas</h3>
+        <button class="control-btn" onclick="app.reset()">↻ Resetear Simulador</button>
+        <button class="control-btn" onclick="app.exportConfig()">💾 Exportar Configuración</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const app = {
+      connected: false,
+      scanning: false,
+      autoUpdate: false,
+      updateInterval: 1000,
+      currentPressure: 12.0,
+      devices: [],
+      history: [],
+      chart: null,
+
+      init() {
+        this.setupEventListeners();
+        this.initChart();
+        this.updateConnectionStatus();
+      },
+
+      setupEventListeners() {
+        document.getElementById('pressure-slider').addEventListener('input', (e) => {
+          this.setPressure(e.target.value);
+        });
+        document.getElementById('update-interval').addEventListener('input', (e) => {
+          this.updateInterval = parseInt(e.target.value);
+          document.getElementById('update-interval-display').textContent = e.target.value + 'ms';
+        });
+      },
+
+      initChart() {
+        const ctx = document.getElementById('pressure-chart').getContext('2d');
+        this.chart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [{
+              label: 'Presión (bar)',
+              data: [],
+              borderColor: '#667eea',
+              backgroundColor: 'rgba(102, 126, 234, 0.1)',
+              borderWidth: 2,
+              fill: true,
+              tension: 0.4,
+              pointRadius: 0,
+              pointHoverRadius: 6,
+              pointBackgroundColor: '#667eea',
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              filler: true
+            },
+            scales: {
+              y: {
+                beginAtZero: false,
+                min: 0,
+                max: 25,
+                ticks: { color: '#666', font: { size: 10 } },
+                grid: { color: 'rgba(255,255,255,0.05)' }
+              },
+              x: {
+                ticks: { color: '#666', font: { size: 10 } },
+                grid: { color: 'rgba(255,255,255,0.05)' }
+              }
+            }
+          }
+        });
+      },
+
+      startScan() {
+        this.scanning = true;
+        this.devices = [];
+        document.getElementById('device-list').innerHTML = '<p style="color: #999; text-align: center;" class="loading">Escaneando 📡...</p>';
+        document.getElementById('ble-status').querySelector('.value').textContent = 'Escaneando...';
+        document.getElementById('ble-status').classList.add('loading');
+      },
+
+      addDevice(name, mac, rssi) {
+        const device = { name, mac, rssi, connected: false };
+        this.devices.push(device);
+        this.updateDeviceList();
+      },
+
+      updateDeviceList() {
+        const list = document.getElementById('device-list');
+        if (this.devices.length === 0) {
+          list.innerHTML = '<p style="color: #999; text-align: center;">No se encontraron dispositivos</p>';
+          return;
+        }
+        list.innerHTML = this.devices.map((d, i) => `
+          <div class="device-item ${d.connected ? 'connected' : ''}" onclick="app.connect('${d.name}', '${d.mac}')">
+            <div class="device-name">${d.name}</div>
+            <div class="device-meta">
+              <span>${d.mac}</span>
+              <span class="rssi">📶 ${d.rssi} dBm</span>
+            </div>
+            ${d.connected ? '<div class="status-badge">✓ Conectado</div>' : ''}
+          </div>
+        `).join('');
+      },
+
+      stopScan() {
+        this.scanning = false;
+        document.getElementById('ble-status').querySelector('.value').textContent = 'Completado';
+        document.getElementById('ble-status').classList.remove('loading');
+      },
+
+      connect(name, mac) {
+        if (!this.scanning) return; // Solo si estamos escaneando
+        this.connected = true;
+        this.devices.forEach(d => {
+          d.connected = (d.mac === mac);
+        });
+        this.updateDeviceList();
+        this.switchScreen('dashboard');
+        document.getElementById('connected-device').textContent = name;
+        document.getElementById('connected-mac').textContent = 'MAC: ' + mac;
+        this.updateConnectionStatus();
+        setTimeout(() => { this.stopScan(); }, 500);
+      },
+
+      toggleConnection() {
+        this.connected = !this.connected;
+        const btn = document.getElementById('connection-toggle');
+        if (this.connected) {
+          btn.textContent = '✓ Conectado';
+          btn.classList.add('active');
+          this.updateConnectionStatus();
+        } else {
+          btn.textContent = '✗ Desconectado';
+          btn.classList.remove('active');
+          this.autoUpdate = false;
+          this.updateConnectionStatus();
+        }
+      },
+
+      disconnect() {
+        this.connected = false;
+        this.autoUpdate = false;
+        document.getElementById('connection-toggle').textContent = '✗ Desconectado';
+        document.getElementById('connection-toggle').classList.remove('active');
+        this.switchScreen('discovery');
+        this.devices.forEach(d => d.connected = false);
+        this.updateDeviceList();
+        this.updateConnectionStatus();
+      },
+
+      simulateConnectionError() {
+        const banner = document.getElementById('alert-banner');
+        banner.innerHTML = '<div class="alert-banner" style="animation: slideIn 0.3s;">❌ Error de conexión. Intenta de nuevo.</div>';
+        setTimeout(() => { banner.innerHTML = ''; }, 3000);
+      },
+
+      setPressure(value) {
+        this.currentPressure = parseFloat(value);
+        document.getElementById('pressure-value').textContent = this.currentPressure.toFixed(1);
+        document.getElementById('pressure-slider').value = value;
+        this.updateGauge();
+        this.addHistoryPoint();
+      },
+
+      updateGauge() {
+        const value = this.currentPressure;
+        const normalized = (value / 25) * 180; // 0-25 bar → 0-180 degrees
+        const angle = normalized + 180; // Start from 180 degrees (left side)
+        const radian = (angle - 90) * (Math.PI / 180);
+        const needleX = 100 + 70 * Math.cos(radian);
+        const needleY = 100 + 70 * Math.sin(radian);
+
+        document.getElementById('needle-group').innerHTML =
+          `<line x1="100" y1="100" x2="${needleX}" y2="${needleY}" stroke="white" stroke-width="4" stroke-linecap="round"/>
+           <circle cx="100" cy="100" r="6" fill="white"/>`;
+
+        // Color de la aguja y valor según rango
+        document.getElementById('gauge-value').textContent = value.toFixed(1);
+        const gaugeValue = document.getElementById('gauge-value');
+        if (value < 2 || value > 25) {
+          gaugeValue.style.color = '#f56565'; // Error
+          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner">🔴 ALERTA: Presión fuera de rango</div>';
+        } else if (value < 5 || value > 16) {
+          gaugeValue.style.color = '#ed8936'; // Warning
+          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner warning">⚠️ ADVERTENCIA: Presión en zona de precaución</div>';
+        } else {
+          gaugeValue.style.color = '#667eea'; // Normal
+          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner success">✓ Normal</div>';
+        }
+      },
+
+      toggleAutoUpdate() {
+        if (!this.connected) {
+          alert('Conecta a un dispositivo primero');
+          return;
+        }
+        this.autoUpdate = !this.autoUpdate;
+        if (this.autoUpdate) {
+          this.simulateAutoUpdate();
+        }
+      },
+
+      simulateAutoUpdate() {
+        if (!this.autoUpdate || !this.connected) return;
+        // Simular cambios pequeños en la presión
+        const change = (Math.random() - 0.5) * 0.5; // ±0.25 bar
+        let newValue = this.currentPressure + change;
+        newValue = Math.max(0, Math.min(25, newValue));
+        this.setPressure(newValue.toFixed(1));
+        document.getElementById('last-update').textContent = 'ahora';
+        setTimeout(() => this.simulateAutoUpdate(), this.updateInterval);
+      },
+
+      simulatePressureDrop() {
+        let newValue = Math.max(0, this.currentPressure - 3);
+        this.setPressure(newValue);
+      },
+
+      simulatePressureSpike() {
+        let newValue = Math.min(25, this.currentPressure + 3);
+        this.setPressure(newValue);
+      },
+
+      addHistoryPoint() {
+        this.history.push({
+          timestamp: new Date().toLocaleTimeString('es-ES'),
+          pressure: this.currentPressure
+        });
+
+        // Mantener últimas 60 lecturas para el gráfico
+        if (this.history.length > 60) {
+          this.history.shift();
+        }
+
+        // Actualizar gráfico
+        this.chart.data.labels = this.history.map((_, i) => i);
+        this.chart.data.datasets[0].data = this.history.map(h => h.pressure);
+        this.chart.update('none');
+
+        // Actualizar estadísticas
+        document.getElementById('history-count').textContent = this.history.length;
+        document.getElementById('reading-count').textContent = this.history.length;
+
+        const pressures = this.history.map(h => h.pressure);
+        document.getElementById('min-pressure').textContent = Math.min(...pressures).toFixed(1) + ' bar';
+        document.getElementById('max-pressure').textContent = Math.max(...pressures).toFixed(1) + ' bar';
+        const avg = (pressures.reduce((a, b) => a + b) / pressures.length).toFixed(1);
+        document.getElementById('avg-pressure').textContent = avg + ' bar';
+      },
+
+      switchScreen(screen) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        if (screen === 'discovery') {
+          document.querySelector('.ble-discovery').classList.add('active');
+          document.getElementById('screen-title').textContent = 'Escanear Dispositivos';
+        } else if (screen === 'dashboard') {
+          document.querySelector('.dashboard').classList.add('active');
+          document.getElementById('screen-title').textContent = 'Dashboard';
+        }
+      },
+
+      clearHistory() {
+        this.history = [];
+        this.chart.data.labels = [];
+        this.chart.data.datasets[0].data = [];
+        this.chart.update();
+        document.getElementById('history-count').textContent = '0';
+        document.getElementById('reading-count').textContent = '0';
+        document.getElementById('min-pressure').textContent = '-';
+        document.getElementById('max-pressure').textContent = '-';
+        document.getElementById('avg-pressure').textContent = '-';
+      },
+
+      updateConnectionStatus() {
+        const status = document.getElementById('connection-status');
+        if (this.connected) {
+          status.classList.add('online');
+          status.classList.remove('offline');
+          status.querySelector('.value').textContent = 'Conectado ✓';
+        } else {
+          status.classList.remove('online');
+          status.classList.add('offline');
+          status.querySelector('.value').textContent = 'Desconectado ✗';
+        }
+      },
+
+      downloadData() {
+        if (this.history.length === 0) {
+          alert('No hay datos para descargar');
+          return;
+        }
+        const data = JSON.stringify(this.history, null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `coche_data_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+      },
+
+      exportConfig() {
+        const config = {
+          updateInterval: this.updateInterval,
+          timestamp: new Date().toISOString(),
+          devices: this.devices,
+          historySize: this.history.length
+        };
+        console.log('Configuración:', config);
+        alert('Config exportada a console.log');
+      },
+
+      reset() {
+        if (confirm('¿Resetear todo el simulador?')) {
+          this.connected = false;
+          this.scanning = false;
+          this.autoUpdate = false;
+          this.currentPressure = 12.0;
+          this.devices = [];
+          this.history = [];
+          document.getElementById('pressure-slider').value = 12.0;
+          document.getElementById('connection-toggle').textContent = '✗ Desconectado';
+          document.getElementById('connection-toggle').classList.remove('active');
+          this.updateConnectionStatus();
+          this.switchScreen('discovery');
+          this.clearHistory();
+          this.updateDeviceList();
+        }
+      }
+    };
+
+    // Inicializar app
+    document.addEventListener('DOMContentLoaded', () => app.init());
+  </script>
+</body>
+</html>

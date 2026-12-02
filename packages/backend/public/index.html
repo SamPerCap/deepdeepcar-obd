@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DeepDeepCar — Telemetría OBD</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/css/app.css" />
+    <link rel="stylesheet" href="/js/vendor/uplot.min.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/js/vendor/three.module.js",
+          "three/addons/": "/js/vendor/",
+          "three/examples/jsm/controls/OrbitControls.js": "/js/vendor/OrbitControls.js",
+          "three/examples/jsm/loaders/GLTFLoader.js": "/js/vendor/GLTFLoader.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="scanlines" aria-hidden="true"></div>
+
+    <header class="topnav">
+      <div class="topnav-inner">
+        <div class="brand">
+          <svg
+            class="brand-mark"
+            width="30"
+            height="30"
+            viewBox="0 0 30 30"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M15 2 L27 9 V21 L15 28 L3 21 V9 Z"
+              stroke="var(--accent)"
+              stroke-width="1.6"
+            />
+            <path
+              d="M15 2 V28 M3 9 L27 21 M27 9 L3 21"
+              stroke="var(--accent)"
+              stroke-width="0.8"
+              opacity="0.45"
+            />
+            <circle cx="15" cy="15" r="3.2" fill="var(--accent)" />
+          </svg>
+          <div class="brand-text">
+            <span class="brand-name">DeepDeepCar</span>
+            <span class="brand-tag">TELEMETRÍA OBD</span>
+          </div>
+        </div>
+
+        <div class="topnav-right">
+          <!-- Nav de secciones (router SPA lo usa: data-nav + aria-current). CONSERVAR. -->
+          <nav class="app-nav" aria-label="Navegación principal">
+            <a href="#home" data-nav="home">Bienvenida</a>
+            <a href="#devices" data-nav="devices">Dispositivos</a>
+            <a href="#dashboard" data-nav="dashboard">Telemetría</a>
+          </nav>
+
+          <!-- Pill visible ligado al estado real (topnav.js lo sincroniza desde #connection-status). -->
+          <button
+            class="conn-pill"
+            id="conn-pill"
+            data-state="disconnected"
+            aria-live="polite"
+          >
+            <span class="conn-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2L18 7.5L12 12L18 16.5L12 22V12L6 16.5V7.5L12 12V2Z"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+            <span class="conn-dot" aria-hidden="true"></span>
+            <span class="conn-label">Sin enlace</span>
+          </button>
+
+          <!-- Fuente de estado REAL: la escribe app.js refreshHealth() (intacto). Oculta. -->
+          <div
+            id="connection-status"
+            class="status status--disconnected"
+            role="status"
+            aria-live="polite"
+            hidden
+          >
+            Desconectado
+          </div>
+
+          <div class="profile" id="profile-menu">
+            <button
+              class="profile-trigger"
+              id="profile-trigger"
+              aria-haspopup="true"
+              aria-expanded="false"
+            >
+              <span class="avatar">DC</span>
+              <span class="profile-name">Mi vehículo</span>
+              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path
+                  d="M2.5 4.5L6 8L9.5 4.5"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div class="profile-dropdown" id="profile-dropdown" role="menu">
+              <a href="#home" role="menuitem">Home</a>
+              <a href="#telemetry-advanced" role="menuitem">Telemetría avanzada</a>
+              <a href="#ajustes" role="menuitem">Ajustes</a>
+              <span role="menuitem" class="danger" aria-disabled="true"
+                >Cerrar sesión</span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <section id="home" class="view" data-section="home">
+        <h2>Bienvenida</h2>
+        <p>
+          Plataforma universal de diagnóstico OBD II. Conecta tu dispositivo
+          para leer sensores, DTCs y telemetría del vehículo.
+        </p>
+        <div id="home-body" class="home-body"></div>
+      </section>
+
+      <section id="devices" class="view" data-section="devices" hidden>
+        <h2>Dispositivos</h2>
+
+        <form id="device-form" class="device-form" autocomplete="off">
+          <input
+            id="device-address"
+            name="address"
+            class="device-input"
+            type="text"
+            placeholder="Dirección (MAC / puerto)"
+            required
+          />
+          <input
+            id="device-name"
+            name="name"
+            class="device-input"
+            type="text"
+            placeholder="Nombre"
+            required
+          />
+          <select id="device-type" name="type" class="device-input">
+            <option value="BLE">BLE</option>
+            <option value="Serial">Serial</option>
+            <option value="WiFi">WiFi</option>
+          </select>
+          <button type="submit" class="btn btn--primary">Añadir</button>
+        </form>
+
+        <div class="device-toolbar">
+          <button id="reconnect-all" type="button" class="btn">
+            Reconectar todos
+          </button>
+        </div>
+
+        <div id="device-error" class="device-error" aria-live="polite"></div>
+
+        <ul id="device-list" class="device-list"></ul>
+      </section>
+
+      <section id="dashboard" class="view" data-section="dashboard" hidden>
+        <h2>Telemetría</h2>
+        <div class="dashboard-toolbar">
+          <label for="dashboard-interval">Intervalo</label>
+          <select id="dashboard-interval" class="dashboard-interval">
+            <option value="1000">1 s</option>
+            <option value="2000" selected>2 s</option>
+            <option value="5000">5 s</option>
+          </select>
+          <button id="dashboard-pause" type="button" class="btn">Pausar</button>
+        </div>
+        <div id="dashboard-cards" class="dashboard-cards"></div>
+      </section>
+
+      <section
+        id="telemetry-advanced"
+        class="view"
+        data-section="telemetry-advanced"
+        hidden
+      >
+        <div class="adv-header">
+          <h1>Telemetría avanzada</h1>
+          <p class="adv-sub">
+            Todos los sensores de la centralita OBD-II. Ancla hasta 3 a la
+            pantalla principal.
+          </p>
+        </div>
+        <div class="adv-filters" id="adv-filters"></div>
+        <div class="sensor-list" id="adv-sensor-list"></div>
+      </section>
+
+      <section id="ajustes" class="view" data-section="ajustes" hidden>
+        <div class="adv-header">
+          <h1>Ajustes</h1>
+          <p class="adv-sub">Descubrimiento real de PIDs/DIDs de la centralita OBD-II.</p>
+        </div>
+
+        <section class="discovery-panel">
+          <div class="discovery-head">
+            <div>
+              <h2>Descubrimiento de PIDs/DIDs</h2>
+              <p class="discovery-intro">
+                Envía peticiones reales a la centralita (Modo 01 + rango de DIDs UDS) y
+                lista qué códigos responden. El progreso se muestra agregado.
+              </p>
+            </div>
+            <div class="discovery-controls">
+              <button type="button" class="btn primary" id="discovery-start">Iniciar descubrimiento</button>
+              <button type="button" class="btn" id="discovery-copy" hidden>Copiar listado (JSON)</button>
+            </div>
+          </div>
+
+          <div class="discovery-progress" id="discovery-progress" hidden>
+            <div class="progress-track"><span class="progress-fill" id="discovery-progress-fill"></span></div>
+            <span class="progress-label mono" id="discovery-progress-label">0 / 0</span>
+          </div>
+
+          <div class="discovery-grid">
+            <div class="discovery-log-wrap">
+              <div class="discovery-log-head"><span>Log de progreso</span></div>
+              <div class="discovery-log" id="discovery-log" role="log" aria-live="polite"></div>
+            </div>
+            <div class="discovery-table-wrap">
+              <div class="discovery-log-head"><span>Códigos descubiertos</span></div>
+              <div class="table-scroll">
+                <table class="pid-table">
+                  <thead><tr><th>Código</th><th>Nombre</th><th>Unidad</th><th>Estado</th></tr></thead>
+                  <tbody id="discovery-results-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script type="module" src="/js/app.js"></script>
+    <script type="module" src="/js/views/topnav.js"></script>
+    <script type="module" src="/js/views/devices.js"></script>
+    <script src="/js/vendor/uplot.iife.min.js"></script>
+    <script type="module" src="/js/views/dashboard.js"></script>
+    <script type="module" src="/js/views/home.js"></script>
+  </body>
+</html>

@@ -1,0 +1,90 @@
+import { z } from 'zod';
+
+/**
+ * Esquemas Zod del catálogo de identificación empaquetado (SPEC 0032).
+ * Mismo criterio fail-fast que odx_formula_schema.ts: un JSON malformado
+ * revienta al cargar (InvalidFormulaConfigError vía el loader), no como
+ * NaN silencioso en runtime.
+ */
+
+const decodeSpecSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('BYTES_LINEAR'),
+    bytes: z.number().int().min(1).max(4),
+    mul: z.number(),
+    div: z.number().refine((d) => d !== 0, { message: 'div must not be 0' }),
+    offset: z.number()
+  }),
+  z.object({ type: z.literal('LINEAR'), scale: z.number(), offset: z.number() }),
+  z.object({ type: z.literal('BITFIELD'), bitPosition: z.number().int().min(0).max(7) })
+]);
+
+/**
+ * Umbrales de aviso/peligro (UI paso 8 restos). `basis` es obligatorio: cada umbral dice de dónde
+ * sale (criterios en docs/CATALOG_THRESHOLDS.md). `profile: 'voltage'` = los toma del perfil de
+ * alternador elegido en Ajustes (P1-5), no del JSON. Límites ordenados dangerLow < warnLow < warnHigh < dangerHigh.
+ */
+const bandsThresholdsSchema = z
+  .object({
+    dangerLow: z.number().optional(),
+    warnLow: z.number().optional(),
+    warnHigh: z.number().optional(),
+    dangerHigh: z.number().optional(),
+    basis: z.string().min(10)
+  })
+  .strict()
+  .refine((t) => [t.dangerLow, t.warnLow, t.warnHigh, t.dangerHigh].some((x) => x !== undefined), { message: 'thresholds need at least one bound' })
+  .refine(
+    (t) => {
+      const seq = [t.dangerLow, t.warnLow, t.warnHigh, t.dangerHigh].filter((x): x is number => x !== undefined);
+      return seq.every((x, i) => i === 0 || seq[i - 1] < x);
+    },
+    { message: 'thresholds must satisfy dangerLow < warnLow < warnHigh < dangerHigh' }
+  );
+const profileThresholdsSchema = z.object({ profile: z.literal('voltage'), basis: z.string().min(10) }).strict();
+export const catalogThresholdsSchema = z.union([profileThresholdsSchema, bandsThresholdsSchema]);
+
+const baseEntryShape = {
+  name: z.string().min(1),
+  unit: z.string().min(1),
+  decode: decodeSpecSchema,
+  category: z.string().min(1),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  vizKind: z.enum(['line', 'gauge', 'boolean']),
+  decimals: z.number().int().min(0),
+  thresholds: catalogThresholdsSchema.optional()
+} as const;
+
+/** min/max obligatorios salvo BITFIELD (que está acotado a [0,1] por definición). */
+function requiresRange(entry: { decode: { type: string }; min?: number; max?: number }): boolean {
+  return entry.decode.type === 'BITFIELD' || (entry.min !== undefined && entry.max !== undefined);
+}
+const RANGE_MESSAGE = { message: 'non-BITFIELD entries require min and max' };
+
+export const obdStandardEntrySchema = z
+  .object({
+    kind: z.literal('PID'),
+    code: z.string().regex(/^[0-9A-F]{2}$/),
+    source: z.literal('obd_standard'),
+    ...baseEntryShape
+  })
+  .refine(requiresRange, RANGE_MESSAGE);
+
+export const vagDidEntrySchema = z
+  .object({
+    kind: z.literal('DID'),
+    code: z.string().regex(/^[0-9A-F]{4}$/),
+    source: z.literal('vag_curated'),
+    odxId: z.string().regex(/^IDE[0-9A-F]+$/),
+    ...baseEntryShape
+  })
+  .refine(requiresRange, RANGE_MESSAGE);
+
+function uniqueCodes(entries: ReadonlyArray<{ kind: string; code: string }>): boolean {
+  return new Set(entries.map((e) => `${e.kind}:${e.code}`)).size === entries.length;
+}
+const UNIQUE_MESSAGE = { message: 'duplicate kind:code in catalog' };
+
+export const obdStandardCatalogSchema = z.array(obdStandardEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);
+export const vagDidCatalogSchema = z.array(vagDidEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);

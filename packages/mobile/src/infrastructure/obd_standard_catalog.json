@@ -1,0 +1,1409 @@
+[
+  {
+    "kind": "PID",
+    "code": "04",
+    "source": "obd_standard",
+    "name": "Carga calculada del motor",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Motor",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "05",
+    "source": "obd_standard",
+    "name": "Temperatura refrigerante",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": -40
+    },
+    "category": "Motor",
+    "min": -40,
+    "max": 215,
+    "vizKind": "line",
+    "decimals": 0,
+    "thresholds": {
+      "warnHigh": 105,
+      "dangerHigh": 108,
+      "basis": "Termostato de motor moderno: 85-105 °C en marcha (los mapas de gestión térmica llegan a ~105 °C en carga parcial). Desde 108 °C, sobrecalentamiento probable. Sin límite bajo: motor frío no es avería."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "06",
+    "source": "obd_standard",
+    "name": "Short Term Fuel Trim Bank 1",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 128,
+      "offset": -100
+    },
+    "category": "Combustible",
+    "min": -100,
+    "max": 99.22,
+    "vizKind": "gauge",
+    "decimals": 2,
+    "thresholds": {
+      "dangerLow": -20,
+      "warnLow": -10,
+      "warnHigh": 10,
+      "dangerHigh": 20,
+      "basis": "Corrección de mezcla a corto plazo: ±10 % se considera normal en la práctica de diagnóstico; desde ±20 % la ECU está cerca de su límite de corrección (fuga de vacío, inyector, sonda)."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "07",
+    "source": "obd_standard",
+    "name": "Long Term Fuel Trim Bank 1",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 128,
+      "offset": -100
+    },
+    "category": "Combustible",
+    "min": -100,
+    "max": 99.22,
+    "vizKind": "gauge",
+    "decimals": 2,
+    "thresholds": {
+      "dangerLow": -20,
+      "warnLow": -10,
+      "warnHigh": 10,
+      "dangerHigh": 20,
+      "basis": "Corrección de mezcla a largo plazo: ±10 % normal; ±20 % suele coincidir con DTC P0171/P0172 (mezcla pobre/rica)."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "08",
+    "source": "obd_standard",
+    "name": "Short Term Fuel Trim Bank 2",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 128,
+      "offset": -100
+    },
+    "category": "Combustible",
+    "min": -100,
+    "max": 99.22,
+    "vizKind": "gauge",
+    "decimals": 2,
+    "thresholds": {
+      "dangerLow": -20,
+      "warnLow": -10,
+      "warnHigh": 10,
+      "dangerHigh": 20,
+      "basis": "Corrección de mezcla a corto plazo (banco 2): mismo criterio que el banco 1, ±10 % aviso y ±20 % peligro."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "09",
+    "source": "obd_standard",
+    "name": "Long Term Fuel Trim Bank 2",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 128,
+      "offset": -100
+    },
+    "category": "Combustible",
+    "min": -100,
+    "max": 99.22,
+    "vizKind": "gauge",
+    "decimals": 2,
+    "thresholds": {
+      "dangerLow": -20,
+      "warnLow": -10,
+      "warnHigh": 10,
+      "dangerHigh": 20,
+      "basis": "Corrección de mezcla a largo plazo (banco 2): mismo criterio que el banco 1, ±10 % aviso y ±20 % peligro."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "0A",
+    "source": "obd_standard",
+    "name": "Presión de combustible",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 3,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 765,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "0B",
+    "source": "obd_standard",
+    "name": "Presión colector admisión",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Admisión",
+    "min": 0,
+    "max": 255,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "0C",
+    "source": "obd_standard",
+    "name": "Régimen motor",
+    "unit": "rpm",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 4,
+      "offset": 0
+    },
+    "category": "Motor",
+    "min": 0,
+    "max": 16383.75,
+    "vizKind": "gauge",
+    "decimals": 0,
+    "thresholds": {
+      "warnHigh": 6000,
+      "dangerHigh": 7000,
+      "basis": "Régimen: 6000 rpm es zona alta en casi todos los gasolina de calle y 7000 rpm supera el corte de la mayoría. Un diésel corta antes (~4500-5000 rpm): para él estos límites avisan tarde, nunca en falso."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "0D",
+    "source": "obd_standard",
+    "name": "Velocidad del vehículo",
+    "unit": "km/h",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Vehículo",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "0E",
+    "source": "obd_standard",
+    "name": "Avance de encendido",
+    "unit": "°",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 2,
+      "offset": -64
+    },
+    "category": "Motor",
+    "min": -64,
+    "max": 63.5,
+    "vizKind": "line",
+    "decimals": 1
+  },
+  {
+    "kind": "PID",
+    "code": "0F",
+    "source": "obd_standard",
+    "name": "Temperatura aire admisión",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": -40
+    },
+    "category": "Admisión",
+    "min": -40,
+    "max": 215,
+    "vizKind": "line",
+    "decimals": 0,
+    "thresholds": {
+      "warnHigh": 60,
+      "dangerHigh": 75,
+      "basis": "Aire de admisión: ambiente + 10-30 °C en marcha. Más de 60 °C indica acumulación de calor (parado en caliente, intercooler); desde 75 °C la ECU recorta avance y hay riesgo de detonación."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "10",
+    "source": "obd_standard",
+    "name": "Caudal másico de aire (MAF)",
+    "unit": "g/s",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 100,
+      "offset": 0
+    },
+    "category": "Admisión",
+    "min": 0,
+    "max": 655.35,
+    "vizKind": "line",
+    "decimals": 1
+  },
+  {
+    "kind": "PID",
+    "code": "11",
+    "source": "obd_standard",
+    "name": "Posición del acelerador",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Admisión",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1F",
+    "source": "obd_standard",
+    "name": "Tiempo desde arranque",
+    "unit": "s",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Vehículo",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "20",
+    "source": "obd_standard",
+    "name": "Distancia con MIL encendida",
+    "unit": "km",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "21",
+    "source": "obd_standard",
+    "name": "Distancia con MIL encendida",
+    "unit": "km",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Vehículo",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "22",
+    "source": "obd_standard",
+    "name": "Presión Rail combustible (relativa)",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 16,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 4095.94,
+    "vizKind": "line",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "23",
+    "source": "obd_standard",
+    "name": "Presión Rail combustible (absoluta)",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 100,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 655.35,
+    "vizKind": "line",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "2F",
+    "source": "obd_standard",
+    "name": "Nivel de combustible",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0,
+    "thresholds": {
+      "dangerLow": 5,
+      "warnLow": 12,
+      "basis": "Nivel de combustible: por debajo de ~12 % se enciende la reserva en la mayoría de coches; con menos de 5 % la bomba puede aspirar aire y sobrecalentarse."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "33",
+    "source": "obd_standard",
+    "name": "Presión barométrica",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Ambiente",
+    "min": 0,
+    "max": 255,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "42",
+    "source": "obd_standard",
+    "name": "Tensión del módulo de control",
+    "unit": "V",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Eléctrico",
+    "min": 0,
+    "max": 65.535,
+    "vizKind": "line",
+    "decimals": 1,
+    "thresholds": {
+      "profile": "voltage",
+      "basis": "Tensión del módulo de control: los límites salen del perfil de alternador elegido en Ajustes (convencional o inteligente), ver core/constants/voltage_profiles.ts."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "46",
+    "source": "obd_standard",
+    "name": "Temperatura ambiente",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": -40
+    },
+    "category": "Ambiente",
+    "min": -40,
+    "max": 215,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "5C",
+    "source": "obd_standard",
+    "name": "Temperatura del aceite",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": -40
+    },
+    "category": "Motor",
+    "min": -40,
+    "max": 215,
+    "vizKind": "line",
+    "decimals": 0,
+    "thresholds": {
+      "warnHigh": 130,
+      "dangerHigh": 140,
+      "basis": "Aceite de motor: 90-120 °C normal; por encima de 130 °C el aceite convencional pierde viscosidad y desde 140 °C se degrada rápido (criterio habitual de fabricantes de lubricantes)."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "5E",
+    "source": "obd_standard",
+    "name": "Consumo instantáneo",
+    "unit": "L/h",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 20,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 3276.75,
+    "vizKind": "line",
+    "decimals": 1
+  },
+  {
+    "kind": "PID",
+    "code": "13",
+    "source": "obd_standard",
+    "name": "O2 Sensor Readiness Status",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "14",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B1S1",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "15",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B1S2",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "16",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B2S1",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "17",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B2S2",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "18",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B3S1",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "19",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B3S2",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1A",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B4S1",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1B",
+    "source": "obd_standard",
+    "name": "O2 Sensor Voltage B4S2",
+    "unit": "mV",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "24",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B1S1",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "25",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B1S2",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "26",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B2S1",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "27",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B2S2",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "28",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B3S1",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "29",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B3S2",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "2A",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B4S1",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "2B",
+    "source": "obd_standard",
+    "name": "Air-Fuel Ratio B4S2",
+    "unit": "ratio",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 5,
+      "div": 1000,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 81.9,
+    "vizKind": "gauge",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "1C",
+    "source": "obd_standard",
+    "name": "Conformidad OBD",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "2C",
+    "source": "obd_standard",
+    "name": "Purga evaporativa",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "2D",
+    "source": "obd_standard",
+    "name": "Presión vapor evaporativa",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 2,
+      "offset": -32.5
+    },
+    "category": "Monitoreo OBD",
+    "min": -32.5,
+    "max": 95,
+    "vizKind": "line",
+    "decimals": 1
+  },
+  {
+    "kind": "PID",
+    "code": "2E",
+    "source": "obd_standard",
+    "name": "Habilitación inyector",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "3C",
+    "source": "obd_standard",
+    "name": "Temperatura catalizador B1",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 10,
+      "offset": -40
+    },
+    "category": "Catalizador",
+    "min": -40,
+    "max": 6513.5,
+    "vizKind": "gauge",
+    "decimals": 1,
+    "thresholds": {
+      "warnHigh": 850,
+      "dangerHigh": 950,
+      "basis": "Catalizador de tres vías: trabaja a 400-800 °C; por encima de 850 °C hay riesgo térmico (fallo de encendido, mezcla rica) y desde ~950 °C se daña el sustrato."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "3D",
+    "source": "obd_standard",
+    "name": "Temperatura catalizador B2",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 10,
+      "offset": -40
+    },
+    "category": "Catalizador",
+    "min": -40,
+    "max": 6513.5,
+    "vizKind": "gauge",
+    "decimals": 1,
+    "thresholds": {
+      "warnHigh": 850,
+      "dangerHigh": 950,
+      "basis": "Catalizador (banco 2, sensor 1): mismo criterio que 3C."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "3E",
+    "source": "obd_standard",
+    "name": "Temperatura catalizador B3",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 10,
+      "offset": -40
+    },
+    "category": "Catalizador",
+    "min": -40,
+    "max": 6513.5,
+    "vizKind": "gauge",
+    "decimals": 1,
+    "thresholds": {
+      "warnHigh": 850,
+      "dangerHigh": 950,
+      "basis": "Catalizador (banco 1, sensor 2): mismo criterio que 3C."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "3F",
+    "source": "obd_standard",
+    "name": "Temperatura catalizador B4",
+    "unit": "°C",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 10,
+      "offset": -40
+    },
+    "category": "Catalizador",
+    "min": -40,
+    "max": 6513.5,
+    "vizKind": "gauge",
+    "decimals": 1,
+    "thresholds": {
+      "warnHigh": 850,
+      "dangerHigh": 950,
+      "basis": "Catalizador (banco 2, sensor 2): mismo criterio que 3C."
+    }
+  },
+  {
+    "kind": "PID",
+    "code": "41",
+    "source": "obd_standard",
+    "name": "Control de emisiones",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 4,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 4294967295,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "4F",
+    "source": "obd_standard",
+    "name": "Monitores de disposición",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "50",
+    "source": "obd_standard",
+    "name": "Disposición extendida",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 4,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Monitoreo OBD",
+    "min": 0,
+    "max": 4294967295,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "55",
+    "source": "obd_standard",
+    "name": "Estado sensor O2",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "12",
+    "source": "obd_standard",
+    "name": "Freezeframe Data",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1D",
+    "source": "obd_standard",
+    "name": "Monitor Enable Status",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1E",
+    "source": "obd_standard",
+    "name": "Monitor Test Status",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "31",
+    "source": "obd_standard",
+    "name": "Distance Since DTCs Cleared",
+    "unit": "km",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "32",
+    "source": "obd_standard",
+    "name": "Evap Vapor Pressure",
+    "unit": "Pa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 2,
+      "offset": -8192
+    },
+    "category": "Auxiliares",
+    "min": -8192,
+    "max": 8191.75,
+    "vizKind": "line",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "43",
+    "source": "obd_standard",
+    "name": "Abs Pressure Intake",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 100,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 655.35,
+    "vizKind": "line",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "44",
+    "source": "obd_standard",
+    "name": "Commanded EGR",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "45",
+    "source": "obd_standard",
+    "name": "Relative O2 Sensor",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Sensores O2",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "47",
+    "source": "obd_standard",
+    "name": "Injection Pressure",
+    "unit": "kPa",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 16,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 4095.9,
+    "vizKind": "line",
+    "decimals": 2
+  },
+  {
+    "kind": "PID",
+    "code": "48",
+    "source": "obd_standard",
+    "name": "Fuel Pressure Control",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "4A",
+    "source": "obd_standard",
+    "name": "Commanded Vapor",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "4D",
+    "source": "obd_standard",
+    "name": "Engine Run Time",
+    "unit": "s",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Motor",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "4E",
+    "source": "obd_standard",
+    "name": "Aux Heater/AC Time",
+    "unit": "s",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 2,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 65535,
+    "vizKind": "line",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "51",
+    "source": "obd_standard",
+    "name": "Fuel Type",
+    "unit": "enum",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Combustible",
+    "min": 0,
+    "max": 7,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "57",
+    "source": "obd_standard",
+    "name": "Engine Load Cycle",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Motor",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "58",
+    "source": "obd_standard",
+    "name": "Aux System Load",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Auxiliares",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  }
+]

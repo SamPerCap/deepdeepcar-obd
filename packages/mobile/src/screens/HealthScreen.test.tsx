@@ -1,0 +1,296 @@
+/** SPEC 0046+ — pantalla de salud: estado desconectado, lectura de DTC y descargo de responsabilidad. */
+jest.mock('@/services/history_repository', () => ({ saveDtcReadEvent: jest.fn(async () => null), saveHealthCheckEvent: jest.fn(async () => null), saveReportEvent: jest.fn(async () => null) }));
+jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logZodError: jest.fn(), logDecision: jest.fn() }));
+const mockWithTransport = jest.fn();
+jest.mock('@/services/sensor_reader', () => ({
+  withTransport: (...a: unknown[]) => mockWithTransport(...a),
+  decodePidData: () => ({ name: 'RPM', value: 1726, unit: 'rpm' })
+}));
+let mockStatus = 'connected';
+jest.mock('@/store/device_store', () => ({
+  useDeviceStore: (sel: (s: { connectionStatus: string }) => unknown) => sel({ connectionStatus: mockStatus })
+}));
+jest.mock('@/components/AppHeader', () => ({ AppHeader: () => null }));
+const mockExportReport = jest.fn(async (..._a: unknown[]) => undefined);
+jest.mock('@/services/report_export', () => ({ exportHealthReport: (...a: unknown[]) => mockExportReport(...a) }));
+const mockLoadSeries = jest.fn(async () => ({}));
+const mockSavePoints = jest.fn(async (..._a: unknown[]) => undefined);
+jest.mock('@/services/baseline_repository', () => ({
+  ...jest.requireActual('@/services/baseline_repository'),
+  loadBaselineSeries: () => mockLoadSeries(),
+  saveBaselinePoints: (...a: unknown[]) => mockSavePoints(...a)
+}));
+
+const mockActivate = jest.fn(async (..._a: unknown[]) => undefined);
+const mockDeactivate = jest.fn();
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: (...a: unknown[]) => mockActivate(...a),
+  deactivateKeepAwake: (...a: unknown[]) => mockDeactivate(...a)
+}));
+
+import React from 'react';
+import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
+import { HealthScreen } from './HealthScreen';
+import { useDrivingStore } from '@/store/driving_store';
+
+beforeEach(() => {
+  mockWithTransport.mockReset();
+  mockStatus = 'connected';
+  useDrivingStore.getState().reset();
+});
+
+describe('HealthScreen — DTC (SPEC 0046)', () => {
+  it('desconectado: aviso y botón deshabilitado', () => {
+    mockStatus = 'disconnected';
+    const { getByTestId } = render(<HealthScreen />);
+    expect(getByTestId('health-disconnected')).toBeTruthy();
+    fireEvent.press(getByTestId('health-dtc-action'));
+    expect(mockWithTransport).not.toHaveBeenCalled();
+  });
+
+  it('lee y muestra DTC con gravedad, freeze frame y descargo', async () => {
+    mockWithTransport.mockResolvedValue({
+      dtcs: [{ code: 'P0301', status: 'stored', description: 'Fallos de encendido en el cilindro 1.', severity: 'high', known: true, system: 'P', generic: true }],
+      freezeFrame: { dtc: { code: 'P0301' }, values: [{ pid: 0x0c, data: Buffer.from([0x1a, 0xf8]) }] },
+      errors: []
+    });
+    const { getByTestId, getByText } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-P0301')).toBeTruthy());
+    expect(getByText(/RPM: 1726 rpm/)).toBeTruthy();
+    fireEvent.press(getByTestId('health-dtc-disclaimer-toggle'));
+    expect(getByTestId('health-dtc-disclaimer')).toBeTruthy();
+  });
+
+  it('P1-19/U6: resumen, qué hago ahora, orden por gravedad, palabra de estado y glosario', async () => {
+    mockWithTransport.mockResolvedValue({
+      dtcs: [
+        { code: 'P0456', status: 'stored', description: 'Fuga pequeña EVAP.', severity: 'low', known: true, system: 'P', generic: true },
+        { code: 'P0301', status: 'pending', description: 'Fallos de encendido en el cilindro 1.', severity: 'high', known: true, system: 'P', generic: true }
+      ],
+      freezeFrame: null,
+      errors: []
+    });
+    const { getByTestId, getAllByTestId, getByText } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-summary')).toBeTruthy());
+    expect(getByTestId('health-dtc-summary').props.children).toBe('1 avería grave · 1 leve');
+    expect(getByTestId('health-dtc-next-step').props.children).toMatch(/Para en cuanto sea seguro/);
+    const rows = getAllByTestId(/^health-dtc-P\d+$/).map((n) => n.props.testID);
+    expect(rows).toEqual(['health-dtc-P0301', 'health-dtc-P0456']);
+    expect(getByText('Grave')).toBeTruthy();
+    expect(getByTestId('health-dtc-P0301').props.accessibilityLabel).toMatch(/^Grave\. P0301/);
+    expect(getByTestId('health-dtc-glossary')).toBeTruthy();
+  });
+
+  it('sin averías muestra el mensaje vacío', async () => {
+    mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
+    const { getByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
+  });
+});
+
+describe('HealthScreen — pre-ITV (SPEC 0047)', () => {
+  it('no se muestra mientras FEATURES.preItv está desactivado', () => {
+    const { queryByTestId } = render(<HealthScreen />);
+    expect(queryByTestId('health-preitv-action')).toBeNull();
+  });
+});
+
+describe('HealthScreen — segunda mano (SPEC 0048)', () => {
+  it('muestra comprobaciones con etiqueta y el VIN', async () => {
+    mockWithTransport.mockResolvedValue({
+      verdict: 'red',
+      vin: 'WVWZZZ1KZAM700000',
+      checks: [{ id: 'recentClear', label: 'Borrado reciente de averías', traffic: 'red', message: 'Averías borradas hace solo 50 km.' }]
+    });
+    const { getByTestId, getByText } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-usedcar-action'));
+    await waitFor(() => expect(getByTestId('health-usedcar-recentClear')).toBeTruthy());
+    expect(getByText(/WVWZZZ1KZAM700000/)).toBeTruthy();
+    expect(getByText('Problema detectado')).toBeTruthy();
+  });
+});
+
+describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
+  it('muestrea por el mutex y muestra el resultado', async () => {
+    jest.useFakeTimers();
+    mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
+      fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
+    );
+    const { getByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-check-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(61_000);
+    });
+    jest.useRealTimers();
+    await waitFor(() => expect(getByTestId('health-check-verdict')).toBeTruthy());
+    expect(mockWithTransport.mock.calls.length).toBeGreaterThanOrEqual(60);
+  });
+
+  it('al desmontar a mitad no sigue muestreando', async () => {
+    jest.useFakeTimers();
+    mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
+      fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
+    );
+    const { getByTestId, unmount } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-check-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5_000);
+    });
+    unmount();
+    const callsAtUnmount = mockWithTransport.mock.calls.length;
+    expect(callsAtUnmount).toBeGreaterThan(1);
+    await jest.advanceTimersByTimeAsync(60_000);
+    jest.useRealTimers();
+    expect(mockWithTransport.mock.calls.length).toBeLessThanOrEqual(callsAtUnmount + 1);
+  });
+});
+
+describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
+  let engineOn = false;
+  const ecu = async (fn: (s: unknown) => Promise<unknown>) =>
+    fn({
+      connector: {
+        sendAll: async (r: Buffer) => [Buffer.from(r[1] === 0x0c ? [0x41, 0x0c, engineOn ? 0x0c : 0x00, 0x00] : [0x41, r[1], 0x80, 0x00])]
+      }
+    });
+  beforeEach(() => {
+    engineOn = false;
+    mockActivate.mockClear();
+    mockDeactivate.mockClear();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('pasos contacto -> ARRANCA AHORA -> ralentí, con cuenta atrás y pantalla encendida', async () => {
+    jest.useFakeTimers();
+    mockWithTransport.mockImplementation(ecu);
+    const { getByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-check-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2_000);
+    });
+    expect(mockActivate).toHaveBeenCalledWith('health-check');
+    expect(getByTestId('health-check-step-title').props.children).toMatch(/Paso 1 de 3/);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(getByTestId('health-check-step-title').props.children).toMatch(/ARRANCA AHORA/);
+    engineOn = true;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(2_000);
+    });
+    expect(getByTestId('health-check-step-title').props.children).toMatch(/Paso 3 de 3/);
+    expect(getByTestId('health-check-countdown').props.children.join('')).toMatch(/^\d+ s$/);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000);
+    });
+    expect(getByTestId('health-check-verdict')).toBeTruthy();
+    expect(mockDeactivate).toHaveBeenCalledWith('health-check');
+  });
+
+  it('Cancelar para el muestreo y no da resultado', async () => {
+    jest.useFakeTimers();
+    mockWithTransport.mockImplementation(ecu);
+    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-check-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    fireEvent.press(getByTestId('health-check-cancel'));
+    const calls = mockWithTransport.mock.calls.length;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(70_000);
+    });
+    expect(mockWithTransport.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+    expect(queryByTestId('health-check-verdict')).toBeNull();
+    expect(getByTestId('health-check-notice').props.children).toMatch(/cancelado/);
+    expect(mockDeactivate).toHaveBeenCalled();
+  });
+
+  it('si se pierde la conexión a mitad, aborta y lo explica', async () => {
+    jest.useFakeTimers();
+    mockWithTransport.mockImplementation(ecu);
+    const { getByTestId, queryByTestId, rerender } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-check-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(3_000);
+    });
+    mockStatus = 'disconnected';
+    rerender(<HealthScreen />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(70_000);
+    });
+    expect(queryByTestId('health-check-verdict')).toBeNull();
+    expect(getByTestId('health-check-notice').props.children).toMatch(/perdido la conexión/);
+  });
+});
+
+describe('HealthScreen — modo conducción (auditoría P1-17)', () => {
+  it('en marcha avisa, bloquea lecturas nuevas y oculta el campo de texto', () => {
+    act(() => useDrivingStore.getState().updateSpeed(60));
+    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    expect(getByTestId('health-driving')).toBeTruthy();
+    fireEvent.press(getByTestId('health-dtc-action'));
+    fireEvent.press(getByTestId('health-check-action'));
+    expect(mockWithTransport).not.toHaveBeenCalled();
+    expect(queryByTestId('health-trip-price')).toBeNull();
+  });
+});
+
+describe('HealthScreen — trayecto (SPEC 0051)', () => {
+  it('detecta la ruta, muestra consumo y coste y para al pulsar Parar', async () => {
+    jest.useFakeTimers();
+    // ECU sin PID 10 pero con 0B/0C/0F → speed-density
+    const responses: Record<string, number[]> = {
+      '0100': [0x41, 0x00, 0x00, 0x3e, 0x00, 0x00], // 0B..0F soportados (bits 11-15)
+      '010d': [0x41, 0x0d, 60],
+      '010c': [0x41, 0x0c, 0x1f, 0x40],
+      '010b': [0x41, 0x0b, 50],
+      '010f': [0x41, 0x0f, 65]
+    };
+    mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
+      fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from(responses[r.toString('hex')] ?? [0x7f, 0x01, 0x12])] } })
+    );
+    const { getByTestId, getByText } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-trip-action'));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    expect(getByText(/speed-density/)).toBeTruthy();
+    expect(getByTestId('health-trip-instant')).toBeTruthy();
+    expect(getByTestId('health-trip-totals')).toBeTruthy();
+    fireEvent.press(getByTestId('health-trip-action'));
+    const calls = mockWithTransport.mock.calls.length;
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(10_000);
+    });
+    jest.useRealTimers();
+    expect(mockWithTransport.mock.calls.length).toBeLessThanOrEqual(calls + 1);
+  });
+});
+
+describe('HealthScreen — deriva (SPEC 0052)', () => {
+  it('analiza las series guardadas sin necesitar conexión', async () => {
+    mockStatus = 'disconnected';
+    mockLoadSeries.mockResolvedValueOnce({ restVoltage: [12.6, 12.6, 12.61, 12.59, 12.6, 12.6, 11.9] } as never);
+    const { getByTestId, getByText } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-drift-action'));
+    await waitFor(() => expect(getByTestId('health-drift-restVoltage')).toBeTruthy());
+    expect(getByText(/a la baja/)).toBeTruthy();
+    expect(getByTestId('health-drift-fuelTrim')).toBeTruthy();
+  });
+});
+
+describe('HealthScreen — informe (SPEC 0053)', () => {
+  it('el resultado de una sección llega al informe exportado', async () => {
+    mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
+    const { getByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
+    fireEvent.press(getByTestId('health-report-action'));
+    await waitFor(() => expect(mockExportReport).toHaveBeenCalled());
+    expect((mockExportReport.mock.calls[0][0] as { dtc: unknown }).dtc).toEqual({ dtcs: [], freezeFrame: null, errors: [] });
+  });
+});

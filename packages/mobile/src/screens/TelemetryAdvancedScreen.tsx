@@ -1,0 +1,458 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { View, Text, FlatList, ScrollView, Modal, StyleSheet, type ViewToken } from 'react-native';
+import { PressableScale } from '@/components/ui/PressableScale';
+import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
+import type { TimedPoint } from '@/lib/sensor_status';
+import { useReadingHistory } from '@/hooks/useReadingHistory';
+import {
+  ALL_CATEGORY,
+  listCategories,
+  filterByCategory,
+  getDisplayMeta,
+  pinButtonState,
+  PIN_LABELS
+} from '@/lib/sensor_display_catalog';
+import { isIdentified, type UnidentifiedSensor } from '@/lib/identify_codes';
+import { sampleBytesHex } from '@/lib/discovered_code_view';
+import { sensorKey } from '@/core/value_objects/sensor_definition';
+import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
+import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
+import { useLiveReadings } from '@/hooks/useLiveReadings';
+import { TelemetryWidgetCard } from '@/components/TelemetryWidgetCard';
+import { LineChart } from '@/components/LineChart';
+import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
+import { useDrivingMode } from '@/store/driving_store';
+import type { TelemetryAdvancedScreenProps } from '@/navigation/types';
+import { usePollingActive } from '@/hooks/usePollingActive';
+import { ExplorerEntry } from '@/components/ExplorerEntry';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+import { cardStyle } from '@/components/ui/Card';
+
+const NO_POINTS: readonly TimedPoint[] = [];
+const VIEWABILITY = { itemVisiblePercentThreshold: 20 };
+
+/** Chip de filtro por categoría. */
+function FilterChip({ cat, active, onPress }: { cat: string; active: boolean; onPress: () => void }): React.JSX.Element {
+  return (
+    <PressableScale
+      testID={`adv-filter-${cat}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.chip, active && styles.chipActive]}
+    >
+      <Text style={[styles.chipLabel, active && styles.chipLabelActive]}>{cat}</Text>
+    </PressableScale>
+  );
+}
+
+/** Fila de un código SUPPORTED sin entrada de catálogo (RF2): etiqueta + payload + chip. Sin viz ni anclaje. */
+function UnknownRow({ sensor }: { sensor: UnidentifiedSensor }): React.JSX.Element {
+  const base = `adv-unknown-${sensor.kind}-${sensor.code}`;
+  return (
+    <View testID={base} style={styles.unknownRow}>
+      <Text testID={`${base}-label`} style={styles.unknownLabel}>
+        {sensor.label}
+      </Text>
+      <Text testID={`${base}-payload`} style={styles.unknownPayload}>
+        {sampleBytesHex(sensor.sampleBytes)}
+      </Text>
+      <Text testID={`${base}-status`} style={styles.unknownChip}>
+        Sin identificar
+      </Text>
+    </View>
+  );
+}
+
+/** Filas iniciales de la FlatList; también es lo que se sondea antes del primer aviso de visibilidad. */
+export const INITIAL_ROWS = 6;
+/** Valores que se muestran en modo conducción (P1-17). */
+export const DRIVING_VALUES = 3;
+
+interface RowProps {
+  sensorRef: string;
+  reading: SensorReadingResponseDTO | null;
+  history: readonly TimedPoint[] | undefined;
+  pinState: ReturnType<typeof pinButtonState>;
+  onOpen: (ref: string) => void;
+  onExpand: (ref: string) => void;
+  onToggle: (ref: string) => void;
+}
+
+/** Fila memoizada (P1-16): solo se repinta si cambia su lectura, su histórico o su anclaje. */
+const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, history, pinState: st, onOpen, onExpand, onToggle }: RowProps): React.JSX.Element | null {
+  const meta = getDisplayMeta(ref);
+  if (!meta) return null;
+  return (
+    <View testID={`adv-row-${ref}`} style={[cardStyle.card, styles.row]}>
+      <Text testID={`adv-row-${ref}-category`} style={styles.rowCategory}>
+        {meta.category}
+      </Text>
+      <TelemetryWidgetCard testID={`adv-viz-${ref}`} meta={meta} reading={reading} history={history} onOpen={() => onOpen(ref)} />
+      <View style={styles.rowActions}>
+      {meta.vizKind === 'line' && (
+        <PressableScale testID={`adv-expand-${ref}`} accessibilityRole="button" onPress={() => onExpand(ref)} style={styles.rowButton}>
+          <Text style={styles.rowButtonLabel}>Ampliar</Text>
+        </PressableScale>
+      )}
+      <PressableScale
+        testID={`adv-pin-${ref}`}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: st === 'limit', selected: st === 'pinned' }}
+        disabled={st === 'limit'}
+        onPress={() => onToggle(ref)}
+        style={[styles.rowButton, st === 'limit' && styles.rowButtonDisabled]}
+      >
+        <Text style={[styles.rowButtonLabel, st === 'limit' && styles.rowButtonLabelDisabled]}>{PIN_LABELS[st]}</Text>
+      </PressableScale>
+      </View>
+    </View>
+  );
+});
+
+/** P1-17: en marcha, 2-3 valores grandes y nada más (sin listas, filtros ni botones). */
+function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Record<string, SensorReadingResponseDTO | null> }): React.JSX.Element {
+  return (
+    <View testID="adv-driving-view" style={styles.drivingView}>
+      <Text style={styles.drivingNote}>Modo conducción: solo lo esencial. Para el coche para ver todo.</Text>
+      {refs.map((ref) => {
+        const meta = getDisplayMeta(ref);
+        if (!meta) return null;
+        const r = readings[ref];
+        const value = r ? r.value.toFixed(meta.decimals) : '—';
+        return (
+          <View key={ref} testID={`adv-driving-${ref}`} style={styles.drivingItem} accessible accessibilityLabel={`${meta.name}: ${value} ${meta.unit}`}>
+            <Text style={styles.drivingName}>{meta.name}</Text>
+            <Text style={styles.drivingValue}>
+              {value}
+              <Text style={styles.drivingUnit}> {meta.unit}</Text>
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Vista avanzada catálogo-dirigida (SPEC 0034, RF2): lista los sensores del
+ * vehículo (useIdentifiedCatalog: descubrimiento persistido × catálogo 0032,
+ * fallback VAG con aviso) + chips de filtro por categoría + anclar/desanclar
+ * por fila + modal de gráfica para vizKind 'line' + sección de códigos sin
+ * identificar. Auditoría P1-16: FlatList, filas memoizadas y solo se sondean
+ * las filas visibles. P1-17: en marcha, vista de conducción.
+ */
+export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps>): React.JSX.Element {
+  const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
+  const [expandedRef, setExpandedRef] = useState<string | null>(null);
+  const [viewable, setViewable] = useState<readonly string[]>([]);
+  const { sensors, source } = useIdentifiedCatalog();
+  const { pinned, toggle } = usePinnedWidgets();
+  const driving = useDrivingMode();
+
+  const identifiedRefs = useMemo(
+    () => sensors.filter(isIdentified).map((s) => sensorKey(s.kind, s.code)),
+    [sensors]
+  );
+  const unidentified = useMemo(() => sensors.filter((s): s is UnidentifiedSensor => !s.identified), [sensors]);
+  const categories = useMemo(() => listCategories(identifiedRefs), [identifiedRefs]);
+  const visibleRefs = useMemo(() => filterByCategory(identifiedRefs, activeCat), [identifiedRefs, activeCat]);
+
+  const drivingRefs = useMemo(() => {
+    const pinnedKnown = pinned.filter((r) => identifiedRefs.includes(r));
+    return (pinnedKnown.length > 0 ? pinnedKnown : identifiedRefs).slice(0, DRIVING_VALUES);
+  }, [pinned, identifiedRefs]);
+
+  // Solo se sondea lo que se ve (P1-16): filas visibles, o las primeras hasta el primer aviso.
+  const polledRefs = useMemo(() => {
+    if (driving) return drivingRefs;
+    const seen = viewable.filter((r) => visibleRefs.includes(r));
+    return seen.length > 0 ? seen : visibleRefs.slice(0, INITIAL_ROWS);
+  }, [driving, drivingRefs, viewable, visibleRefs]);
+
+  const pollingActive = usePollingActive(); // R3
+  const readings = useLiveReadings(polledRefs, undefined, undefined, pollingActive);
+  const history = useReadingHistory(polledRefs, readings, 100);
+
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    setViewable(viewableItems.map((v) => String(v.item)));
+  }).current;
+
+  const navigation = _props?.navigation;
+  const openDashboard = useCallback((ref: string) => navigation?.navigate('Dashboard', { ref }), [navigation]);
+  const renderItem = useCallback(
+    ({ item }: { item: string }) => (
+      <SensorRow
+        sensorRef={item}
+        reading={readings[item] ?? null}
+        history={history[item]}
+        pinState={pinButtonState(item, pinned)}
+        onOpen={openDashboard}
+        onExpand={setExpandedRef}
+        onToggle={toggle}
+      />
+    ),
+    [readings, history, pinned, openDashboard, toggle]
+  );
+
+  const expandedMeta = expandedRef ? getDisplayMeta(expandedRef) : undefined;
+
+  if (driving) {
+    return (
+      <View testID="telemetry-advanced-screen" style={styles.screen}>
+        <DrivingView refs={drivingRefs} readings={readings} />
+      </View>
+    );
+  }
+
+  return (
+    <View testID="telemetry-advanced-screen" style={styles.screen}>
+      {/* UI paso 7: filtros en una fila desplazable; antes ocupaban un tercio de la pantalla. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersBar} contentContainerStyle={styles.filters}>
+        <View testID="adv-filters" style={styles.filtersRow}>
+          {categories.map((cat) => (
+            <FilterChip key={cat} cat={cat} active={cat === activeCat} onPress={() => setActiveCat(cat)} />
+          ))}
+        </View>
+      </ScrollView>
+      <FlatList
+        testID="adv-sensor-list"
+        data={visibleRefs}
+        keyExtractor={(ref) => ref}
+        renderItem={renderItem}
+        initialNumToRender={INITIAL_ROWS}
+        windowSize={5}
+        removeClippedSubviews
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <>
+            <SectionHeader first icon="pulse-outline" title="Sensores" subtitle="Toca un valor para ver su detalle" />
+            {source === 'fallback' ? (
+              <Text testID="adv-discovery-notice" style={styles.notice}>
+                Catálogo de ejemplo (VAG). Usa «Detectar sensores de mi coche» en Ajustes para ver los de tu coche.
+              </Text>
+            ) : null}
+          </>
+        }
+        ListFooterComponent={
+          <>
+            {unidentified.length > 0 ? (
+              <View testID="adv-unidentified-section" style={styles.unknownSection}>
+                <SectionHeader icon="help-circle-outline" title="Sin identificar" subtitle="Responden, pero no están en el catálogo" />
+                {unidentified.map((s) => (
+                  <UnknownRow key={`${s.kind}:${s.code}`} sensor={s} />
+                ))}
+              </View>
+            ) : null}
+            <SectionHeader icon="list-outline" title="Más datos" subtitle="Todo lo que ofrece la centralita" />
+            <ExplorerEntry testID="adv-open-explorer" onPress={() => navigation?.navigate('Explorer')} />
+          </>
+        }
+      />
+      {expandedRef !== null && expandedMeta && (
+        <Modal testID="adv-chart-modal" visible transparent animationType="fade" onRequestClose={() => setExpandedRef(null)}>
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <Text style={styles.modalTitle}>{expandedMeta.name}</Text>
+              <LineChart
+                series={history[expandedRef] ?? NO_POINTS}
+                width={340}
+                height={260}
+                min={expandedMeta.min}
+                max={expandedMeta.max}
+                unit={expandedMeta.unit}
+                thresholds={expandedMeta.thresholds}
+                interactive
+                showStats
+              />
+              <PressableScale testID="adv-chart-close" accessibilityRole="button" onPress={() => setExpandedRef(null)} style={[styles.rowButton, styles.modalClose]}>
+                <Text style={styles.rowButtonLabel}>Cerrar</Text>
+              </PressableScale>
+            </View>
+          </View>
+        </Modal>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.bg
+  },
+  filtersBar: {
+    flexGrow: 0,
+    flexShrink: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border
+  },
+  filters: {
+    padding: spacing.md,
+    paddingHorizontal: spacing.lg
+  },
+  filtersRow: {
+    flexDirection: 'row',
+    gap: spacing.sm
+  },
+  chip: {
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.lg,
+    minHeight: touch.minTarget,
+    justifyContent: 'center'
+  },
+  chipActive: {
+    backgroundColor: colors.accentDim,
+    borderColor: colors.accentLine
+  },
+  chipLabel: {
+    color: colors.muted,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption
+  },
+  chipLabelActive: {
+    color: colors.accent
+  },
+  list: {
+    padding: spacing.lg,
+    paddingBottom: spacing.xxxl,
+    gap: spacing.lg
+  },
+  row: {
+    gap: spacing.md
+  },
+  rowActions: {
+    flexDirection: 'row',
+    gap: spacing.sm
+  },
+  rowCategory: {
+    color: colors.muted,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption,
+    letterSpacing: 1
+  },
+  rowButton: {
+    backgroundColor: colors.surface2,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    minHeight: touch.minTarget,
+    paddingHorizontal: spacing.lg,
+    flexGrow: 1,
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  rowButtonDisabled: {
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface
+  },
+  rowButtonLabel: {
+    color: colors.fg,
+    fontFamily: fonts.mono,
+    fontSize: typography.body
+  },
+  rowButtonLabelDisabled: {
+    color: colors.muted
+  },
+  drivingView: {
+    flex: 1,
+    padding: spacing.lg,
+    gap: spacing.lg,
+    justifyContent: 'center'
+  },
+  drivingNote: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: typography.body,
+    textAlign: 'center'
+  },
+  drivingItem: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    alignItems: 'center'
+  },
+  drivingName: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: typography.bodyLarge
+  },
+  drivingValue: {
+    color: colors.fg,
+    fontFamily: fonts.mono,
+    fontSize: typography.valueLarge
+  },
+  drivingUnit: {
+    color: colors.muted,
+    fontSize: typography.title
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.lg
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    gap: spacing.md
+  },
+  // flexGrow de rowButton (pensado para filas) estiraba Cerrar a todo el alto del modal.
+  modalClose: {
+    flexGrow: 0
+  },
+  modalTitle: {
+    color: colors.fg,
+    fontSize: typography.cardTitle,
+    fontWeight: '700'
+  },
+  notice: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: typography.caption,
+    marginBottom: spacing.md
+  },
+  unknownSection: {
+    gap: spacing.sm
+  },
+  unknownRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.sm
+  },
+  unknownLabel: {
+    color: colors.fg,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption
+  },
+  unknownPayload: {
+    flex: 1,
+    color: colors.muted,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption,
+    textAlign: 'center'
+  },
+  unknownChip: {
+    color: colors.warn,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption
+  }
+});

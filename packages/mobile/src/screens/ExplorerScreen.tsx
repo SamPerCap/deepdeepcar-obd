@@ -1,0 +1,388 @@
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
+import { PressableScale } from '@/components/ui/PressableScale';
+import { EmptyState } from '@/components/ui/EmptyState';
+import type { ExplorerScreenProps } from '@/navigation/types';
+import { loadExplorerItems } from '@/services/explorer_catalog';
+import { useExplorerFavorites } from '@/store/explorer_favorites_store';
+import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
+import { useExplorerReadings } from '@/hooks/useExplorerReadings';
+import { usePollingActive } from '@/hooks/usePollingActive';
+import { useDrivingMode } from '@/store/driving_store';
+import { useDeviceStore } from '@/store/device_store';
+import { pinButtonState } from '@/lib/sensor_display_catalog';
+import {
+  countItems,
+  deriveState,
+  filterItems,
+  formulaText,
+  updateRateText,
+  valueText,
+  FILTER_LABELS,
+  ORIGIN_LABELS,
+  STATE_HELP,
+  STATE_LABELS,
+  type ExplorerFilter,
+  type ExplorerItem,
+  type ExplorerState,
+  type ReadSlot
+} from '@/lib/explorer_view';
+import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
+import { SectionHeader } from '@/components/ui/SectionHeader';
+
+const FILTERS: readonly ExplorerFilter[] = ['all', 'sae', 'oem', 'unknown', 'favorites'];
+const INITIAL_ROWS = 12;
+const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
+
+/** Palabra + marca + color por estado (nunca solo color, U6). */
+const STATE_STYLE: Record<ExplorerState, { mark: string; color: string; bg: string }> = {
+  valid: { mark: 'OK', color: colors.success, bg: colors.successDim },
+  responding: { mark: '!', color: colors.warn, bg: colors.warnDim },
+  discovered: { mark: '?', color: colors.muted, bg: colors.surface2 },
+  not_compatible: { mark: 'X', color: colors.danger, bg: colors.dangerDim }
+};
+
+function StateBadge({ state, testID }: { state: ExplorerState; testID?: string }): React.JSX.Element {
+  const s = STATE_STYLE[state];
+  return (
+    <View testID={testID} style={[styles.badge, { backgroundColor: s.bg, borderColor: s.color }]} accessibilityLabel={`Estado: ${STATE_LABELS[state]}`}>
+      <Text style={[styles.badgeText, { color: s.color }]}>
+        {s.mark} · {STATE_LABELS[state]}
+      </Text>
+    </View>
+  );
+}
+
+interface RowProps {
+  item: ExplorerItem;
+  slot: ReadSlot;
+  favorite: boolean;
+  onOpen: (key: string) => void;
+}
+
+const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen }: RowProps): React.JSX.Element {
+  const state = deriveState(item, slot);
+  return (
+    <PressableScale
+      testID={`explorer-row-${item.key}`}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.name}, ${item.label}, ${STATE_LABELS[state]}`}
+      onPress={() => onOpen(item.key)}
+      style={styles.row}
+    >
+      <View style={styles.rowMain}>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {favorite ? '★ ' : ''}
+          {item.name}
+        </Text>
+        <Text style={styles.rowCode}>
+          {item.label} · {ORIGIN_LABELS[item.origin]}
+        </Text>
+        <StateBadge state={state} testID={`explorer-state-${item.key}`} />
+      </View>
+      <Text testID={`explorer-value-${item.key}`} style={styles.rowValue} numberOfLines={1}>
+        {valueText(item, slot)}
+      </Text>
+    </PressableScale>
+  );
+});
+
+function Counter({ label, value, testID }: { label: string; value: number; testID: string }): React.JSX.Element {
+  return (
+    <View style={styles.counter}>
+      <Text testID={testID} style={styles.counterValue}>
+        {value}
+      </Text>
+      <Text style={styles.counterLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function Field({ label, value, testID }: { label: string; value: string; testID?: string }): React.JSX.Element {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
+      <Text testID={testID} style={styles.fieldValue}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+interface DetailProps {
+  item: ExplorerItem;
+  slot: ReadSlot;
+  favorite: boolean;
+  pinned: readonly string[];
+  onTogglePin: (key: string) => void;
+  onToggleFavorite: (key: string) => void;
+  onClose: () => void;
+}
+
+function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
+  const state = deriveState(item, slot);
+  const pinState = pinButtonState(item.key, pinned);
+  const canPin = item.definition !== undefined && item.support === 'SUPPORTED';
+  const pinLabel = !canPin
+    ? 'Sin fórmula: no se puede añadir'
+    : pinState === 'pinned'
+      ? 'Quitar de telemetría'
+      : pinState === 'limit'
+        ? 'Telemetría llena (máx. 3)'
+        : 'Añadir a telemetría';
+  const pinDisabled = !canPin || pinState === 'limit';
+  return (
+    <Modal testID="explorer-detail" visible transparent animationType="fade" onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <View style={styles.sheet}>
+          <ScrollView contentContainerStyle={styles.sheetBody}>
+            <Text accessibilityRole="header" style={styles.sheetTitle}>{item.name}</Text>
+            <Text style={styles.sheetDesc}>{item.description}</Text>
+            {/* UI paso 7: un dato principal, grande; el estado al lado y lo técnico agrupado debajo. */}
+            <View style={styles.hero}>
+              <Text style={styles.fieldLabel}>Valor actual</Text>
+              <Text testID="explorer-detail-value" style={styles.heroValue}>
+                {valueText(item, slot)}
+              </Text>
+              <StateBadge state={state} testID="explorer-detail-state" />
+              <Text style={styles.sheetHelp}>{STATE_HELP[state]}</Text>
+            </View>
+            <SectionHeader icon="code-slash-outline" title="Detalle técnico" />
+            <View style={styles.fields}>
+            <Field label="Código" value={`${item.label}${item.definition?.odxId ? ` (${item.definition.odxId})` : ''}`} />
+            <Field label="Centralita de origen" value={item.ecuAddress} />
+            <Field label="Catálogo" value={ORIGIN_LABELS[item.origin]} />
+            <Field label="Fórmula" value={formulaText(item.definition)} testID="explorer-detail-formula" />
+            <Field label="Unidad" value={item.definition?.unit || '—'} />
+            <Field label="Frecuencia de actualización" value={updateRateText(slot)} testID="explorer-detail-rate" />
+            </View>
+            <View style={styles.sheetActions}>
+              <PressableScale
+                testID="explorer-detail-pin"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: pinDisabled }}
+                disabled={pinDisabled}
+                onPress={() => onTogglePin(item.key)}
+                style={[styles.action, styles.actionPrimary, pinDisabled && styles.actionDisabled]}
+              >
+                <Text style={styles.actionText}>{pinLabel}</Text>
+              </PressableScale>
+              <PressableScale
+                testID="explorer-detail-favorite"
+                accessibilityRole="button"
+                onPress={() => onToggleFavorite(item.key)}
+                style={styles.action}
+              >
+                <Text style={styles.actionText}>{favorite ? '★ Quitar de favoritos' : '☆ Marcar favorito'}</Text>
+              </PressableScale>
+              <PressableScale testID="explorer-detail-close" accessibilityRole="button" onPress={onClose} style={styles.action}>
+                <Text style={styles.actionText}>Cerrar</Text>
+              </PressableScale>
+            </View>
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/**
+ * UI paso 4 — Explorador de PIDs/DIDs (producto). Lista virtualizada de todo
+ * lo que el discovery encontró, con buscador, contadores, filtros y ficha.
+ * Solo sondea las filas visibles y soportadas, por readCode (mutex), y
+ * pausa sin foco, en segundo plano, desconectado o en marcha.
+ */
+export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.Element {
+  const [items, setItems] = useState<ExplorerItem[] | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<ExplorerFilter>('all');
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [viewable, setViewable] = useState<readonly string[]>([]);
+  const favorites = useExplorerFavorites((s) => s.favorites);
+  const toggleFavorite = useExplorerFavorites((s) => s.toggle);
+  const hydrateFavorites = useExplorerFavorites((s) => s.hydrate);
+  const { pinned, toggle: togglePin } = usePinnedWidgets();
+  const driving = useDrivingMode();
+  const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
+  const pollingActive = usePollingActive();
+
+  useEffect(() => {
+    let cancelled = false;
+    void hydrateFavorites();
+    void loadExplorerItems().then((list) => {
+      if (!cancelled) setItems(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateFavorites]);
+
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+  const all = useMemo(() => items ?? [], [items]);
+  const visible = useMemo(() => filterItems(all, { query, filter, favorites: favoriteSet }), [all, query, filter, favoriteSet]);
+
+  const polled = useMemo(() => {
+    const readable = new Set(visible.filter((i) => i.support === 'SUPPORTED').map((i) => i.key));
+    const seen = viewable.filter((k) => readable.has(k));
+    const base = seen.length > 0 ? seen : [...readable].slice(0, INITIAL_ROWS);
+    return openKey && readable.has(openKey) && !base.includes(openKey) ? [openKey, ...base] : base;
+  }, [visible, viewable, openKey]);
+
+  const slots = useExplorerReadings(polled, pollingActive && connected && !driving);
+  const counts = useMemo(() => countItems(all, slots), [all, slots]);
+
+  const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
+    setViewable(viewableItems.map((v) => (v.item as ExplorerItem).key));
+  }).current;
+
+  const renderItem = useCallback(
+    ({ item }: { item: ExplorerItem }) => (
+      <ExplorerRow item={item} slot={slots[item.key]} favorite={favoriteSet.has(item.key)} onOpen={setOpenKey} />
+    ),
+    [slots, favoriteSet]
+  );
+
+  const openItem = openKey ? all.find((i) => i.key === openKey) : undefined;
+  const navigation = props?.navigation;
+
+  if (items !== null && items.length === 0) {
+    return (
+      <View testID="explorer-screen" style={styles.screen}>
+        <EmptyState
+          testID="explorer-empty"
+          icon="search-outline"
+          title="Aún no se han detectado datos de tu coche"
+          body="Conecta el adaptador y usa «Detectar sensores de mi coche» en Ajustes. El explorador muestra solo lo que tu centralita anuncia."
+          action={{ testID: 'explorer-go-settings', label: 'Ir a Ajustes', onPress: () => navigation?.navigate('Settings') }}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View testID="explorer-screen" style={styles.screen}>
+      <View style={styles.counters}>
+        <Counter testID="explorer-count-discovered" label="Descubiertos" value={counts.discovered} />
+        <Counter testID="explorer-count-available" label="Disponibles" value={counts.available} />
+        <Counter testID="explorer-count-incompatible" label="No compatibles" value={counts.notCompatible} />
+      </View>
+      {driving ? (
+        <Text testID="explorer-driving" style={styles.notice}>
+          En marcha: las lecturas y la búsqueda se pausan. Detén el coche para usarlas.
+        </Text>
+      ) : (
+        <TextInput
+          testID="explorer-search"
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar por PID, DID o descripción"
+          placeholderTextColor={colors.muted}
+          autoCorrect={false}
+          autoCapitalize="none"
+          style={styles.search}
+        />
+      )}
+      {!connected && !driving ? (
+        <Text testID="explorer-disconnected" style={styles.notice}>
+          Sin conexión: se muestra lo descubierto, sin valores en vivo.
+        </Text>
+      ) : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filtersBar}>
+        {FILTERS.map((f) => (
+          <PressableScale
+            key={f}
+            testID={`explorer-filter-${f}`}
+            accessibilityRole="button"
+            accessibilityState={{ selected: f === filter }}
+            onPress={() => setFilter(f)}
+            style={[styles.chip, f === filter && styles.chipActive]}
+          >
+            <Text style={[styles.chipText, f === filter && styles.chipTextActive]}>{FILTER_LABELS[f]}</Text>
+          </PressableScale>
+        ))}
+      </ScrollView>
+      <FlatList
+        testID="explorer-list"
+        data={visible}
+        keyExtractor={(i) => i.key}
+        renderItem={renderItem}
+        initialNumToRender={INITIAL_ROWS}
+        windowSize={5}
+        removeClippedSubviews
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={VIEWABILITY}
+        contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          items === null ? null : (
+            <Text testID="explorer-no-results" style={styles.notice}>
+              {filter === 'favorites' && favorites.length === 0 ? 'Aún no tienes favoritos. Ábrelos desde la ficha de cada dato.' : 'Nada coincide con la búsqueda.'}
+            </Text>
+          )
+        }
+      />
+      {openItem ? (
+        <ExplorerDetail
+          item={openItem}
+          slot={slots[openItem.key]}
+          favorite={favoriteSet.has(openItem.key)}
+          pinned={pinned}
+          onTogglePin={togglePin}
+          onToggleFavorite={toggleFavorite}
+          onClose={() => setOpenKey(null)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.bg },
+  counters: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  counter: { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.sm, padding: spacing.sm, alignItems: 'center' },
+  counterValue: { color: colors.fg, fontSize: typography.title, fontWeight: '700' },
+  counterLabel: { color: colors.muted, fontSize: typography.caption },
+  search: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    minHeight: touch.minTarget,
+    backgroundColor: colors.surface,
+    borderColor: colors.borderStrong,
+    borderWidth: 1,
+    borderRadius: radii.sm,
+    color: colors.fg,
+    fontSize: typography.body,
+    paddingHorizontal: spacing.md
+  },
+  notice: { color: colors.muted, fontSize: typography.caption, marginHorizontal: spacing.lg, marginTop: spacing.sm },
+  filtersBar: { flexGrow: 0, flexShrink: 0, marginTop: spacing.md },
+  filters: { gap: spacing.sm, paddingHorizontal: spacing.lg, alignItems: 'center' },
+  chip: { minHeight: touch.minTarget, justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  chipActive: { borderColor: colors.accent, backgroundColor: colors.accentDim },
+  chipText: { color: colors.muted, fontSize: typography.caption },
+  chipTextActive: { color: colors.accent, fontWeight: '700' },
+  list: { padding: spacing.lg, gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.md, padding: spacing.md, minHeight: touch.minTarget },
+  rowMain: { flex: 1, gap: spacing.xs },
+  rowName: { color: colors.fg, fontSize: typography.body, fontWeight: '600' },
+  rowCode: { color: colors.muted, fontSize: typography.caption },
+  rowValue: { color: colors.fg, fontSize: typography.bodyLarge, fontWeight: '700', maxWidth: '40%' },
+  badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  badgeText: { fontSize: typography.caption, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
+  sheet: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: radii.md, borderTopRightRadius: radii.md, borderColor: colors.borderStrong, borderWidth: 1 },
+  sheetBody: { padding: spacing.xl, gap: spacing.lg },
+  sheetTitle: { color: colors.fg, fontSize: typography.sectionTitle, fontWeight: weights.sectionTitle },
+  hero: { backgroundColor: colors.surface2, borderRadius: radii.md, padding: spacing.xl, gap: spacing.sm },
+  heroValue: { color: colors.fg, fontFamily: fonts.mono, fontSize: typography.value },
+  fields: { gap: spacing.md },
+  sheetDesc: { color: colors.fg, fontSize: typography.body },
+  sheetHelp: { color: colors.muted, fontSize: typography.caption },
+  field: { gap: 2 },
+  fieldLabel: { color: colors.muted, fontSize: typography.caption },
+  fieldValue: { color: colors.fg, fontSize: typography.body },
+  sheetActions: { gap: spacing.sm, marginTop: spacing.sm },
+  action: { minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: spacing.md },
+  actionPrimary: { borderColor: colors.accent, backgroundColor: colors.accentDim },
+  actionDisabled: { opacity: 0.5 },
+  actionText: { color: colors.fg, fontSize: typography.body, fontWeight: '600' }
+});

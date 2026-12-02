@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "DeepDeepCar",
+    "slug": "deepdeepcar-obd-scanner",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "icon": "./assets/icons/icon.png",
+    "android": {
+      "package": "com.deepdeepcar.obdscanner",
+      "permissions": [],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icons/icon.png",
+        "backgroundColor": "#1d262e"
+      }
+    },
+    "plugins": [
+      "./plugins/with_android_permissions"
+    ],
+    "backgroundColor": "#101419",
+    "androidStatusBar": {
+      "backgroundColor": "#101419",
+      "barStyle": "light-content",
+      "translucent": false
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#101419",
+      "barStyle": "light-content"
+    }
+  }
+}

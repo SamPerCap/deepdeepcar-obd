@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>REVLINK — Telemetría avanzada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/advanced.css">
+</head>
+<body>
+
+<div class="scanlines" aria-hidden="true"></div>
+
+<header class="topnav" data-od-id="topnav">
+  <div class="topnav-inner">
+    <div class="brand" data-od-id="brand">
+      <svg class="brand-mark" width="30" height="30" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M15 2 L27 9 V21 L15 28 L3 21 V9 Z" stroke="var(--accent)" stroke-width="1.6"/>
+        <path d="M15 2 V28 M3 9 L27 21 M27 9 L3 21" stroke="var(--accent)" stroke-width="0.8" opacity="0.45"/>
+        <circle cx="15" cy="15" r="3.2" fill="var(--accent)"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">REVLINK</span>
+        <span class="brand-tag">TELEMETRÍA OBD</span>
+      </div>
+    </div>
+
+    <div class="topnav-right">
+      <span class="conn-pill" data-state="connected" data-od-id="connection-status">
+        <span class="conn-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 2L18 7.5L12 12L18 16.5L12 22V12L6 16.5V7.5L12 12V2Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="conn-dot" aria-hidden="true"></span>
+        <span class="conn-label">Conectado · OBD-II</span>
+      </span>
+
+      <div class="profile" id="profileMenu" data-od-id="user-profile">
+        <button class="profile-trigger" id="profileTrigger" aria-haspopup="true" aria-expanded="false">
+          <span class="avatar">JS</span>
+          <span class="profile-name">J. Serra</span>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="profile-dropdown" id="profileDropdown" role="menu">
+          <a href="index.html" role="menuitem">Telemetría principal</a>
+          <a href="ajustes.html" role="menuitem">Ajustes</a>
+          <a href="#" role="menuitem">Mi garaje</a>
+          <a href="#" role="menuitem" class="danger">Cerrar sesión</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="page">
+
+  <div class="adv-header" data-od-id="advanced-header">
+    <a class="back-link" href="index.html" data-od-id="back-link">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M15 6L9 12L15 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Telemetría principal
+    </a>
+    <h1>Telemetría avanzada</h1>
+    <p class="adv-sub">Todos los sensores disponibles de la centralita OBD-II del BMW M4. Ancla hasta 3 a la pantalla principal.</p>
+  </div>
+
+  <div class="adv-filters" id="advFilters" data-od-id="category-filters"></div>
+
+  <div class="sensor-list" id="sensorList" data-od-id="sensor-list"></div>
+
+</main>
+
+<div class="modal-backdrop" id="chartBackdrop" hidden>
+  <div class="modal modal-wide modal-chart" role="dialog" aria-modal="true" aria-labelledby="chartTitle" data-od-id="modal-chart">
+    <div class="modal-head">
+      <h3 id="chartTitle">Sensor</h3>
+      <button class="modal-close" id="chartClose" aria-label="Cerrar">✕</button>
+    </div>
+    <p class="modal-sub" id="chartSub"></p>
+    <div class="chart-expanded">
+      <div class="chart-y-axis" id="chartYAxis"></div>
+      <div class="chart-canvas-wrap">
+        <canvas id="chartCanvasBig" class="chart-canvas-big"></canvas>
+      </div>
+    </div>
+    <div class="chart-x-axis" id="chartXAxis"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/catalog.js"></script>
+<script src="js/telemetry-advanced.js"></script>
+</body>
+</html>
