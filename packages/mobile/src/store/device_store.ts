@@ -31,6 +31,9 @@ export interface DeviceStoreState {
   offlineDemo: boolean;
   /** UI step 5a: stage of the last connection (in progress, finished or failed). null = none attempted. */
   connectionProgress: ConnectionProgress | null;
+  /** The adapter is linked but the ECU stopped answering codes it answered before (ignition off). Reset per session. */
+  ecuSilent: boolean;
+  setEcuSilent: (silent: boolean) => void;
   setConnectionProgress: (progress: ConnectionProgress | null) => void;
   setOfflineDemo: (offline: boolean) => void;
   setConnectionStatus: (status: ConnectionStatus) => void;
@@ -61,13 +64,15 @@ export const useDeviceStore = create<DeviceStoreState>((set) => ({
   activeSession: null,
   offlineDemo: false,
   connectionProgress: null,
+  ecuSilent: false,
 
+  setEcuSilent: (silent) => set({ ecuSilent: silent }),
   setConnectionProgress: (progress) => set({ connectionProgress: progress }),
 
   setOfflineDemo: (offline) => set({ offlineDemo: offline }),
   setConnectionStatus: (status) => set({ connectionStatus: status }),
   setConnectedDeviceName: (name) => set({ connectedDeviceName: name }),
-  setActiveSession: (session) => set({ activeSession: session }),
+  setActiveSession: (session) => set({ activeSession: session, ecuSilent: false }),
 
   addDevice: (device) =>
     set((state) => {

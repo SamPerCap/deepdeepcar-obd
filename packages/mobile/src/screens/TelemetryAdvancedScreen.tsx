@@ -24,6 +24,9 @@ import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens
 import { useDrivingMode } from '@/store/driving_store';
 import type { TelemetryAdvancedScreenProps } from '@/navigation/types';
 import { usePollingActive } from '@/hooks/usePollingActive';
+import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
+import { EcuSilentBanner } from '@/components/EcuSilentBanner';
+import { useDeviceStore } from '@/store/device_store';
 import { ExplorerEntry } from '@/components/ExplorerEntry';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
@@ -172,6 +175,8 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
 
   const pollingActive = usePollingActive(); // R3
   const readings = useLiveReadings(polledRefs, undefined, undefined, pollingActive);
+  const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
+  useKeepAwakeWhile(pollingActive && connected, 'live-telemetry'); // screen off = JS suspended = gaps in a drive
   const history = useReadingHistory(polledRefs, readings, 100);
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
@@ -200,6 +205,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   if (driving) {
     return (
       <View testID="telemetry-advanced-screen" style={styles.screen}>
+        <EcuSilentBanner />
         <DrivingView refs={drivingRefs} readings={readings} />
       </View>
     );
@@ -207,6 +213,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
 
   return (
     <View testID="telemetry-advanced-screen" style={styles.screen}>
+      <EcuSilentBanner />
       {/* UI step 7: filters in a scrollable row; they used to take a third of the screen. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersBar} contentContainerStyle={styles.filters}>
         <View testID="adv-filters" style={styles.filtersRow}>

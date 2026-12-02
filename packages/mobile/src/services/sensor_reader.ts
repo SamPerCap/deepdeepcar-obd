@@ -4,7 +4,7 @@ import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { errorMeta } from '@/lib/error_meta';
-import { logWarn } from '@/lib/logger';
+import { logInfo, logWarn } from '@/lib/logger';
 import { ProtocolError } from '@/core/exceptions/protocol_error';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
@@ -176,7 +176,47 @@ export class CodeNotSupportedError extends ProtocolError {
 /** NRC 0x31 or NO DATA: definitive answers meaning «this code does not exist here». */
 export function isUnsupportedResponse(error: unknown): boolean {
   if (error instanceof UDSNegativeResponseError) return error.errorCode === 0x31;
+  return isNoData(error);
+}
+
+function isNoData(error: unknown): boolean {
   return error instanceof Elm327Error && /NO DATA/i.test(error.message);
+}
+
+/**
+ * Ignition off (car bundle 2026-12-02): the adapter stays powered and linked,
+ * but the ECU answers NO DATA to everything, including codes it answered a
+ * moment ago. That is not «this code does not exist»: flagging them would leave
+ * the whole session without data after the ignition comes back on. Instead the
+ * session goes «ECU silent»: reads fail fast without touching the bus, and one
+ * read every ECU_SILENT_PROBE_MS probes the bus; the first answer clears it.
+ */
+export const ECU_SILENT_PROBE_MS = 5000;
+
+/** The ECU is not answering (ignition off); thrown without touching the bus between probes. */
+export class EcuSilentError extends ProtocolError {
+  constructor() {
+    super('La centralita no responde (¿contacto quitado?).');
+    this.name = 'EcuSilentError';
+    Object.setPrototypeOf(this, EcuSilentError.prototype);
+  }
+}
+
+/** Codes that answered at least once in this session. */
+const answeredBySession = new WeakMap<VgateStack, Set<string>>();
+/** Last bus probe while the session is «ECU silent»; absent = ECU answering. */
+const silentProbeBySession = new WeakMap<VgateStack, number>();
+
+function setEcuSilent(session: VgateStack, silent: boolean, key: string): void {
+  if (silent === silentProbeBySession.has(session)) return;
+  if (silent) {
+    silentProbeBySession.set(session, Date.now());
+    logInfo('sensor_reader', 'ECU silent (ignition off?); polling paused', { code: key });
+  } else {
+    silentProbeBySession.delete(session);
+    logInfo('sensor_reader', 'ECU answering again; polling resumed', { code: key });
+  }
+  useDeviceStore.getState().setEcuSilent(silent);
 }
 
 const PID_CODE_PATTERN = /^[0-9A-F]{2}$/;
@@ -232,6 +272,11 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
   const def = catalogIndex().get(key);
   const unsupported = unsupportedBySession.get(session);
   if (unsupported?.has(key)) throw new CodeNotSupportedError(key);
+  const lastProbe = silentProbeBySession.get(session);
+  if (lastProbe !== undefined) {
+    if (Date.now() - lastProbe < ECU_SILENT_PROBE_MS) throw new EcuSilentError();
+    silentProbeBySession.set(session, Date.now()); // this read is the probe
+  }
   let data: Buffer;
   try {
     data =
@@ -239,6 +284,11 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
         ? await readPidBytes(session, ref.code)
         : await readDidBytes(session, ref.code, def?.odxId);
   } catch (error) {
+    const answered = answeredBySession.get(session);
+    if (isNoData(error) && (silentProbeBySession.has(session) || answered?.has(key))) {
+      setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
+      throw new EcuSilentError();
+    }
     if (isUnsupportedResponse(error)) {
       const set = unsupported ?? new Set<string>();
       set.add(key);
@@ -254,6 +304,10 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
     });
     throw error;
   }
+  const answered = answeredBySession.get(session) ?? new Set<string>();
+  answered.add(key);
+  answeredBySession.set(session, answered);
+  setEcuSilent(session, false, key);
   if (!def) {
     return rawDto(key, data);
   }

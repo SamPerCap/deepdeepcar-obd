@@ -8,6 +8,11 @@ Cross-cutting rules (workflow, git, models, map contract) come from `~/.claude/C
 
 ⚠️ **Git**: this project has a commit override — see "Deviations from the global rules" at the end.
 
+**Public repository** (GitHub `SamPerCap/deepdeepcar-obd`, the working repo since 2026-12-02; the private `SamPerCap/DeepDeepCar` is no longer developed). Everything committed is world-readable:
+- Never commit real-car data: diagnostic bundles (`ddc-bundle-*.json`), traces/recordings, real VINs, real BLE MAC addresses or device/network names from the user's surroundings, GPS, screenshots of personal devices. Test fixtures use invented values (VIN `…000001`, MAC `02:00:00:00:00:0N`); a real capture used as an oracle is anonymized first.
+- Never commit personal paths (`C:/Users/<name>/…`), emails other than the commit author, Claude memory files (`.claude/memory/`), local tool config (`.claude/launch.json`, `.claude/settings.local.json`), keys, tokens or keystores.
+- Before each push: `git diff --cached` reviewed for the above.
+
 **Map**: `.claude/PROJECT_MAP.md` (routing table; read it before opening code). The scanner does not index TS: the map is maintained by hand when closing each task. Debt: `.claude/ARCHITECTURE_REVIEW.md`.
 
 ## History and current decisions

@@ -4,6 +4,8 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { useDeviceStore } from '@/store/device_store';
 import { useHealthReportStore } from '@/store/health_report_store';
 import { useConnection } from '@/hooks/useConnection';
+import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
+import { EcuSilentBanner } from '@/components/EcuSilentBanner';
 import { VehicleInfoCard } from '@/components/VehicleInfoCard';
 import { HealthCard } from '@/components/HealthCard';
 import { ConnectionStagesCard } from '@/components/ConnectionStagesCard';
@@ -82,6 +84,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   const pollingActive = usePollingActive(); // R3: no polling without focus or in the background
   const refs = useMemo(() => Array.from(new Set([...pinned, HOME_HEALTH_REFS.battery, HOME_HEALTH_REFS.coolant])), [pinned]);
   const readings = useLiveReadings(refs, undefined, undefined, pollingActive && connected);
+  useKeepAwakeWhile(pollingActive && connected, 'live-home'); // screen off = JS suspended = gaps in a drive
   const history = useReadingHistory(pinned, readings);
   const { sensors, source } = useIdentifiedCatalog();
   const identifiedCount = sensors.filter(isIdentified).length;
@@ -230,6 +233,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   return (
     <View testID="home-screen" style={styles.screen}>
       <AppHeader connectionStatus={connectionStatus} demo={connected && offlineDemo} />
+      <EcuSilentBanner />
       <ScrollView testID="home-scroll" contentContainerStyle={styles.scroll}>
         <VehicleInfoCard
           vehicle={vehicle.title}

@@ -19,13 +19,21 @@ let mockActiveSession: { handler: { readDataByIdentifier: jest.Mock } } | null =
 
 jest.mock('@/lib/logger', () => ({ logWarn: jest.fn(), logError: jest.fn(), logInfo: jest.fn(), logDebug: jest.fn() }));
 
+const mockSetEcuSilent = jest.fn();
 jest.mock('@/store/device_store', () => ({
   useDeviceStore: {
-    getState: () => ({ activeSession: mockActiveSession })
+    getState: () => ({ activeSession: mockActiveSession, setEcuSilent: mockSetEcuSilent })
   }
 }));
 
-import { readCodeByRef, NoActiveSessionError, CodeNotSupportedError, isUnsupportedResponse } from './sensor_reader';
+import {
+  readCodeByRef,
+  NoActiveSessionError,
+  CodeNotSupportedError,
+  EcuSilentError,
+  ECU_SILENT_PROBE_MS,
+  isUnsupportedResponse
+} from './sensor_reader';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 
@@ -128,6 +136,49 @@ describe('sensor_reader (SPEC 0026)', () => {
       expect(isUnsupportedResponse(new Elm327Error('ELM327: NO DATA'))).toBe(true);
       expect(isUnsupportedResponse(new UDSNegativeResponseError(0x22, 0x78))).toBe(false);
       expect(isUnsupportedResponse(new Elm327Error('ELM327: CAN ERROR'))).toBe(false);
+    });
+  });
+
+  describe('ignition off: a code that answered goes NO DATA (car bundle 2026-12-02)', () => {
+    const noData = (): Elm327Error => new Elm327Error('ELM327: NO DATA (no response from ECU)');
+    let now = 1_000_000;
+    beforeEach(() => {
+      now = 1_000_000;
+      jest.spyOn(Date, 'now').mockImplementation(() => now);
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('pauses instead of flagging, probes every few seconds and resumes on the first answer', async () => {
+      mockReadDataByIdentifier.mockResolvedValueOnce(Buffer.from([0x18]));
+      await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
+
+      mockReadDataByIdentifier.mockRejectedValue(noData());
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
+      expect(mockSetEcuSilent).toHaveBeenLastCalledWith(true);
+
+      // Between probes no code touches the bus, not even one never read before.
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
+      await expect(readCodeByRef('IDE00201')).rejects.toBeInstanceOf(EcuSilentError);
+      expect(mockReadDataByIdentifier).toHaveBeenCalledTimes(2);
+
+      // A probe that still gets NO DATA keeps it silent and flags nothing, even an unseen code.
+      now += ECU_SILENT_PROBE_MS;
+      await expect(readCodeByRef('IDE00201')).rejects.toBeInstanceOf(EcuSilentError);
+      expect(mockReadDataByIdentifier).toHaveBeenCalledTimes(3);
+
+      // Ignition back on: the next probe answers and reading resumes.
+      now += ECU_SILENT_PROBE_MS;
+      mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
+      await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
+      expect(mockSetEcuSilent).toHaveBeenLastCalledWith(false);
+      await expect(readCodeByRef('IDE00201')).resolves.toBeDefined();
+    });
+
+    it('NO DATA on a code that never answered still means unsupported', async () => {
+      mockReadDataByIdentifier.mockRejectedValue(noData());
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(Elm327Error);
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(CodeNotSupportedError);
+      expect(mockSetEcuSilent).not.toHaveBeenCalledWith(true);
     });
   });
 });

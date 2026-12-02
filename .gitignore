@@ -71,3 +71,11 @@ temp/
 .claude/settings.local.json
 .claude/worktrees/
 .claude/plans/
+
+# Public repo: never commit real-car data or personal tool config
+ddc-bundle-*.json
+*.ddc-trace.json
+.claude/memory/
+.claude/launch.json
+.claude/settings.local.json
+.claude/project-index.json

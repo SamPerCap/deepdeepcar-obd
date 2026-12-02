@@ -63,6 +63,21 @@ export function decodeElm327ToUds(text: string): Buffer {
   return splitElm327Responses(text)[0];
 }
 
+/** UDS negative response "7F <sid> 78" = requestCorrectlyReceived-ResponsePending: not the final answer. */
+function isResponsePending(data: Buffer): boolean {
+  return data.length >= 3 && data[0] === 0x7f && data[2] === 0x78;
+}
+
+/**
+ * Drops "response pending" (NRC 0x78) frames when the same ECU sent a later
+ * final answer in the same exchange (e.g. 7F 22 78 then 7F 22 31): the final
+ * one is the real response. A pending frame with nothing after it is kept, so
+ * the caller still sees NRC 0x78 instead of an empty response.
+ */
+function withoutSupersededPending<T>(items: T[], data: (item: T) => Buffer, sameEcu: (a: T, b: T) => boolean): T[] {
+  return items.filter((item, i) => !isResponsePending(data(item)) || !items.slice(i + 1).some((later) => sameEcu(item, later)));
+}
+
 /** Control bytes that some BLE clones inject (everything except CR/LF) and non-ASCII. */
 // eslint-disable-next-line no-control-regex -- the goal is precisely to strip control bytes
 const CONTROL_BYTES = /[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-￿]/g;
@@ -103,7 +118,7 @@ export function splitElm327Responses(text: string): Buffer[] {
       out.push(Buffer.from(line, 'hex'));
     }
   }
-  return out;
+  return withoutSupersededPending(out, (b) => b, () => true);
 }
 
 function assertHex(hex: string, original: string): void {
@@ -202,5 +217,5 @@ export function parseElm327Messages(text: string): EcuMessage[] {
     }
     done.push({ ecu, data: Buffer.from(acc.bytes.slice(0, acc.expected)) });
   }
-  return done.sort((a, b) => ((a.ecu as string) < (b.ecu as string) ? -1 : (a.ecu as string) > (b.ecu as string) ? 1 : 0));
+  return withoutSupersededPending(done, (m) => m.data, (a, b) => a.ecu === b.ecu).sort((a, b) => ((a.ecu as string) < (b.ecu as string) ? -1 : (a.ecu as string) > (b.ecu as string) ? 1 : 0));
 }
