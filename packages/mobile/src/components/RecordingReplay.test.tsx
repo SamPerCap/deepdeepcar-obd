@@ -9,7 +9,7 @@ beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
 describe('RecordingReplay', () => {
-  it('reproduce, avanza la posición y el valor sincronizado, y para al final', () => {
+  it('plays, advances the position and synced value, and stops at the end', () => {
     const durationMs = 2000;
     render(<RecordingReplay durationMs={durationMs} series={series} />);
     expect(screen.getByText('10 km/h')).toBeTruthy();
@@ -22,7 +22,7 @@ describe('RecordingReplay', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
-  it('saltos de 10 s acotados a [0, duración]; pausa limpia el intervalo', () => {
+  it('10 s jumps clamped to [0, duration]; pause clears the interval', () => {
     render(<RecordingReplay durationMs={15000} series={series} />);
     fireEvent.press(screen.getByTestId('replay-forward'));
     fireEvent.press(screen.getByTestId('replay-forward'));
@@ -35,14 +35,14 @@ describe('RecordingReplay', () => {
     expect(jest.getTimerCount()).toBe(0);
   });
 
-  it('desmontar mientras reproduce no deja intervalos (§12)', () => {
+  it('unmounting while playing leaves no intervals (§12)', () => {
     const { unmount } = render(<RecordingReplay durationMs={5000} series={series} />);
     fireEvent.press(screen.getByTestId('replay-toggle'));
     unmount();
     expect(jest.getTimerCount()).toBe(0);
   });
 
-  it('sin series: lo dice', () => {
+  it('without series: says so', () => {
     render(<RecordingReplay durationMs={1000} series={[]} />);
     expect(screen.getByText(/no tiene lecturas de parámetros/)).toBeTruthy();
   });

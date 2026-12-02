@@ -1,45 +1,45 @@
-# SPEC 0054 — Observabilidad: logs estructurados, contexto de sesión y paquete de diagnóstico
+# SPEC 0054 — Observability: structured logs, session context and diagnostics bundle
 
-Estado: active (parcial: CA8 pendiente de verificación manual) · Esfuerzo estimado: M (1 día) · Depende de: 0044 · Paso 0 del roadmap v2 (antes de 0045-0053)
+Status: active (partial: AC8 pending manual verification) · Estimated effort: M (1 day) · Depends on: 0044 · Step 0 of roadmap v2 (before 0045-0053)
 
-## Objetivo
+## Objective
 
-Que en una prueba en caliente (coche + Vgate) el usuario pueda saber **cuándo, dónde y por qué** falla algo, y enviarlo en un solo fichero anonimizado. Se extiende lo que existe (`lib/logger.ts`, `services/log_repository.ts`, `screens/LogsScreen.tsx`, grabación 0044); no se crea un segundo sistema de logs.
+So that in a hot test (car + Vgate) the user can know **when, where and why** something fails, and send it in a single anonymized file. What exists is extended (`lib/logger.ts`, `services/log_repository.ts`, `screens/LogsScreen.tsx`, recording 0044); no second logging system is created.
 
-## Requisitos
+## Requirements
 
-- **RF1 Contexto**: `lib/log_context.ts` guarda `sessionId` (id de grabación 0044, o `null` sin grabar) y `connection` (`idle|connecting|connected|error`). El logger lo fusiona en `meta` de cada entrada (`meta` explícito gana).
-- **RF2 Petición ELM327**: `infrastructure/ble/logging_byte_pipe.ts:LoggingBleBytePipe` decora el pipe (siempre, más externo que la grabación) y emite una entrada por `writeAndRead` con `requestId` creciente, `tx`/`rx` (ASCII legible y hex), `durationMs`. Nivel `debug` en éxito, `warn` en timeout/error con el nombre del error.
-- **RF3 Respuesta no parseable**: `Elm327DeviceConnector.send` loguea `warn` con `rawHex`, `rawText` y la petición cuando `decodeElm327ToUds` lanza, y `info` cuando re-emite por eco `OK`. Relanza sin cambiar el error.
-- **RF4 Contexto de lectura**: `readCode` loguea en fallo `{kind, code, mode, error}`.
-- **RF5 zod**: `lib/logger.ts:logZodError(tag, error, context)` resume `issues` (path + message, máx 10). Usado en la carga de catálogo y de trazas.
-- **RF6 Decisión de diagnóstico**: `logDecision(tag, {rule, measured, threshold, result, unit?})` — contrato que usarán 0047-0052.
-- **RF7 Globales**: `services/global_error_handlers.ts:installGlobalErrorHandlers()` encadena `ErrorUtils.setGlobalHandler` (conserva el previo) y activa el tracker de rechazos de Hermes si existe. Idempotente. Se llama en `App.tsx`.
-- **RF8 Paquete**: `services/diagnostics_export.ts:exportDiagnosticsBundle()` escribe `ddc-bundle-<ts>.json` `{format:'ddc-bundle', version:1, exportedAt, logs, trace}` (trace = última grabación anonimizada o `null`) y abre compartir. Logs anonimizados por `lib/log_anonymizer.ts` (VIN de 17 caracteres válidos → `XXXXXXXXXXXXXXXXX`, MAC → `[mac]`, en `message` y en strings de `meta` recursivamente). Botón "Exportar diagnóstico" en `LogsScreen`.
-- **RF9 Retención**: `LOG_MAX_ROWS` 5000 → 20000 (una fila por petición ELM327).
-- **Deuda 0044 saldada aquí**: el anonimizador de trazas solo enmascara respuestas **positivas** (`49 02`/`62 F1 90`), y enmascara también `F18C` (número de serie ECU).
+- **RF1 Context**: `lib/log_context.ts` stores `sessionId` (recording id from 0044, or `null` when not recording) and `connection` (`idle|connecting|connected|error`). The logger merges it into each entry's `meta` (explicit `meta` wins).
+- **RF2 ELM327 request**: `infrastructure/ble/logging_byte_pipe.ts:LoggingBleBytePipe` decorates the pipe (always, outermost, outside recording) and emits one entry per `writeAndRead` with an increasing `requestId`, `tx`/`rx` (readable ASCII and hex), `durationMs`. Level `debug` on success, `warn` on timeout/error with the error name.
+- **RF3 Unparseable response**: `Elm327DeviceConnector.send` logs `warn` with `rawHex`, `rawText` and the request when `decodeElm327ToUds` throws, and `info` when it re-emits due to an `OK` echo. It rethrows without changing the error.
+- **RF4 Read context**: `readCode` logs on failure `{kind, code, mode, error}`.
+- **RF5 zod**: `lib/logger.ts:logZodError(tag, error, context)` summarizes `issues` (path + message, max 10). Used when loading the catalog and traces.
+- **RF6 Diagnostic decision**: `logDecision(tag, {rule, measured, threshold, result, unit?})` — contract that 0047-0052 will use.
+- **RF7 Globals**: `services/global_error_handlers.ts:installGlobalErrorHandlers()` chains `ErrorUtils.setGlobalHandler` (keeps the previous one) and enables Hermes's rejection tracker if it exists. Idempotent. Called in `App.tsx`.
+- **RF8 Bundle**: `services/diagnostics_export.ts:exportDiagnosticsBundle()` writes `ddc-bundle-<ts>.json` `{format:'ddc-bundle', version:1, exportedAt, logs, trace}` (trace = latest anonymized recording or `null`) and opens share. Logs anonymized by `lib/log_anonymizer.ts` (17-character valid VIN → `XXXXXXXXXXXXXXXXX`, MAC → `[mac]`, in `message` and in `meta` strings recursively). «Exportar diagnóstico» (Export diagnostics) button in `LogsScreen`.
+- **RF9 Retention**: `LOG_MAX_ROWS` 5000 → 20000 (one row per ELM327 request).
+- **0044 debt settled here**: the trace anonymizer only masks **positive** responses (`49 02`/`62 F1 90`), and also masks `F18C` (ECU serial number).
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- [x] CA1 Una entrada emitida con contexto `{sessionId: 7}` persiste `meta.sessionId = 7`.
-- [x] CA2 `LoggingBleBytePipe`: dos peticiones → `requestId` 1 y 2; un timeout → entrada `warn` con `error: 'TimeoutError'` y relanza el mismo error.
-- [x] CA3 Respuesta `"ZZ\r>"` → `warn` con `rawHex` y el error se propaga.
-- [x] CA4 `installGlobalErrorHandlers` registra el error y llama al handler previo; dos llamadas no duplican.
-- [x] CA5 `anonymizeLogs` enmascara VIN/MAC en `message` y en `meta` anidado; no toca hex corto.
-- [x] CA6 Respuesta VIN negativa (`7F 09 12`) no se convierte en positiva; `22F18C` se enmascara.
-- [x] CA7 `buildDiagnosticsBundle` produce el JSON con logs y traza anonimizados (test puro).
-- [ ] CA8 Exportar y compartir desde el teléfono — **verificación manual del usuario**.
+- [x] AC1 An entry emitted with context `{sessionId: 7}` persists `meta.sessionId = 7`.
+- [x] AC2 `LoggingBleBytePipe`: two requests → `requestId` 1 and 2; a timeout → `warn` entry with `error: 'TimeoutError'` and rethrows the same error.
+- [x] AC3 Response `"ZZ\r>"` → `warn` with `rawHex` and the error propagates.
+- [x] AC4 `installGlobalErrorHandlers` records the error and calls the previous handler; two calls do not duplicate.
+- [x] AC5 `anonymizeLogs` masks VIN/MAC in `message` and in nested `meta`; does not touch short hex.
+- [x] AC6 A negative VIN response (`7F 09 12`) does not become positive; `22F18C` is masked.
+- [x] AC7 `buildDiagnosticsBundle` produces the JSON with anonymized logs and trace (pure test).
+- [ ] AC8 Export and share from the phone — **manual user verification**.
 
-## Archivos afectados
+## Affected files
 
 `lib/logger.ts`, `lib/log_context.ts`, `lib/log_anonymizer.ts`, `lib/trace_anonymizer.ts`, `infrastructure/ble/logging_byte_pipe.ts`, `infrastructure/ble/vgate_stack.ts`, `infrastructure/ble/elm327_device_connector.ts`, `services/sensor_reader.ts`, `services/session_pipe_selector.ts`, `services/global_error_handlers.ts`, `services/diagnostics_export.ts`, `services/log_repository.ts`, `screens/LogsScreen.tsx`, `App.tsx`, `hooks/useConnection.ts`.
 
-## Fuera de alcance
+## Out of scope
 
-Envío remoto, crash reporting de terceros (Sentry) — repo privado y sin nube por principio.
+Remote sending, third-party crash reporting (Sentry) — private repo and no cloud by principle.
 
-Prompt-score: Claridad 9 · Especificidad 9 · Contexto 8 · Accionabilidad 9 · Alcance 8 → **8.6/10 PASA**
+Prompt-score: Clarity 9 · Specificity 9 · Context 8 · Actionability 9 · Scope 8 → **8.6/10 PASS**
 
-## Notas de cierre (2026-11-28)
+## Closing notes (2026-11-28)
 
-Implementado RF1-RF9 y la deuda 0044 del anonimizador. `errorMeta` vive en `lib/error_meta.ts` (puro) porque muchos tests mockean `@/lib/logger` entero. Los tests que ejercen el stack real sin mockear el logger necesitan `jest.mock('@/services/log_repository')` (el insert fire-and-forget corre tras el teardown de Jest). Sin verificar en dispositivo: exportación y compartir (CA8), tracker de rechazos de Hermes en release.
+RF1-RF9 implemented, plus the 0044 anonymizer debt. `errorMeta` lives in `lib/error_meta.ts` (pure) because many tests mock `@/lib/logger` entirely. Tests that exercise the real stack without mocking the logger need `jest.mock('@/services/log_repository')` (the fire-and-forget insert runs after Jest teardown). Unverified on device: export and share (AC8), Hermes rejection tracker in release.

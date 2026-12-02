@@ -1,4 +1,4 @@
-/** SPEC 0054 RF1 — contexto global que el logger fusiona en cada entrada. */
+/** SPEC 0054 RF1 — global context that the logger merges into every entry. */
 export type ConnectionPhase = 'idle' | 'connecting' | 'connected' | 'error';
 
 export interface LogContext {

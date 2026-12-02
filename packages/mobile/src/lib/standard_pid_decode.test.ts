@@ -10,7 +10,7 @@ interface DecodeCase {
   readonly expected: number;
 }
 
-/** Oráculos verificados programáticamente (contrato §5 — scratchpad/verify_0032_oracles.js). */
+/** Oracles verified programmatically (contract §5 — scratchpad/verify_0032_oracles.js). */
 const CASES: readonly DecodeCase[] = [
   { code: '04', bytes: [0xff], expected: 100 },
   { code: '04', bytes: [0x33], expected: 20 },
@@ -46,14 +46,14 @@ const CASES: readonly DecodeCase[] = [
   { code: '5E', bytes: [0x01, 0x2c], expected: 15 }
 ];
 
-describe('decodificación del catálogo estándar (CA4, data-driven)', () => {
+describe('standard catalog decoding (CA4, data-driven)', () => {
   const translator = new ODXTranslator(
     new Map(loadStandardCatalog().map((def): [string, ODXFormula] => [def.code, toOdxFormula(def)]))
   );
 
-  // El catálogo crece por SPEC (0040-0043, con tests propios); aquí basta con que
-  // cada caso de la tabla siga existiendo en él (§45).
-  it('todos los PIDs de la tabla existen en el catálogo', () => {
+  // The catalog grows per SPEC (0040-0043, with their own tests); here it is enough that
+  // each case of the table still exists in it (§45).
+  it('all the PIDs of the table exist in the catalog', () => {
     const catalog = new Set(loadStandardCatalog().map((d) => d.code));
     expect(CASES.map((c) => c.code).filter((c) => !catalog.has(c))).toEqual([]);
   });
@@ -65,10 +65,10 @@ describe('decodificación del catálogo estándar (CA4, data-driven)', () => {
   }
 });
 
-describe('cadena VAG derivada (loadOdxFormulas equivale al antiguo odx_formulas.json)', () => {
+describe('derived VAG chain (loadOdxFormulas is equivalent to the old odx_formulas.json)', () => {
   const translator = new ODXTranslator(loadOdxFormulas());
 
-  it('IDE00193: 0x14 → 10 bar y 0x1A → 13 bar', () => {
+  it('IDE00193: 0x14 → 10 bar and 0x1A → 13 bar', () => {
     expect(translator.parse('IDE00193', Buffer.from([0x14])).value).toBe(10);
     expect(translator.parse('IDE00193', Buffer.from([0x1a])).value).toBe(13);
   });
@@ -77,7 +77,7 @@ describe('cadena VAG derivada (loadOdxFormulas equivale al antiguo odx_formulas.
     expect(translator.parse('IDE00201', Buffer.from([0x96])).value).toBe(150);
   });
 
-  it('IDE00202: bit 0 → 1 con 0x01 y 0 con 0x02', () => {
+  it('IDE00202: bit 0 → 1 with 0x01 and 0 with 0x02', () => {
     expect(translator.parse('IDE00202', Buffer.from([0x01])).value).toBe(1);
     expect(translator.parse('IDE00202', Buffer.from([0x02])).value).toBe(0);
   });

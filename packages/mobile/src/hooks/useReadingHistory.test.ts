@@ -4,7 +4,7 @@ import { useReadingHistory } from './useReadingHistory';
 const reading = (value: number) => ({ value, unit: 'V' }) as never;
 
 describe('useReadingHistory', () => {
-  it('acumula por ref con ventana fija, con la hora de cada lectura, y no toca refs sin lectura', () => {
+  it('accumulates per ref with a fixed window, with the time of each reading, and does not touch refs without a reading', () => {
     const refs = ['A', 'B'];
     let t = 1000;
     const now = () => t;
@@ -23,7 +23,7 @@ describe('useReadingHistory', () => {
     expect(result.current.B).toBeUndefined();
   });
 
-  it('un corte (lecturas que no llegan) queda como salto de tiempo, y la misma lectura no se duplica', () => {
+  it('a drop (readings that do not arrive) becomes a time jump, and the same reading is not duplicated', () => {
     const refs = ['A', 'B'];
     let t = 0;
     const now = () => t;
@@ -32,9 +32,9 @@ describe('useReadingHistory', () => {
       initialProps: { r: { A: a1 } as Record<string, never> }
     });
     t = 500;
-    rerender({ r: { A: a1, B: reading(1) } as Record<string, never> }); // solo cambia B
+    rerender({ r: { A: a1, B: reading(1) } as Record<string, never> }); // only B changes
     expect(result.current.A).toEqual([{ tMs: 0, value: 90 }]);
-    t = 60_000; // 60 s sin lecturas
+    t = 60_000; // 60 s without readings
     rerender({ r: { A: reading(60), B: reading(1) } as Record<string, never> });
     expect(result.current.A?.map((p) => p.tMs)).toEqual([0, 60_000]);
   });

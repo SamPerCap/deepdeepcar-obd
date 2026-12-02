@@ -1,14 +1,14 @@
 /**
- * UI paso 8 — rutas SVG de una serie: tramos separados por huecos (NaN o salto de tiempo),
- * curva monotona por tramos (Fritsch-Carlson, sin overshoot), relleno bajo la linea,
- * reduccion min/max para series largas y busqueda del punto mas cercano. Pura.
+ * UI step 8 — SVG paths of a series: segments separated by gaps (NaN or time jump),
+ * piecewise monotone curve (Fritsch-Carlson, no overshoot), fill under the line,
+ * min/max reduction for long series and nearest-point lookup. Pure.
  */
 export interface Pt {
   x: number;
   y: number;
 }
 
-/** Parte la serie en tramos de puntos finitos; corta en NaN/null y si el salto en x > maxGap. */
+/** Splits the series into runs of finite points; cuts on NaN/null and when the x jump > maxGap. */
 export function toSegments(points: ReadonlyArray<{ x: number; y: number | null }>, maxGap = Infinity): Pt[][] {
   const out: Pt[][] = [];
   let cur: Pt[] = [];
@@ -31,7 +31,7 @@ export function toSegments(points: ReadonlyArray<{ x: number; y: number | null }
 
 const r = (n: number): string => String(Math.round(n * 100) / 100);
 
-/** Pendientes tangentes monotonas (como d3 curveMonotoneX). */
+/** Monotone tangent slopes (like d3 curveMonotoneX). */
 function tangents(pts: Pt[]): number[] {
   const n = pts.length;
   const s: number[] = [];
@@ -58,7 +58,7 @@ function tangents(pts: Pt[]): number[] {
   return t;
 }
 
-/** Curva suave que pasa por todos los puntos sin inventar picos. 1 punto -> ''; 2 -> recta. */
+/** Smooth curve through all the points without inventing peaks. 1 point -> ''; 2 -> straight line. */
 export function smoothPath(pts: Pt[]): string {
   if (pts.length < 2) return '';
   if (pts.length === 2) return `M${r(pts[0].x)} ${r(pts[0].y)}L${r(pts[1].x)} ${r(pts[1].y)}`;
@@ -77,7 +77,7 @@ export function smoothPath(pts: Pt[]): string {
   return d;
 }
 
-/** Relleno bajo la curva hasta `baseline` (y en px). Menos de 2 puntos -> ''. */
+/** Fill under the curve down to `baseline` (y in px). Fewer than 2 points -> ''. */
 export function areaPath(pts: Pt[], baseline: number): string {
   const line = smoothPath(pts);
   if (!line) return '';
@@ -90,8 +90,8 @@ export interface TV {
 }
 
 /**
- * Reduce una serie larga a <= 2*buckets puntos conservando min y max de cada cubo (los picos
- * no desaparecen), el primero, el ultimo y los huecos (cubo sin finitos -> punto NaN).
+ * Reduces a long series to <= 2*buckets points keeping the min and max of each bucket (peaks
+ * do not disappear), the first, the last and the gaps (bucket without finite values -> NaN point).
  */
 export function downsampleMinMax<T extends TV>(points: readonly T[], buckets: number): T[] {
   if (points.length <= buckets * 2 || buckets < 1) return points.slice();
@@ -121,7 +121,7 @@ export function downsampleMinMax<T extends TV>(points: readonly T[], buckets: nu
   return uniq.map((i) => gaps.get(i) ?? points[i]);
 }
 
-/** Umbral de hueco temporal: 3x la mediana de los intervalos. Menos de 2 tiempos -> Infinity. */
+/** Time gap threshold: 3x the median of the intervals. Fewer than 2 times -> Infinity. */
 export function gapThreshold(ts: readonly number[]): number {
   if (ts.length < 2) return Infinity;
   const d = ts
@@ -132,7 +132,7 @@ export function gapThreshold(ts: readonly number[]): number {
   return median > 0 ? median * 3 : Infinity;
 }
 
-/** Indice del x mas cercano en una lista ascendente. Vacia -> -1. */
+/** Index of the nearest x in an ascending list. Empty -> -1. */
 export function nearestIndex(xs: readonly number[], x: number): number {
   if (xs.length === 0) return -1;
   let lo = 0;

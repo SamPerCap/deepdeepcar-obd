@@ -6,22 +6,22 @@ import { logDecision, logWarn } from '@/lib/logger';
 import { worstTraffic, type Traffic } from '@/core/value_objects/traffic';
 import { VOLTAGE_PROFILES, sustainedMax, type VoltageProfile } from '@/core/constants/voltage_profiles';
 
-/** SPEC 0049 — una muestra del chequeo guiado; null = PID no soportado o lectura fallida. */
+/** SPEC 0049 — one sample of the guided check; null = PID not supported or read failed. */
 export interface HealthSample {
   readonly tMs: number;
   readonly rpm: number | null; // 0C
-  readonly voltage: number | null; // 42, módulo de control
+  readonly voltage: number | null; // 42, control module
   readonly coolantC: number | null; // 05
   readonly stft: number | null; // 06, %
   readonly ltft: number | null; // 07, %
-  readonly runTimeS: number | null; // 1F, s desde arranque
+  readonly runTimeS: number | null; // 1F, s since start
 }
 
 const CONVENTIONAL = VOLTAGE_PROFILES.conventional;
 
 /**
- * Umbrales documentados en la SPEC (orientativos, motor gasolina 12 V). Los de tensión son los
- * del perfil convencional; evaluateHealth usa los del perfil que se le pase (P1-5).
+ * Thresholds documented in the SPEC (indicative, 12 V petrol engine). The voltage ones are those
+ * of the conventional profile; evaluateHealth uses those of the profile passed to it (Audit P1-5).
  */
 export const HEALTH_THRESHOLDS = {
   restVoltGreen: CONVENTIONAL.restGreen,
@@ -73,7 +73,7 @@ function charging(samples: readonly HealthSample[], p: VoltageProfile): HealthCh
   const v = nums(samples.filter((s) => (s.rpm ?? 0) >= T.runningRpm).map((s) => s.voltage));
   const base = { id: 'charging' as const, label: 'Carga del alternador (motor en marcha)' };
   if (v.length < T.minSamples) return { ...base, traffic: 'grey', measured: null, message: 'Sin lecturas con el motor en marcha.' };
-  // P1-5: un alternador inteligente carga a ráfagas; cuenta el nivel más alto mantenido, no la mediana.
+  // Audit P1-5: a smart alternator charges in bursts; the highest sustained level counts, not the median.
   const m = round(p.chargeStatistic === 'median' ? median(v) : (sustainedMax(v, T.minSamples) as number));
   const traffic: Traffic =
     m >= p.chargeGreenMin && m <= p.chargeGreenMax ? 'green' : m >= p.chargeAmberMin && m <= p.chargeAmberMax ? 'amber' : 'red';
@@ -110,7 +110,7 @@ function fuelTrim(samples: readonly HealthSample[]): HealthCheckItem {
 }
 
 
-/** SPEC 0049 — evaluación pura del chequeo; una `logDecision` por regla. */
+/** SPEC 0049 — pure evaluation of the check; one `logDecision` per rule. */
 export function evaluateHealth(samples: readonly HealthSample[], profile: VoltageProfile = CONVENTIONAL): HealthCheckResult {
   const checks = [batteryRest(samples, profile), charging(samples, profile), thermostat(samples), fuelTrim(samples)];
   const thresholds: Record<HealthCheckItem['id'], string> = {
@@ -120,7 +120,7 @@ export function evaluateHealth(samples: readonly HealthSample[], profile: Voltag
     fuelTrim: `|trim|<=${T.trimGreenPct}/${T.trimAmberPct} %`
   };
   for (const c of checks) logDecision('health_check', { rule: c.id, measured: c.measured, threshold: thresholds[c.id], result: c.traffic });
-  const verdict = worstTraffic(checks.map((c) => c.traffic)); // UI paso 5b: un dato ausente no deja el veredicto en verde
+  const verdict = worstTraffic(checks.map((c) => c.traffic)); // UI step 5b: a missing datum does not leave the verdict green
   return { verdict, checks, sampleCount: samples.length };
 }
 
@@ -133,7 +133,7 @@ const PIDS = {
   runTimeS: { pid: 0x1f, decode: (d: Buffer) => d.readUInt16BE(0) }
 } as const;
 
-/** Una muestra: 6 lecturas modo 01. PID que falla → null (y se deja de pedir si da NO DATA). */
+/** One sample: 6 mode 01 reads. A PID that fails → null (and is no longer requested if it gives NO DATA). */
 export async function readHealthSample(requester: ObdRequester, tMs: number, unsupported: Set<number> = new Set()): Promise<HealthSample> {
   const out: Record<string, number | null> = {};
   for (const [key, { pid, decode }] of Object.entries(PIDS)) {
@@ -154,7 +154,7 @@ export async function readHealthSample(requester: ObdRequester, tMs: number, uns
 }
 
 export interface SamplingDeps {
-  /** Ejecuta `fn` dentro del mutex de transporte; una llamada por muestra para no bloquear la telemetría. */
+  /** Runs `fn` inside the transport mutex; one call per sample so telemetry is not blocked. */
   withTransport: <R>(fn: (requester: ObdRequester) => Promise<R>) => Promise<R>;
   sleep: (ms: number) => Promise<void>;
   now: () => number;
@@ -163,8 +163,8 @@ export interface SamplingDeps {
 }
 
 /**
- * SPEC 0049 — muestrea `count` veces cada `intervalMs`. Cada muestra toma y suelta el mutex (§44),
- * así las lecturas en vivo se intercalan. Se detiene al cancelar (desmontaje de la pantalla).
+ * SPEC 0049 — samples `count` times every `intervalMs`. Each sample takes and releases the mutex (§44),
+ * so live readings interleave. Stops on cancel (screen unmount).
  */
 export async function collectHealthSamples(count: number, intervalMs: number, deps: SamplingDeps): Promise<HealthSample[]> {
   const samples: HealthSample[] = [];

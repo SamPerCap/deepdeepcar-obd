@@ -1,8 +1,8 @@
 import { humanizeError } from '@/lib/humanize_error';
 
 /**
- * UI paso 5a — etapas visibles de la conexión, en el orden real de `services/connection_flow.ts`
- * (pipe elegido → `pipe.open` + init AT → primera petición OBD con cabeceras → barrido de PIDs).
+ * UI step 5a — visible connection stages, in the real order of `services/connection_flow.ts`
+ * (chosen pipe → `pipe.open` + AT init → first OBD request with headers → PID sweep).
  */
 export const CONNECTION_STAGES = [
   'searching',
@@ -27,11 +27,11 @@ export const STAGE_LABEL: Readonly<Record<ConnectionStage, string>> = {
   ready: 'Lectura disponible'
 };
 
-/** `stage` = etapa en curso (o la que falló si `failure`); `ready` sin fallo = terminado. */
+/** `stage` = stage in progress (or the one that failed if `failure`); `ready` without failure = finished. */
 export interface ConnectionProgress {
   readonly stage: ConnectionStage;
   readonly failure: unknown;
-  /** Detalle opcional de la etapa (p. ej. protocolo identificado, nº de PIDs). */
+  /** Optional stage detail (e.g. identified protocol, number of PIDs). */
   readonly detail?: string;
 }
 

@@ -2,20 +2,20 @@ import { PermissionsAndroid, Platform, Linking, type Permission } from 'react-na
 import { logInfo, logWarn, logError } from '@/lib/logger';
 
 /**
- * Prerrequisitos de sistema para BLE: permisos de runtime + interruptores del SO.
- * El manifest declara los permisos, pero desde Android 12 (API 31)
- * `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` son de runtime y hay que pedirlos
- * explícitamente: `react-native-ble-plx` NO los solicita por su cuenta, y sin
- * ellos `startDeviceScan` falla sin encontrar nada. Aparte, el escaneo BLE
- * exige el interruptor de Ubicación del sistema encendido (ver
- * `openLocationSettings`). Único punto de import de `PermissionsAndroid`/`Linking`
- * para esto (SRP, mismo patrón que `clipboard.ts` con expo-clipboard).
+ * System prerequisites for BLE: runtime permissions + OS switches.
+ * The manifest declares the permissions, but since Android 12 (API 31)
+ * `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT` are runtime permissions and must be requested
+ * explicitly: `react-native-ble-plx` does NOT request them on its own, and without
+ * them `startDeviceScan` fails without finding anything. Besides, BLE scanning
+ * requires the system Location switch to be on (see
+ * `openLocationSettings`). Single import point of `PermissionsAndroid`/`Linking`
+ * for this (SRP, same pattern as `clipboard.ts` with expo-clipboard).
  */
 
-/** Acción de intent de Android que abre directamente los ajustes de ubicación. */
+/** Android intent action that directly opens the location settings. */
 const LOCATION_SETTINGS_ACTION = 'android.settings.LOCATION_SOURCE_SETTINGS';
 
-/** API level en el que Android 12 introduce los permisos "Nearby devices". */
+/** API level at which Android 12 introduces the "Nearby devices" permissions. */
 export const ANDROID_12_API_LEVEL = 31;
 
 const DENIED_MESSAGE =
@@ -26,21 +26,21 @@ const REQUEST_FAILED_MESSAGE = 'No se pudieron solicitar los permisos de Bluetoo
 
 export interface BlePermissionResult {
   granted: boolean;
-  /** Mensaje listo para mostrar al usuario cuando `granted` es false. */
+  /** Message ready to show to the user when `granted` is false. */
   message?: string;
 }
 
 /**
- * Permisos requeridos según la versión de Android: 12+ usa los de "Dispositivos
- * cercanos"; por debajo, el escaneo BLE se autoriza vía ubicación fina.
+ * Permissions required by Android version: 12+ uses the "Nearby devices" ones;
+ * below that, BLE scanning is authorised through fine location.
  */
 export function requiredBlePermissions(apiLevel: number): Permission[] {
   if (apiLevel >= ANDROID_12_API_LEVEL) {
     return [
       PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
       PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      // ble-plx 2.0.3 comprueba ubicación antes de escanear incluso en Android 12+;
-      // Android 12 exige pedir fina y aproximada juntas.
+      // ble-plx 2.0.3 checks location before scanning even on Android 12+;
+      // Android 12 requires requesting fine and coarse together.
       PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
       PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION
     ];
@@ -48,12 +48,12 @@ export function requiredBlePermissions(apiLevel: number): Permission[] {
   return [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
 }
 
-/** API level de Android en curso (Platform.Version es numérico en Android). */
+/** Current Android API level (Platform.Version is numeric on Android). */
 function currentApiLevel(): number {
   return typeof Platform.Version === 'number' ? Platform.Version : Number.parseInt(String(Platform.Version), 10);
 }
 
-/** Traduce el resultado de requestMultiple a granted + mensaje de usuario. */
+/** Translates the requestMultiple result into granted + user message. */
 function summarize(
   outcome: Record<string, string>,
   permissions: readonly Permission[]
@@ -69,9 +69,9 @@ function summarize(
 }
 
 /**
- * Comprueba y solicita los permisos necesarios para escanear/conectar por BLE.
- * Idempotente: si ya están concedidos, Android resuelve sin mostrar diálogo.
- * En plataformas no-Android no hay nada que pedir (el producto es Android-only).
+ * Checks and requests the permissions needed to scan/connect over BLE.
+ * Idempotent: if already granted, Android resolves without showing a dialog.
+ * On non-Android platforms there is nothing to request (the product is Android-only).
  */
 export async function ensureBlePermissions(): Promise<BlePermissionResult> {
   if (Platform.OS !== 'android') {
@@ -88,11 +88,11 @@ export async function ensureBlePermissions(): Promise<BlePermissionResult> {
 }
 
 /**
- * Abre la pantalla de ajustes de Ubicación del sistema (el interruptor de GPS),
- * que el escaneo BLE de Android exige encendido. No se puede activar por API ni
- * pedir con un diálogo de permiso sin dependencias nativas extra; lo mejor sin
- * ellas es dejar al usuario a un toque del interruptor. Devuelve false si el
- * deep-link falla (no deja al llamador sin saberlo).
+ * Opens the system Location settings screen (the GPS switch),
+ * which Android BLE scanning requires to be on. It cannot be enabled via API nor
+ * requested with a permission dialog without extra native dependencies; the best
+ * without them is to leave the user one tap away from the switch. Returns false if the
+ * deep link fails (does not leave the caller unaware).
  */
 export async function openLocationSettings(): Promise<boolean> {
   if (Platform.OS !== 'android') {

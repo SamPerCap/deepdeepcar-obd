@@ -1,9 +1,9 @@
-/** Semáforo genérico de los casos de uso de diagnóstico (0047-0052). Dominio puro: la UI decide colores y textos (P1-10). */
+/** Generic traffic light of the diagnostic use cases (0047-0052). Pure domain: the UI decides colours and texts (Audit P1-10). */
 export type Traffic = 'green' | 'amber' | 'red' | 'grey';
 
 /**
- * Peor estado de un conjunto, con «No disponible» (grey) por encima de «Correcto» (green): un dato
- * ausente nunca deja el veredicto en verde (UI paso 5b). Lista vacía → grey.
+ * Worst status of a set, with «No disponible» (grey) above «Correcto» (green): a missing
+ * datum never leaves the verdict green (UI step 5b). Empty list → grey.
  */
 const SEVERITY_ORDER: readonly Traffic[] = ['red', 'amber', 'grey', 'green'];
 export function worstTraffic(ts: readonly Traffic[]): Traffic {

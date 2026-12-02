@@ -1,62 +1,62 @@
-# SPEC: Dashboard genérico por-sensor para cualquier código identificado (RF5 diferido de SPEC 0034)
+# SPEC: Generic per-sensor Dashboard for any identified code (RF5 deferred from SPEC 0034)
 
-## Objetivo
-Que `DashboardScreen` acepte cualquier sensor identificado del catálogo (PID o DID, incluida lectura raw) vía la ref canónica de SPEC 0033, conservando las tres formas de render existentes (`gauge`/`line`/`boolean`) con la heurística de defaults para sensores sin metadatos curados — el RF5 que la SPEC 0034 difirió por corte de alcance (ver su sección "Reconciliación de alcance", 2026-07-22).
+## Objective
+Make `DashboardScreen` accept any identified sensor of the catalog (PID or DID, including raw reading) via the canonical ref of SPEC 0033, keeping the three existing render forms (`gauge`/`line`/`boolean`) with the defaults heuristic for sensors without curated metadata — the RF5 that SPEC 0034 deferred due to a scope cut (see its "Scope reconciliation" section, 2026-07-22).
 
-## Problema/Contexto
-La SPEC 0034 generalizó Home y Telemetría avanzada al catálogo identificado, pero `DashboardScreen.tsx` y `navigation/types.ts` quedaron deliberadamente intactos (contrato 0034 §11.1: M-alto rozando L, corte pre-autorizado por la propia SPEC): el Dashboard sigue aceptando `{ sensor: SensorCatalogEntry }` y por tanto solo sabe pintar las entradas VAG derivadas. Un PID estándar identificado (p. ej. RPM) es anclable y legible en el grid, pero al no haber navegación tipada hacia Dashboard con ref genérica, no tiene vista de detalle.
+## Problem/Context
+SPEC 0034 generalized Home and Advanced telemetry to the identified catalog, but `DashboardScreen.tsx` and `navigation/types.ts` were deliberately left intact (contract 0034 §11.1: high-M bordering on L, cut pre-authorized by the SPEC itself): the Dashboard still accepts `{ sensor: SensorCatalogEntry }` and therefore only knows how to render the derived VAG entries. An identified standard PID (e.g. RPM) is pinnable and readable in the grid, but since there is no typed navigation to Dashboard with a generic ref, it has no detail view.
 
-Base ya disponible (no rehacer): refs canónicas `'PID:0C'/'DID:0093'` + `readCode()` (0033), `getDisplayMeta` generalizado a las 21 entradas con heurística de defaults y retro-compat odxId (0034, `lib/sensor_display_catalog.ts`), `useIdentifiedCatalog()` (0034).
+Base already available (do not redo): canonical refs `'PID:0C'/'DID:0093'` + `readCode()` (0033), `getDisplayMeta` generalized to the 21 entries with defaults heuristic and odxId backward compat (0034, `lib/sensor_display_catalog.ts`), `useIdentifiedCatalog()` (0034).
 
-## Requisitos Funcionales
-- [x] RF1: `navigation/types.ts` — el param de Dashboard pasa a una forma que admita ref canónica (retro-compat con el param `sensor` actual o migración completa de los call-sites; decide el Arquitecto con grep de todos los `navigate('Dashboard'` en `src/`). **Hecho**: migración completa a `Dashboard: { ref: string }` (no había call-site runtime con `sensor`; grep en contrato §0). `RootNavigator` deriva el título vía `getDisplayMeta`.
-- [x] RF2: `DashboardScreen` resuelve la ref vía `getDisplayMeta`/catálogo y lee en vivo vía `readCode()` (0033), con las tres vizKind existentes y la misma heurística de defaults que la vista avanzada (line por defecto; gauge si hay min/max curados; boolean para BITFIELD). **Hecho**: lectura vía `readCodeByRef` (mutex 0033); render ramifica boolean→`BitfieldView` / numérico(gauge|line)→`LinearView` (superconjunto gauge+chart, decisión de reconciliación CA2×RF2 en contrato §1).
-- [x] RF3: Sensores sin identificar (raw): vista de detalle mínima con payload hex (`rawHex`/`sampleBytesHex` de 0033/0034), sin gráfica (no hay valor numérico), sin crash. **Hecho**: `RawView` (testIDs `raw-ref`/`raw-payload`/`raw-empty`).
-- [x] RF4: Puntos de entrada: tocar un widget anclado del grid de Home y tocar una fila identificada de Telemetría avanzada navegan al Dashboard con la ref (hoy la fila avanzada no navega — verificar y cablear). **Hecho**: prop `onOpen` aditiva en `TelemetryWidgetCard`/`Grid`; cableada en `HomeScreen` y `TelemetryAdvancedScreen`.
-- [x] RF5: Los tests existentes de `DashboardScreen.test.tsx` se actualizan a la forma nueva conservando la intención (contrato con tabla test-a-test, reglas §35/§36/§44). **Hecho**: mock `readSensor`→`readCodeByRef`, casos previos conservados + 2 nuevos (PID:0C, raw); +Card/Grid/Home onOpen. 5 tests nuevos.
+## Functional Requirements
+- [x] RF1: `navigation/types.ts` — the Dashboard param moves to a shape that admits a canonical ref (backward compat with the current `sensor` param or full migration of the call-sites; the Architect decides with a grep of all `navigate('Dashboard'` in `src/`). **Done**: full migration to `Dashboard: { ref: string }` (there was no runtime call-site with `sensor`; grep in contract §0). `RootNavigator` derives the title via `getDisplayMeta`.
+- [x] RF2: `DashboardScreen` resolves the ref via `getDisplayMeta`/catalog and reads live via `readCode()` (0033), with the three existing vizKinds and the same defaults heuristic as the advanced view (line by default; gauge if curated min/max exist; boolean for BITFIELD). **Done**: reading via `readCodeByRef` (0033 mutex); render branches boolean->`BitfieldView` / numeric(gauge|line)->`LinearView` (gauge+chart superset, CA2xRF2 reconciliation decision in contract §1).
+- [x] RF3: Unidentified (raw) sensors: minimal detail view with hex payload (`rawHex`/`sampleBytesHex` from 0033/0034), no chart (there is no numeric value), no crash. **Done**: `RawView` (testIDs `raw-ref`/`raw-payload`/`raw-empty`).
+- [x] RF4: Entry points: tapping a pinned widget in the Home grid and tapping an identified row in Advanced telemetry navigate to the Dashboard with the ref (today the advanced row does not navigate — verify and wire). **Done**: additive `onOpen` prop on `TelemetryWidgetCard`/`Grid`; wired in `HomeScreen` and `TelemetryAdvancedScreen`.
+- [x] RF5: The existing `DashboardScreen.test.tsx` tests are updated to the new shape preserving intent (contract with test-by-test table, rules §35/§36/§44). **Done**: mock `readSensor`->`readCodeByRef`, previous cases kept + 2 new (PID:0C, raw); +Card/Grid/Home onOpen. 5 new tests.
 
-## Requisitos No-Funcionales
-- Cero dependencias nuevas, cero cambios nativos, shell Revlink intacto (recomposición, no restyle).
-- Presentación pura + hooks; lectura solo vía `readCode` (mutex 0033), nunca acceso directo al transporte (§44).
+## Non-Functional Requirements
+- Zero new dependencies, zero native changes, Revlink shell intact (recomposition, not restyle).
+- Pure presentation + hooks; reading only via `readCode` (0033 mutex), never direct transport access (§44).
 
-## Criterios de Aceptación
-- [x] CA1: navegar al Dashboard con `'PID:0C'` muestra nombre "Régimen motor", unidad rpm y lectura viva mockeada decodificada (oráculo verificado del catálogo 0032). **Verificado por test** (`DashboardScreen.test.tsx`, caso sensorRef PID:0C: título 'Régimen motor', `sensor-value`='1726 rpm', gauge presente).
-- [x] CA2: navegar con el param legado actual (entrada VAG) rinde EXACTAMENTE igual que hoy (retro-compat; tests existentes conservados en intención). **Verificado por test** (IDE00201 line→gauge conservado, IDE00202 boolean, theming 0027 intactos).
-- [x] CA3: ref sin identificar → vista raw sin crash. **Verificado por test** (sensorRef `PID:FE` → `raw-payload`='1AF8', sin gauge, sin throw).
-- [x] CA4: suite mobile completa verde; typecheck limpio. **Verificado por el orquestador**: 59 suites / 534 tests verdes, `tsc --noEmit` EXIT 0 (2026-07-29).
-- [ ] CA5 (manual, verificación del usuario): en dispositivo, tocar un widget del grid abre su dashboard y se ve correcto (Revlink, sin desbordes). **EN CURSO — el bug visual reportado (2026-07-30) se identificó: la aguja del `Gauge` circular se salía del lienzo (barrido de 270° no cabía en el viewBox de 120px). Corregido en SPEC 0039 (`GAUGE_VIEWBOX` dimensionado + invariante testeado). Queda `[ ]` hasta que el usuario verifique visualmente en el APK nuevo (§32); al confirmarlo se cierra esta CA5 junto con 0039 CA4.**
+## Acceptance Criteria
+- [x] CA1: navigating to the Dashboard with `'PID:0C'` shows the name "Régimen motor", unit rpm and a decoded mocked live reading (verified oracle from catalog 0032). **Verified by test** (`DashboardScreen.test.tsx`, sensorRef PID:0C case: title 'Régimen motor', `sensor-value`='1726 rpm', gauge present).
+- [x] CA2: navigating with the current legacy param (VAG entry) renders EXACTLY as today (backward compat; existing tests kept in intent). **Verified by test** (IDE00201 line->gauge kept, IDE00202 boolean, 0027 theming intact).
+- [x] CA3: unidentified ref -> raw view without crash. **Verified by test** (sensorRef `PID:FE` -> `raw-payload`='1AF8', no gauge, no throw).
+- [x] CA4: full mobile suite green; typecheck clean. **Verified by the orchestrator**: 59 suites / 534 tests green, `tsc --noEmit` EXIT 0 (2026-07-29).
+- [ ] CA5 (manual, user verification): on device, tapping a grid widget opens its dashboard and it looks correct (Revlink, no overflows). **IN PROGRESS — the visual bug reported (2026-07-30) was identified: the needle of the circular `Gauge` went off the canvas (the 270° sweep did not fit in the 120px viewBox). Fixed in SPEC 0039 (sized `GAUGE_VIEWBOX` + tested invariant). Stays `[ ]` until the user visually verifies on the new APK (§32); on confirmation this CA5 closes together with 0039 CA4.**
 
-## Restricciones Arquitectónicas
-- Mismo patrón de capas que 0034 (`services`/`hooks` puros, pantalla consumidora).
-- El contrato debe incluir el grep de call-sites de navegación a Dashboard (§35/§36) y no introducir ningún camino de lectura fuera del mutex (§44).
+## Architectural Constraints
+- Same layering pattern as 0034 (pure `services`/`hooks`, consuming screen).
+- The contract must include the grep of Dashboard navigation call-sites (§35/§36) and must not introduce any read path outside the mutex (§44).
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/navigation/types.ts` (MODIFICADO)
-- `packages/mobile/src/screens/DashboardScreen.tsx` (MODIFICADO/REESCRITO según Arquitecto)
-- `packages/mobile/src/screens/TelemetryAdvancedScreen.tsx` (MODIFICADO — RF4 navegación por fila)
-- `packages/mobile/src/screens/HomeScreen.tsx` o `components/TelemetryWidgetGrid.tsx` (MODIFICADO — RF4 tap de widget)
-- `packages/mobile/src/screens/DashboardScreen.test.tsx` + tests de lo anterior (ACTUALIZADOS)
+## Affected Files (planned)
+- `packages/mobile/src/navigation/types.ts` (MODIFIED)
+- `packages/mobile/src/screens/DashboardScreen.tsx` (MODIFIED/REWRITTEN per Architect)
+- `packages/mobile/src/screens/TelemetryAdvancedScreen.tsx` (MODIFIED — RF4 per-row navigation)
+- `packages/mobile/src/screens/HomeScreen.tsx` or `components/TelemetryWidgetGrid.tsx` (MODIFIED — RF4 widget tap)
+- `packages/mobile/src/screens/DashboardScreen.test.tsx` + tests of the above (UPDATED)
 
-## Dependencias / orden
-- Depende de SPECs 0032/0033/0034 completadas. Última pieza de la serie de redefinición.
-- CA5 puede validarse en la misma sesión de dispositivo/coche pendiente (0024 RF7, 0033 CA6, 0034 CA6/CA7).
+## Dependencies / order
+- Depends on SPECs 0032/0033/0034 completed. Last piece of the redefinition series.
+- CA5 can be validated in the same pending device/car session (0024 RF7, 0033 CA6, 0034 CA6/CA7).
 
-## Esfuerzo Estimado
-- [X] S/M — una pantalla + navegación tipada + cableado de dos puntos de entrada, sobre base ya generalizada; rango wall-clock de agentes esperado 25-50 min (`docs/LESSONS.md §2`).
+## Estimated Effort
+- [X] S/M — one screen + typed navigation + wiring of two entry points, over an already generalized base; expected agent wall-clock range 25-50 min (`docs/LESSONS.md §2`).
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 9 (alcance = exactamente el RF5 diferido, con cita al corte) · Especificidad 8 (refs, módulos y heurísticas nombrados con su origen; decisión de param delegada al Arquitecto con la regla que la gobierna) · Contexto 9 (qué quedó fuera y por qué, verificado en contrato 0034 §11.1) · Accionabilidad 8 · Alcance 9 (S/M genuino). **Score ≈ 8.6/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 9 (scope = exactly the deferred RF5, with a citation of the cut) · Specificity 8 (refs, modules and heuristics named with their origin; param decision delegated to the Architect with the rule that governs it) · Context 9 (what was left out and why, verified in contract 0034 §11.1) · Actionability 8 · Scope 9 (genuine S/M). **Score ≈ 8.6/10 -> PASSES.**
 
 ## Retrospective
 
-**Resultado**: verde a la primera, 0 deltas. Tests (Sonnet) + Dev (Opus) en paralelo sobre ficheros disjuntos (`tests/` vs `src/`) contra el contrato exacto (`0035_contract.md`); ambos aterrizaron sin fricción. Suite 529→534 (+5), typecheck EXIT 0, cobertura mobile 92.23%. Verificación independiente del orquestador (git diff de cada fichero + suite + typecheck) confirmó los autoinformes.
+**Result**: green first time, 0 deltas. Tests (Sonnet) + Dev (Opus) in parallel on disjoint files (`tests/` vs `src/`) against the exact contract (`0035_contract.md`); both landed without friction. Suite 529->534 (+5), typecheck EXIT 0, mobile coverage 92.23%. The orchestrator's independent verification (git diff of each file + suite + typecheck) confirmed the self-reports.
 
-**Wall-clock**: Tests ~207s, Dev ~150s (paralelos) → núcleo ~3.5 min; más arquitectura/verificación/docs del orquestador. Muy por debajo del rango estimado 25-50 min de la SPEC — otro datapoint que confirma la calibración "cuenta ~4-5x menos" (`docs/LESSONS.md §2`): el número de la SPEC seguía razonando en horas-persona traducidas, no en minutos de agente en paralelo.
+**Wall-clock**: Tests ~207s, Dev ~150s (parallel) -> core ~3.5 min; plus the orchestrator's architecture/verification/docs. Well below the SPEC's estimated range of 25-50 min — another datapoint confirming the calibration "count ~4-5x less" (`docs/LESSONS.md §2`): the SPEC's number was still reasoning in translated person-hours, not in parallel agent minutes.
 
-**Qué salió bien**:
-- La decisión de reconciliación CA2×RF2 (contrato §1: detalle ramifica boolean-vs-numérico, no las tres formas de la tarjeta compacta) se tomó ANTES de orquestar, con los datos reales del catálogo (IDE00201 `vizKind:'line'` pero render histórico gauge) sobre la mesa. Evitó un rojo tardío por CA2. Confirma "aplica de entrada la mitigación que el diseño ya prescribió" (§4).
-- El grep de call-sites del contrato §0 reveló que NINGÚN código runtime navegaba a Dashboard (punto de entrada muerto desde el rediseño de Home 0025) → habilitó la migración COMPLETA del param `{sensor}`→`{ref}` sin capa de retro-compat en ruta, y confirmó que `RootNavigator.test.tsx` no invoca la función `options` de Dashboard (no se rompía). Regla §35/§36 aplicada como es debido.
+**What went well**:
+- The CA2xRF2 reconciliation decision (contract §1: the detail branches boolean-vs-numeric, not the three forms of the compact card) was made BEFORE orchestrating, with the real catalog data (IDE00201 `vizKind:'line'` but historical gauge render) on the table. It avoided a late red on CA2. Confirms "apply up front the mitigation the design already prescribed" (§4).
+- The contract §0 call-site grep revealed that NO runtime code navigated to Dashboard (dead entry point since the Home redesign 0025) -> enabled the FULL migration of the `{sensor}`->`{ref}` param without a backward-compat layer on the route, and confirmed that `RootNavigator.test.tsx` does not invoke Dashboard's `options` function (it was not breaking). Rule §35/§36 applied properly.
 
-**Qué observar (evidencia → LESSONS.md §47)**: el `PROJECT_METADATA.json` traía **drift no propagado** — registraba mobile en 476 tests/55 suites (SPEC 0034) pero el baseline REAL medido esta sesión era 529/59. Los ~53 tests intermedios venían de los commits de la sesión de hardware real (bugfixes que originaron el backlog 0036-0038), aplicados **fuera de un ciclo `/orchestrate-feature`** y por tanto sin pasar por el paso Docs que actualiza el metadata. El orquestador lo detectó por MEDIR el baseline antes de fiarse del número registrado, y lo documentó con honestidad en vez de escribir `529+5` sobre una base falsa. Ver §47.
+**What to watch (evidence -> LESSONS.md §47)**: `PROJECT_METADATA.json` carried **unpropagated drift** — it recorded mobile at 476 tests/55 suites (SPEC 0034) but the REAL baseline measured this session was 529/59. The ~53 intermediate tests came from the commits of the real-hardware session (bugfixes that originated backlog 0036-0038), applied **outside an `/orchestrate-feature` cycle** and therefore without going through the Docs step that updates the metadata. The orchestrator detected it by MEASURING the baseline before trusting the recorded number, and documented it honestly instead of writing `529+5` on a false base. See §47.
 
-**Reglas vivas**: ninguna nueva a CLAUDE.md. Este ciclo confirma reglas existentes (contratos exactos = verde a la primera; grep de todos los call-sites §35/§36; cobertura medida no estimada §26; verificación programática del metadata §36). El datapoint de drift es evidencia (§47), no una regla nueva.
+**Live rules**: none new to CLAUDE.md. This cycle confirms existing rules (exact contracts = green first time; grep of all call-sites §35/§36; measured not estimated coverage §26; programmatic verification of metadata §36). The drift datapoint is evidence (§47), not a new rule.

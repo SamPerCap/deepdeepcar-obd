@@ -1,9 +1,9 @@
-﻿> [!WARNING] DESACTUALIZADO (GLOBAL_STRATEGY v1.1, 2026-07-04): Fable NO se usa en el workflow — ni en subagentes ni en el orquestador. Architect = Opus 4.8. Cualquier mencion a "Fable -> Architect" mas abajo es historica; la regla vigente esta en E:\Code\.claude\GLOBAL_STRATEGY.md.
+> [!WARNING] OUTDATED (GLOBAL_STRATEGY v1.1, 2026-07-04): Fable is NOT used in the workflow — neither in subagents nor in the orchestrator. Architect = Opus 4.8. Any mention of "Fable -> Architect" below is historical; the current rule is in E:\Code\.claude\GLOBAL_STRATEGY.md.
 
 # Coche — Architecture Digest (Quick Reference)
 
 **Stack**: TypeScript | Node.js + Express | React Native (Expo) | PostgreSQL + SQLite | UDS/CAN/BLE
-**Arquitectura**: Clean Architecture + DDD + Monorepo (Lerna)
+**Architecture**: Clean Architecture + DDD + Monorepo (Lerna)
 
 ## 4-Layer Architecture
 
@@ -53,13 +53,13 @@ Coche/
 
 | # | Feature | State |
 |---|---------|-------|
-| 0001 | Architecture Foundation | ✅ Done |
-| 0002 | BLE Device Discovery | ✅ Done |
-| 0003 | UDS Protocol Handler | 🔄 Active |
-| 0004 | Sensor Parser (ODX) | 📦 Backlog |
-| 0005 | Device Management API | 📦 Backlog |
-| 0006 | Real-time Dashboard | 📦 Backlog |
-| 0007 | SQLite Sync | 📦 Backlog |
+| 0001 | Architecture Foundation | Done |
+| 0002 | BLE Device Discovery | Done |
+| 0003 | UDS Protocol Handler | Active |
+| 0004 | Sensor Parser (ODX) | Backlog |
+| 0005 | Device Management API | Backlog |
+| 0006 | Real-time Dashboard | Backlog |
+| 0007 | SQLite Sync | Backlog |
 
 ## Agents & Models
 
@@ -178,4 +178,4 @@ Use before each session to preserve context.
 
 ---
 
-**Generated**: 2026-07-03 | **Version**: 1.0 (FASE 1)
+**Generated**: 2026-07-03 | **Version**: 1.0 (PHASE 1)

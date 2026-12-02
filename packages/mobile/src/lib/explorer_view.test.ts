@@ -78,7 +78,7 @@ const ok = (value: number, withinRange = true, rawHex?: string): ReadSlot => ({
 });
 
 describe('buildExplorerItems', () => {
-  it('mantiene todos los códigos (también los no compatibles) y clasifica el origen', () => {
+  it('keeps all the codes (also the incompatible ones) and classifies the origin', () => {
     expect(ITEMS.map((i) => [i.key, i.origin])).toEqual([
       ['PID:0C', 'sae'],
       ['DID:0093', 'oem'],
@@ -93,51 +93,51 @@ describe('buildExplorerItems', () => {
 });
 
 describe('deriveState', () => {
-  it('no compatible si el discovery no lo dio por soportado, aunque haya lectura', () => {
+  it('not compatible if the discovery did not report it as supported, even if there is a reading', () => {
     expect(deriveState(byKey('DID:1234'), ok(1))).toBe('not_compatible');
   });
-  it('no compatible si la lectura en vivo dijo NRC 0x31 / NO DATA', () => {
+  it('not compatible if the live reading said NRC 0x31 / NO DATA', () => {
     expect(deriveState(byKey('PID:0C'), { ok: false, unsupported: true, at: 1 })).toBe('not_compatible');
   });
-  it('descubierto si aún no se ha leído o la lectura falló sin respuesta', () => {
+  it('discovered if it has not been read yet or the reading failed without a response', () => {
     expect(deriveState(byKey('PID:0C'), undefined)).toBe('discovered');
     expect(deriveState(byKey('PID:0C'), { ok: false, unsupported: false, at: 1 })).toBe('discovered');
   });
-  it('responde si contesta pero el valor no es válido (fuera de rango, crudo o no numérico)', () => {
+  it('responding if it answers but the value is not valid (out of range, raw or non-numeric)', () => {
     expect(deriveState(byKey('PID:0C'), ok(99999, false))).toBe('responding');
     expect(deriveState(byKey('PID:5E'), ok(2, true, '1AF8'))).toBe('responding');
     expect(deriveState(byKey('PID:0C'), ok(Number.NaN))).toBe('responding');
   });
-  it('lectura válida solo con definición, decodificado y dentro de rango', () => {
+  it('valid reading only with definition, decoded and within range', () => {
     expect(deriveState(byKey('PID:0C'), ok(850))).toBe('valid');
   });
-  it('cada estado tiene texto propio', () => {
+  it('each state has its own text', () => {
     const texts = Object.values(STATE_LABELS);
     expect(new Set(texts).size).toBe(texts.length);
   });
 });
 
 describe('countItems', () => {
-  it('descubiertos = todos; disponibles + no compatibles = descubiertos', () => {
+  it('discovered = all; available + not compatible = discovered', () => {
     const slots = { 'PID:0C': { ok: false, unsupported: true, at: 1 } as ReadSlot };
     expect(countItems(ITEMS, slots)).toEqual({ discovered: 5, available: 2, notCompatible: 3 });
   });
 });
 
 describe('matchesQuery', () => {
-  it('vacío casa con todo', () => {
+  it('empty matches everything', () => {
     expect(matchesQuery(byKey('PID:0C'), '   ')).toBe(true);
   });
-  it('por PID con o sin prefijo y sin distinguir mayúsculas', () => {
+  it('by PID with or without prefix and case-insensitive', () => {
     expect(matchesQuery(byKey('PID:0C'), '0c')).toBe(true);
     expect(matchesQuery(byKey('PID:0C'), 'pid 0C')).toBe(true);
     expect(matchesQuery(byKey('PID:0C'), 'PID:0C')).toBe(true);
   });
-  it('por DID y por su alias ODX', () => {
+  it('by DID and by its ODX alias', () => {
     expect(matchesQuery(byKey('DID:0093'), '0093')).toBe(true);
     expect(matchesQuery(byKey('DID:0093'), 'ide00193')).toBe(true);
   });
-  it('por descripción sin tildes', () => {
+  it('by description without accents', () => {
     expect(matchesQuery(byKey('PID:0C'), 'regimen')).toBe(true);
     expect(matchesQuery(byKey('DID:0093'), 'climatizacion')).toBe(true);
     expect(matchesQuery(byKey('PID:0C'), 'presion')).toBe(false);
@@ -148,30 +148,30 @@ describe('filterItems', () => {
   const run = (filter: Parameters<typeof filterItems>[1]['filter'], query = '', fav: string[] = []): string[] =>
     filterItems(ITEMS, { filter, query, favorites: new Set(fav) }).map((i) => i.key);
 
-  it('SAE, fabricante y desconocidos', () => {
+  it('SAE, manufacturer and unknown', () => {
     expect(run('sae')).toEqual(['PID:0C']);
     expect(run('oem')).toEqual(['DID:0093']);
     expect(run('unknown')).toEqual(['PID:5E', 'DID:1234', 'DID:4321']);
   });
-  it('favoritos, combinable con la búsqueda', () => {
+  it('favorites, combinable with the search', () => {
     expect(run('favorites', '', ['DID:0093', 'PID:0C'])).toEqual(['PID:0C', 'DID:0093']);
     expect(run('favorites', 'hvac', ['DID:0093', 'PID:0C'])).toEqual(['DID:0093']);
     expect(run('favorites')).toEqual([]);
   });
-  it('todos + búsqueda sin coincidencias = vacío', () => {
+  it('all + search without matches = empty', () => {
     expect(run('all')).toHaveLength(5);
     expect(run('all', 'zzz')).toEqual([]);
   });
 });
 
-describe('formulaText y updateRateText', () => {
-  it('describe cada tipo de fórmula con la unidad', () => {
+describe('formulaText and updateRateText', () => {
+  it('describes each formula type with the unit', () => {
     expect(formulaText(RPM)).toBe('(A·256+B) × 1 / 4 + 0 → rpm');
     expect(formulaText(HVAC)).toBe('A × 0.1 + 0 → bar');
     expect(formulaText({ ...RPM, unit: '', decode: { type: 'BITFIELD', bitPosition: 3 } })).toBe('bit 3 del byte A (sí/no)');
     expect(formulaText(undefined)).toBe('Sin fórmula: se muestran los bytes en crudo');
   });
-  it('frecuencia según el intervalo entre las dos últimas lecturas', () => {
+  it('rate according to the interval between the last two readings', () => {
     expect(updateRateText(undefined)).toBe('Sin lecturas todavía');
     expect(updateRateText(ok(1))).toBe('cada 1,0 s');
     const dto = { did: 'x', value: 1, unit: '', withinRange: true, range: [0, 0] as [number, number] };

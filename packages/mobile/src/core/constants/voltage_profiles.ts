@@ -1,12 +1,12 @@
 /**
- * Auditoría P1-5 — umbrales de tensión por tipo de sistema de carga (dominio puro).
+ * Audit P1-5 — voltage thresholds by charging system type (pure domain).
  *
- * DUDA SIN VERIFICAR: el 1.0 TSI (EA211) del Ibiza 6F lleva alternador inteligente
- * (gestión de energía): en crucero baja a ~12,3-12,8 V a propósito y carga a ráfagas
- * en retención. Los valores del perfil `smart_alternator` son orientativos, no medidos
- * en el coche; además el PID 42 es la tensión del módulo de control, no la de bornes.
- * Se elige en Ajustes > Opciones avanzadas; si la primera prueba real los contradice,
- * se ajustan aquí (ver `.claude/ARCHITECTURE_REVIEW.md`).
+ * UNVERIFIED DOUBT: the 1.0 TSI (EA211) of the Ibiza 6F has a smart alternator
+ * (energy management): when cruising it drops to ~12.3-12.8 V on purpose and charges in bursts
+ * on overrun. The `smart_alternator` profile values are indicative, not measured
+ * on the car; also PID 42 is the control module voltage, not the terminal voltage.
+ * It is chosen in Settings > Advanced options; if the first real test contradicts them,
+ * they are adjusted here (see `.claude/ARCHITECTURE_REVIEW.md`).
  */
 
 export type VoltageProfileId = 'conventional' | 'smart_alternator';
@@ -15,17 +15,17 @@ export interface VoltageProfile {
   readonly id: VoltageProfileId;
   readonly label: string;
   readonly description: string;
-  /** Batería en reposo (motor parado), mediana. */
+  /** Resting battery (engine stopped), median. */
   readonly restGreen: number;
   readonly restAmber: number;
-  /** Carga con el motor en marcha. */
+  /** Charging with the engine running. */
   readonly chargeGreenMin: number;
   readonly chargeGreenMax: number;
   readonly chargeAmberMin: number;
   readonly chargeAmberMax: number;
-  /** 'median' si la tensión de carga es estable; 'sustainedMax' si el alternador carga a ráfagas. */
+  /** 'median' if the charging voltage is stable; 'sustainedMax' if the alternator charges in bursts. */
   readonly chargeStatistic: 'median' | 'sustainedMax';
-  /** Alerta en vivo: tensión baja sostenida lowVoltageHoldMs con el motor en marcha. */
+  /** Live alert: low voltage sustained for lowVoltageHoldMs with the engine running. */
   readonly lowVoltage: number;
   readonly lowVoltageClear: number;
   readonly lowVoltageHoldMs: number;
@@ -70,14 +70,14 @@ export const VOLTAGE_PROFILES: Readonly<Record<VoltageProfileId, VoltageProfile>
   }
 };
 
-/** El coche de referencia es un 1.0 TSI: por defecto, alternador inteligente (sin verificar). */
+/** The reference car is a 1.0 TSI: smart alternator by default (unverified). */
 export const DEFAULT_VOLTAGE_PROFILE_ID: VoltageProfileId = 'smart_alternator';
 
 export function isVoltageProfileId(x: unknown): x is VoltageProfileId {
   return x === 'conventional' || x === 'smart_alternator';
 }
 
-/** Nivel más alto mantenido durante `n` muestras seguidas (máximo de los mínimos de cada ventana). null si hay menos de n. */
+/** Highest level held over `n` consecutive samples (maximum of the minimums of each window). null if there are fewer than n. */
 export function sustainedMax(values: readonly number[], n: number): number | null {
   if (values.length < n || n < 1) return null;
   let best = -Infinity;

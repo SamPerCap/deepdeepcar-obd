@@ -1,68 +1,68 @@
-# Ruta de trabajo — App Android standalone (portátil deja de ser necesario)
+# Roadmap — Standalone Android App (laptop no longer needed)
 
-**Decisión (2026-07-12)**: el rendimiento del portátil en las pruebas reales fue malo. En vez de depender de él, extrapolamos todo lo ya construido a una app Android nativa (React Native/Expo) que corre entera en la tablet/smartphone — sin backend en otra máquina, consistente con la decisión ya tomada de "un solo dispositivo, nunca interconectados" (ver `project_single_device_architecture` en memoria).
+**Decision (2026-07-12)**: laptop performance in the real tests was poor. Instead of depending on it, we extrapolate everything already built to a native Android app (React Native/Expo) that runs entirely on the tablet/smartphone — no backend on another machine, consistent with the decision already taken of "a single device, never interconnected" (see `project_single_device_architecture` in memory).
 
-**Ampliación (2026-07-21)**: el usuario confirmó que el alcance es más amplio que solo "sin portátil" — **el único producto es la app Android nativa, punto**. Corregido el mismo día tras confusión: esto NO congela el trabajo del dashboard web self-hosted (SPECs 0012-0021) como si fuera historia muerta — significa que ese trabajo (sistema de diseño Revlink, tokens, topnav, widgets de telemetría, vista avanzada, pantalla de ajustes/discovery) se **porta íntegro a `packages/mobile`**, no se sirve nunca más por navegador/LAN. Ver §"Fase 5 — Migración del sistema de diseño Revlink a mobile" abajo (nueva, añadida 2026-07-21) para el desglose SPEC a SPEC de ese porte — se ejecuta en paralelo/después de las Fases 2-3 ya descritas, reutilizando la misma lógica de dominio (`CodeDiscoveryService` etc.) que esas fases ya requerían on-device.
+**Extension (2026-07-21)**: the user confirmed that the scope is wider than just "no laptop" — **the only product is the native Android app, period**. Corrected the same day after confusion: this does NOT freeze the self-hosted web dashboard work (SPECs 0012-0021) as if it were dead history — it means that work (Revlink design system, tokens, topnav, telemetry widgets, advanced view, settings/discovery screen) is **ported in full to `packages/mobile`**, never served again through browser/LAN. See §"Phase 5 — Migration of the Revlink design system to mobile" below (new, added 2026-07-21) for the SPEC-by-SPEC breakdown of that port — executed in parallel/after Phases 2-3 already described, reusing the same domain logic (`CodeDiscoveryService` etc.) that those phases already required on-device.
 
-Este documento traza las fases. Cada fase es una SPEC independiente orquestable con `/orchestrate-feature`, siguiendo el mismo ciclo que el resto del proyecto. No es en sí una SPEC ejecutable — la primera SPEC real (0024) ya está en `specs/active/` (core headless completo, verificación con hardware pendiente).
+This document lays out the phases. Each phase is an independent SPEC orchestrable with `/orchestrate-feature`, following the same cycle as the rest of the project. It is not itself an executable SPEC — the first real SPEC (0024) is already in `specs/active/` (complete headless core, hardware verification pending).
 
-## Lo que ya existe (verificado en el código, no supuesto)
+## What already exists (verified in the code, not assumed)
 
-`packages/mobile` (Expo 49 + React Native 0.72) **no es un scaffold vacío** — tiene una base real de SPECs 0002/0004/0007/0009, congelada desde el "Initial commit" del repo:
+`packages/mobile` (Expo 49 + React Native 0.72) **is not an empty scaffold** — it has a real base from SPECs 0002/0004/0007/0009, frozen since the repo's "Initial commit":
 
-| Ya construido | Archivo | Estado |
+| Already built | File | State |
 |---|---|---|
-| Escaneo/conexión BLE cruda | `src/services/ble_scanner.ts` | Real (`react-native-ble-plx`), pero solo hace scan+connect+discoverServices — **no habla ELM327/UDS** |
-| Pantallas | `HomeScreen`, `DevicesScreen`, `DashboardScreen` + `RootNavigator` | Reales, con tests |
-| Componentes de visualización | `Gauge`, `BooleanIndicator`, `LineChart`, `VehicleInfoCard`, `AlertBanner` | Reales, con tests |
-| Visor 3D | `Vehicle3D.tsx` + `assets/models/seat_ibiza_fr.glb` | Real — **ya hay un GLB del Ibiza**, a diferencia del visor web (SPEC 0016) que sigue con placeholder |
-| Persistencia local | `expo-sqlite`, `src/db/schema.ts` (tabla `sensor_readings`) | Real, SPEC 0007 |
-| Cliente API | `src/services/device_api.ts`, `sensor_api.ts` | Reales, pero **hablan HTTP con un backend** (`axios` a `http://localhost:3000/...`) — este es el problema a resolver |
-| Build Android | `eas.json` (perfil `development` con `developmentClient:true`, perfil `preview`/`production` con APK) | Configurado, no verificado que produzca un build funcional con módulos nativos enlazados |
-| Permisos Android | `app.json` ya declara `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`/`ACCESS_FINE_LOCATION` | Correcto |
-| Branding | `app.json`: `name: "Coche"`, `package: "com.coche.obdscanner"` | **Desactualizado** — el rename a DeepDeepCar (2026-07-10) no tocó `packages/mobile/` |
+| Raw BLE scan/connection | `src/services/ble_scanner.ts` | Real (`react-native-ble-plx`), but it only does scan+connect+discoverServices — **it does not speak ELM327/UDS** |
+| Screens | `HomeScreen`, `DevicesScreen`, `DashboardScreen` + `RootNavigator` | Real, with tests |
+| Visualization components | `Gauge`, `BooleanIndicator`, `LineChart`, `VehicleInfoCard`, `AlertBanner` | Real, with tests |
+| 3D viewer | `Vehicle3D.tsx` + `assets/models/seat_ibiza_fr.glb` | Real — **there is already an Ibiza GLB**, unlike the web viewer (SPEC 0016) which still has a placeholder |
+| Local persistence | `expo-sqlite`, `src/db/schema.ts` (table `sensor_readings`) | Real, SPEC 0007 |
+| API client | `src/services/device_api.ts`, `sensor_api.ts` | Real, but **they speak HTTP to a backend** (`axios` to `http://localhost:3000/...`) — this is the problem to solve |
+| Android build | `eas.json` (profile `development` with `developmentClient:true`, profile `preview`/`production` with APK) | Configured, not verified to produce a working build with linked native modules |
+| Android permissions | `app.json` already declares `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`/`ACCESS_FINE_LOCATION` | Correct |
+| Branding | `app.json`: `name: "Coche"`, `package: "com.coche.obdscanner"` | **Outdated** — the rename to DeepDeepCar (2026-07-10) did not touch `packages/mobile/` |
 
-`packages/backend/src` tiene TODA la lógica de protocolo real (SPECs 0003, 0011, 0004, 0017), y es **TypeScript puro sin imports de Node** (`fs`/`os`/`path`) salvo en dos sitios concretos — verificado con grep, no supuesto:
+`packages/backend/src` has ALL the real protocol logic (SPECs 0003, 0011, 0004, 0017), and it is **pure TypeScript with no Node imports** (`fs`/`os`/`path`) except in two specific places — verified with grep, not assumed:
 
-| Módulo | Reutilizable tal cual | Necesita adaptación |
+| Module | Reusable as is | Needs adaptation |
 |---|---|---|
-| `elm327_codec.ts`, `elm327_errors.ts` | ✅ Sí | — |
-| `elm327_device_connector.ts` (`Elm327DeviceConnector`) | ✅ Sí — depende de la interfaz `BleBytePipe`, no de noble directamente | — |
-| `uds_handler.ts` (`UDSHandler`) | ✅ Sí | — |
-| `obd_pid_scanner.ts`, `uds_did_scanner.ts` (scanners) | ✅ Sí | — |
-| `odx_translator.ts` | ✅ Sí | — |
-| `code_discovery_service.ts` (`CodeDiscoveryService`) | ✅ Sí | — |
-| `noble_ble_byte_pipe.ts` (`NobleBleBytePipe`) | ❌ No — usa `@stoprocent/noble`, solo válido en Node | **Se sustituye** por un `ReactNativeBleBytePipe` nuevo sobre `react-native-ble-plx` (misma interfaz `BleBytePipe`) |
-| `odx_formula_loader.ts` | ❌ No — usa `fs`/`path` para leer `odx_formulas.json` | Se sustituye por un `import`/`require` estático del JSON (Metro lo empaqueta igual que cualquier módulo) |
-| `FileCodeCatalogRepository` | ❌ No — usa `fs` | Para el MVP del sprint: repo en memoria (`Map`). Persistencia SQLite real es fast-follow, no bloquea el sprint |
+| `elm327_codec.ts`, `elm327_errors.ts` | ✅ Yes | — |
+| `elm327_device_connector.ts` (`Elm327DeviceConnector`) | ✅ Yes — depends on the `BleBytePipe` interface, not on noble directly | — |
+| `uds_handler.ts` (`UDSHandler`) | ✅ Yes | — |
+| `obd_pid_scanner.ts`, `uds_did_scanner.ts` (scanners) | ✅ Yes | — |
+| `odx_translator.ts` | ✅ Yes | — |
+| `code_discovery_service.ts` (`CodeDiscoveryService`) | ✅ Yes | — |
+| `noble_ble_byte_pipe.ts` (`NobleBleBytePipe`) | ❌ No — uses `@stoprocent/noble`, only valid in Node | **Replaced** by a new `ReactNativeBleBytePipe` on top of `react-native-ble-plx` (same `BleBytePipe` interface) |
+| `odx_formula_loader.ts` | ❌ No — uses `fs`/`path` to read `odx_formulas.json` | Replaced by a static `import`/`require` of the JSON (Metro bundles it like any module) |
+| `FileCodeCatalogRepository` | ❌ No — uses `fs` | For the sprint MVP: in-memory repo (`Map`). Real SQLite persistence is a fast-follow, does not block the sprint |
 
-**Conclusión clave**: el trabajo real NO es "reescribir todo para Android" — es escribir **una pieza nueva** (`ReactNativeBleBytePipe`) y **recablear las pantallas existentes** para llamar a los servicios de dominio directamente en vez de hacer HTTP a un backend que ya no va a existir en este dispositivo.
+**Key conclusion**: the real work is NOT "rewrite everything for Android" — it is writing **one new piece** (`ReactNativeBleBytePipe`) and **rewiring the existing screens** to call the domain services directly instead of doing HTTP to a backend that will no longer exist on this device.
 
-## Fases
+## Phases
 
-**Reestructurado 2026-07-21** tras confirmar que el alcance no es solo "quitar el backend/HTTP" — es portar íntegro el trabajo visual y funcional del track web (SPECs 0018-0021) a mobile. Las fases 2-4 de abajo fusionan lo que antes eran dos pasadas separadas (una funcional "cablear a UDSHandler real", otra visual "aplicar Revlink") en una sola, para no reconstruir cada pantalla dos veces.
+**Restructured 2026-07-21** after confirming that the scope is not just "remove the backend/HTTP" — it is porting the visual and functional work of the web track (SPECs 0018-0021) in full to mobile. Phases 2-4 below merge what used to be two separate passes (one functional "wire to the real UDSHandler", another visual "apply Revlink") into one, so as not to rebuild each screen twice.
 
-### Fase 1 — Transporte BLE real en React Native (SPEC 0024, en `specs/active/`)
-El equivalente móvil de la SPEC 0011 (spike de hardware). `ReactNativeBleBytePipe implements BleBytePipe` sobre `react-native-ble-plx`, `Elm327DeviceConnector`/`UDSHandler` funcionando sin cambios sobre ese pipe. **Estado: núcleo determinista completo (115/115 tests), build nativo local probado (debug + release), verificación con el Vgate real pendiente.** Pantalla de prueba (`DiagnosticProbeScreen`) ya existe para esa verificación.
+### Phase 1 — Real BLE transport in React Native (SPEC 0024, in `specs/active/`)
+The mobile equivalent of SPEC 0011 (hardware spike). `ReactNativeBleBytePipe implements BleBytePipe` on top of `react-native-ble-plx`, `Elm327DeviceConnector`/`UDSHandler` working unchanged on top of that pipe. **Status: deterministic core complete (115/115 tests), local native build tested (debug + release), verification with the real Vgate pending.** Test screen (`DiagnosticProbeScreen`) already exists for that verification.
 
-### Fase 2 — Sistema de diseño Revlink + shell de navegación (nueva SPEC, mobile-equivalente de 0018)
-Portar los tokens visuales (paleta, tipografía Orbitron/JetBrains Mono vía `expo-font`), la cabecera/topnav (adaptada a patrón de navegación nativo — probablemente un header custom de `@react-navigation`, no literalmente una topnav web), el hero de vehículo (rediseño de `VehicleInfoCard`) y las quick actions — conectadas a estado real (conexión BLE real, no simulada), igual que exigió la reconciliación de alcance de la SPEC 0018 original (nada de datos inventados: sensores sin DID real se muestran "Sin datos", no valores falsos).
+### Phase 2 — Revlink design system + navigation shell (new SPEC, mobile equivalent of 0018)
+Port the visual tokens (palette, Orbitron/JetBrains Mono typography via `expo-font`), the header/topnav (adapted to a native navigation pattern — probably a custom `@react-navigation` header, not literally a web topnav), the vehicle hero (redesign of `VehicleInfoCard`) and the quick actions — connected to real state (real BLE connection, not simulated), just as the scope reconciliation of the original SPEC 0018 demanded (no invented data: sensors without a real DID show "Sin datos" (No data), not false values).
 
-### Fase 3 — Telemetría: grid ancable + vista avanzada (nueva SPEC, mobile-equivalente de 0019+0020, fusiona la antigua "Fase 3" funcional)
-Grid de hasta 3 widgets ancables en Home (line/gauge/boolean, reutilizando `Gauge.tsx`/`LineChart.tsx`/`BooleanIndicator.tsx` ya existentes pero con el skin Revlink) + pantalla de telemetría avanzada (lista completa, filtro por categoría, modal de gráfica ampliada) — todo leído en vivo vía `UDSHandler.readDataByIdentifier()` + traductor ODX directo en el dispositivo, sin HTTP (`sensor_api.ts`/`device_api.ts` dejan de existir o se convierten en wrappers locales). Persistencia de anclaje: `AsyncStorage`/SQLite en vez del `localStorage` del diseño web.
+### Phase 3 — Telemetry: pinnable grid + advanced view (new SPEC, mobile equivalent of 0019+0020, merges the old functional "Phase 3")
+Grid of up to 3 pinnable widgets on Home (line/gauge/boolean, reusing the already existing `Gauge.tsx`/`LineChart.tsx`/`BooleanIndicator.tsx` but with the Revlink skin) + advanced telemetry screen (full list, category filter, enlarged chart modal) — all read live via `UDSHandler.readDataByIdentifier()` + direct ODX translator on the device, with no HTTP (`sensor_api.ts`/`device_api.ts` cease to exist or become local wrappers). Pin persistence: `AsyncStorage`/SQLite instead of the web design's `localStorage`.
 
-### Fase 4 — Pantalla de Ajustes / descubrimiento de PIDs-DIDs on-device (nueva SPEC, mobile-equivalente de 0021, fusiona la antigua "Fase 2")
-`CodeDiscoveryService` (reutilizado tal cual, mismo patrón de copia que SPEC 0024) cableado directamente — sin HTTP, sin polling: la pantalla llama a `discover()` en el propio dispositivo vía un hook (patrón `useConnection`/`useAutoRefresh` ya existente) y pinta el progreso en vivo. Visualmente, el equivalente móvil de la pantalla `#ajustes` del diseño Revlink (chips/lista de resultados, no la simulación `Math.random()` del export original).
+### Phase 4 — Settings screen / on-device PID-DID discovery (new SPEC, mobile equivalent of 0021, merges the old "Phase 2")
+`CodeDiscoveryService` (reused as is, same copy pattern as SPEC 0024) wired directly — no HTTP, no polling: the screen calls `discover()` on the device itself via a hook (existing `useConnection`/`useAutoRefresh` pattern) and renders live progress. Visually, the mobile equivalent of the `#ajustes` screen of the Revlink design (chips/results list, not the `Math.random()` simulation from the original export).
 
-### Fase 5 — Build instalable + pulido (antigua "Fase 4") — **CERRADA (2026-07-22, SPEC 0030)**
-Build nativo ya probado localmente (`expo prebuild` + `gradlew assembleDebug`/`assembleRelease`, ambos verdes). Branding corregido (`app.json`: DeepDeepCar / `com.deepdeepcar.obdscanner`). Los dos pendientes (icono, firma) se resolvieron por decisión consciente del usuario, no por cambio de código:
-- **Icono**: el asset (`packages/mobile/assets/icons/icon.png`) tiene la transparencia horneada como píxeles opacos en vez de alfa real (patrón de cuadros), pero verificado visualmente por el usuario en el launcher real — el defecto no es perceptible en la práctica (el adaptive-icon lo recorta sin mostrar el checkerboard). Sin PNG fuente con alfa real disponible, se decide **no tocar el asset**; queda como mejora cosmética diferida sin fecha, no como pendiente bloqueante.
-- **Firma**: se decide **quedarse con firma de debug indefinidamente** (`signingConfigs.debug`, sideload personal) — decisión consciente, no gap. Si la distribución alguna vez va más allá de sideload personal (Play Store, terceros), esto se reabre como SPEC nueva para generar keystore de release real.
+### Phase 5 — Installable build + polish (old "Phase 4") — **CLOSED (2026-07-22, SPEC 0030)**
+Native build already tested locally (`expo prebuild` + `gradlew assembleDebug`/`assembleRelease`, both green). Branding fixed (`app.json`: DeepDeepCar / `com.deepdeepcar.obdscanner`). The two pending items (icon, signing) were resolved by a conscious user decision, not by a code change:
+- **Icon**: the asset (`packages/mobile/assets/icons/icon.png`) has transparency baked in as opaque pixels instead of real alpha (checkerboard pattern), but visually verified by the user in the real launcher — the defect is not perceptible in practice (the adaptive-icon crops it without showing the checkerboard). With no source PNG with real alpha available, it is decided **not to touch the asset**; it remains a cosmetic improvement deferred with no date, not a blocking pending item.
+- **Signing**: it is decided to **stay with debug signing indefinitely** (`signingConfigs.debug`, personal sideload) — a conscious decision, not a gap. If distribution ever goes beyond personal sideload (Play Store, third parties), this is reopened as a new SPEC to generate a real release keystore.
 
-## Objetivo del "sprint" (criterio de aceptación del conjunto)
-El usuario debe poder instalar el APK en su teléfono y tener **la experiencia Revlink completa** — no solo conectividad cruda: shell de navegación con el diseño real, Home con hero + widgets de telemetría ancables mostrando lecturas reales del Vgate, pantalla de telemetría avanzada con filtro y gráfica ampliada, y pantalla de Ajustes que dispara un descubrimiento de PIDs/DIDs real contra la centralita — todo sin portátil, sin backend externo, sin HTTP. Fase 1 sigue siendo la de mayor riesgo técnico (hardware real); Fases 2-4 son principalmente UI + recableado sobre lógica de dominio ya existente y testeada.
+## "Sprint" goal (acceptance criterion for the whole)
+The user must be able to install the APK on their phone and have **the full Revlink experience** — not just raw connectivity: navigation shell with the real design, Home with hero + pinnable telemetry widgets showing real Vgate readings, advanced telemetry screen with filter and enlarged chart, and a Settings screen that triggers a real PID/DID discovery against the ECU — all without a laptop, without an external backend, without HTTP. Phase 1 remains the one with the highest technical risk (real hardware); Phases 2-4 are mainly UI + rewiring on top of already existing and tested domain logic.
 
-## Riesgos conocidos de entrada
-- `react-native-ble-plx` en Android tiene un modelo de permisos más estricto que noble en Windows (runtime permissions, distinto según versión de Android) — puede necesitar iteración en la Fase 1 igual que el spike del portátil la necesitó.
-- ~~Build nativo (Fase 4) no se ha verificado nunca en este proyecto...~~ **Resuelto (2026-07-21)**: `expo prebuild --platform android` + `./gradlew assembleDebug` corridos localmente (Android Studio SDK ya instalado por el usuario, sin necesidad de EAS) — build exitoso en 11m17s, `react-native-ble-plx:assembleDebug` enlaza sin fricción, APK debug generado en `packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (62MB). El directorio `android/` es generado (`expo prebuild`), gitignored, no se commitea — se regenera on-demand. Pendiente aún: instalar el APK en un dispositivo real y validar RF7 (SPEC 0024) con el Vgate.
-- El `BleBytePipe` de noble usa buffers/Node `Buffer` — React Native tiene su propio polyfill de `Buffer`, generalmente compatible, pero es el primer punto a validar en la Fase 1.
+## Known risks at the outset
+- `react-native-ble-plx` on Android has a stricter permission model than noble on Windows (runtime permissions, different depending on Android version) — it may need iteration in Phase 1 just as the laptop spike needed it.
+- ~~Native build (Phase 4) has never been verified in this project...~~ **Resolved (2026-07-21)**: `expo prebuild --platform android` + `./gradlew assembleDebug` run locally (Android Studio SDK already installed by the user, no need for EAS) — successful build in 11m17s, `react-native-ble-plx:assembleDebug` links without friction, debug APK generated at `packages/mobile/android/app/build/outputs/apk/debug/app-debug.apk` (62MB). The `android/` directory is generated (`expo prebuild`), gitignored, not committed — it is regenerated on demand. Still pending: install the APK on a real device and validate RF7 (SPEC 0024) with the Vgate.
+- The noble `BleBytePipe` uses Node buffers/`Buffer` — React Native has its own `Buffer` polyfill, generally compatible, but it is the first point to validate in Phase 1.

@@ -12,7 +12,7 @@ const VIN_HEX = Buffer.from(VIN, 'ascii').toString('hex').toUpperCase();
 const hex = (s: string): string => Buffer.from(s, 'ascii').toString('hex');
 
 describe('buildDiagnosticsBundle (SPEC 0054 CA7)', () => {
-  it('incluye logs cronológicos y traza, ambos sin VIN, MAC ni fecha absoluta', () => {
+  it('includes chronological logs and trace, both without VIN, MAC or absolute date', () => {
     const trace: SessionTrace = {
       header: {
         format: 'ddc-trace',
@@ -43,7 +43,7 @@ describe('buildDiagnosticsBundle (SPEC 0054 CA7)', () => {
     expect(bundle.trace?.recordingId).toBe(4);
   });
 
-  it('sin grabación, trace es null', () => {
+  it('without a recording, trace is null', () => {
     expect(buildDiagnosticsBundle([], null).trace).toBeNull();
   });
 });

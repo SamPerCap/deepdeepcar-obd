@@ -1,4 +1,4 @@
-/** Auditoría P1-1 + P1-6 — simulador con dos ECU (7E8 motor, 7E9 cambio) y corte de inyección. */
+/** Audit P1-1 + P1-6 - simulator with two ECUs (7E8 engine, 7E9 gearbox) and fuel cut. */
 jest.mock('@/lib/logger', () => ({
   logDebug: jest.fn(),
   logInfo: jest.fn(),
@@ -23,14 +23,14 @@ async function connect(scenario: ScenarioId, options = DEFAULT_ELM327_OPTIONS) {
 }
 
 describe('simulador multi-ECU (P1-1)', () => {
-  it('en broadcast responden motor y cambio, cada uno con su CAN-ID', async () => {
+  it('in broadcast the engine and gearbox answer, each with its CAN-ID', async () => {
     const { connector, pipe } = await connect('multi_ecu');
     const out = await connector.sendAllEcu(Buffer.from([0x01, 0x00]));
     expect(out.map((m) => m.ecu)).toEqual(['7E8', '7E9']);
     expect(pipe.requests).toContain('ATSH7DF');
   });
 
-  it('los DTC del cambio aparecen etiquetados con su ECU; el motor sigue limpio', async () => {
+  it('the gearbox DTCs appear labelled with their ECU; the engine stays clean', async () => {
     const { connector } = await connect('multi_ecu');
     const report = await readDtcReport(connector);
     expect(report.dtcs.map((d) => [d.code, d.ecu, d.status])).toEqual(
@@ -38,13 +38,13 @@ describe('simulador multi-ECU (P1-1)', () => {
     );
   });
 
-  it('los PIDs soportados salen del motor (7E8), no del cambio', async () => {
+  it('supported PIDs come from the engine (7E8), not the gearbox', async () => {
     const { connector } = await connect('multi_ecu');
     const supported = await readSupportedPids(connector);
     expect(supported.has(0x0c)).toBe(true);
   });
 
-  it('con ATH0 (adaptador sin cabeceras) también se leen las dos respuestas, sin CAN-ID', async () => {
+  it('with ATH0 (adapter without headers) both responses are also read, without CAN-ID', async () => {
     const { connector } = await connect('multi_ecu', {
       ...DEFAULT_ELM327_OPTIONS,
       initSequence: DEFAULT_ELM327_OPTIONS.initSequence.map((c) => (c === 'ATH1' ? 'ATH0' : c))
@@ -54,28 +54,28 @@ describe('simulador multi-ECU (P1-1)', () => {
     expect(out.every((m) => m.ecu === null)).toBe(true);
   });
 
-  it('UDS (22) va solo a la ECU física 7E0: el cambio no contesta', async () => {
+  it('UDS (22) goes only to the physical ECU 7E0: the gearbox does not answer', async () => {
     const { connector } = await connect('multi_ecu');
     const out = await connector.sendAllEcu(Buffer.from([0x22, 0xf1, 0x90]));
     expect(out.map((m) => m.ecu)).toEqual(['7E8']);
   });
 });
 
-describe('simulador: corte de inyección en retención (P1-6)', () => {
-  /** Primer segundo del ciclo en el que el modelo entra en corte (se busca, no se escribe a mano: §14). */
+describe('simulator: fuel cut on overrun (P1-6)', () => {
+  /** First second of the cycle in which the model enters cut (searched for, not hand-written: §14). */
   function firstCutSecond(): number {
     for (let s = CRANK_END_S; s < CRANK_END_S + PARKED_IDLE_S + 300; s += 0.5) if (vehicleStateAt(s * 1000, SCENARIOS.healthy).fuelCut) return s;
-    throw new Error('el ciclo no tiene retención');
+    throw new Error('the cycle has no overrun');
   }
 
-  it('el ciclo de conducción tiene una fase de corte coherente con su definición', () => {
+  it('the driving cycle has a cut phase consistent with its definition', () => {
     const s = vehicleStateAt(firstCutSecond() * 1000, SCENARIOS.healthy);
     expect(s.mapKPa).toBeLessThan(FUEL_CUT.maxMapKPa);
     expect(s.rpm).toBeGreaterThan(FUEL_CUT.minRpm);
     expect(s.fuelSystemStatus).toBe(0x04);
   });
 
-  it('PID 03 = 04 y PID 44 al máximo durante el corte; 02 y λ=1 en crucero', async () => {
+  it('PID 03 = 04 and PID 44 at maximum during the cut; 02 and λ=1 while cruising', async () => {
     const { connector, advance } = await connect('healthy');
     advance(firstCutSecond() * 1000);
     expect((await connector.send(Buffer.from([0x01, 0x03])))[2]).toBe(0x04);

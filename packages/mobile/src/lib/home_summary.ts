@@ -1,6 +1,6 @@
 /**
- * Auditoría 2026-11-29, bloque C (U1): lógica pura del resumen de Home.
- * Home solo muestra lo que se ha leído del coche; sin datos, lo dice.
+ * Audit 2026-11-29, block C (U1): pure logic of the Home summary.
+ * Home only shows what has been read from the car; without data, it says so.
  */
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import type { DtcReport } from '@/application/services/dtc_service';
@@ -8,7 +8,7 @@ import type { HealthState } from '@/components/HealthCard';
 import { getDisplayMeta, readingTraffic } from '@/lib/sensor_display_catalog';
 import type { Traffic } from '@/core/value_objects/traffic';
 
-/** WMI (3 primeros caracteres del VIN) → fabricante. Lista corta de marcas habituales en España. */
+/** WMI (first 3 characters of the VIN) → manufacturer. Short list of common brands in Spain. */
 const WMI_MAKES: Readonly<Record<string, string>> = {
   VSS: 'SEAT',
   VSE: 'SEAT',
@@ -42,7 +42,7 @@ const WMI_MAKES: Readonly<Record<string, string>> = {
   JHM: 'Honda',
 };
 
-/** Posición 10 del VIN: dígitos 1-9 = 2001-2009; letras (sin I, O, Q, U, Z) = 2010-2030. */
+/** VIN position 10: digits 1-9 = 2001-2009; letters (without I, O, Q, U, Z) = 2010-2030. */
 const YEAR_LETTERS = 'ABCDEFGHJKLMNPRSTVWXY';
 function modelYear(code: string): number | null {
   if (/^[1-9]$/.test(code)) return 2000 + Number(code);
@@ -57,7 +57,7 @@ export interface VehicleIdentity {
   readonly subtitle: string;
 }
 
-/** Vehículo a partir del VIN (modo 09 02). Nunca inventa un modelo. */
+/** Vehicle from the VIN (mode 09 02). Never invents a model. */
 export function vehicleFromVin(vin: string | null): VehicleIdentity {
   if (!vin || vin.length !== 17) {
     return {
@@ -88,7 +88,7 @@ export interface FaultSummary {
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** Estado de averías y testigo (MIL) a partir de la última lectura real. */
+/** Fault and warning light (MIL) state from the last real reading. */
 export function faultSummary(dtc: DtcReport | null, milOn: boolean | null): FaultSummary {
   if (!dtc && milOn === null) {
     return {
@@ -112,7 +112,7 @@ export function faultSummary(dtc: DtcReport | null, milOn: boolean | null): Faul
   if (pending > 0) {
     return { state: 'attention', title: plural(pending, 'avería pendiente', 'averías pendientes'), detail: `${milNote}${failed}` };
   }
-  // UI paso 5b: sin lectura de averías, o con modos sin respuesta y ningún código, no se puede decir «correcto».
+  // UI step 5b: without a fault reading, or with unanswered modes and no code, «correcto» cannot be claimed.
   if (!dtc) {
     return { state: 'unread', title: 'Testigo de motor apagado', detail: `Averías no leídas.${failed}` };
   }
@@ -124,10 +124,10 @@ export function faultSummary(dtc: DtcReport | null, milOn: boolean | null): Faul
 
 export type HomeHealthKind = 'battery' | 'coolant';
 
-/** PIDs estándar SAE J1979: 0x42 tensión del módulo de control, 0x05 refrigerante. */
+/** SAE J1979 standard PIDs: 0x42 control module voltage, 0x05 coolant. */
 export const HOME_HEALTH_REFS: Readonly<Record<HomeHealthKind, string>> = { battery: 'PID:42', coolant: 'PID:05' };
 
-/** Solo presentación (escala de la barra y decimales); los umbrales son los del catálogo (una sola fuente). */
+/** Presentation only (bar scale and decimals); the thresholds are the catalog's (single source). */
 const DISPLAY: Readonly<Record<HomeHealthKind, { max: number; digits: number }>> = {
   battery: { max: 16, digits: 1 },
   coolant: { max: 130, digits: 0 },
@@ -141,12 +141,12 @@ export interface HomeHealthCard {
   readonly fraction?: number;
 }
 
-/** Lectura en vivo → tarjeta de salud. Sin lectura (o raw sin decodificar) → 'nodata'. */
+/** Live reading → health card. No reading (or undecoded raw) → 'nodata'. */
 export function healthCardFromReading(kind: HomeHealthKind, reading: SensorReadingResponseDTO | null | undefined): HomeHealthCard {
   if (!reading || reading.rawHex !== undefined || !Number.isFinite(reading.value)) return { state: 'nodata' };
   const d = DISPLAY[kind];
   const v = reading.value;
-  // Umbrales del catálogo (PID 42 según el perfil de alternador, P1-5); sin umbrales → nodata, nunca ok.
+  // Catalog thresholds (PID 42 per the alternator profile, P1-5); no thresholds → nodata, never ok.
   const state = STATE_OF[readingTraffic(getDisplayMeta(HOME_HEALTH_REFS[kind]), v)];
   return { state, value: v.toFixed(d.digits), fraction: Math.max(0, Math.min(1, v / d.max)) };
 }

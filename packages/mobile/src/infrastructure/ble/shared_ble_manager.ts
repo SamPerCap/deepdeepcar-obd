@@ -1,10 +1,10 @@
 import { BleManager } from 'react-native-ble-plx';
 
 /**
- * Auditoría 2026-11-29 C3 — un único BleManager para toda la app (escáner y
- * conexiones). react-native-ble-plx desaconseja instanciar más de uno: cada
- * instancia registra su propio cliente nativo y los eventos de desconexión se
- * reparten. Se crea perezosamente y nunca se destruye (vive lo que la app).
+ * Audit 2026-11-29 C3 - a single BleManager for the whole app (scanner and
+ * connections). react-native-ble-plx advises against creating more than one: each
+ * instance registers its own native client and disconnect events are
+ * split between them. Created lazily and never destroyed (lives as long as the app).
  */
 let shared: BleManager | null = null;
 
@@ -13,7 +13,7 @@ export function getSharedBleManager(): BleManager {
   return shared;
 }
 
-/** Solo tests: olvida la instancia para que el siguiente get cree otra. */
+/** Tests only: forgets the instance so the next get creates another. */
 export function resetSharedBleManagerForTests(): void {
   shared = null;
 }

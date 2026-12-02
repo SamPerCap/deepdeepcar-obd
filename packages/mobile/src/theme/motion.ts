@@ -1,22 +1,22 @@
 import { Easing } from 'react-native';
 
 /**
- * Movimiento de la UI (auditoría UI 2026-12, criterios de Emil Kowalski):
- * respuestas cortas, ease-out al entrar, salida más rápida que la entrada y
- * nada de animación en lo que se repite cada segundo (lecturas, pestañas).
+ * UI motion (UI audit 2026-12, Emil Kowalski criteria):
+ * short responses, ease-out on enter, exit faster than enter and
+ * no animation on what repeats every second (readings, tabs).
  */
 export const motion = {
-  /** Feedback de pulsación: escala y opacidad mientras el dedo está encima. */
+  /** Press feedback: scale and opacity while the finger is on top. */
   pressScale: 0.97,
   pressOpacity: 0.75,
   pressInMs: 100,
   pressOutMs: 150,
-  /** Aparición de bloques poco frecuentes (banner, resultado, etapas). */
+  /** Appearance of infrequent blocks (banner, result, stages). */
   enterMs: 220,
   exitMs: 150,
-  /** Desplazamiento vertical de entrada (dp). */
+  /** Vertical entry offset (dp). */
   enterOffset: 8,
 } as const;
 
-/** cubic-bezier(0.23, 1, 0.32, 1): ease-out fuerte para entradas. */
+/** cubic-bezier(0.23, 1, 0.32, 1): strong ease-out for entrances. */
 export const easeOut = Easing.bezier(0.23, 1, 0.32, 1);

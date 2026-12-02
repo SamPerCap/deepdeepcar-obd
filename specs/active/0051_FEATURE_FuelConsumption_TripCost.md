@@ -1,38 +1,38 @@
-# SPEC 0051 — Consumo instantáneo y coste del trayecto (MAF o speed-density)
+# SPEC 0051 — Instantaneous consumption and trip cost (MAF or speed-density)
 
-Estado: active (parcial: CA6-CA7 pendientes de verificación manual) · Esfuerzo estimado: M · Depende de: 0044, 0045
+Status: active (partial: AC6-AC7 pending manual verification) · Estimated effort: M · Depends on: 0044, 0045
 
-## Contexto
+## Context
 
-No se sabe si el EA211 del Ibiza reporta PID 10 (caudal de aire) aunque no tenga MAF físico (roadmap, duda 2). Se implementan **las dos rutas** y se elige en tiempo de ejecución con los bitmaps de soporte de modo 01 (`01 00/20/40`, el mismo dato que usa el discovery).
+It is not known whether the Ibiza's EA211 reports PID 10 (air flow) even without a physical MAF (roadmap, doubt 2). **Both routes** are implemented and chosen at runtime with the mode 01 support bitmaps (`01 00/20/40`, the same data discovery uses).
 
-## Requisitos
+## Requirements
 
-- **RF1** `application/services/fuel_consumption.ts` (puro):
-  - `chooseFuelRoute`: PID 10 → `maf`; si no, 0B+0C+0F → `speedDensity`; si no, `null`.
-  - aire speed-density = MAP·Vd·VE·(rpm/120)/(R·T), R = 287,05 J/(kg·K); `DEFAULT_ENGINE` 1,0 L, VE 0,85.
-  - combustible L/h = aire/14,7·(1+trim%)·3600/745; L/100 km = L/h / km/h · 100 con velocidad ≥ 3 km/h.
-  - `TripAccumulator`: trapecios para litros y km; huecos > 10 s no se integran; coste = litros × €/L.
-- **RF2** `application/services/trip_service.ts`: `readSupportedPids`, `detectFuelRoute` (registra la decisión con `logDecision`), `readFuelSample` (solo los PIDs de la ruta, trims si se soportan).
-- **RF3** Sección "Consumo y coste del trayecto" en `HealthScreen`: precio editable (defecto 1,60 €/L), método mostrado, consumo instantáneo, totales; una muestra (un mutex) cada 2 s con `setTimeout` encadenado; se para al pulsar, al desconectar y al desmontar. Descargo de precisión.
+- **RF1** `application/services/fuel_consumption.ts` (pure):
+  - `chooseFuelRoute`: PID 10 → `maf`; otherwise 0B+0C+0F → `speedDensity`; otherwise `null`.
+  - speed-density air = MAP·Vd·VE·(rpm/120)/(R·T), R = 287.05 J/(kg·K); `DEFAULT_ENGINE` 1.0 L, VE 0.85.
+  - fuel L/h = air/14.7·(1+trim%)·3600/745; L/100 km = L/h / km/h · 100 with speed ≥ 3 km/h.
+  - `TripAccumulator`: trapezoids for liters and km; gaps > 10 s are not integrated; cost = liters × €/L.
+- **RF2** `application/services/trip_service.ts`: `readSupportedPids`, `detectFuelRoute` (records the decision with `logDecision`), `readFuelSample` (only the route's PIDs, trims if supported).
+- **RF3** «Consumo y coste del trayecto» (Trip consumption and cost) section in `HealthScreen`: editable price (default 1.60 €/L), method shown, instantaneous consumption, totals; one sample (one mutex) every 2 s with chained `setTimeout`; it stops on press, on disconnect and on unmount. Accuracy disclaimer.
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- [x] CA1 Elección de ruta y decodificación del bitmap (ejemplo J1979).
-- [x] CA2 Fórmulas: oráculo con la ley de gases; trims; no negativo; monotonía en MAP y rpm (fast-check).
-- [x] CA3 Trayecto constante de 1 h: litros, km, coste y media = tasa × tiempo.
-- [x] CA4 Huecos > 10 s y muestras incompletas no corrompen totales.
-- [x] CA5 UI: detecta speed-density, muestra consumo y totales, Parar detiene el muestreo.
-- [ ] CA6 Ruta real elegida en el Ibiza (¿PID 10?) — **verificación manual del usuario**.
-- [ ] CA7 Error frente a repostajes reales (necesita cilindrada y si es turbo) — **verificación manual del usuario**.
+- [x] AC1 Route choice and bitmap decoding (J1979 example).
+- [x] AC2 Formulas: oracle with the gas law; trims; non-negative; monotonicity in MAP and rpm (fast-check).
+- [x] AC3 Constant 1 h trip: liters, km, cost and average = rate × time.
+- [x] AC4 Gaps > 10 s and incomplete samples do not corrupt totals.
+- [x] AC5 UI: detects speed-density, shows consumption and totals, Stop halts sampling.
+- [ ] AC6 Real route chosen on the Ibiza (PID 10?) — **manual user verification**.
+- [ ] AC7 Error against real refuels (needs displacement and whether it is turbo) — **manual user verification**.
 
-## Dudas abiertas
+## Open doubts
 
-- Motor exacto del Ibiza (1.0 MPI / 1.0 TSI): cambia cilindrada efectiva y VE; con turbo, speed-density con VE fija subestima. `EngineProfile` queda listo para hacerlo configurable cuando se sepa.
-- El precio no se persiste entre sesiones (mejora pequeña).
+- Exact Ibiza engine (1.0 MPI / 1.0 TSI): changes effective displacement and VE; with a turbo, speed-density with fixed VE underestimates. `EngineProfile` is ready to be made configurable once it is known.
+- The price is not persisted between sessions (small improvement).
 
-Prompt-score: Claridad 9 · Especificidad 9 · Contexto 9 · Accionabilidad 9 · Alcance 8 → **8.8/10 PASA**
+Prompt-score: Clarity 9 · Specificity 9 · Context 9 · Actionability 9 · Scope 8 → **8.8/10 PASS**
 
-## Notas de cierre (2026-11-28)
+## Closing notes (2026-11-28)
 
-Las dos rutas están probadas con datos sintéticos; ninguna calibrada con el coche.
+Both routes are tested with synthetic data; neither calibrated with the car.

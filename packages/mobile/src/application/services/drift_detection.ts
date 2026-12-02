@@ -2,15 +2,15 @@ import { median, medianAbsoluteDeviation } from 'simple-statistics';
 import type { Traffic } from '@/core/value_objects/traffic';
 
 /**
- * SPEC 0052 — deriva de métricas por arranque (código propio, sin dependencias
- * además de mediana/MAD). z robusto (mediana/MAD) para el último punto y CUSUM
- * bilateral para cambios lentos.
+ * SPEC 0052 — per-start metric drift (own code, no dependencies
+ * beyond median/MAD). Robust z (median/MAD) for the last point and bilateral
+ * CUSUM for slow changes.
  *
- * P1-7 — línea base adaptativa: los últimos `evalWindow` puntos se evalúan contra
- * los `maxBaseline` puntos inmediatamente anteriores (ventana deslizante), así un
- * cambio lento y antiguo (estación del año) se absorbe y el CUSUM no arrastra todo
- * el histórico. Mientras hay pocos puntos la línea base crece como antes (los
- * primeros hasta maxBaseline). `anchorIndex` reancla: ignora lo anterior.
+ * Audit P1-7 — adaptive baseline: the last `evalWindow` points are evaluated against
+ * the `maxBaseline` points immediately before them (sliding window), so an old
+ * slow change (season of the year) is absorbed and CUSUM does not drag the whole
+ * history. While there are few points the baseline grows as before (the
+ * first ones up to maxBaseline). `anchorIndex` re-anchors: ignores what came before.
  */
 
 export type DriftMetric = 'restVoltage' | 'chargeVoltage' | 'fuelTrim' | 'warmCoolantMax';
@@ -26,7 +26,7 @@ export const DRIFT_PARAMS = {
   madToSigma: 1.4826
 } as const;
 
-/** Escala mínima por métrica: evita z enormes cuando la línea base es casi constante (MAD ≈ 0). */
+/** Minimum scale per metric: avoids huge z when the baseline is almost constant (MAD ≈ 0). */
 export const MIN_SCALE: Readonly<Record<DriftMetric, number>> = {
   restVoltage: 0.05,
   chargeVoltage: 0.05,
@@ -53,7 +53,7 @@ export interface DriftResult {
   readonly message: string;
 }
 
-/** CUSUM bilateral sobre z ya estandarizados; devuelve el máximo alcanzado en cada sentido. */
+/** Bilateral CUSUM over already standardised z; returns the maximum reached in each direction. */
 export function cusum(zs: readonly number[], k: number = DRIFT_PARAMS.cusumK): { up: number; down: number } {
   let sp = 0;
   let sn = 0;
@@ -69,7 +69,7 @@ export function cusum(zs: readonly number[], k: number = DRIFT_PARAMS.cusumK): {
 }
 
 export interface DriftOptions {
-  /** Índice desde el que cuentan los puntos (reanclaje tras una reparación o cambio de batería). */
+  /** Index from which points count (re-anchoring after a repair or battery change). */
   readonly anchorIndex?: number;
 }
 

@@ -16,10 +16,10 @@ import { logError } from '@/lib/logger';
 import type { LogsScreenProps } from '@/navigation/types';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 
-/** Cuántos registros se cargan de disco para el visor. */
+/** How many records are loaded from disk for the viewer. */
 const LOG_VIEW_LIMIT = 200;
 
-/** Color del chip de nivel por LogLevel (tokens Revlink, sin hex crudos). */
+/** Level chip color per LogLevel (Revlink tokens, no raw hex). */
 function levelColor(level: LogLevel): string {
   if (level === 'error') return colors.danger;
   if (level === 'warn') return colors.warn;
@@ -27,7 +27,7 @@ function levelColor(level: LogLevel): string {
   return colors.muted;
 }
 
-/** Una fila de registro: hora + tag + mensaje + chip de nivel. */
+/** One log row: time + tag + message + level chip. */
 function LogRow({ log }: { log: StoredLogEntry }): React.JSX.Element {
   const base = `logs-row-${log.id}`;
   return (
@@ -51,10 +51,10 @@ function LogRow({ log }: { log: StoredLogEntry }): React.JSX.Element {
 }
 
 /**
- * Pantalla "Registros" (SPEC 0029, RF5/RF6): visor on-device del log estructurado.
- * Carga los últimos registros de SQLite al montar (repo resiliente), filtra por
- * nivel con chips y exporta el texto plano vía Share núcleo. Presentación pura;
- * `navigation` opcional para montar en tests sin navegador (patrón Home/Settings).
+ * "Registros" screen (SPEC 0029, RF5/RF6): on-device viewer of the structured log.
+ * Loads the latest SQLite records on mount (resilient repo), filters by
+ * level with chips and exports plain text via core Share. Pure presentation;
+ * optional `navigation` so it mounts in tests without a navigator (Home/Settings pattern).
  */
 export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element {
   const [logs, setLogs] = useState<StoredLogEntry[]>([]);
@@ -62,10 +62,10 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return; // carga + purga de arranque exactamente una vez
+    if (startedRef.current) return; // load + startup purge exactly once
     startedRef.current = true;
     void getRecentLogs(LOG_VIEW_LIMIT).then(setLogs);
-    void purgeOld(); // RF2: purga de arranque (housekeeping, nunca lanza)
+    void purgeOld(); // RF2: startup purge (housekeeping, never throws)
   }, []);
 
   const visibleLogs = filterLogs(logs, filter);
@@ -78,7 +78,7 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
     void Share.share({ message: formatLogsForShare(visibleLogs) });
   };
 
-  // SPEC 0054 RF8: logs + última traza, anonimizados, en un único JSON.
+  // SPEC 0054 RF8: logs + last trace, anonymized, in a single JSON.
   const handleExportBundle = (): void => {
     void exportDiagnosticsBundle().catch((error: unknown) =>
       logError('LogsScreen', 'diagnostics export failed', errorMeta(error))

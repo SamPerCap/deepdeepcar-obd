@@ -22,14 +22,14 @@ export interface UDSHandlerOptions {
   timeoutMs: number;
   maxAttempts: number; // total attempts (1 original + retries); 2 => 1 retry
   retryDelayMs: number;
-  /** Auditoría C1: periodo de TesterPresent (3E 00) mientras la sesión extendida siga abierta. */
+  /** Audit C1: TesterPresent (3E 00) period while the extended session stays open. */
   keepAliveMs?: number;
 }
 
-/** Ejecuta una operación de transporte (en producción, el mutex `enqueueTransportOp`). */
+/** Runs a transport operation (in production, the `enqueueTransportOp` mutex). */
 export type TransportRunner = <T>(op: () => Promise<T>) => Promise<T>;
 
-/** Estado de sesión UDS: sin abrir, extendida (10 03 aceptada) o por defecto (10 03 rechazada; 22 sigue permitido). */
+/** UDS session state: not opened, extended (10 03 accepted) or default (10 03 rejected; 22 still allowed). */
 export type UdsSessionState = 'none' | 'extended' | 'default';
 
 export const DEFAULT_UDS_OPTIONS: UDSHandlerOptions = {
@@ -75,8 +75,8 @@ export class UDSHandler implements IProtocolHandler {
   }
 
   /**
-   * Auditoría C1: activa el TesterPresent periódico. Cada tick pasa por `runner`
-   * (el mutex de transporte) para no pisar una petición en vuelo. Sin runner no hay keep-alive.
+   * Audit C1: enables periodic TesterPresent. Each tick goes through `runner`
+   * (the transport mutex) so it does not clobber an in-flight request. Without a runner there is no keep-alive.
    */
   setKeepAliveRunner(runner: TransportRunner): void {
     this.keepAliveRunner = runner;
@@ -84,9 +84,9 @@ export class UDSHandler implements IProtocolHandler {
   }
 
   /**
-   * Auditoría C1: abre la sesión UDS bajo demanda. Si la ECU rechaza 10 03 (NRC,
-   * NO DATA, timeout) se sigue en la sesión por defecto, donde 22 suele estar
-   * permitido: nunca bloquea la lectura. Un fallo de enlace sí se propaga.
+   * Audit C1: opens the UDS session on demand. If the ECU rejects 10 03 (NRC,
+   * NO DATA, timeout) it continues in the default session, where 22 is usually
+   * allowed: it never blocks the read. A link failure does propagate.
    */
   async ensureSession(): Promise<UdsSessionState> {
     if (this.state !== 'none') return this.state;
@@ -102,7 +102,7 @@ export class UDSHandler implements IProtocolHandler {
     return this.state;
   }
 
-  /** Para el keep-alive sin enviar nada (desconexión o fin de sesión). */
+  /** Stops the keep-alive without sending anything (disconnect or end of session). */
   dispose(): void {
     this.stopKeepAlive();
     this.sessionOpen = false;
@@ -142,7 +142,7 @@ export class UDSHandler implements IProtocolHandler {
     }
   }
 
-  /** TesterPresent (3E 00): mantiene viva la sesión extendida. */
+  /** TesterPresent (3E 00): keeps the extended session alive. */
   async testerPresent(): Promise<void> {
     const response = await this.exchange(Buffer.from([UDS_SERVICE.TESTER_PRESENT, 0x00]), 'testerPresent');
     this.assertPositive(response, UDS_POSITIVE_RESPONSE.TESTER_PRESENT);
@@ -155,7 +155,7 @@ export class UDSHandler implements IProtocolHandler {
     this.keepAliveTimer = setInterval(() => {
       if (this.state !== 'extended') return this.stopKeepAlive();
       runner(() => this.testerPresent()).catch((error: unknown) => {
-        // La ECU volverá a sesión por defecto: se reabrirá en la siguiente lectura de DID.
+        // The ECU will return to the default session: it will be reopened on the next DID read.
         logWarn('uds_handler', 'TesterPresent failed; session marked closed', errorMeta(error));
         this.dispose();
       });

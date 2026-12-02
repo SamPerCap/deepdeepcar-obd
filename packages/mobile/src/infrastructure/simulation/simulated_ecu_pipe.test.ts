@@ -30,21 +30,21 @@ async function connect(scenario: ScenarioId, c = clock()): Promise<{ connector: 
 }
 
 describe('formatResponse', () => {
-  it('una trama simple se decodifica igual', () => {
+  it('a single frame decodes the same', () => {
     expect(splitElm327Responses(formatResponse([0x41, 0x0c, 0x0c, 0x80]) + '\r\r>')[0]).toEqual(Buffer.from([0x41, 0x0c, 0x0c, 0x80]));
   });
-  it('un mensaje multi-frame ISO-TP se reensambla con el parser real', () => {
+  it('an ISO-TP multi-frame message is reassembled with the real parser', () => {
     const bytes = [0x49, 0x02, 0x01, ...Buffer.from(SIM_VIN, 'ascii')];
     expect(splitElm327Responses(formatResponse(bytes) + '\r\r>')[0]).toEqual(Buffer.from(bytes));
   });
-  it('encodeDtc codifica tipo y dígitos', () => {
+  it('encodeDtc encodes type and digits', () => {
     expect(encodeDtc('P0301')).toEqual([0x03, 0x01]);
     expect(encodeDtc('U0100')).toEqual([0xc1, 0x00]);
   });
 });
 
 describe('vehicleStateAt', () => {
-  it('arranca parado al ralentí y solo después conduce (NOTAS 2026-11-30)', () => {
+  it('starts stopped at idle and only then drives (NOTES 2026-11-30)', () => {
     const sc = SCENARIOS.healthy;
     for (const s of [CRANK_END_S + 1, 60, CRANK_END_S + PARKED_IDLE_S - 1]) {
       const st = vehicleStateAt(s * 1000, sc);
@@ -55,24 +55,24 @@ describe('vehicleStateAt', () => {
     expect(maxSpeed).toBeGreaterThan(30);
   });
 
-  it('contacto sin arrancar → tensión en reposo; arranque → caída; motor en marcha → carga', () => {
+  it('ignition without starting → resting voltage; cranking → drop; engine running → charging', () => {
     const sc = SCENARIOS.weak_battery;
     expect(vehicleStateAt(0, sc).engineRunning).toBe(false);
     expect(vehicleStateAt(0, sc).voltage).toBeCloseTo(sc.restingVoltage);
     expect(vehicleStateAt((CRANK_START_S + 0.5) * 1000, sc).voltage).toBeCloseTo(sc.crankDipVoltage);
     expect(vehicleStateAt((CRANK_END_S + 10) * 1000, sc).voltage).toBeCloseTo(sc.chargingVoltage, 0);
   });
-  it('el refrigerante converge al objetivo del escenario', () => {
+  it('coolant converges to the scenario target', () => {
     expect(vehicleStateAt(20 * 60_000, SCENARIOS.healthy).coolantC).toBeCloseTo(90, 0);
     expect(vehicleStateAt(20 * 60_000, SCENARIOS.overheating).coolantC).toBeCloseTo(112, 0);
   });
-  it('es determinista', () => {
+  it('is deterministic', () => {
     expect(vehicleStateAt(123_456, SCENARIOS.healthy)).toEqual(vehicleStateAt(123_456, SCENARIOS.healthy));
   });
 });
 
-describe('SimulatedEcuPipe con la pila real', () => {
-  it('declara PIDs de speed-density (sin MAF) → ruta speedDensity', async () => {
+describe('SimulatedEcuPipe with the real stack', () => {
+  it('declares speed-density PIDs (no MAF) → speedDensity path', async () => {
     const { connector } = await connect('healthy');
     const supported = await readSupportedPids(connector);
     expect(supported.has(0x10)).toBe(false);
@@ -80,7 +80,7 @@ describe('SimulatedEcuPipe con la pila real', () => {
     expect(chooseFuelRoute(supported)).toBe('speedDensity');
   });
 
-  it('mil_on: DTC confirmada + pendiente y freeze frame', async () => {
+  it('mil_on: confirmed + pending DTC and freeze frame', async () => {
     const { connector } = await connect('mil_on');
     const report = await readDtcReport(connector);
     expect(report.dtcs.map((d) => [d.code, d.status])).toEqual([
@@ -92,51 +92,51 @@ describe('SimulatedEcuPipe con la pila real', () => {
     expect(report.errors).toEqual([]);
   });
 
-  it('healthy: sin DTC ni freeze frame', async () => {
+  it('healthy: no DTC or freeze frame', async () => {
     const { connector } = await connect('healthy');
     const report = await readDtcReport(connector);
     expect(report.dtcs).toEqual([]);
     expect(report.freezeFrame).toBeNull();
   });
 
-  it('VIN sintético por modo 09 multi-frame', async () => {
+  it('synthetic VIN via multi-frame mode 09', async () => {
     const { connector } = await connect('healthy');
     expect(await readVin(connector)).toBe(SIM_VIN);
   });
 
-  it('cleared_dtcs: la revisión de segunda mano sale en rojo', async () => {
+  it('cleared_dtcs: the used-car check comes out red', async () => {
     const { connector } = await connect('cleared_dtcs');
     const result = await runUsedCarCheck(connector);
     expect(result.verdict).toBe('red');
     expect(result.counters.kmSinceClear).toBe(12);
   });
 
-  it('healthy: la revisión de segunda mano no sale en rojo', async () => {
+  it('healthy: the used-car check does not come out red', async () => {
     const { connector } = await connect('healthy');
     expect((await runUsedCarCheck(connector)).verdict).not.toBe('red');
   });
 
-  it('vacuum_leak: LTFT ~+14 % en la muestra de salud', async () => {
+  it('vacuum_leak: LTFT ~+14 % in the health sample', async () => {
     const { connector, c } = await connect('vacuum_leak');
     c.advance(5 * 60_000);
     const sample = await readHealthSample(connector, 0);
     expect(sample.ltft).toBeCloseTo(14, 0);
   });
 
-  it('modo 04 y DIDs de fabricante no se modelan', async () => {
+  it('mode 04 and manufacturer DIDs are not modelled', async () => {
     const pipe = new SimulatedEcuPipe('healthy', { latencyMs: 0 });
     await pipe.open('SIM:healthy');
     expect((await pipe.writeAndRead(Buffer.from('04\r'))).toString()).toContain('NO DATA');
     expect((await pipe.writeAndRead(Buffer.from('22F190\r'))).toString()).toContain('7F2231');
   });
 
-  it('writeAndRead antes de open lanza', async () => {
+  it('writeAndRead before open throws', async () => {
     await expect(new SimulatedEcuPipe('healthy', { latencyMs: 0 }).writeAndRead(Buffer.from('0100\r'))).rejects.toThrow();
   });
 });
 
-describe('escenario «Contacto quitado» (UI paso 5a)', () => {
-  it('el adaptador responde a los AT pero la ECU no: 01 00 falla con UNABLE TO CONNECT', async () => {
+describe('scenario «Contacto quitado» (ignition off, UI step 5a)', () => {
+  it('the adapter answers the AT commands but the ECU does not: 01 00 fails with UNABLE TO CONNECT', async () => {
     const { connector } = await connect('ignition_off');
     await expect(connector.sendAllEcu(Buffer.from([0x01, 0x00]))).rejects.toThrow(/UNABLE TO CONNECT/);
   });

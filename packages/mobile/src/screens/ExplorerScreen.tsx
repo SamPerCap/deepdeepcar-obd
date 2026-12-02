@@ -34,7 +34,7 @@ const FILTERS: readonly ExplorerFilter[] = ['all', 'sae', 'oem', 'unknown', 'fav
 const INITIAL_ROWS = 12;
 const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
-/** Palabra + marca + color por estado (nunca solo color, U6). */
+/** Word + mark + color per state (never color alone, U6). */
 const STATE_STYLE: Record<ExplorerState, { mark: string; color: string; bg: string }> = {
   valid: { mark: 'OK', color: colors.success, bg: colors.successDim },
   responding: { mark: '!', color: colors.warn, bg: colors.warnDim },
@@ -138,7 +138,7 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
           <ScrollView contentContainerStyle={styles.sheetBody}>
             <Text accessibilityRole="header" style={styles.sheetTitle}>{item.name}</Text>
             <Text style={styles.sheetDesc}>{item.description}</Text>
-            {/* UI paso 7: un dato principal, grande; el estado al lado y lo técnico agrupado debajo. */}
+            {/* UI step 7: one main value, large; the state beside it and the technical details grouped below. */}
             <View style={styles.hero}>
               <Text style={styles.fieldLabel}>Valor actual</Text>
               <Text testID="explorer-detail-value" style={styles.heroValue}>
@@ -187,10 +187,10 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
 }
 
 /**
- * UI paso 4 — Explorador de PIDs/DIDs (producto). Lista virtualizada de todo
- * lo que el discovery encontró, con buscador, contadores, filtros y ficha.
- * Solo sondea las filas visibles y soportadas, por readCode (mutex), y
- * pausa sin foco, en segundo plano, desconectado o en marcha.
+ * UI step 4 — PID/DID Explorer (product). Virtualized list of everything
+ * discovery found, with search, counters, filters and detail sheet.
+ * It only polls visible, supported rows, via readCode (mutex), and
+ * pauses when unfocused, in the background, disconnected or while driving.
  */
 export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.Element {
   const [items, setItems] = useState<ExplorerItem[] | null>(null);

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-/** Todos los .tsx de producción de src (sin tests). */
+/** All production .tsx files in src (no tests). */
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = path.join(dir, e.name);
@@ -10,8 +10,8 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-describe('estilos sin literales (auditoría UI 2026-12, #2)', () => {
-  it('ningún fontSize numérico fuera de theme/tokens.ts: todo sale de typography', () => {
+describe('no literal styles (UI audit 2026-12, #2)', () => {
+  it('no numeric fontSize outside theme/tokens.ts: everything comes from typography', () => {
     const src = path.resolve(__dirname, '..');
     const offenders = sourceFiles(src).flatMap((f) =>
       fs.readFileSync(f, 'utf8').split(/\r?\n/)

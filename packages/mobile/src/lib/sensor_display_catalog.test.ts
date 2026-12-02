@@ -1,14 +1,14 @@
 /**
  * SPEC 0026 (§6) — sensor_display_catalog.ts: presentation metadata layered
  * over sensor_catalog.ts's domain entries (SRP; sensor_catalog.ts and its own
- * test are untouched per contract §0 — "sensor_catalog.test.ts NO se toca").
+ * test are untouched per contract §0 — "sensor_catalog.test.ts is NOT touched").
  * Covers CA2-adj (getDisplayMeta for the 3 DIDs), CA7 (filterByCategory,
  * pure), pinButtonState, and normalizePinned.
  *
- * SPEC 0034 (contract §8.3) — generaliza `getDisplayMeta` a TODO el catálogo
- * 0032 vía refs canónicas ('PID:0C'/'DID:0093'), añade `migrateStoredPin`
- * (RF4/CA4) y `defaultPinnedRefs` (RF4). Los casos legados por odxId
- * ('IDE00193'…) se conservan verbatim — la resolución legacy sigue viva
+ * SPEC 0034 (contract §8.3) — generalizes `getDisplayMeta` to the WHOLE 0032 catalog
+ * via canonical refs ('PID:0C'/'DID:0093'), adds `migrateStoredPin`
+ * (RF4/CA4) and `defaultPinnedRefs` (RF4). The legacy cases by odxId
+ * ('IDE00193'…) are kept verbatim — the legacy resolution is still alive
  * (§5.2 `definitionForRef`).
  */
 import {
@@ -37,7 +37,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
-  if (!definition) throw new Error(`fixture: ${kind}:${code} no está en el catálogo 0032`);
+  if (!definition) throw new Error(`fixture: ${kind}:${code} is not in catalog 0032`);
   return {
     kind,
     code,
@@ -87,8 +87,8 @@ describe('getDisplayMeta', () => {
     expect(getDisplayMeta('IDE99999')).toBeUndefined();
   });
 
-  describe('refs canónicas (SPEC 0034)', () => {
-    it('resuelve DID:0093 igual que IDE00193 pero con did = la ref de entrada', () => {
+  describe('canonical refs (SPEC 0034)', () => {
+    it('resolves DID:0093 like IDE00193 but with did = the input ref', () => {
       const meta = getDisplayMeta('DID:0093');
 
       expect(meta?.did).toBe('DID:0093');
@@ -99,7 +99,7 @@ describe('getDisplayMeta', () => {
       expect(meta?.category).toBe('Climatización');
     });
 
-    it('resuelve un PID estándar del catálogo 0032', () => {
+    it('resolves a standard PID of the 0032 catalog', () => {
       const meta = getDisplayMeta('PID:0C');
 
       expect(meta).toMatchObject({
@@ -117,7 +117,7 @@ describe('getDisplayMeta', () => {
       expect(meta?.bands).toEqual({ warnHigh: 6000, dangerHigh: 7000 });
     });
 
-    it('devuelve undefined para refs fuera de catálogo', () => {
+    it('returns undefined for refs outside the catalog', () => {
       expect(getDisplayMeta('DID:ABCD')).toBeUndefined();
       expect(getDisplayMeta('PID:ZZ')).toBeUndefined();
     });
@@ -133,7 +133,7 @@ describe('listCategories', () => {
     expect(listCategories(['IDE00193', 'IDE00201'])).toEqual([ALL_CATEGORY, 'Climatización']);
   });
 
-  it('deriva categorías de refs canónicas mixtas', () => {
+  it('derives categories from mixed canonical refs', () => {
     expect(listCategories(['PID:0C', 'PID:0D', 'DID:0093'])).toEqual([ALL_CATEGORY, 'Motor', 'Vehículo', 'Climatización']);
   });
 });
@@ -151,7 +151,7 @@ describe('filterByCategory (CA7, pure)', () => {
     expect(filterByCategory(ALL_DIDS, 'Motor')).toEqual([]);
   });
 
-  it('filtra refs canónicas por categoría', () => {
+  it('filters canonical refs by category', () => {
     expect(filterByCategory(['PID:0C', 'PID:0D'], 'Motor')).toEqual(['PID:0C']);
   });
 });
@@ -177,17 +177,17 @@ describe('pinButtonState', () => {
 });
 
 describe('migrateStoredPin (RF4/CA4)', () => {
-  it('mapea odxId legado a su ref canónica', () => {
+  it('maps a legacy odxId to its canonical ref', () => {
     expect(migrateStoredPin('IDE00193')).toBe('DID:0093');
     expect(migrateStoredPin('IDE00201')).toBe('DID:0001');
     expect(migrateStoredPin('IDE00202')).toBe('DID:0002');
   });
 
-  it('deja pasar una ref canónica tal cual', () => {
+  it('lets a canonical ref through unchanged', () => {
     expect(migrateStoredPin('PID:0C')).toBe('PID:0C');
   });
 
-  it('devuelve un string desconocido sin cambios', () => {
+  it('returns an unknown string unchanged', () => {
     expect(migrateStoredPin('BOGUS')).toBe('BOGUS');
   });
 });
@@ -197,7 +197,7 @@ describe('normalizePinned', () => {
     expect(normalizePinned(['IDE00193', 'BOGUS'])).toEqual(['DID:0093']);
   });
 
-  it('colapsa el mismo sensor en formato legado y canónico (dedupe post-migración)', () => {
+  it('collapses the same sensor in legacy and canonical format (post-migration dedupe)', () => {
     expect(normalizePinned(['IDE00193', 'DID:0093', 'IDE00201'])).toEqual(['DID:0093', 'DID:0001']);
   });
 
@@ -212,19 +212,19 @@ describe('normalizePinned', () => {
 });
 
 describe('sanitizePinned', () => {
-  it('sin fallback: una lista sin refs válidas queda vacía', () => {
+  it('no fallback: a list without valid refs stays empty', () => {
     expect(sanitizePinned(['BOGUS'])).toEqual([]);
   });
 });
 
 describe('defaultPinnedRefs (RF4)', () => {
-  it('toma los primeros MAX_WIDGETS identificados, preservando el orden y descartando no-identificados', () => {
+  it('takes the first MAX_WIDGETS identified, preserving the order and discarding the unidentified', () => {
     const sensors = [identifiedFixture('PID', '0C'), unknownFixture('PID', 'AB', [0x01]), identifiedFixture('PID', '0D')];
 
     expect(defaultPinnedRefs(sensors)).toEqual(['PID:0C', 'PID:0D']);
   });
 
-  it('capa a MAX_WIDGETS cuando hay más de 3 identificados', () => {
+  it('caps to MAX_WIDGETS when there are more than 3 identified', () => {
     const sensors = [
       identifiedFixture('PID', '0C'),
       identifiedFixture('PID', '0D'),
@@ -235,7 +235,7 @@ describe('defaultPinnedRefs (RF4)', () => {
     expect(defaultPinnedRefs(sensors)).toHaveLength(MAX_WIDGETS);
   });
 
-  it('sin sensores identificados cae al VAG por defecto', () => {
+  it('without identified sensors falls back to the default VAG', () => {
     expect(defaultPinnedRefs([])).toEqual([...DEFAULT_PINNED]);
   });
 });
@@ -255,14 +255,14 @@ describe('DISPLAY_META / MAX_WIDGETS / DEFAULT_PINNED constants', () => {
     }
   });
 
-  describe('umbrales del catálogo (UI paso 8 restos)', () => {
-    it('PID:05 a 108 °C → red (Problema); a 90 °C → green', () => {
+  describe('catalog thresholds (UI step 8 leftovers)', () => {
+    it('PID:05 at 108 °C → red (Problema); at 90 °C → green', () => {
       const meta = getDisplayMeta('PID:05');
       expect(readingTraffic(meta, 108)).toBe('red');
       expect(readingTraffic(meta, 90)).toBe('green');
     });
 
-    it('PID sin umbrales → grey (No disponible), nunca green', () => {
+    it('PID without thresholds → grey (No disponible), never green', () => {
       const meta = getDisplayMeta('PID:0D');
       expect(meta?.bands).toBeNull();
       expect(meta?.thresholds).toBeNull();
@@ -271,26 +271,26 @@ describe('DISPLAY_META / MAX_WIDGETS / DEFAULT_PINNED constants', () => {
       expect(readingTraffic(getDisplayMeta('PID:05'), null)).toBe('grey');
     });
 
-    it('PID:42 sigue el perfil de tensión elegido (P1-5)', () => {
+    it('PID:42 follows the chosen voltage profile (P1-5)', () => {
       const def = catalogIndex().get('PID:42')!;
       expect(bandsFor(def, VOLTAGE_PROFILES.conventional)).toEqual(voltageBands(VOLTAGE_PROFILES.conventional));
       expect(bandsFor(def, VOLTAGE_PROFILES.smart_alternator)).toEqual(voltageBands(VOLTAGE_PROFILES.smart_alternator));
     });
 
-    it('trims ±10/±20 en los cuatro PIDs 06-09', () => {
+    it('trims ±10/±20 in the four PIDs 06-09', () => {
       for (const code of ['06', '07', '08', '09']) {
         expect(getDisplayMeta(`PID:${code}`)?.bands).toEqual({ dangerLow: -20, warnLow: -10, warnHigh: 10, dangerHigh: 20 });
       }
     });
 
-    it('bandas → zonas del gauge ordenadas, con el estado de la zona igual al de classifyBands', () => {
+    it('bands → sorted gauge zones, with the zone state equal to that of classifyBands', () => {
       const z = bandsToGaugeThresholds({ dangerLow: -20, warnLow: -10, warnHigh: 10, dangerHigh: 20 });
       expect(z?.map((t) => t.state)).toEqual(['danger', 'warn', 'ok', 'warn', 'danger']);
       expect(bandsToGaugeThresholds({ warnHigh: 105, dangerHigh: 108 })?.map((t) => t.limit)).toEqual([105, 108, undefined]);
       expect(bandsToGaugeThresholds(null)).toBeNull();
     });
 
-    it('toda entrada con umbrales del catálogo lleva criterio (basis)', () => {
+    it('every catalog entry with thresholds carries a criterion (basis)', () => {
       for (const def of catalogIndex().values()) {
         if (def.thresholds) expect(def.thresholds.basis.length).toBeGreaterThan(10);
       }

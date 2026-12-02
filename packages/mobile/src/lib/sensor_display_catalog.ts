@@ -8,11 +8,11 @@ import type { VoltageProfile } from '@/core/constants/voltage_profiles';
 import { currentVoltageProfile } from '@/store/vehicle_profile_store';
 
 /**
- * Metadatos de PRESENTACIÓN por ref canónica ('PID:0C'/'DID:0093') u odxId
- * legado ('IDE00193'), resueltos sobre TODO el catálogo 0032 (SPEC 0034, RF2/
- * RF4). Heurística de render: vizKind SIEMPRE viene de la SensorDefinition
- * curada; umbrales desde el catálogo (`thresholds`, docs/CATALOG_THRESHOLDS.md); gaugeMax desde GAUGE_MAX_EXTRAS;
- * sin umbrales → thresholds/bands null y el estado es «No disponible».
+ * PRESENTATION metadata by canonical ref ('PID:0C'/'DID:0093') or legacy
+ * odxId ('IDE00193'), resolved over the WHOLE 0032 catalog (SPEC 0034, RF2/
+ * RF4). Render heuristic: vizKind ALWAYS comes from the curated SensorDefinition;
+ * thresholds from the catalog (`thresholds`, docs/CATALOG_THRESHOLDS.md); gaugeMax from GAUGE_MAX_EXTRAS;
+ * no thresholds → thresholds/bands null and the state is «No disponible».
  */
 
 export type VizKind = 'line' | 'gauge' | 'boolean';
@@ -27,15 +27,15 @@ export interface DisplayMeta {
   category: string;
   vizKind: VizKind;
   decimals: number;
-  gaugeMax: number | null; // techo del gauge; null para line/boolean
+  gaugeMax: number | null; // gauge ceiling; null for line/boolean
   thresholds: readonly GaugeThreshold[] | null;
-  /** Umbrales del catálogo (perfil de tensión ya aplicado). null → estado «No disponible». */
+  /** Catalog thresholds (voltage profile already applied). null → state «No disponible». */
   bands: ThresholdBands | null;
 }
 
 /**
- * Auditoría P1-9 — forma de un sensor para la UI (antes en el catálogo legado
- * `lib/sensor_catalog.ts`, ya borrado). `did` es la ref de lectura (odxId VAG o ref canónica).
+ * Audit P1-9 — shape of a sensor for the UI (previously in the legacy catalog
+ * `lib/sensor_catalog.ts`, now deleted). `did` is the read ref (VAG odxId or canonical ref).
  */
 export interface SensorCatalogEntry {
   did: string;
@@ -50,18 +50,18 @@ export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry {} 
 
 export const MAX_WIDGETS = 3;
 
-/** Refs canónicas del catálogo VAG curado, en orden de fichero (0032 §4). */
+/** Canonical refs of the curated VAG catalog, in file order (0032 §4). */
 const VAG_REFS: readonly string[] = loadVagCatalog().map((d) => sensorKey(d.kind, d.code));
 
-/** Fallback estático síncrono (sin descubrimiento): los 3 HVAC VAG como refs canónicas (RF4). */
+/** Synchronous static fallback (no discovery): the 3 VAG HVAC ones as canonical refs (RF4). */
 export const DEFAULT_PINNED: readonly string[] = VAG_REFS.slice(0, MAX_WIDGETS);
 
-/** Techo del gauge aún no modelado en SensorDefinition, por odxId (VAG) o ref canónica. */
+/** Gauge ceiling not yet modeled in SensorDefinition, by odxId (VAG) or canonical ref. */
 const GAUGE_MAX_EXTRAS: Readonly<Record<string, number>> = { IDE00193: 30 };
 
 const ZONE_TEXT = { ok: 'Normal', warn: 'Revisar', danger: 'Problema' } as const;
 
-/** Bandas → zonas del Gauge/LineChart, ordenadas de abajo arriba. Sin límites → null. */
+/** Bands → Gauge/LineChart zones, sorted bottom to top. No limits → null. */
 export function bandsToGaugeThresholds(b: ThresholdBands | null): GaugeThreshold[] | null {
   if (!b) return null;
   const out: GaugeThreshold[] = [];
@@ -77,7 +77,7 @@ export function bandsToGaugeThresholds(b: ThresholdBands | null): GaugeThreshold
   return out.length > 1 ? out : null;
 }
 
-/** Umbrales efectivos de una definición; los de tensión salen del perfil (P1-5). */
+/** Effective thresholds of a definition; the voltage ones come from the profile (P1-5). */
 export function bandsFor(def: SensorDefinition, profile: VoltageProfile = currentVoltageProfile()): ThresholdBands | null {
   const t = def.thresholds;
   if (!t) return null;
@@ -99,18 +99,18 @@ function toDisplayMeta(def: SensorDefinition): DisplayMeta {
   };
 }
 
-/** Estado de una lectura de este sensor. Sin umbrales o sin dato → 'grey' (No disponible), nunca 'green'. */
+/** State of a reading of this sensor. No thresholds or no data → 'grey' (No disponible), never 'green'. */
 export function readingTraffic(meta: Pick<DisplayMeta, 'bands'> | undefined, value: number | null | undefined): Traffic {
   if (value === null || value === undefined) return 'grey';
   return classifyBands(value, meta?.bands ?? null);
 }
 
-/** Registro legado por odxId (retro-compat 0026; lo assertan los tests de 0026). Idéntico a pre-0034. */
+/** Legacy registry by odxId (0026 backward compat; asserted by the 0026 tests). Identical to pre-0034. */
 export const DISPLAY_META: Readonly<Record<string, DisplayMeta>> = Object.fromEntries(
   loadVagCatalog().map((def): [string, DisplayMeta] => [def.odxId ?? def.code, toDisplayMeta(def)])
 );
 
-/** Resuelve la SensorDefinition detrás de una ref canónica o de un odxId legado. */
+/** Resolves the SensorDefinition behind a canonical ref or a legacy odxId. */
 function definitionForRef(ref: string): SensorDefinition | undefined {
   if (parseSensorKey(ref)) {
     return catalogIndex().get(ref);
@@ -119,10 +119,10 @@ function definitionForRef(ref: string): SensorDefinition | undefined {
 }
 
 /**
- * ref/odxId → dominio + presentación sobre TODO el catálogo 0032 (21 entradas).
- * undefined si no hay entrada (p. ej. un código SUPPORTED sin identificar: sin
- * fórmula no hay render — no anclable, RF2). `did` del resultado = el ref de
- * entrada (clave de UI del llamador), NO se normaliza.
+ * ref/odxId → domain + presentation over the WHOLE 0032 catalog (21 entries).
+ * undefined if there is no entry (e.g. an unidentified SUPPORTED code: without a
+ * formula there is no render — not pinnable, RF2). The result's `did` = the input
+ * ref (the caller's UI key), NOT normalized.
  */
 export function getDisplayMeta(ref: string): ResolvedDisplayMeta | undefined {
   const def = definitionForRef(ref);
@@ -140,10 +140,10 @@ export function getDisplayMeta(ref: string): ResolvedDisplayMeta | undefined {
   };
 }
 
-/** Etiqueta de la categoría "todas". */
+/** Label of the "all" category. */
 export const ALL_CATEGORY = 'Todos';
 
-/** ['Todos', ...categorías presentes en orden de aparición]. OCP: derivado del catálogo. */
+/** ['Todos', ...categories present in order of appearance]. OCP: derived from the catalog. */
 export function listCategories(refs: readonly string[]): string[] {
   const seen: string[] = [];
   for (const ref of refs) {
@@ -155,7 +155,7 @@ export function listCategories(refs: readonly string[]): string[] {
   return [ALL_CATEGORY, ...seen];
 }
 
-/** Refs que pasan el filtro. ALL_CATEGORY → todas. Función pura (CA7 0026). */
+/** Refs that pass the filter. ALL_CATEGORY → all. Pure function (CA7 0026). */
 export function filterByCategory(refs: readonly string[], category: string): string[] {
   if (category === ALL_CATEGORY) {
     return [...refs];
@@ -163,7 +163,7 @@ export function filterByCategory(refs: readonly string[], category: string): str
   return refs.filter((r) => getDisplayMeta(r)?.category === category);
 }
 
-/** Estado del botón anclar. (portado de telemetry_advanced.js) */
+/** State of the pin button. (ported from telemetry_advanced.js) */
 export type PinState = 'pinned' | 'available' | 'limit';
 
 export function pinButtonState(ref: string, pinned: readonly string[]): PinState {
@@ -180,9 +180,9 @@ export const PIN_LABELS: Record<PinState, string> = {
 };
 
 /**
- * Migración RF4/CA4: un odxId persistido pre-0034 ('IDE00193') → su ref
- * canónica ('DID:0093'); una ref canónica pasa tal cual; un string desconocido
- * se devuelve sin cambios (lo filtrará sanitizePinned).
+ * RF4/CA4 migration: a pre-0034 persisted odxId ('IDE00193') → its canonical
+ * ref ('DID:0093'); a canonical ref passes through as is; an unknown string
+ * is returned unchanged (sanitizePinned will filter it).
  */
 export function migrateStoredPin(stored: string): string {
   if (parseSensorKey(stored)) {
@@ -192,26 +192,26 @@ export function migrateStoredPin(stored: string): string {
   return def ? sensorKey(def.kind, def.code) : stored;
 }
 
-/** Migra + dedup + filtra a refs renderizables + cap a MAX_WIDGETS. PUEDE devolver vacía (el fallback lo pone el llamador). */
+/** Migrates + dedupes + filters to renderable refs + caps to MAX_WIDGETS. MAY return empty (the caller supplies the fallback). */
 export function sanitizePinned(stored: readonly string[]): string[] {
   const migrated = stored.map(migrateStoredPin);
   return [...new Set(migrated)].filter((r) => getDisplayMeta(r) !== undefined).slice(0, MAX_WIDGETS);
 }
 
-/** normalizePinned de 0026, generalizado: nunca vacía → DEFAULT_PINNED. */
+/** normalizePinned from 0026, generalized: never empty → DEFAULT_PINNED. */
 export function normalizePinned(stored: readonly string[]): string[] {
   const valid = sanitizePinned(stored);
   return valid.length ? valid : [...DEFAULT_PINNED];
 }
 
-/** Forma mínima que necesita el default de pins (IdentifiedSensor es estructuralmente asignable). */
+/** Minimal shape the pins default needs (IdentifiedSensor is structurally assignable). */
 export interface PinCandidate {
   readonly identified: boolean;
   readonly kind: CodeKind;
   readonly code: string;
 }
 
-/** RF4: default del vehículo = primeros MAX_WIDGETS identificados-con-fórmula; sin identificados → VAG. */
+/** RF4: vehicle default = first MAX_WIDGETS identified-with-formula; no identified → VAG. */
 export function defaultPinnedRefs(sensors: readonly PinCandidate[]): string[] {
   const refs = sensors
     .filter((s) => s.identified)

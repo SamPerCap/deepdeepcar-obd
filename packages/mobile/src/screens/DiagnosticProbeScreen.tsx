@@ -20,8 +20,8 @@ type ProbeState =
   | { status: 'error'; message: string };
 
 /**
- * RF7 hardware probe (SPEC 0024). Desde la auditoría C3 usa la sesión activa
- * (o la establece) y lee por withTransport. Connects for real over
+ * RF7 hardware probe (SPEC 0024). Since Audit C3 it uses the active session
+ * (or establishes it) and reads via withTransport. Connects for real over
  * ReactNativeBleBytePipe/Elm327DeviceConnector/UDSHandler and reads one DID
  * end-to-end -- the mobile equivalent of packages/backend's probe_vgate.ts.
  * Diagnostic-only screen, not part of the polished product UI.
@@ -34,9 +34,9 @@ export function DiagnosticProbeScreen(): React.JSX.Element {
   const handleProbe = async (): Promise<void> => {
     setProbe({ status: 'running' });
     try {
-      // Auditoría C3: nada de pila propia fuera del mutex. Si no hay sesión, se
-      // conecta como el resto de la app (sesión activa supervisada) y la lectura
-      // va por withTransport, serializada con lecturas en vivo y alertas.
+      // Audit C3: no private stack outside the mutex. If there is no session, it
+      // connects like the rest of the app (supervised active session) and the read
+      // goes through withTransport, serialized with live readings and alerts.
       if (!useDeviceStore.getState().activeSession) {
         const store = useDeviceStore.getState();
         store.setConnectionStatus('connecting');

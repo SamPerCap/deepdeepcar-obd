@@ -1,4 +1,4 @@
-/** SPEC 0052 — deriva. Oráculos: CUSUM recalculado a mano en el test con su definición; umbrales desde DRIFT_PARAMS. */
+/** SPEC 0052 — drift. Oracles: CUSUM recomputed by hand in the test from its definition; thresholds from DRIFT_PARAMS. */
 import fc from 'fast-check';
 import { median, medianAbsoluteDeviation } from 'simple-statistics';
 import { analyzeDrift, cusum, DRIFT_PARAMS as P, MIN_SCALE } from './drift_detection';
@@ -7,7 +7,7 @@ const baseline = [12.6, 12.62, 12.58, 12.61, 12.59, 12.6, 12.63, 12.57, 12.6, 12
 const scaleOf = (b: number[]): number => Math.max(P.madToSigma * medianAbsoluteDeviation(b), MIN_SCALE.restVoltage);
 
 describe('cusum', () => {
-  it('coincide con la definición recursiva', () => {
+  it('matches the recursive definition', () => {
     fc.assert(
       fc.property(fc.array(fc.double({ min: -5, max: 5, noNaN: true }), { maxLength: 30 }), (zs) => {
         let sp = 0;
@@ -27,15 +27,15 @@ describe('cusum', () => {
 });
 
 describe('analyzeDrift', () => {
-  it('sin suficientes puntos → gris', () => {
+  it('not enough points → grey', () => {
     expect(analyzeDrift('restVoltage', baseline.slice(0, P.minBaseline)).traffic).toBe('grey');
   });
 
-  it('valor dentro de la línea base → verde', () => {
+  it('value within the baseline → green', () => {
     expect(analyzeDrift('restVoltage', [...baseline, 12.6]).traffic).toBe('green');
   });
 
-  it('z robusto: ámbar y rojo justo en sus umbrales', () => {
+  it('robust z: amber and red right at their thresholds', () => {
     const m = median(baseline);
     const s = scaleOf(baseline);
     expect(analyzeDrift('restVoltage', [...baseline, m - (P.zAmber + 0.01) * s]).traffic).toBe('amber');
@@ -43,7 +43,7 @@ describe('analyzeDrift', () => {
     expect(analyzeDrift('restVoltage', [...baseline, m - (P.zRed + 0.01) * s]).message).toMatch(/a la baja/);
   });
 
-  it('deriva lenta: cada punto con z < zAmber, pero CUSUM la detecta', () => {
+  it('slow drift: every point with z < zAmber, but CUSUM detects it', () => {
     const m = median(baseline);
     const s = scaleOf(baseline);
     const slow = Array.from({ length: 6 }, () => m + 1.5 * s); // z = 1.5 → 6 × (1.5 - k) = 6 ≥ h
@@ -54,12 +54,12 @@ describe('analyzeDrift', () => {
     expect(r.message).toMatch(/sostenida al alza/);
   });
 
-  it('línea base constante: la escala mínima evita falsas alarmas por ruido pequeño', () => {
+  it('constant baseline: the minimum scale avoids false alarms from small noise', () => {
     const flat = Array.from({ length: 10 }, () => 14.1);
     expect(analyzeDrift('chargeVoltage', [...flat, 14.15]).traffic).toBe('green');
   });
 
-  it('propiedad: una serie constante nunca sale roja ni ámbar', () => {
+  it('property: a constant series never turns red or amber', () => {
     fc.assert(
       fc.property(fc.double({ min: 0, max: 120, noNaN: true }), fc.integer({ min: 6, max: 30 }), (v, n) => {
         expect(analyzeDrift('warmCoolantMax', Array.from({ length: n }, () => v)).traffic).toBe('green');
@@ -68,11 +68,11 @@ describe('analyzeDrift', () => {
   });
 });
 
-describe('línea base adaptativa (P1-7)', () => {
+describe('adaptive baseline (Audit P1-7)', () => {
   const summer = Array.from({ length: 10 }, (_, i) => 12.6 + (i % 2 ? 0.01 : -0.01));
   const winter = Array.from({ length: 20 }, (_, i) => 12.3 + (i % 2 ? 0.01 : -0.01));
 
-  it('un cambio de estación antiguo se absorbe: la línea base es la ventana reciente, no los 10 primeros', () => {
+  it('an old season change is absorbed: the baseline is the recent window, not the first 10', () => {
     const r = analyzeDrift('restVoltage', [...summer, ...winter]);
     const values = [...summer, ...winter];
     const evalN = P.evalWindow;
@@ -81,14 +81,14 @@ describe('línea base adaptativa (P1-7)', () => {
     expect(r.traffic).toBe('green');
   });
 
-  it('un salto reciente sigue detectándose', () => {
+  it('a recent jump is still detected', () => {
     const m = median(winter.slice(-P.maxBaseline));
     const s = Math.max(P.madToSigma * medianAbsoluteDeviation(winter.slice(-P.maxBaseline)), MIN_SCALE.restVoltage);
     const r = analyzeDrift('restVoltage', [...summer, ...winter, m - (P.zRed + 0.01) * s]);
     expect(r.traffic).toBe('red');
   });
 
-  it('el CUSUM solo mira la ventana de evaluación (no acumula todo el histórico)', () => {
+  it('CUSUM only looks at the evaluation window (does not accumulate the whole history)', () => {
     const values = [...summer, ...winter];
     const r = analyzeDrift('restVoltage', values);
     const base = values.slice(values.length - P.evalWindow - P.maxBaseline, values.length - P.evalWindow);
@@ -97,7 +97,7 @@ describe('línea base adaptativa (P1-7)', () => {
     expect({ up: r.cusumUp, down: r.cusumDown }).toEqual(cusum(zs));
   });
 
-  it('reanclar: con anchorIndex se ignoran los puntos anteriores (p. ej. tras cambiar la batería)', () => {
+  it('re-anchor: with anchorIndex earlier points are ignored (e.g. after changing the battery)', () => {
     const newBattery = Array.from({ length: 8 }, () => 12.8);
     const values = [...summer, ...newBattery];
     expect(analyzeDrift('restVoltage', values, { anchorIndex: summer.length })).toEqual(analyzeDrift('restVoltage', newBattery));

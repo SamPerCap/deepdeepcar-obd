@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import type { FiredAlert } from '@/application/services/alert_engine';
 
 /**
- * Auditoría P1-18 — alertas visibles dentro de la app (además de la notificación
- * del sistema, que puede estar denegada). Una entrada por id de regla: si la
- * misma alerta se repite, sustituye a la anterior en lugar de apilarse.
+ * Audit P1-18 — alerts visible inside the app (in addition to the system
+ * notification, which may be denied). One entry per rule id: if the
+ * same alert repeats, it replaces the previous one instead of stacking.
  */
 export interface InAppAlert extends FiredAlert {
   readonly at: number;

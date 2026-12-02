@@ -1,11 +1,11 @@
 /**
- * Mock nativo de ExpoSQLite para Jest. jest-expo deja `exec` resolviendo `undefined`, y expo-sqlite
- * hace `nativeResultSets.map(...)` dentro de un `.then`: el TypeError resultante es un rechazo sin
- * dueño que Jest atribuye al test que esté corriendo en ese momento (fallo intermitente de
- * replay_integration.test.ts). Lo dispara el flush diferido de `lib/logger` -> `log_repository`
- * (temporizador LOG_FLUSH_MS) desde cualquier test que renderice código que loguee. Aquí cada
- * sentencia devuelve un result set vacío y bien formado: la BD "real" de los tests queda inerte.
- * Los tests que necesitan datos siguen mockeando `@/db/database` o el repositorio.
+ * Native ExpoSQLite mock for Jest. jest-expo leaves `exec` resolving `undefined`, and expo-sqlite
+ * does `nativeResultSets.map(...)` inside a `.then`: the resulting TypeError is an unowned
+ * rejection that Jest attributes to whichever test is running at that moment (intermittent failure of
+ * replay_integration.test.ts). It is triggered by the deferred flush of `lib/logger` -> `log_repository`
+ * (LOG_FLUSH_MS timer) from any test that renders code that logs. Here each
+ * statement returns an empty, well-formed result set: the "real" DB of the tests stays inert.
+ * Tests that need data keep mocking `@/db/database` or the repository.
  */
 import { requireNativeModule } from 'expo-modules-core';
 

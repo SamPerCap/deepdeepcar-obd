@@ -2,7 +2,7 @@
  * SPEC 0026 (§4.1, CA2) — did_codec.ts defaultDidMap() completeness. Mobile
  * had no dedicated test for this file (copied verbatim by SPEC 0024); this
  * SPEC completes the map with IDE00202, closing the gap the SPEC verified in
- * real code ("`defaultDidMap()` solo mapea 2 de los 3 DIDs").
+ * real code ("`defaultDidMap()` only maps 2 of the 3 DIDs").
  *
  * IDE00202's 2 bytes have no hardware source of truth yet (contract §4.1,
  * unilateral decision `[0x00, 0x02]` for continuity with IDE00201's

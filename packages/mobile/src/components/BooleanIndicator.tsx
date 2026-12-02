@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { colors, typography } from '@/theme/tokens';
 
 export interface BooleanIndicatorProps {
-  /** Raw reading; ON when value !== 0, OFF when 0. `null` (o NaN) = sin dato. */
+  /** Raw reading; ON when value !== 0, OFF when 0. `null` (or NaN) = no data. */
   value: number | null;
   /** Optional label above the state (e.g. the sensor name). */
   label?: string;
@@ -11,9 +11,9 @@ export interface BooleanIndicatorProps {
 
 /**
  * On/off view for BITFIELD sensors (SPEC 0008, D6). Pure presentational:
- * value !== 0 → 'ON' (green), value 0 → 'OFF' (grey). Estado SIN DATO
- * (value null o NaN) → '—' en gris: no se afirma OFF cuando el dispositivo
- * está desconectado (regla del proyecto: nunca datos simulados).
+ * value !== 0 → 'ON' (green), value 0 → 'OFF' (grey). NO-DATA state
+ * (value null or NaN) → '—' in grey: OFF is not asserted when the device
+ * is disconnected (project rule: never simulated data).
  * No classifyReading, no state, no data fetching.
  */
 export function BooleanIndicator({ value, label }: BooleanIndicatorProps): React.JSX.Element {

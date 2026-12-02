@@ -39,13 +39,13 @@ export function pushReading(buffer: number[], value: number, max: number = 100):
   return [...buffer, value].slice(-max);
 }
 
-/** Lectura con su hora de llegada (ms). Las series de widgets la llevan para dibujar los cortes como huecos (UI paso 8). */
+/** Reading with its arrival time (ms). Widget series carry it to draw the cuts as gaps (UI step 8). */
 export interface TimedPoint {
   tMs: number;
   value: number;
 }
 
-/** pushReading con tiempo: ventana fija de `max` puntos, inmutable. */
+/** pushReading with time: fixed window of `max` points, immutable. */
 export function pushTimedReading(buffer: readonly TimedPoint[], value: number, tMs: number, max: number = 100): TimedPoint[] {
   return [...buffer, { tMs, value }].slice(-max);
 }

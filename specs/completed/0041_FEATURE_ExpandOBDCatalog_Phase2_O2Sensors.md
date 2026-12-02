@@ -1,69 +1,69 @@
-# SPEC 0041: Ampliar Catálogo OBD-II Fase 2 — Diagnóstico de Emisiones & Sensores O2
+# SPEC 0041: Expand OBD-II Catalog Phase 2 — Emissions Diagnostics & O2 Sensors
 
-## Objetivo
-Agregar 16 PIDs críticos para diagnóstico de emisiones, catalizador y balance de bancos — aumentando de 25 a 41 PIDs base, cobertura de 56% a 75% SAE J1979.
+## Objective
+Add 16 critical PIDs for diagnostics of emissions, catalytic converter and bank balance — increasing from 25 to 41 base PIDs, coverage from 56% to 75% of SAE J1979.
 
-## Problema/Contexto
+## Problem/Context
 
-SPEC 0040 habilitó diagnóstico de combustible (vacuum leaks, bomba). Ahora se agregan sensores O2 para:
+SPEC 0040 enabled fuel diagnostics (vacuum leaks, pump). Now O2 sensors are added for:
 
-- **Sensor O2 muerto**: Voltaje bloqueado o sin respuesta (asimetría post-arranque)
-- **Balance banco 1 vs 2**: Diferencia en voltaje/AFR indica MAF mal, inyector, cilindro
-- **Catalizador degradado**: Post-catalizador (0x15/0x25 vs 0x14/0x24) oscila anormalmente
-- **Fuga pre-sensor**: Voltaje bajo/inestable en sensor 1 (pre-catalizador)
-- **Emisiones fuera rango**: AFR lejos de 14.7 stoichiometric
+- **Dead O2 sensor**: Locked voltage or no response (post-start asymmetry)
+- **Bank 1 vs 2 balance**: Difference in voltage/AFR indicates faulty MAF, injector, cylinder
+- **Degraded catalytic converter**: Post-catalyst (0x15/0x25 vs 0x14/0x24) oscillates abnormally
+- **Pre-sensor leak**: Low/unstable voltage on sensor 1 (pre-catalyst)
+- **Emissions out of range**: AFR far from 14.7 stoichiometric
 
-Estos diagnósticos son críticos para:
-- Revisión técnica (ITV) — validación de catalizador
-- Taller — aislamiento de cilindro/banco defectuoso
-- Enthusiast — optimización de mezcla aire-combustible
+These diagnostics are critical for:
+- Technical inspection (ITV) — catalytic converter validation
+- Workshop — isolation of defective cylinder/bank
+- Enthusiast — air-fuel mixture optimization
 
-## Requisitos Funcionales
+## Functional Requirements
 
-### RF1-RF8: O2 Sensor Status & Voltaje (9 PIDs)
+### RF1-RF8: O2 Sensor Status & Voltage (9 PIDs)
 
-- [x] RF1: PID 0x13 (O2 Sensor State bitmap) — 1 byte, flags ready por sensor (0-8)
-- [x] RF2: PID 0x14 (O2 B1S1 Voltage) — 2 bytes duplex (MSB=mV, LSB=STFT%) → 0-1275 mV / -100% a +99.22%
-- [x] RF3: PID 0x15 (O2 B1S2 Voltage) — 2 bytes duplex, post-catalizador
-- [x] RF4: PID 0x16 (O2 B2S1 Voltage) — 2 bytes duplex, banco 2 sensor 1
-- [x] RF5: PID 0x17 (O2 B2S2 Voltage) — 2 bytes duplex, banco 2 sensor 2
-- [x] RF6: PID 0x18 (O2 B3S1 Voltage) — 2 bytes duplex, banco 3 sensor 1 (V6/V8)
-- [x] RF7: PID 0x19 (O2 B3S2 Voltage) — 2 bytes duplex, banco 3 sensor 2
-- [x] RF8: PID 0x1A (O2 B4S1 Voltage) — 2 bytes duplex, banco 4 sensor 1 (V8)
-- [x] RF9: PID 0x1B (O2 B4S2 Voltage) — 2 bytes duplex, banco 4 sensor 2
+- [x] RF1: PID 0x13 (O2 Sensor State bitmap) — 1 byte, ready flags per sensor (0-8)
+- [x] RF2: PID 0x14 (O2 B1S1 Voltage) — 2 duplex bytes (MSB=mV, LSB=STFT%) -> 0-1275 mV / -100% to +99.22%
+- [x] RF3: PID 0x15 (O2 B1S2 Voltage) — 2 duplex bytes, post-catalyst
+- [x] RF4: PID 0x16 (O2 B2S1 Voltage) — 2 duplex bytes, bank 2 sensor 1
+- [x] RF5: PID 0x17 (O2 B2S2 Voltage) — 2 duplex bytes, bank 2 sensor 2
+- [x] RF6: PID 0x18 (O2 B3S1 Voltage) — 2 duplex bytes, bank 3 sensor 1 (V6/V8)
+- [x] RF7: PID 0x19 (O2 B3S2 Voltage) — 2 duplex bytes, bank 3 sensor 2
+- [x] RF8: PID 0x1A (O2 B4S1 Voltage) — 2 duplex bytes, bank 4 sensor 1 (V8)
+- [x] RF9: PID 0x1B (O2 B4S2 Voltage) — 2 duplex bytes, bank 4 sensor 2
 
 ### RF10-RF17: Air-Fuel Ratio (8 PIDs)
 
-- [x] RF10: PID 0x24 (AFR B1S1) — 2 bytes, (MSB×256+LSB)×0.005 ratio → 0-81.9 (14.7 = stoich)
-- [x] RF11: PID 0x25 (AFR B1S2) — 2 bytes, post-catalizador
-- [x] RF12: PID 0x26 (AFR B2S1) — 2 bytes, banco 2
-- [x] RF13: PID 0x27 (AFR B2S2) — 2 bytes, banco 2 post-cat
-- [x] RF14: PID 0x28 (AFR B3S1) — 2 bytes, banco 3 (V6/V8)
-- [x] RF15: PID 0x29 (AFR B3S2) — 2 bytes, banco 3 post-cat
-- [x] RF16: PID 0x2A (AFR B4S1) — 2 bytes, banco 4 (V8)
-- [x] RF17: PID 0x2B (AFR B4S2) — 2 bytes, banco 4 post-cat
+- [x] RF10: PID 0x24 (AFR B1S1) — 2 bytes, (MSB×256+LSB)×0.005 ratio -> 0-81.9 (14.7 = stoich)
+- [x] RF11: PID 0x25 (AFR B1S2) — 2 bytes, post-catalyst
+- [x] RF12: PID 0x26 (AFR B2S1) — 2 bytes, bank 2
+- [x] RF13: PID 0x27 (AFR B2S2) — 2 bytes, bank 2 post-cat
+- [x] RF14: PID 0x28 (AFR B3S1) — 2 bytes, bank 3 (V6/V8)
+- [x] RF15: PID 0x29 (AFR B3S2) — 2 bytes, bank 3 post-cat
+- [x] RF16: PID 0x2A (AFR B4S1) — 2 bytes, bank 4 (V8)
+- [x] RF17: PID 0x2B (AFR B4S2) — 2 bytes, bank 4 post-cat
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- RNF1: JSON válido tras agregar 16 PIDs
-- RNF2: Fórmulas verificadas contra SAE J1979 (no confundir duplex con scalar)
-- RNF3: Visualización sensible: gauges para voltaje/AFR (rango típico 0.4-0.9V, 11-17 ratio)
-- RNF4: Sin cambios en `sensor_catalog_loader.ts` (parser ya soporta BYTES_LINEAR multi-byte)
-- RNF5: Catálogo ampliado de ~1.4 kB (SPEC 0040) a ~2.0 kB (sin impacto APK)
+- RNF1: Valid JSON after adding 16 PIDs
+- RNF2: Formulas verified against SAE J1979 (do not confuse duplex with scalar)
+- RNF3: Sensible visualization: gauges for voltage/AFR (typical range 0.4-0.9V, 11-17 ratio)
+- RNF4: No changes in `sensor_catalog_loader.ts` (the parser already supports multi-byte BYTES_LINEAR)
+- RNF5: Catalog grows from ~1.4 kB (SPEC 0040) to ~2.0 kB (no APK impact)
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: JSON válido tras agregar 16 PIDs (0x13-0x1B, 0x24-0x2B)
-- [x] CA2: Cada PID parseeable por `sensor_catalog_loader.ts` (BYTES_LINEAR 1 o 2 bytes)
-- [x] CA3: O2 Sensor Status 0x13 con bitmap verificado (bit 0 = B1S1 ready, etc.)
-- [x] CA4: O2 Voltaje 0x14 con [0x80, 0x00] → 512 mV (512×1 = 512, no confundir bytes)
-- [x] CA5: AFR 0x24 con [0x04, 0x4F] → 14.7 ratio (1103×0.005 = 5.515, recalcular si incorrecto)
-- [x] CA6: Tests unitarios verifican decodificación para 16 PIDs (16+ test cases)
-- [x] CA7: Cobertura visualización: voltaje & AFR en gauges/lineas ergonómicas
-- [x] CA8: `docs/index.html` actualizado (41 vs 25 PIDs)
-- [x] CA9: Commit incluye catálogo + tests + documentación
+- [x] CA1: Valid JSON after adding 16 PIDs (0x13-0x1B, 0x24-0x2B)
+- [x] CA2: Each PID parseable by `sensor_catalog_loader.ts` (BYTES_LINEAR 1 or 2 bytes)
+- [x] CA3: O2 Sensor Status 0x13 with verified bitmap (bit 0 = B1S1 ready, etc.)
+- [x] CA4: O2 Voltage 0x14 with [0x80, 0x00] -> 512 mV (512×1 = 512, do not confuse bytes)
+- [x] CA5: AFR 0x24 with [0x04, 0x4F] -> 14.7 ratio (1103×0.005 = 5.515, recompute if incorrect)
+- [x] CA6: Unit tests verify decoding for 16 PIDs (16+ test cases)
+- [x] CA7: Visualization coverage: voltage & AFR in ergonomic gauges/lines
+- [x] CA8: `docs/index.html` updated (41 vs 25 PIDs)
+- [x] CA9: Commit includes catalog + tests + documentation
 
-## Archivos Afectados
+## Affected Files
 
 ```
 packages/mobile/src/infrastructure/
@@ -71,56 +71,56 @@ packages/mobile/src/infrastructure/
 └── sensor_catalog_loader.test.ts      ← +16 test cases
 
 docs/
-├── index.html                         ← +1 sección Fase 2, count 41 PIDs
-└── MISSING_PIDS.md                    ← Fase 2 marcada ✅ completada
+├── index.html                         ← +1 Phase 2 section, count 41 PIDs
+└── MISSING_PIDS.md                    ← Phase 2 marked completed
 ```
 
-## Decisiones Arquitectónicas
+## Architectural Decisions
 
-1. **Duplex vs Linear**: O2 voltajes (0x14-0x1B) son duplex (MSB=mV, LSB=STFT%), pero separamos en dos campos si es necesario o simplificamos a solo MSB. **Decisión: Solo MSB (voltaje mV), ignorar LSB (redundante con STFT de 0x06-0x09)**.
-2. **AFR Fórmula**: (MSB×256+LSB)×0.005, NO escalar con offset. Rango 0-81.9 stoich=14.7.
-3. **O2 Status**: Bitmap 0x13 con bit[0]=B1S1, bit[1]=B1S2, etc. Ready=1, NotReady=0.
-4. **Category**: Todos bajo "Sensores O2" (nueva categoría) + "Emisiones".
-5. **vizKind**: Voltaje=gauge (0-1.275V, típico 0.4-0.9), AFR=gauge (típico 11-17, stoich 14.7).
+1. **Duplex vs Linear**: O2 voltages (0x14-0x1B) are duplex (MSB=mV, LSB=STFT%), but we separate into two fields if necessary or simplify to MSB only. **Decision: MSB only (voltage mV), ignore LSB (redundant with the STFT of 0x06-0x09)**.
+2. **AFR Formula**: (MSB×256+LSB)×0.005, NOT scaled with an offset. Range 0-81.9 stoich=14.7.
+3. **O2 Status**: Bitmap 0x13 with bit[0]=B1S1, bit[1]=B1S2, etc. Ready=1, NotReady=0.
+4. **Category**: All under "Sensores O2" (O2 Sensors) (new category) + "Emisiones" (Emissions).
+5. **vizKind**: Voltage=gauge (0-1.275V, typical 0.4-0.9), AFR=gauge (typical 11-17, stoich 14.7).
 
-## Fórmulas de Decodificación (SAE J1979)
+## Decoding Formulas (SAE J1979)
 
 ### 0x13: O2 Sensor Readiness Status
 
 - **Bytes**: 1 (bitmap)
-- **Fórmula**: bit[i] = 1 si sensor i listo, 0 si no
+- **Formula**: bit[i] = 1 if sensor i ready, 0 if not
   - bit 0: B1S1, bit 1: B1S2, bit 2: B2S1, bit 3: B2S2
   - bit 4: B3S1, bit 5: B3S2, bit 6: B4S1, bit 7: B4S2
-- **Rango**: 0-255 (cada bit es sensor)
-- **Unidad**: flag
-- **Nota**: No es BYTES_LINEAR, es BITFIELD (nuevo tipo si necesario) o usar campo numérico + descripción
+- **Range**: 0-255 (each bit is a sensor)
+- **Unit**: flag
+- **Note**: It is not BYTES_LINEAR, it is BITFIELD (new type if necessary) or use a numeric field + description
 
 ### 0x14-0x1B: O2 Sensor Voltage (2 bytes big-endian)
 
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `(MSB × 256 + LSB) × 5 / 256 mV`, simplificada a `MSB × 5 mV` para LSB=0 → 0-1275 mV
-- **Rango**: 0-1275 mV
-- **Unidad**: mV
-- **Interpretación**:
-  - <0.2V: Sensor muerto o falla (lean)
-  - 0.4-0.9V: Normal (oscilación esperada)
-  - >1.0V: Sensor lento o pegado (rich)
-  - Post-cat (B1S2, B2S2, etc.) debe oscilar menos (amortiguada por catalizador)
+- **Formula**: `(MSB × 256 + LSB) × 5 / 256 mV`, simplified to `MSB × 5 mV` for LSB=0 -> 0-1275 mV
+- **Range**: 0-1275 mV
+- **Unit**: mV
+- **Interpretation**:
+  - <0.2V: Dead sensor or fault (lean)
+  - 0.4-0.9V: Normal (expected oscillation)
+  - >1.0V: Slow or stuck sensor (rich)
+  - Post-cat (B1S2, B2S2, etc.) must oscillate less (damped by the catalytic converter)
 
-**Duplex clarificación**: El segundo byte (LSB) codifica STFT redundante (MSB=mV, LSB=STFT%), pero ya tenemos 0x06-0x09 más precisas. **Implementación: Usar 2 bytes big-endian con fórmula SAE J1979 (MSB × 256 + LSB) × 5 / 256 mV.**
+**Duplex clarification**: The second byte (LSB) encodes redundant STFT (MSB=mV, LSB=STFT%), but we already have the more precise 0x06-0x09. **Implementation: Use 2 big-endian bytes with the SAE J1979 formula (MSB × 256 + LSB) × 5 / 256 mV.**
 
 ### 0x24-0x2B: Air-Fuel Ratio
 
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `(valor_uint16) * 0.005` ratio
-  - Ejemplo: valor=2940 → 2940×0.005 = 14.7 (stoichiometric)
-  - Ejemplo: valor=2200 → 2200×0.005 = 11.0 (rich, fuel-heavy)
-  - Ejemplo: valor=3300 → 3300×0.005 = 16.5 (lean, air-heavy)
-- **Rango**: 0-81.9 ratio (máximo: 65535×0.005)
-- **Unidad**: ratio (aire:combustible)
-- **Referencia**: 14.7 = stoichiometric (completa combustión sin exceso)
+- **Formula**: `(value_uint16) * 0.005` ratio
+  - Example: value=2940 -> 2940×0.005 = 14.7 (stoichiometric)
+  - Example: value=2200 -> 2200×0.005 = 11.0 (rich, fuel-heavy)
+  - Example: value=3300 -> 3300×0.005 = 16.5 (lean, air-heavy)
+- **Range**: 0-81.9 ratio (maximum: 65535×0.005)
+- **Unit**: ratio (air:fuel)
+- **Reference**: 14.7 = stoichiometric (complete combustion without excess)
 
-## Test Cases Requeridos
+## Required Test Cases
 
 ```typescript
 describe('O2 Sensors & AFR (SPEC 0041)', () => {
@@ -192,38 +192,38 @@ describe('O2 Sensors & AFR (SPEC 0041)', () => {
 });
 ```
 
-## Stack & Tecnología
+## Stack & Technology
 
-- **Lenguaje**: TypeScript
-- **Formato datos**: JSON (estático)
-- **Decodificación**: ODXTranslator + BYTES_LINEAR (1-2 bytes)
+- **Language**: TypeScript
+- **Data format**: JSON (static)
+- **Decoding**: ODXTranslator + BYTES_LINEAR (1-2 bytes)
 - **Testing**: Jest
-- **Parseo**: `sensor_catalog_loader.ts` (sin cambios)
+- **Parsing**: `sensor_catalog_loader.ts` (no changes)
 
-## Esfuerzo Estimado
+## Estimated Effort
 
-- **T-shirt**: M (mediano)
-- **Wall-clock agentes**:
-  - Arquitecto: ~5 min (duplex → simplificación a MSB)
-  - Dev: ~15 min (16 PIDs JSON, verificación de fórmulas)
-  - Tests: ~20 min (16 test cases, valores SAE verificados)
-  - Review: ~10 min (fórmulas AFR vs SAE J1979)
-  - Docs: ~5 min (actualizar count, tabla Fase 2)
-  - **Total**: ~55 min en paralelo
+- **T-shirt**: M (medium)
+- **Agent wall-clock**:
+  - Architect: ~5 min (duplex -> simplification to MSB)
+  - Dev: ~15 min (16 JSON PIDs, formula verification)
+  - Tests: ~20 min (16 test cases, verified SAE values)
+  - Review: ~10 min (AFR formulas vs SAE J1979)
+  - Docs: ~5 min (update count, Phase 2 table)
+  - **Total**: ~55 min in parallel
 
-## Reconciliación de Alcance
+## Scope Reconciliation
 
-**Fase 2 (esta SPEC)**: 16 PIDs O2 críticos
+**Phase 2 (this SPEC)**: 16 critical O2 PIDs
 - O2 Status (0x13) — meta-PID
-- O2 Voltaje (0x14-0x1B) — 8 PIDs (4 bancos × 2 sensores)
-- AFR (0x24-0x2B) — 8 PIDs (4 bancos × 2 sensores)
+- O2 Voltage (0x14-0x1B) — 8 PIDs (4 banks × 2 sensors)
+- AFR (0x24-0x2B) — 8 PIDs (4 banks × 2 sensors)
 
-**Nota duplex**: Original SAE J1979  0x14-0x1B codifica (MSB=mV, LSB=STFT%), pero STFT ya disponible en 0x06-0x09 más preciso. **Simplificamos a solo MSB (voltaje)** — si necesitas LSB, es un OPT-IN posterior.
+**Duplex note**: In the original SAE J1979, 0x14-0x1B encodes (MSB=mV, LSB=STFT%), but STFT is already available in the more precise 0x06-0x09. **We simplify to MSB only (voltage)** — if you need LSB, it is a later OPT-IN.
 
-**Fase 3 (futuro)**: Catalizador temp + Monitoreo (12 PIDs)
-**Fase 4 (futuro)**: Auxiliares (20+ PIDs)
+**Phase 3 (future)**: Catalyst temp + Monitoring (12 PIDs)
+**Phase 4 (future)**: Auxiliaries (20+ PIDs)
 
 ---
 
 **Status**: Ready for validation  
-**Próximo**: `/orchestrate-feature DeepDeepCar 0041`
+**Next**: `/orchestrate-feature DeepDeepCar 0041`

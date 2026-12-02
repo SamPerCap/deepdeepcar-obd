@@ -3,12 +3,12 @@ import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { pushTimedReading, type TimedPoint } from '@/lib/sensor_status';
 
 /**
- * UI paso 8 — buffer de ventana fija (`max` lecturas) por ref para las graficas de linea, con la
- * hora de llegada de cada lectura: un corte de conexion deja un hueco en el tiempo y la grafica lo
- * dibuja como hueco (`chart_path.ts:gapThreshold`), no como tramo continuo.
- * Solo se apunta una lectura NUEVA (otra identidad de objeto): si el mapa `readings` se rehace
- * por otra ref, las lecturas que no cambiaron no se duplican. Las demas referencias se conservan,
- * asi las tarjetas memoizadas sin cambios no se vuelven a pintar.
+ * UI step 8 — fixed-window buffer (`max` readings) per ref for the line charts, with the
+ * arrival time of each reading: a connection drop leaves a gap in time and the chart
+ * draws it as a gap (`chart_path.ts:gapThreshold`), not as a continuous segment.
+ * Only a NEW reading is recorded (different object identity): if the `readings` map is rebuilt
+ * because of another ref, unchanged readings are not duplicated. The other references are kept,
+ * so memoized cards without changes are not repainted.
  */
 export function useReadingHistory(
   refs: readonly string[],

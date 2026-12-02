@@ -20,9 +20,9 @@ export interface TripMonitorState {
 }
 
 /**
- * SPEC 0051 — trayecto (sacado de HealthScreen, P1-10): ruta detectada al
- * empezar, una muestra (un mutex, prioridad `live`) cada 2 s sin solapes,
- * se para al desconectar o desmontar.
+ * SPEC 0051 — trip (extracted from HealthScreen, P1-10): route detected at
+ * start, one sample (one mutex, `live` priority) every 2 s without overlaps,
+ * stops on disconnect or unmount.
  */
 export function useTripMonitor(connected: boolean): TripMonitorState {
   const [running, setRunning] = useState(false);

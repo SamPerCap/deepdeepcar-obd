@@ -1,83 +1,83 @@
-# SPEC: Devices UI (web desktop — CRUD + reconexión sobre /api/devices)
+# SPEC: Devices UI (desktop web — CRUD + reconnect over /api/devices)
 
-## Objetivo
-Vista "Devices" en la web de escritorio (SPEC 0012) que lista, añade, reconecta y borra dispositivos mediante botones/comandos que llaman al API REST `/api/devices` ya existente, con estados de carga y manejo de errores.
+## Objective
+A "Devices" view in the desktop web (SPEC 0012) that lists, adds, reconnects and deletes devices via buttons/commands that call the already-existing `/api/devices` REST API, with loading states and error handling.
 
-## Problema/Contexto
-El backend expone un CRUD completo de dispositivos (`/api/devices`), hoy solo consumible desde la app RN congelada o vía curl. La web desktop necesita su vista para gestionar el dongle (Vgate iCar Pro / ELM327): verlo, añadirlo, reconectarlo y borrarlo desde botones. Es la primera vista con datos reales sobre el shell de 0012.
+## Problem/Context
+The backend exposes a full device CRUD (`/api/devices`), today only consumable from the frozen RN app or via curl. The desktop web needs its view to manage the dongle (Vgate iCar Pro / ELM327): see it, add it, reconnect it and delete it from buttons. It is the first view with real data on top of the 0012 shell.
 
-## Reconciliación con el dominio actual (Paso 1 — verificado contra el código real)
-- **Endpoints reales** (`packages/backend/src/api/routes/devices.ts`):
+## Reconciliation with the current domain (Step 1 — verified against the real code)
+- **Real endpoints** (`packages/backend/src/api/routes/devices.ts`):
   - `GET /api/devices` → `DeviceDTO[]`
-  - `POST /api/devices` (body `CreateDeviceRequestDTO`) → dispositivo creado
+  - `POST /api/devices` (body `CreateDeviceRequestDTO`) → created device
   - `GET /api/devices/:id`
   - `PUT /api/devices/:id`
-  - `DELETE /api/devices/:id` → **204** (body vacío)
-  - `POST /api/devices/:id/reconnect` → dispositivo con `status:'connected'`, `lastConnected` no null
-  - `POST /api/devices/reconnect` (reconexión global)
-- **Formas reales** (`packages/shared/src/dto.ts`):
+  - `DELETE /api/devices/:id` → **204** (empty body)
+  - `POST /api/devices/:id/reconnect` → device with `status:'connected'`, non-null `lastConnected`
+  - `POST /api/devices/reconnect` (global reconnect)
+- **Real shapes** (`packages/shared/src/dto.ts`):
   - `DeviceDTO = { id, address, name, status:'connected'|'disconnected', lastConnected: ISO8601|null, isFavorite: boolean }`
   - `CreateDeviceRequestDTO = { address, name, type: 'BLE'|'Serial'|'WiFi' }`
-- **404** para `:id` inexistente en get/put/delete/reconnect (verificado en los tests de 0005). El front debe manejar 404/errores sin crashear.
+- **404** for a non-existent `:id` in get/put/delete/reconnect (verified in the 0005 tests). The front must handle 404/errors without crashing.
 
-## Decisiones necesarias antes de orquestar (recomendación del redactor; confirmar)
-- **D1 — Cliente API compartido**: (recomendado) crear `public/js/api_client.js` reutilizable (métodos `listDevices/createDevice/getDevice/updateDevice/deleteDevice/reconnectDevice/reconnectAll`) con manejo de errores homogéneo (lanza un error tipado con status + mensaje). Lo reutilizan 0014 (readSensor) y 0015. Módulo **puro** testeable con fetch mock.
-- **D2 — Alcance de edición**: (recomendado) esta SPEC cubre listar/añadir/reconectar/borrar. El `PUT` (editar nombre/favorito) se expone de forma mínima (marcar favorito) o se **difiere** para no inflar el alcance; confirmar. Por defecto: incluir solo "marcar favorito" vía PUT; edición completa diferida.
+## Decisions needed before orchestrating (writer's recommendation; confirm)
+- **D1 — Shared API client**: (recommended) create a reusable `public/js/api_client.js` (methods `listDevices/createDevice/getDevice/updateDevice/deleteDevice/reconnectDevice/reconnectAll`) with uniform error handling (throws a typed error with status + message). Reused by 0014 (readSensor) and 0015. **Pure** module testable with a fetch mock.
+- **D2 — Edit scope**: (recommended) this SPEC covers list/add/reconnect/delete. The `PUT` (edit name/favorite) is exposed minimally (mark favorite) or **deferred** so as not to inflate the scope; confirm. By default: include only "mark favorite" via PUT; full editing deferred.
 
-## Requisitos Funcionales
-- [x] RF1: `api_client.js` (D1): wrapper `fetch` de `/api/devices` con métodos CRUD + reconnect y manejo de error homogéneo (status + payload). *(test: web_api_client.test.ts — listDevices, createDevice, reconnectDevice, reconnectAll, deleteDevice, setFavorite con fetch mock)*
-- [x] RF2: La vista Devices lista los dispositivos de `GET /api/devices` mostrando `name`, `address`, `status`, `lastConnected` e `isFavorite`. *(test: web_devices_render.test.ts — renderDeviceRow con todos los campos)*
-- [x] RF3: Formulario "Añadir dispositivo" (`address`, `name`, `type: BLE|Serial|WiFi`) → `POST /api/devices`; al éxito refresca la lista y limpia el formulario. *(código: views/devices.js form submit handler + renderDeviceList clear)*
-- [x] RF4: Botón "Reconectar" por dispositivo → `POST /api/devices/:id/reconnect`; refleja el nuevo `status`/`lastConnected`. Botón global "Reconectar todos" → `POST /api/devices/reconnect`. *(código: views/devices.js dispatchRowAction + delegated click handler)*
-- [x] RF5: Botón "Borrar" por dispositivo → `DELETE /api/devices/:id` (204), con confirmación; lo quita de la lista. *(código: views/devices.js delete action con window.confirm)*
-- [x] RF6: Estados de carga (deshabilitar botón/spinner durante la petición) y errores visibles (mensaje, sin crash) para cada acción; un 404 o fallo de red se muestra como mensaje, no rompe la vista. *(código: views/devices.js withGuard wrapper; test: web_api_client.test.ts CA5 para ApiError)*
+## Functional Requirements
+- [x] FR1: `api_client.js` (D1): `fetch` wrapper of `/api/devices` with CRUD + reconnect methods and uniform error handling (status + payload). *(test: web_api_client.test.ts — listDevices, createDevice, reconnectDevice, reconnectAll, deleteDevice, setFavorite with fetch mock)*
+- [x] FR2: The Devices view lists the devices from `GET /api/devices` showing `name`, `address`, `status`, `lastConnected` and `isFavorite`. *(test: web_devices_render.test.ts — renderDeviceRow with all fields)*
+- [x] FR3: "Añadir dispositivo" (Add device) form (`address`, `name`, `type: BLE|Serial|WiFi`) → `POST /api/devices`; on success it refreshes the list and clears the form. *(code: views/devices.js form submit handler + renderDeviceList clear)*
+- [x] FR4: "Reconectar" (Reconnect) button per device → `POST /api/devices/:id/reconnect`; reflects the new `status`/`lastConnected`. Global "Reconectar todos" (Reconnect all) button → `POST /api/devices/reconnect`. *(code: views/devices.js dispatchRowAction + delegated click handler)*
+- [x] FR5: "Borrar" (Delete) button per device → `DELETE /api/devices/:id` (204), with confirmation; removes it from the list. *(code: views/devices.js delete action with window.confirm)*
+- [x] FR6: Loading states (disable button/spinner during the request) and visible errors (message, no crash) for every action; a 404 or network failure is shown as a message, it does not break the view. *(code: views/devices.js withGuard wrapper; test: web_api_client.test.ts AC5 for ApiError)*
 
-## Requisitos No-Funcionales
-- Cero dependencias nuevas; JS vanilla. JSDoc en `api_client.js` y en la vista.
-- No romper tests backend/regresión. El front no asume campos fuera de `DeviceDTO`.
+## Non-Functional Requirements
+- Zero new dependencies; vanilla JS. JSDoc in `api_client.js` and in the view.
+- Do not break backend tests/regression. The front does not assume fields outside `DeviceDTO`.
 
-## Criterios de Aceptación
-- [x] CA1: `api_client.js` hace las peticiones correctas (método + URL + body) para list/create/reconnect/delete y parsea las respuestas; un status ≥400 produce un error tipado. *(test: web_api_client.test.ts — fetch mock validation + ApiError construction)*
-- [x] CA2: Dado un `DeviceDTO[]` mockeado, la función de render produce una fila por dispositivo con name/address/status. *(test: web_devices_render.test.ts — renderDeviceRow + renderDeviceList con jsdom)*
-- [ ] CA3: **(verificación manual del usuario)** Añadir un dispositivo con el formulario lo hace aparecer en la lista tras el POST. *(requiere backend en vivo + navegador)*
-- [ ] CA4: **(verificación manual del usuario)** Reconectar cambia el estado mostrado a "connected"; Borrar lo elimina de la lista tras confirmación. *(requiere backend en vivo + navegador + interacción)*
-- [x] CA5: Un error de red o 404 en cualquier acción muestra un mensaje y deja la vista usable (sin excepción no capturada). *(test: web_api_client.test.ts — network error wrapping + 404 handling; código: views/devices.js withGuard error catch)*
-- [ ] CA6: **(verificación manual del usuario)** Aspecto/usabilidad de la vista Devices. *(requiere inspección visual en navegador)*
+## Acceptance Criteria
+- [x] AC1: `api_client.js` makes the correct requests (method + URL + body) for list/create/reconnect/delete and parses the responses; a status ≥400 produces a typed error. *(test: web_api_client.test.ts — fetch mock validation + ApiError construction)*
+- [x] AC2: Given a mocked `DeviceDTO[]`, the render function produces one row per device with name/address/status. *(test: web_devices_render.test.ts — renderDeviceRow + renderDeviceList with jsdom)*
+- [ ] AC3: **(manual user verification)** Adding a device with the form makes it appear in the list after the POST. *(requires live backend + browser)*
+- [ ] AC4: **(manual user verification)** Reconnect changes the displayed state to "connected"; Delete removes it from the list after confirmation. *(requires live backend + browser + interaction)*
+- [x] AC5: A network error or 404 on any action shows a message and leaves the view usable (no uncaught exception). *(test: web_api_client.test.ts — network error wrapping + 404 handling; code: views/devices.js withGuard error catch)*
+- [ ] AC6: **(manual user verification)** Appearance/usability of the Devices view. *(requires visual inspection in a browser)*
 
-## Restricciones Arquitectónicas
-- **Clean Arch**: la vista es consumidor del API; CERO lógica de dominio (la validación de negocio vive en el backend). El front solo presenta y llama HTTP.
-- SRP: `api_client.js` (transporte HTTP) separado de `views/devices.js` (render + eventos). Funciones de render **puras** (reciben datos → devuelven/actualizan DOM) para poder testearlas. Funciones ≤20 líneas.
-- Reutilizar: `api_client.js` será consumido por 0014 y 0015 (no duplicar `fetch`).
+## Architectural Constraints
+- **Clean Arch**: the view is an API consumer; ZERO domain logic (business validation lives in the backend). The front only presents and makes HTTP calls.
+- SRP: `api_client.js` (HTTP transport) separated from `views/devices.js` (render + events). **Pure** render functions (receive data → return/update DOM) so they can be tested. Functions ≤20 lines.
+- Reuse: `api_client.js` will be consumed by 0014 and 0015 (do not duplicate `fetch`).
 
-## Archivos Afectados (previsto)
-- `packages/backend/public/js/api_client.js` (new) — wrapper de `/api/devices` (+ base para 0014/0015)
-- `packages/backend/public/js/views/devices.js` (new) — render de lista + formulario + handlers
-- `packages/backend/public/index.html` (modificar) — sección/contenedor de la vista Devices
-- `packages/backend/public/css/app.css` (modificar) — estilos de lista/formulario/botones
-- `packages/backend/tests/unit/web_api_client.test.ts` (new) — fetch mock: URLs/métodos/errores
-- `packages/backend/tests/unit/web_devices_render.test.ts` (new) — render puro con jsdom
+## Affected Files (planned)
+- `packages/backend/public/js/api_client.js` (new) — `/api/devices` wrapper (+ base for 0014/0015)
+- `packages/backend/public/js/views/devices.js` (new) — list render + form + handlers
+- `packages/backend/public/index.html` (modify) — section/container for the Devices view
+- `packages/backend/public/css/app.css` (modify) — list/form/button styles
+- `packages/backend/tests/unit/web_api_client.test.ts` (new) — fetch mock: URLs/methods/errors
+- `packages/backend/tests/unit/web_devices_render.test.ts` (new) — pure render with jsdom
 
-## Dependencias / orden
-- **Depende de 0012** (shell + nav + jest project jsdom). Debe ir después.
-- Define `api_client.js`, del que dependen 0014 y 0015 → hacer **antes** que ellas (o al menos su `api_client`).
+## Dependencies / order
+- **Depends on 0012** (shell + nav + jsdom jest project). Must go after it.
+- Defines `api_client.js`, on which 0014 and 0015 depend → do it **before** them (or at least its `api_client`).
 
-## Esfuerzo Estimado
-- [ ] **M** (CRUD completo + reconexión + estados de carga/error + cliente API reutilizable).
-- Wall-clock agentes esperado: ~45-60 min nominal; real probable ~12-18 min (§4.1: ~4-5x menos).
+## Estimated Effort
+- [ ] **M** (full CRUD + reconnect + loading/error states + reusable API client).
+- Expected agent wall-clock: ~45-60 min nominal; probable actual ~12-18 min (§4.1: ~4-5x less).
 
-## Notas de calibración prompt-score (autoevaluación del redactor)
-- Claridad 8 · Especificidad 9 (endpoints/DTOs/404 verificados) · Contexto 8 · Accionabilidad 9 · Alcance 8. **Score ≈ 8.4/10 → PASA.**
+## prompt-score calibration notes (writer's self-assessment)
+- Clarity 8 · Specificity 9 (endpoints/DTOs/404 verified) · Context 8 · Actionability 9 · Scope 8. **Score ≈ 8.4/10 → PASSES.**
 
 ## Retrospective
 
-**Status**: Completada (2026-07-07) — verde a la primera. 11º datapoint de wall-clock del proyecto.
+**Status**: Completed (2026-07-07) — green on the first try. 11th wall-clock datapoint of the project.
 
-**Resumen**: Orquestación M completa (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → Retrospective inline). Contrato exacto del Architect persistido a fichero y pasado verbatim a Tests+Dev; encajaron en paralelo sobre archivos disjuntos (`tests/` vs `public/js/`) **sin un solo desajuste** → 22/22 web, 338/338 total. Review APPROVED-WITH-NITS (0 bloqueantes). Reutilizó la infra de test `web`/`tsconfig.jest-web.json` de 0012 sin spike de config.
+**Summary**: Full M orchestration (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → inline Retrospective). The Architect's exact contract persisted to a file and passed verbatim to Tests+Dev; they fit together in parallel on disjoint files (`tests/` vs `public/js/`) **without a single mismatch** → 22/22 web, 338/338 total. Review APPROVED-WITH-NITS (0 blocking). Reused the `web` test infra/`tsconfig.jest-web.json` from 0012 without a config spike.
 
-**Riesgo pre-empleado por el contrato** (§6): 204 sin body → crash de `res.json()` (guard `status===204` antes de parsear); AbortController timeout → el 2º arg de `fetch` es siempre objeto, reflejado en las aserciones de Tests (`expect.objectContaining`).
+**Risk pre-empted by the contract** (§6): 204 with no body → `res.json()` crash (guard `status===204` before parsing); AbortController timeout → the 2nd arg of `fetch` is always an object, reflected in Tests' assertions (`expect.objectContaining`).
 
-**Decisión de orden**: 0015 (petición original del usuario) dependía de 0013+0014, no implementadas. El orquestador verificó dependencias **en disco** (no solo la existencia de la SPEC) y preguntó; el usuario eligió 0013→0014→0015. Evitó fabricar stubs que la SPEC prohíbe duplicar.
+**Ordering decision**: 0015 (the user's original request) depended on 0013+0014, not implemented. The orchestrator verified dependencies **on disk** (not just the existence of the SPEC) and asked; the user chose 0013→0014→0015. It avoided fabricating stubs that the SPEC forbids duplicating.
 
-**Estimación**: M / ~45-60 min nominal, ~12-18 min real → **actual ~14-15 min activos**, dentro del rango. Detalle en `docs/RETROSPECTIVE.md` (Feature 0013).
+**Estimate**: M / ~45-60 min nominal, ~12-18 min actual → **actual ~14-15 min active**, within range. Detail in `docs/RETROSPECTIVE.md` (Feature 0013).
 
-**RF/CA**: RF1-RF6 y CA1/CA2/CA5 verificados por test (`[x]`); CA3/CA4/CA6 pendientes de verificación manual del usuario en navegador (`[ ]`).
+**FR/AC**: FR1-FR6 and AC1/AC2/AC5 verified by test (`[x]`); AC3/AC4/AC6 pending manual user verification in a browser (`[ ]`).

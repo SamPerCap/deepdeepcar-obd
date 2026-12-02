@@ -1,19 +1,19 @@
-# SPEC 0043: Ampliar Catálogo OBD-II Fase 4 — Auxiliares & Especialistas
+# SPEC 0043: Expand OBD-II Catalog Phase 4 — Auxiliaries & Specialists
 
-## Objetivo
+## Objective
 
-Agregar 16 PIDs auxiliares y especializados al catálogo para alcanzar ~95% cobertura SAE J1979 — aumentando de 54 a 70 PIDs totales. Esta fase cubre categorías de baja prioridad diagnóstica pero completas en alcance: combustible especialista, control avanzado, ciclos/tiempo, y vapor/distancia.
+Add 16 auxiliary and specialized PIDs to the catalog to reach ~95% SAE J1979 coverage — growing from 54 to 70 total PIDs. This phase covers categories of low diagnostic priority but complete in scope: specialist fuel, advanced control, cycles/time, and vapor/distance.
 
-## Problema/Contexto
+## Problem/Context
 
-Las Fases 1-3 completaron 54 PIDs (~90% cobertura crítica):
-- Fase 1: Combustible + Presión (7 PIDs)
-- Fase 2: Sensores O2 + AFR (16 PIDs)
-- Fase 3: Catalizador + Monitoreo (12 PIDs)
+Phases 1-3 completed 54 PIDs (~90% critical coverage):
+- Phase 1: Fuel + Pressure (7 PIDs)
+- Phase 2: O2 Sensors + AFR (16 PIDs)
+- Phase 3: Catalyst + Monitoring (12 PIDs)
 
-Quedan **20+ PIDs especializados** sin implementar que completan la cobertura SAE J1979 estándar. Aunque son baja prioridad (raramente usados en diagnóstico rutinario), habilitan investigación, desarrollo, y cumplimiento estándar completo.
+**20+ specialized PIDs** remain unimplemented that complete the standard SAE J1979 coverage. Although they are low priority (rarely used in routine diagnostics), they enable research, development, and full standard compliance.
 
-## Requisitos Funcionales
+## Functional Requirements
 
 - [x] RF1: PID 0x47 (Injection Pressure) — 2 bytes, 0-4095.94 kPa
 - [x] RF2: PID 0x51 (Fuel Type) — 1 byte enum
@@ -25,33 +25,33 @@ Quedan **20+ PIDs especializados** sin implementar que completan la cobertura SA
 - [x] RF8: PID 0x57 (Engine Load Cycle) — 1 byte, 0-100%
 - [x] RF9: PID 0x58 (Aux System Load) — 1 byte, 0-100%
 - [x] RF10: PID 0x31 (Distance DTCs Cleared) — 2 bytes, 0-65535 km
-- [x] RF11: PID 0x32 (Evap Vapor Pressure) — 2 bytes, -8192 a +8191.75 Pa
+- [x] RF11: PID 0x32 (Evap Vapor Pressure) — 2 bytes, -8192 to +8191.75 Pa
 - [x] RF12: PID 0x45 (Relative O2 Sensor) — 1 byte, 0-100%
 - [x] RF13: PID 0x43 (Absolute Pressure Intake) — 2 bytes, 0-655.35 kPa
 - [x] RF14: PID 0x44 (Commanded EGR) — 1 byte, 0-100%
 - [x] RF15: PID 0x4A (Commanded Vapor) — 1 byte, 0-100%
 - [x] RF16: PID 0x48 (Fuel Pressure Control) — 1 byte, 0-100%
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- RNF1: JSON válido tras agregar 16 PIDs
-- RNF2: Fórmulas SAE J1979 verificadas
-- RNF3: Sin cambios en `sensor_catalog_loader.ts`
-- RNF4: Catálogo 54 → 70 PIDs, cobertura 90% → 95%
+- RNF1: Valid JSON after adding 16 PIDs
+- RNF2: SAE J1979 formulas verified
+- RNF3: No changes in `sensor_catalog_loader.ts`
+- RNF4: Catalog 54 → 70 PIDs, coverage 90% → 95%
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: JSON válido tras agregar 16 PIDs
-- [x] CA2: Cada PID parseeable por parser existente
-- [x] CA3: Fórmulas verificadas SAE J1979
-- [x] CA4: Tests unitarios para 16 PIDs
-- [x] CA5: docs/index.html actualizado (70 PIDs, 95% cobertura)
-- [x] CA6: SPEC 0043 movida a completed/
-- [x] CA7: No duplicados con Fases 1-3
-- [x] CA8: Commit incluye catálogo + tests + docs
-- [x] CA9: Fase 4 completada, objetivo ~95% alcanzado
+- [x] CA1: Valid JSON after adding 16 PIDs
+- [x] CA2: Each PID parseable by the existing parser
+- [x] CA3: Formulas verified against SAE J1979
+- [x] CA4: Unit tests for 16 PIDs
+- [x] CA5: docs/index.html updated (70 PIDs, 95% coverage)
+- [x] CA6: SPEC 0043 moved to completed/
+- [x] CA7: No duplicates with Phases 1-3
+- [x] CA8: Commit includes catalog + tests + docs
+- [x] CA9: Phase 4 completed, ~95% goal reached
 
-## Archivos Afectados
+## Affected Files
 
 ```
 packages/mobile/src/infrastructure/
@@ -59,53 +59,53 @@ packages/mobile/src/infrastructure/
 └── sensor_catalog_loader.test.ts      ← +16 test cases
 
 docs/
-├── index.html                         ← 70 PIDs, 95% cobertura
-└── MISSING_PIDS.md                    ← Fase 4 completada
+├── index.html                         ← 70 PIDs, 95% coverage
+└── MISSING_PIDS.md                    ← Phase 4 completed
 ```
 
-## Fórmulas de Decodificación (SAE J1979)
+## Decoding Formulas (SAE J1979)
 
-### Combustible Especialista
+### Specialist Fuel
 - **0x47**: `val_uint16 × 0.0625 kPa` (0-4095.94 kPa)
-- **0x51**: Enum (0=Gasolina, 1=Diesel, 2=Híbrido, etc.)
+- **0x51**: Enum (0=Gasoline, 1=Diesel, 2=Hybrid, etc.)
 
-### Control Avanzado
-- **0x12**: Identidad (0-255)
-- **0x1D-0x1E**: Bitmap 8-bit (0-255)
+### Advanced Control
+- **0x12**: Identity (0-255)
+- **0x1D-0x1E**: 8-bit bitmap (0-255)
 
-### Ciclos & Tiempo
-- **0x4D-0x4E**: Identidad (0-65535 segundos)
+### Cycles & Time
+- **0x4D-0x4E**: Identity (0-65535 seconds)
 - **0x57-0x58**: `val × 100/255 %` (0-100%)
 
-### Vapor & Distancia
-- **0x31**: Identidad (0-65535 km)
-- **0x32**: `val × 0.25 - 8192 Pa` (div=4) (-8192 a +8191.75 Pa)
+### Vapor & Distance
+- **0x31**: Identity (0-65535 km)
+- **0x32**: `val × 0.25 - 8192 Pa` (div=4) (-8192 to +8191.75 Pa)
 - **0x45**: `val × 100/255 %` (0-100%)
 
-### Comandos Avanzados
+### Advanced Commands
 - **0x43**: `val × 0.01 kPa` (0-655.35 kPa)
 - **0x44, 0x4A, 0x48**: `val × 100/255 %` (0-100%)
 
-## Stack & Tecnología
+## Stack & Technology
 
-- Lenguaje: TypeScript
-- Formato: JSON (estático)
-- Decodificación: ODXTranslator + BYTES_LINEAR
+- Language: TypeScript
+- Format: JSON (static)
+- Decoding: ODXTranslator + BYTES_LINEAR
 - Testing: Jest
-- Parser: `sensor_catalog_loader.ts` (sin cambios)
+- Parser: `sensor_catalog_loader.ts` (unchanged)
 
-## Esfuerzo Estimado
+## Estimated Effort
 
 - **T-shirt**: M (16 PIDs)
-- **Wall-clock**: ~65 min en paralelo (Arquitecto 5m, Tests 25m, Dev 20m, Review 10m, Docs 5m)
+- **Wall-clock**: ~65 min in parallel (Architect 5m, Tests 25m, Dev 20m, Review 10m, Docs 5m)
 
-## Reconciliación de Alcance
+## Scope Reconciliation
 
-**Fase 4 (esta SPEC)**: 16 PIDs auxiliares
-**Catálogo final**: 54 → 70 PIDs, cobertura SAE J1979 90% → 95%
-**Nota**: Se excluyen PIDs propietarios no estándar
+**Phase 4 (this SPEC)**: 16 auxiliary PIDs
+**Final catalog**: 54 → 70 PIDs, SAE J1979 coverage 90% → 95%
+**Note**: Non-standard proprietary PIDs are excluded
 
 ---
 
 **Status**: Ready for orchestration  
-**Próximo**: `/orchestrate-feature DeepDeepCar 0043`
+**Next**: `/orchestrate-feature DeepDeepCar 0043`

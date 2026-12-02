@@ -1,29 +1,29 @@
 # Specifications
 
-Features están organizadas en 3 estadios:
+Features are organized in 3 stages:
 
 ## 📋 `backlog/`
-Ideas sin validar. Formato: `[NNNN]_FEATURE_NAME.md` o `[NNNN]_SPEC_NAME.md`
+Unvalidated ideas. Format: `[NNNN]_FEATURE_NAME.md` or `[NNNN]_SPEC_NAME.md`
 
-Cada SPEC debe pasar `/prompt-score` (≥7/10) antes de mover a `active/`.
+Every SPEC must pass `/prompt-score` (≥7/10) before moving to `active/`.
 
 ## 🚀 `active/`
-SPECs en desarrollo (durante `/orchestrate-feature`).
+SPECs under development (during `/orchestrate-feature`).
 
-Cuando completa, mueve a `completed/`.
+When complete, move to `completed/`.
 
 ## ✅ `completed/`
-SPECs finalizadas con:
-- ✅ Código implementado
-- ✅ Tests pasando
-- ✅ Documentación actualizada
-- ✅ Retrospectiva documentada
+Finished SPECs with:
+- ✅ Code implemented
+- ✅ Tests passing
+- ✅ Documentation updated
+- ✅ Retrospective documented
 
 ---
 
-## Numeración
+## Numbering
 
-Todas las SPECs usan numeración incremental:
+All SPECs use incremental numbering:
 
 ```
 0001_SPEC_ArchitectureFoundation.md
@@ -32,39 +32,39 @@ Todas las SPECs usan numeración incremental:
 ...
 ```
 
-**Ventajas**:
-- Referencia rápida: "Trabaja en 0006" vs nombre largo
-- Orden cronológico automático
-- Fácil tracking en commits
+**Advantages**:
+- Quick reference: "Work on 0006" vs a long name
+- Automatic chronological order
+- Easy tracking in commits
 
 ---
 
-## Template SPEC
+## SPEC Template
 
-Ver `CLAUDE.md §5` para template completo.
+See `CLAUDE.md §5` for the full template.
 
-Secciones críticas:
-- Objetivo (1 frase clara)
-- Requisitos Funcionales (RF1, RF2, ...)
-- Criterios de Aceptación (CA1, CA2, ...)
-- Restricciones Arquitectónicas (SOLID, Clean Arch)
-- Archivos Afectados
-- Tests Requeridos
+Critical sections:
+- Objective (1 clear sentence)
+- Functional Requirements (RF1, RF2, ...)
+- Acceptance Criteria (CA1, CA2, ...)
+- Architectural Constraints (SOLID, Clean Arch)
+- Affected Files
+- Required Tests
 
 ---
 
 ## Workflow
 
 ```
-Crear idea → Escribir SPEC → /prompt-score → Mover a active/
+Create idea → Write SPEC → /prompt-score → Move to active/
     ↓
     /orchestrate-feature [NNNN]
     ↓
-    Código + Tests + Docs → Review ✓
+    Code + Tests + Docs → Review ✓
     ↓
-    Mover a completed/ → Próxima SPEC
+    Move to completed/ → Next SPEC
 ```
 
 ---
 
-**Primer SPEC**: 0001_SPEC_ArchitectureFoundation.md ← Empieza aquí
+**First SPEC**: 0001_SPEC_ArchitectureFoundation.md ← Start here

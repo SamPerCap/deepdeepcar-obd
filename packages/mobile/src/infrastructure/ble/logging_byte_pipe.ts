@@ -2,7 +2,7 @@ import type { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import { errorMeta } from '@/lib/error_meta';
 import { logDebug, logWarn } from '@/lib/logger';
 
-/** ASCII imprimible de un frame ELM327 (CR → \r) para leer el log sin decodificar hex. */
+/** Printable ASCII of an ELM327 frame (CR → \r) to read the log without decoding hex. */
 export function printableAscii(buf: Buffer): string {
   return buf
     .toString('latin1')
@@ -11,13 +11,13 @@ export function printableAscii(buf: Buffer): string {
     .replace(/[^\x20-\x7e\\]/g, '.');
 }
 
-/** Peticiones cuya respuesta identifica el coche (VIN 09 02, UDS F190, nº serie F18C): su rx no se loguea. */
+/** Requests whose response identifies the car (VIN 09 02, UDS F190, serial no. F18C): their rx is not logged. */
 const IDENTIFYING_TX = /^(0902|22F190|22F18C)/;
 
 /**
- * SPEC 0054 RF2 — decorador de BleBytePipe que registra cada petición con
- * `requestId`, tx/rx y duración. Nunca cambia bytes ni errores: solo observa.
- * Va por fuera de la grabación 0044 (ve lo mismo que el connector).
+ * SPEC 0054 RF2 - BleBytePipe decorator that records each request with
+ * `requestId`, tx/rx and duration. Never changes bytes or errors: it only observes.
+ * Sits outside the 0044 recording (sees the same as the connector).
  */
 export class LoggingBleBytePipe implements BleBytePipe {
   private requestId = 0;

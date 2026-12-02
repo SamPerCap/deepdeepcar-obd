@@ -1,16 +1,16 @@
-# UI paso 4: Explorador de PIDs/DIDs
+# UI step 4: PID/DID Explorer
 
-Emulador `ddc34` (API 34, pixel_6), build **release** de esta rama (`scripts/build-apk.ps1`, la app instalada lleva el bundle embebido), simulador «Coche sano» y discovery lanzado desde Ajustes («25 sensores encontrados»).
+Emulator `ddc34` (API 34, pixel_6), **release** build of this branch (`scripts/build-apk.ps1`, the installed app carries the embedded bundle), "Coche sano" (healthy car) simulator and discovery launched from Settings ("25 sensores encontrados").
 
-| Fichero | Qué es |
+| File | What it is |
 |---|---|
-| `home-entrada-healthy.png` | Home desplazada: botón «Explorar datos del coche» bajo «Ver telemetría en vivo» |
-| `diagnostico-entrada-healthy.png` | Pestaña Diagnóstico: entrada al Explorador arriba |
-| `envivo-entrada-healthy.png` | Pestaña En vivo: entrada al Explorador como cabecera de la lista |
-| `explorador-healthy.png` | Explorador: contadores (281 descubiertos, 25 disponibles, 256 no compatibles), buscador, filtros y lista con valores |
-| `explorador-busqueda-healthy.png` | Búsqueda «temperatura» |
-| `explorador-ficha-healthy.png` | Ficha de «Temperatura refrigerante»: estado, valor, código, centralita, catálogo, fórmula, unidad, frecuencia y botones |
+| `home-entrada-healthy.png` | Home scrolled: "Explorar datos del coche" button under "Ver telemetría en vivo" |
+| `diagnostico-entrada-healthy.png` | Diagnostics tab: Explorer entry at the top |
+| `envivo-entrada-healthy.png` | Live tab: Explorer entry as the list header |
+| `explorador-healthy.png` | Explorer: counters (281 discovered, 25 available, 256 unsupported), search box, filters and list with values |
+| `explorador-busqueda-healthy.png` | Search "temperatura" |
+| `explorador-ficha-healthy.png` | "Temperatura refrigerante" detail sheet: state, value, code, ECU, catalog, formula, unit, frequency and buttons |
 
-Estados visibles: «Lectura válida» (verde, OK), «Responde, valor no válido» (ámbar, !; p. ej. PIDs 01 y 03, que no están en el catálogo y se muestran en hex), «Descubierto, sin leer» (gris, ?) y «No compatible» (rojo, X).
+Visible states: "Lectura válida" (green, OK), "Responde, valor no válido" (amber, !; e.g. PIDs 01 and 03, which are not in the catalog and are shown in hex), "Descubierto, sin leer" (gray, ?) and "No compatible" (red, X).
 
-Hallazgo de esta verificación: en el dispositivo el discovery fallaba siempre con `undefined is not a function`. En Hermes la respuesta del conector llega como `Uint8Array` y `ObdPidScanner` usaba `readUInt32BE`; además `toString('hex')` del DTO crudo daba «0,7,10». Corregidos los dos con bytes a mano (`obd_pid_scanner.ts`, `sensor_reader.ts:rawDto`). Los tests en Node no lo veían porque allí sí es un `Buffer`.
+Finding from this verification: on the device discovery always failed with `undefined is not a function`. In Hermes the connector response arrives as a `Uint8Array` and `ObdPidScanner` used `readUInt32BE`; in addition, `toString('hex')` on the raw DTO gave "0,7,10". Both fixed with manual byte handling (`obd_pid_scanner.ts`, `sensor_reader.ts:rawDto`). The Node tests did not see it because there it is a `Buffer`.

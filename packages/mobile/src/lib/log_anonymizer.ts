@@ -1,6 +1,6 @@
 import type { StoredLogEntry } from '@/services/log_repository';
 
-/** VIN ISO 3779: 17 caracteres sin I/O/Q, con al menos una letra y un dígito (evita hex largos puros). */
+/** ISO 3779 VIN: 17 characters without I/O/Q, with at least one letter and one digit (avoids long pure hex). */
 const VIN_RE = /\b(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}\b/g;
 const MAC_RE = /\b[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/gi;
 export const MASKED_VIN = 'X'.repeat(17);
@@ -18,7 +18,7 @@ function anonymizeValue(value: unknown): unknown {
   return value;
 }
 
-/** SPEC 0054 RF8 — copia de los logs sin VIN ni MAC (en message y meta, recursivo). No muta. */
+/** SPEC 0054 RF8 — copy of the logs without VIN or MAC (in message and meta, recursive). Does not mutate. */
 export function anonymizeLogs(logs: readonly StoredLogEntry[]): StoredLogEntry[] {
   return logs.map((l) => ({
     ...l,

@@ -55,8 +55,8 @@ describe('RootNavigator (SPEC 0027 — Revlink theming, CA5)', () => {
   });
 });
 
-describe('RootNavigator (paso 2 — cinco pestañas)', () => {
-  it('registra las cinco pestañas con su título y sin flecha de volver', () => {
+describe('RootNavigator (step 2 — five tabs)', () => {
+  it('registers the five tabs with their title and no back arrow', () => {
     render(<RootNavigator />);
     expect(screens.TelemetryAdvanced.options?.title).toBe('En vivo');
     expect(screens.Health.options?.title).toBe('Diagnóstico');
@@ -67,14 +67,14 @@ describe('RootNavigator (paso 2 — cinco pestañas)', () => {
     }
   });
 
-  it('conserva las rutas de detalle de los enlaces internos', () => {
+  it('keeps the detail routes of the internal links', () => {
     render(<RootNavigator />);
     for (const name of ['Dashboard', 'Devices', 'Diagnostic', 'Logs']) expect(screens[name]).toBeDefined();
   });
 });
 
 describe('withTabBar', () => {
-  it('pinta la barra; entre pestañas reemplaza y a Inicio vuelve sin remontarla', () => {
+  it('renders the bar; between tabs it replaces and returning to Inicio does not remount it', () => {
     const navigation = { popToTop: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
     const Tab = withTabBar('Health', () => null) as unknown as React.ComponentType<Record<string, unknown>>;
     render(<Tab navigation={navigation} route={{ name: 'Health', key: 'h' }} />);
@@ -86,7 +86,7 @@ describe('withTabBar', () => {
     expect(navigation.navigate).not.toHaveBeenCalled();
   });
 
-  it('desde Inicio apila la pestaña encima', () => {
+  it('from Inicio it stacks the tab on top', () => {
     const navigation = { popToTop: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
     const Tab = withTabBar('Home', () => null) as unknown as React.ComponentType<Record<string, unknown>>;
     render(<Tab navigation={navigation} route={{ name: 'Home', key: 'k' }} />);

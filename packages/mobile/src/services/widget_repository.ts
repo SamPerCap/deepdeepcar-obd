@@ -5,10 +5,10 @@ import { loadIdentifiedCatalog } from '@/services/identified_catalog';
 import { logWarn } from '@/lib/logger';
 
 /**
- * Flag en app_meta: se pone a '1' la primera vez que el usuario guarda pins.
- * Distingue "recién instalado" (sin filas → mostrar defaults) de "el usuario
- * desancló todo a propósito" (sin filas, pero configurado → dejar vacío). Sin
- * este flag, desanclar todo y reabrir reponía los defaults.
+ * Flag in app_meta: set to '1' the first time the user saves pins.
+ * Distinguishes "freshly installed" (no rows → show defaults) from "the user
+ * unpinned everything on purpose" (no rows, but configured → leave empty). Without
+ * this flag, unpinning everything and reopening restored the defaults.
  */
 const PINS_CONFIGURED_KEY = 'pins_configured';
 
@@ -21,18 +21,18 @@ interface PinnedRow {
   did: string;
 }
 
-/** True si el usuario ya ha guardado pins alguna vez (flag persistido en app_meta). */
+/** True if the user has ever saved pins (flag persisted in app_meta). */
 async function pinsConfigured(): Promise<boolean> {
   const result = await execAsync(`SELECT value FROM ${APP_META_TABLE} WHERE key = ?`, [PINS_CONFIGURED_KEY]);
   return result.rows.length > 0;
 }
 
 /**
- * Lee los pins (ORDER BY position), migra el formato legado 'IDE00193' →
- * 'DID:0093' (RF4/CA4) y filtra a refs renderizables. Si el usuario ya
- * configuró pins alguna vez (flag) O hay filas, la lista guardada es
- * autoritativa AUNQUE quede vacía (desancló todo). Solo en instalación nueva
- * (sin flag y sin filas) se cae al default del vehículo. Error → DEFAULT_PINNED.
+ * Reads the pins (ORDER BY position), migrates the legacy format 'IDE00193' →
+ * 'DID:0093' (RF4/CA4) and filters to renderable refs. If the user has
+ * ever configured pins (flag) OR there are rows, the saved list is
+ * authoritative EVEN if empty (unpinned everything). Only on a fresh install
+ * (no flag and no rows) does it fall back to the vehicle default. Error → DEFAULT_PINNED.
  * Nunca lanza.
  */
 export async function loadPinnedWidgets(): Promise<string[]> {
@@ -43,7 +43,7 @@ export async function loadPinnedWidgets(): Promise<string[]> {
     );
     const stored = (result.rows._array as PinnedRow[]).map((r) => r.did);
     const valid = sanitizePinned(stored);
-    // Configurado (flag o filas presentes) → respetar la elección del usuario, aun vacía.
+    // Configured (flag or rows present) → respect the user's choice, even if empty.
     if (stored.length > 0 || (await pinsConfigured())) {
       return valid;
     }
@@ -56,8 +56,8 @@ export async function loadPinnedWidgets(): Promise<string[]> {
 }
 
 /**
- * Persiste la lista (DELETE + INSERT por posición) y marca el flag "configurado"
- * para que una lista vacía sobreviva al reinicio (no vuelva a los defaults).
+ * Persists the list (DELETE + INSERT by position) and sets the "configured" flag
+ * so an empty list survives restart (does not go back to the defaults).
  * Nunca lanza.
  */
 export async function savePinnedWidgets(dids: string[]): Promise<void> {

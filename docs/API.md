@@ -71,7 +71,7 @@ Read a single sensor value from the vehicle via UDS protocol. **Consumed by**: D
 
 - **Timeout**: Each UDS command has a 1000ms timeout. If exceeded, automatically retries (max 2 attempts total). After 2 timeouts, returns HTTP 504.
 - **Session Management**: `SensorReadingService` opens/closes a UDS session per request (atomic). Session is closed in a `finally` block, even if an error occurs (BR3 compliance).
-- **DID Codec**: DIDs are mapped to 2-byte UDS identifiers via `MapDidCodec` (inyectable). Default mappings:
+- **DID Codec**: DIDs are mapped to 2-byte UDS identifiers via `MapDidCodec` (injectable). Default mappings:
   - `IDE00193` → `[0x00, 0x93]` (HVAC pressure)
   - `IDE00201` → `[0x00, 0x01]` (Current)
   - Add new mappings by registering in `defaultDidMap()` in `infrastructure/did_codec.ts`
@@ -243,7 +243,7 @@ npm test -- --testNamePattern="GET /api/sensors"
 
 **SPEC 0007** implements on-device **local SQLite persistence** for sensor readings (mobile only).
 - **Endpoint coverage**: NONE — 0007 is local storage, not a backend API feature. It reads from `GET /api/sensors/:id/readings` (0003) and persists locally on mobile.
-- **Sync to backend**: SPEC 0007 includes RF4 as DEFERRED — requires a new backend endpoint for ingesta that doesn't exist yet (future SPEC).
+- **Sync to backend**: SPEC 0007 includes RF4 as DEFERRED — requires a new backend endpoint for ingestion that doesn't exist yet (future SPEC).
 - **Components**: `expo-sqlite` wrapper (`db/schema.ts`, `services/storage.ts`), retention policy (`lib/reading_retention.ts`), dashboard integration (`useSensorHistory` hook, `DashboardScreen` seed/persist).
 - **Offline capability**: YES — historical readings load from local SQLite on app startup, enabling offline analytics.
 
@@ -251,7 +251,7 @@ npm test -- --testNamePattern="GET /api/sensors"
 
 ## Future Enhancements (SPEC 0008+)
 
-- Backend ingesta endpoint for mobile-to-cloud sync (SPEC 0007 RF4)
+- Backend ingestion endpoint for mobile-to-cloud sync (SPEC 0007 RF4)
 - Support for batch sensor reads (POST `/api/sensors/batch`)
 - Caching layer for frequently-read sensors
 - Real-time WebSocket stream for continuous sensor monitoring

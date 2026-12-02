@@ -9,17 +9,17 @@ export type EmptyStateProps = {
   testID?: string;
   icon: IconName;
   title: string;
-  /** Uno o varios párrafos de explicación. */
+  /** One or more explanation paragraphs. */
   body?: string | readonly string[];
   action?: { testID?: string; label: string; onPress: () => void };
-  /** Una sola línea discreta (listas que aún se están llenando). */
+  /** A single discreet line (lists that are still filling up). */
   compact?: boolean;
 };
 
 /**
- * Estado vacío común (auditoría UI 2026-12, #9): icono, título, explicación y,
- * si hay, una acción que saca al usuario del vacío. Mismo aspecto en Explorador,
- * Historial, Dispositivos y Registros.
+ * Common empty state (UI audit 2026-12, #9): icon, title, explanation and,
+ * if any, an action that takes the user out of the empty state. Same look in Explorer,
+ * History, Devices and Logs.
  */
 export function EmptyState({ testID, icon, title, body, action, compact = false }: EmptyStateProps): React.JSX.Element {
   if (compact) {

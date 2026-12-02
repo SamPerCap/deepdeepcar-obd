@@ -10,8 +10,8 @@ const mockOpenSession = jest.fn();
 const mockCloseSession = jest.fn();
 const mockReadDataByIdentifier = jest.fn();
 
-// Auditoría C3: la pantalla ya no monta su pila; establece la sesión activa y lee por withTransport.
-// Getter: los `const` del módulo aún no existen cuando se evalúa la factoría hoisteada de jest.mock.
+// Audit C3: the screen no longer mounts its own stack; it establishes the active session and reads via withTransport.
+// Getter: the module `const`s do not exist yet when the hoisted jest.mock factory is evaluated.
 const mockFakeSession = (): unknown => ({
   connector: { connect: mockConnect, disconnect: mockDisconnect },
   handler: {
@@ -52,7 +52,7 @@ describe('DiagnosticProbeScreen (SPEC 0024, RF7)', () => {
     expect(screen.getByDisplayValue('AA:BB:CC:DD:EE:FF')).toBeTruthy();
   });
 
-  it('sin sesión activa: la establece (queda como sesión de la app), lee IDE00193 por withTransport y muestra bar + hex', async () => {
+  it('without an active session: establishes it (stays as the app session), reads IDE00193 via withTransport and shows bar + hex', async () => {
     mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
     useDeviceStore.setState({
       selectedDevice: { id: 'd1', address: 'AA:BB:CC:DD:EE:FF', name: 'Vgate iCar Pro', rssi: -50 }
@@ -76,7 +76,7 @@ describe('DiagnosticProbeScreen (SPEC 0024, RF7)', () => {
     expect(mockDisconnect).not.toHaveBeenCalled();
   });
 
-  it('con sesión activa: no conecta de nuevo, reutiliza la sesión', async () => {
+  it('with an active session: does not connect again, reuses the session', async () => {
     mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
     useDeviceStore.setState({
       selectedDevice: { id: 'd1', address: 'AA:BB:CC:DD:EE:FF', name: 'Vgate iCar Pro', rssi: -50 },

@@ -61,7 +61,7 @@ export function useConnection(): UseConnectionResult {
         setConnectedDeviceName(mostRecent.name);
         setConnectionStatus('connected');
         logInfo('useConnection', 'reconnected', { name: mostRecent.name });
-        void reconnectDevice(mostRecent.address); // bump recencia, fire-and-forget
+        void reconnectDevice(mostRecent.address); // bump recency, fire-and-forget
       } catch (connectError) {
         logError('useConnection', 'reconnect failed', { error: String(connectError) });
         if (isCancelled()) {

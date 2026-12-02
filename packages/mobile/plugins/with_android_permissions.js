@@ -1,26 +1,26 @@
-// Config plugin local (auditoría 2026-11-29, P1-23): declara en el manifest solo
-// los permisos que la app usa, acotados por versión de Android.
-// - Android 12+ (API 31+): BLUETOOTH_SCAN + BLUETOOTH_CONNECT y, por ble-plx 2.0.3, también
-//   ubicación fina y aproximada (sin neverForLocation). Ver SPEC 0055: ble-plx 3 lo evitaría.
+// Local config plugin (audit 2026-11-29, P1-23): declares in the manifest only
+// the permissions the app uses, scoped by Android version.
+// - Android 12+ (API 31+): BLUETOOTH_SCAN + BLUETOOTH_CONNECT and, because of ble-plx 2.0.3, also
+//   fine and coarse location (without neverForLocation). See SPEC 0055: ble-plx 3 would avoid it.
 // - Android <= 11 (API <= 30): BLUETOOTH/BLUETOOTH_ADMIN + ACCESS_FINE_LOCATION,
-//   que es lo que el SO exige para escanear BLE ahí (maxSdkVersion=30).
-// - POST_NOTIFICATIONS (Android 13+) para las alertas de alert_notifier.ts.
-// Cuadra con services/ble_permissions.ts:requiredBlePermissions.
-// - REMOVED: lo que Expo o las librerías inyectan en el merge y no usamos (push
-//   FCM y badges de expo-notifications: solo hay notificaciones locales
-//   inmediatas; almacenamiento externo; overlay). Se quitan con tools:node="remove".
-// - react-native-ble-plx 2.x declara <uses-permission-sdk-23> de ubicación fina y
-//   aproximada SIN maxSdkVersion: anularía el acotado a API <= 30; también se quita.
+//   which is what the OS requires to scan BLE there (maxSdkVersion=30).
+// - POST_NOTIFICATIONS (Android 13+) for the alerts in alert_notifier.ts.
+// Matches services/ble_permissions.ts:requiredBlePermissions.
+// - REMOVED: what Expo or the libraries inject during the merge and we do not use (FCM
+//   push and expo-notifications badges: there are only immediate local notifications;
+//   external storage; overlay). Removed with tools:node="remove".
+// - react-native-ble-plx 2.x declares <uses-permission-sdk-23> for fine and coarse
+//   location WITHOUT maxSdkVersion: it would override the API <= 30 scoping; it is removed too.
 const { withAndroidManifest } = require('expo/config-plugins');
 
 const LEGACY_MAX_SDK = '30';
 
-/** [nombre, atributos extra] — orden estable para que el diff del manifest sea legible. */
+/** [name, extra attributes] — stable order so the manifest diff stays readable. */
 const PERMISSIONS = [
   ['android.permission.BLUETOOTH', { 'android:maxSdkVersion': LEGACY_MAX_SDK }],
   ['android.permission.BLUETOOTH_ADMIN', { 'android:maxSdkVersion': LEGACY_MAX_SDK }],
-  // react-native-ble-plx 2.0.3 (RxAndroidBle 1.x) exige ubicación para escanear también en API 31+
-  // ('Device is not authorized to use BluetoothLE' en el primer test con móvil real, 2026-11-30).
+  // react-native-ble-plx 2.0.3 (RxAndroidBle 1.x) requires location to scan on API 31+ as well
+  // ('Device is not authorized to use BluetoothLE' on the first test with a real phone, 2026-11-30).
   ['android.permission.ACCESS_FINE_LOCATION', {}],
   ['android.permission.ACCESS_COARSE_LOCATION', {}],
   ['android.permission.BLUETOOTH_SCAN', {}],
@@ -53,7 +53,7 @@ const REMOVED = [
   'me.everything.badger.permission.BADGE_COUNT_WRITE'
 ];
 
-/** Declarados por librerías como <uses-permission-sdk-23>; se quitan enteros. */
+/** Declared by libraries as <uses-permission-sdk-23>; removed entirely. */
 const REMOVED_SDK23 = ['android.permission.ACCESS_FINE_LOCATION', 'android.permission.ACCESS_COARSE_LOCATION'];
 
 function removal(name) {
@@ -70,7 +70,7 @@ function applyPermissions(manifest) {
     $: {
       'android:name': name,
       ...attrs,
-      // Sustituye la declaración que traiga cualquier librería (merge del manifest).
+      // Replaces the declaration any library brings (manifest merge).
       'tools:replace': Object.keys(attrs).join(',') || undefined
     }
   }));

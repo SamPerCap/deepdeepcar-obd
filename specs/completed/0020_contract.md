@@ -1,69 +1,69 @@
-# SPEC 0020 — Contrato de Arquitectura (Telemetría avanzada · lista completa + gráfica ampliada)
+# SPEC 0020: Architecture Contract (Advanced Telemetry · full list + enlarged chart)
 
-Tier M. Front puro (`packages/backend/public`). **Orquestación/listado, cero motor nuevo.**
-Reutiliza al 100% los componentes de 0019 (`sensor_display_catalog.js`, `gauge.js`,
-`boolean_indicator.js`, `chart.js`), el catálogo real (`sensor_catalog.js`), el patrón de
-polling (`polling.js`) y el patrón mount/dispose-al-salir del visor 3D (0016, `app.js`
-`syncVehicle3d`). Tests trabajan en `tests/`, Dev en `public/`, en paralelo, contra los
-contratos exactos de este documento.
-
----
-
-## 0. Reconciliación de alcance — DEBE leerse primero (4 hallazgos)
-
-### 0.1 La vista NO existe en `SECTIONS` ni hay `<section>` en el DOM (RF1 real)
-`app.js:7` define `const SECTIONS = ['home', 'devices', 'dashboard'];` y `index.html` no
-tiene `<section id="telemetry-advanced">`. El enlace del dropdown de perfil
-(`index.html:120`, `<a href="#telemetry-advanced">`) ya existe (0018) pero apunta a una
-sección inexistente → hoy `currentSection()` cae a `'home'`. RF1 =
-**(a)** añadir `'telemetry-advanced'` a `SECTIONS`; **(b)** añadir la `<section
-id="telemetry-advanced" class="view" ...>` a `index.html`; **(c)** cablear mount/dispose
-lazy en `app.js` con el mismo patrón que `syncVehicle3d`. El enlace del dropdown NO se
-toca (ya está); no se añade `data-nav` (queda fuera de `.app-nav`, sin `aria-current` —
-aceptable, es un enlace de dropdown, no de la nav principal).
-
-### 0.2 `chart.js` NO acepta tamaño → el modal "Ampliar" lo necesita (RF5 "a mayor tamaño")
-`chart.js:52-56` fija `width:400, height:120` en `uOpts`. RF5 pide "mismo componente, más
-ancho/alto". **Mitigación de coste trivial (aplicar de entrada, CLAUDE.md §4.2):** añadir
-`width`/`height` OPCIONALES a `ChartOptions` con **defaults 400/120**. Los 6 tests de
-`web_chart_window.test.ts` NO inspeccionan `uOpts.width/height` → siguen verdes con los
-defaults. El modal pasa `{ width: 600, height: 300 }`. Es la única modificación transversal.
-
-### 0.3 Sincronización Home↔Avanzada sin recargar (RF4/CA3) requiere tocar `home.js`
-`home.js:initHomeView` se ejecuta **una sola vez** en `DOMContentLoaded` y NO se re-monta al
-navegar a `#home` (el router solo hace show/hide). La vista Home permanece montada mientras
-`#telemetry-advanced` está activa. Por tanto, un anclaje hecho desde la avanzada NO se
-reflejaría en el grid de Home (construido con el `pinned` viejo) sin un mecanismo de aviso.
-
-- **`storage` event** NO sirve (solo dispara entre pestañas, no en la misma pestaña).
-- **Mecanismo elegido (unidireccional, sin bucles):** la vista avanzada, tras `savePinned`,
-  despacha `new CustomEvent(PINNED_CHANGED_EVENT)` en `document`. `home.js` (montada siempre)
-  escucha ese evento y hace `pinned = loadPinned(); rebuildGrid();`. La Home NO despacha en
-  sus propias mutaciones (ya llama `rebuildGrid()` directo) → sin realimentación/bucle. La
-  avanzada NO escucha el evento (se re-monta fresco desde `loadPinned()` cada vez que se
-  activa) → dirección única Avanzada→Home.
-
-Esto obliga a listar **`home.js` como MODIFICADO** (no estaba en "Archivos Afectados" de la
-SPEC; es una desviación documentada, coste ~3 líneas) y **`sensor_display_catalog.js` como
-MODIFICADO** (añade la constante compartida del nombre del evento — fuente única).
-
-### 0.4 Categorías reales colapsan a 1 (`'Climatización'`) — el filtro NO asume número fijo
-Los 3 DIDs de `DISPLAY_META` son todos `category:'Climatización'`. `listCategories` produce
-`['Todos', 'Climatización']` (2 chips) hoy; el componente es data-driven y crece solo. Tests
-de `applyFilter` construyen filas con `data-category` sintéticas mixtas para probar que
-discrimina (el catálogo real mono-categoría no lo probaría).
+Tier M. Pure frontend (`packages/backend/public`). **Orchestration/listing, zero new engine.**
+Reuses 100% of the 0019 components (`sensor_display_catalog.js`, `gauge.js`,
+`boolean_indicator.js`, `chart.js`), the real catalog (`sensor_catalog.js`), the polling
+pattern (`polling.js`) and the 3D viewer's mount/dispose-on-exit pattern (0016, `app.js`
+`syncVehicle3d`). Tests work in `tests/`, Dev in `public/`, in parallel, against the
+exact contracts of this document.
 
 ---
 
-## 1. `app.js` (MODIFICADO — Dev · IO/manual-verify)
+## 0. Scope reconciliation: MUST be read first (4 findings)
 
-### 1.1 Registrar la sección (RF1a)
+### 0.1 The view does NOT exist in `SECTIONS` and there is no `<section>` in the DOM (real FR1)
+`app.js:7` defines `const SECTIONS = ['home', 'devices', 'dashboard'];` and `index.html` has
+no `<section id="telemetry-advanced">`. The profile dropdown link
+(`index.html:120`, `<a href="#telemetry-advanced">`) already exists (0018) but points to a
+nonexistent section → today `currentSection()` falls back to `'home'`. FR1 =
+**(a)** add `'telemetry-advanced'` to `SECTIONS`; **(b)** add the `<section
+id="telemetry-advanced" class="view" ...>` to `index.html`; **(c)** wire lazy mount/dispose
+in `app.js` with the same pattern as `syncVehicle3d`. The dropdown link is NOT
+touched (it is already there); no `data-nav` is added (it stays outside `.app-nav`, with no `aria-current`;
+acceptable, it is a dropdown link, not a main-nav one).
+
+### 0.2 `chart.js` does NOT accept a size → the "Ampliar" modal needs it (FR5 "at a larger size")
+`chart.js:52-56` fixes `width:400, height:120` in `uOpts`. FR5 asks for "same component, wider/taller".
+**Trivial-cost mitigation (apply up front, CLAUDE.md §4.2):** add OPTIONAL
+`width`/`height` to `ChartOptions` with **defaults 400/120**. The 6 tests of
+`web_chart_window.test.ts` do NOT inspect `uOpts.width/height` → they stay green with the
+defaults. The modal passes `{ width: 600, height: 300 }`. It is the only cross-cutting modification.
+
+### 0.3 Home↔Advanced sync without reload (FR4/AC3) requires touching `home.js`
+`home.js:initHomeView` runs **only once** on `DOMContentLoaded` and is NOT re-mounted when
+navigating to `#home` (the router only does show/hide). The Home view stays mounted while
+`#telemetry-advanced` is active. Therefore a pin made from the advanced view would NOT be
+reflected in the Home grid (built with the old `pinned`) without a notification mechanism.
+
+- **`storage` event** does NOT work (it only fires between tabs, not in the same tab).
+- **Chosen mechanism (unidirectional, no loops):** the advanced view, after `savePinned`,
+  dispatches `new CustomEvent(PINNED_CHANGED_EVENT)` on `document`. `home.js` (always mounted)
+  listens to that event and does `pinned = loadPinned(); rebuildGrid();`. Home does NOT dispatch on
+  its own mutations (it already calls `rebuildGrid()` directly) → no feedback/loop. The
+  advanced view does NOT listen to the event (it re-mounts fresh from `loadPinned()` every time
+  it is activated) → single direction Advanced→Home.
+
+This forces listing **`home.js` as MODIFIED** (it was not in the SPEC's "Affected Files";
+it is a documented deviation, cost ~3 lines) and **`sensor_display_catalog.js` as
+MODIFIED** (adds the shared constant for the event name, single source).
+
+### 0.4 Real categories collapse to 1 (`'Climatización'`): the filter does NOT assume a fixed number
+The 3 DIDs in `DISPLAY_META` are all `category:'Climatización'`. `listCategories` produces
+`['Todos', 'Climatización']` (2 chips) today; the component is data-driven and grows by itself. The
+`applyFilter` tests build rows with synthetic mixed `data-category` to prove that it
+discriminates (the real single-category catalog would not prove it).
+
+---
+
+## 1. `app.js` (MODIFIED: Dev · IO/manual-verify)
+
+### 1.1 Register the section (FR1a)
 ```js
 const SECTIONS = ['home', 'devices', 'dashboard', 'telemetry-advanced'];
 ```
 
-### 1.2 Mount/dispose lazy — clon EXACTO del patrón `syncVehicle3d` (RF1c, NF "lazy", CA6)
-Añadir junto a `vehicle3dHandle`:
+### 1.2 Lazy mount/dispose: EXACT clone of the `syncVehicle3d` pattern (FR1c, NFR "lazy", AC6)
+Add next to `vehicle3dHandle`:
 ```js
 /** @type {import('./views/telemetry_advanced.js').TelemetryAdvancedHandle|null} */
 let telemetryAdvHandle = null;
@@ -72,7 +72,7 @@ let telemetryAdvMounting = false;
 
 /**
  * Lazy-mount the advanced telemetry view when its section is active; dispose on
- * leave (poller/charts/listeners freed — CA6). Never lets an exception blank the SPA.
+ * leave (poller/charts/listeners freed — AC6). Never lets an exception blank the SPA.
  * @param {string} activeId
  * @returns {Promise<void>}
  */
@@ -96,21 +96,21 @@ async function syncTelemetryAdvanced(activeId) {
   }
 }
 ```
-Wire en los DOS puntos existentes (junto a `syncVehicle3d`):
-- en el handler de `hashchange`: `syncTelemetryAdvanced(active);`
-- en el handler de `DOMContentLoaded`: tras `showSection(currentSection())`, añadir
+Wire it in the TWO existing places (next to `syncVehicle3d`):
+- in the `hashchange` handler: `syncTelemetryAdvanced(active);`
+- in the `DOMContentLoaded` handler: after `showSection(currentSection())`, add
   `syncTelemetryAdvanced(currentSection());`
 
-**Decisión clave:** import dinámico → el módulo NO se descarga hasta la primera visita
-(lazy real). `telemetry_advanced.js` por tanto **NO** se auto-inicializa en `DOMContentLoaded`
-(a diferencia de `home.js`/`dashboard.js`); lo monta `app.js`, igual que `vehicle_3d.js`.
+**Key decision:** dynamic import → the module is NOT downloaded until the first visit
+(real lazy). `telemetry_advanced.js` therefore does **NOT** self-initialize on `DOMContentLoaded`
+(unlike `home.js`/`dashboard.js`); `app.js` mounts it, just like `vehicle_3d.js`.
 
 ---
 
-## 2. `index.html` (MODIFICADO — Dev)
+## 2. `index.html` (MODIFIED: Dev)
 
-Añadir una nueva `<section>` dentro de `<main class="app-main">`, tras `#dashboard`
-(línea ~192), como último `.view`:
+Add a new `<section>` inside `<main class="app-main">`, after `#dashboard`
+(line ~192), as the last `.view`:
 ```html
 <section id="telemetry-advanced" class="view" data-section="telemetry-advanced" hidden>
   <div class="adv-header">
@@ -121,22 +121,22 @@ Añadir una nueva `<section>` dentro de `<main class="app-main">`, tras `#dashbo
   <div class="sensor-list" id="adv-sensor-list"></div>
 </section>
 ```
-- `class="view"` es OBLIGATORIO: `showSection` (`app.js:65`) hace `section.hidden =
-  section.id !== id` iterando `.view`.
-- Los dos contenedores (`#adv-filters`, `#adv-sensor-list`) los rellena
-  `mountTelemetryAdvanced`; se limpian en `dispose`.
-- **NO** añadir `<script src=".../telemetry-advanced.js">` (la vista la importa `app.js`
-  dinámicamente; no es entry-script). **NO** añadir el modal aquí: lo inyecta
-  `mountTelemetryAdvanced` en `document.body` y lo retira en `dispose` (§4).
-- El `<title>` y el header/topnav NO se tocan.
+- `class="view"` is MANDATORY: `showSection` (`app.js:65`) does `section.hidden =
+  section.id !== id` iterating over `.view`.
+- The two containers (`#adv-filters`, `#adv-sensor-list`) are filled by
+  `mountTelemetryAdvanced`; they are cleared in `dispose`.
+- Do **NOT** add `<script src=".../telemetry-advanced.js">` (the view is imported by `app.js`
+  dynamically; it is not an entry script). Do **NOT** add the modal here: it is injected by
+  `mountTelemetryAdvanced` into `document.body` and removed in `dispose` (§4).
+- The `<title>` and the header/topnav are NOT touched.
 
 ---
 
-## 3. `public/js/views/telemetry_advanced.js` (NUEVO — Dev)
+## 3. `public/js/views/telemetry_advanced.js` (NEW: Dev)
 
-Módulo con render **puro** (unit-test) + un **seam de modal** (unit-test) + el **wiring IO**
-`mountTelemetryAdvanced` (manual-verify + 1 test de lifecycle). SIN
-`window.addEventListener` de auto-init. Usa el helper `el(tag,cls,text)` (copiar el mismo de
+Module with **pure** render (unit-test) + a **modal seam** (unit-test) + the **IO wiring**
+`mountTelemetryAdvanced` (manual-verify + 1 lifecycle test). WITHOUT any
+`window.addEventListener` auto-init. Uses the helper `el(tag,cls,text)` (copy the same one from
 `home.js`/`widgets_grid.js`).
 
 ```js
@@ -149,15 +149,15 @@ import { renderGauge } from '../gauge.js';
 import { renderBooleanIndicator } from '../boolean_indicator.js';
 import { createChart } from '../chart.js';
 import { createPoller } from '../polling.js';
-import { VIZ_LABEL } from './widgets_grid.js';   // reutiliza etiqueta legible del vizKind
+import { VIZ_LABEL } from './widgets_grid.js';   // reuses the readable label of vizKind
 ```
 
-### 3.1 Constantes de texto (oráculos exactos — Tests)
+### 3.1 Text constants (exact oracles: Tests)
 ```js
-/** Chip/estado del filtro "sin categoría" (muestra todo). */
+/** Chip/state of the "no category" filter (shows everything). */
 export const ALL_CATEGORY = 'Todos';
 
-/** Etiquetas EXACTAS del botón de anclar por estado (RF3). */
+/** EXACT labels of the pin button per state (FR3). */
 export const PIN_LABELS = Object.freeze({
   pinned: 'Anclado ✓',
   available: 'Anclar a inicio',
@@ -165,15 +165,15 @@ export const PIN_LABELS = Object.freeze({
 });
 ```
 
-### 3.2 Filtro por categoría (RF2 · CA2) — PURO
+### 3.2 Category filter (FR2 · AC2): PURE
 
 ```js
 /**
- * Categorías del catálogo en orden de aparición, precedidas de ALL_CATEGORY.
- * OCP: derivadas del catálogo real, sin lista fija. DIDs sin meta se ignoran.
+ * Catalog categories in order of appearance, preceded by ALL_CATEGORY.
+ * OCP: derived from the real catalog, no fixed list. DIDs without meta are ignored.
  * @param {ReadonlyArray<string>} dids
  * @param {(did:string)=>(import('../sensor_display_catalog.js').ResolvedMeta|undefined)} resolve
- * @returns {string[]}  ej. ['Todos','Climatización']
+ * @returns {string[]}  e.g. ['Todos','Climatización']
  */
 export function listCategories(dids, resolve) {
   const out = [ALL_CATEGORY];
@@ -185,12 +185,12 @@ export function listCategories(dids, resolve) {
 }
 
 /**
- * Muestra/oculta filas del contenedor según categoría. Una fila coincide si
- * category===ALL_CATEGORY o row.dataset.category===category. Setea row.hidden.
- * PURA respecto a globals (DOM-in). (CA2)
- * @param {HTMLElement} listEl  - contenedor con filas .sensor-row[data-category]
+ * Shows/hides rows of the container by category. A row matches if
+ * category===ALL_CATEGORY or row.dataset.category===category. Sets row.hidden.
+ * PURE with respect to globals (DOM-in). (AC2)
+ * @param {HTMLElement} listEl  - container with .sensor-row[data-category] rows
  * @param {string} category
- * @returns {number} nº de filas visibles tras aplicar.
+ * @returns {number} number of visible rows after applying.
  */
 export function applyFilter(listEl, category) {
   let visible = 0;
@@ -203,34 +203,34 @@ export function applyFilter(listEl, category) {
 }
 ```
 
-**Oráculos CA2 (Tests):** construir a mano un `<div>` con 3 `.sensor-row` (`data-category`
-= `'A'`,`'A'`,`'B'`). `applyFilter(div,'Todos')===3` y ningún `hidden`.
-`applyFilter(div,'A')===2` (la de `'B'` con `hidden===true`). `applyFilter(div,'Z')===0`
-(todas `hidden`). También sobre `buildSensorList(...)` real: `applyFilter(list,'Climatización')`
-=== 3 (todas), `applyFilter(list,'Otra')` === 0.
+**AC2 oracles (Tests):** manually build a `<div>` with 3 `.sensor-row` (`data-category`
+= `'A'`,`'A'`,`'B'`). `applyFilter(div,'Todos')===3` and none `hidden`.
+`applyFilter(div,'A')===2` (the `'B'` one with `hidden===true`). `applyFilter(div,'Z')===0`
+(all `hidden`). Also on the real `buildSensorList(...)`: `applyFilter(list,'Climatización')`
+=== 3 (all), `applyFilter(list,'Otra')` === 0.
 
-### 3.3 Chips de filtro (render puro)
+### 3.3 Filter chips (pure render)
 
 ```js
 /**
- * Contenedor de chips de filtro. El chip cuyo `data-category===active` lleva `.active`.
- * Wiring del click en mountTelemetryAdvanced (delegación).
- * @param {string[]} categories  - salida de listCategories
+ * Container of filter chips. The chip whose `data-category===active` carries `.active`.
+ * Click wiring in mountTelemetryAdvanced (delegation).
+ * @param {string[]} categories  - output of listCategories
  * @param {string} active
- * @returns {HTMLElement} <div class="adv-filters"> de <button class="filter-chip" data-category>…
+ * @returns {HTMLElement} <div class="adv-filters"> of <button class="filter-chip" data-category>…
  */
 export function renderFilterChips(categories, active) { … }
 ```
-Cada chip: `<button class="filter-chip{ active? ' active':''}" type="button"
-data-category="{cat}">{cat}</button>`. **Oráculo (Tests):** `renderFilterChips(['Todos','Climatización'],'Todos')`
-→ `querySelectorAll('.filter-chip').length===2`; el `[data-category="Todos"]` tiene
-`.active`, el otro no.
+Each chip: `<button class="filter-chip{ active? ' active':''}" type="button"
+data-category="{cat}">{cat}</button>`. **Oracle (Tests):** `renderFilterChips(['Todos','Climatización'],'Todos')`
+→ `querySelectorAll('.filter-chip').length===2`; the `[data-category="Todos"]` has
+`.active`, the other does not.
 
-### 3.4 Botón de anclar (RF3 · CA4) — PURO
+### 3.4 Pin button (FR3 · AC4): PURE
 
 ```js
 /**
- * Estado del botón de anclar de un DID según el set anclado.
+ * State of a DID's pin button according to the pinned set.
  * @param {string} did
  * @param {string[]} pinned
  * @returns {'pinned'|'available'|'limit'}
@@ -242,8 +242,8 @@ export function pinButtonState(did, pinned) {
 }
 
 /**
- * Botón de anclar/desanclar. `pinned` → clase `.pinned` (habilitado, permite desanclar);
- * `limit` → DISABLED; `available` → habilitado. Data-hook `data-pin-key` para delegación.
+ * Pin/unpin button. `pinned` → class `.pinned` (enabled, allows unpinning);
+ * `limit` → DISABLED; `available` → enabled. Data-hook `data-pin-key` for delegation.
  * @param {string} did
  * @param {'pinned'|'available'|'limit'} state
  * @returns {HTMLButtonElement}
@@ -258,9 +258,9 @@ export function renderPinButton(did, state) {
 }
 
 /**
- * Recalcula IN-PLACE el estado de todos los botones `[data-pin-key]` bajo `container`
- * (clase + textContent + disabled) sin recrear filas ni tocar los charts. Se llama tras
- * cada anclar/desanclar (anclar puede volver 'limit' a los demás). PURA (DOM-in).
+ * Recomputes IN-PLACE the state of all `[data-pin-key]` buttons under `container`
+ * (class + textContent + disabled) without recreating rows or touching the charts. Called after
+ * every pin/unpin (pinning can turn the others to 'limit'). PURE (DOM-in).
  * @param {HTMLElement} container
  * @param {string[]} pinned
  * @returns {void}
@@ -275,24 +275,24 @@ export function syncPinButtons(container, pinned) {
 }
 ```
 
-**Oráculos CA4 (Tests):**
+**AC4 oracles (Tests):**
 - `pinButtonState('IDE00193', ['IDE00193','IDE00201','IDE00202'])==='pinned'`.
-- `pinButtonState('IDE00193', ['IDE00201','IDE00202'])==='available'` (2/3, hay hueco).
-- Con 3 anclados y un DID no anclado ficticio: `pinButtonState('IDE99999', ['IDE00193','IDE00201','IDE00202'])==='limit'`.
-- `renderPinButton('x','limit').disabled===true` y `.textContent==='Límite alcanzado'`;
-  `renderPinButton('x','available').textContent==='Anclar a inicio'` y `disabled===false`;
-  `renderPinButton('x','pinned')` tiene clase `pinned`, `.textContent==='Anclado ✓'`,
-  `disabled===false` (permite desanclar).
-- `syncPinButtons`: tras construir una lista y anclar hasta 3, todos los botones `available`
-  restantes pasan a `limit` (disabled) y el anclado a `pinned`.
+- `pinButtonState('IDE00193', ['IDE00201','IDE00202'])==='available'` (2/3, there is room).
+- With 3 pinned and a fictitious unpinned DID: `pinButtonState('IDE99999', ['IDE00193','IDE00201','IDE00202'])==='limit'`.
+- `renderPinButton('x','limit').disabled===true` and `.textContent==='Límite alcanzado'`;
+  `renderPinButton('x','available').textContent==='Anclar a inicio'` and `disabled===false`;
+  `renderPinButton('x','pinned')` has class `pinned`, `.textContent==='Anclado ✓'`,
+  `disabled===false` (allows unpinning).
+- `syncPinButtons`: after building a list and pinning up to 3, all remaining `available`
+  buttons turn to `limit` (disabled) and the pinned one to `pinned`.
 
-### 3.5 Fila de sensor (RF3 · CA1) — PURO, reutiliza viz de 0019
+### 3.5 Sensor row (FR3 · AC1): PURE, reuses viz from 0019
 
 ```js
 /**
- * Fila de un sensor. Reutiliza SIN duplicar: line → <div class="widget-chart"> (mount uPlot)
- * + botón Ampliar; gauge → renderGauge(meta,value); boolean → renderBooleanIndicator.
- * value=null = estado sin-datos (real: backend 503 sin hardware). Datos por textContent.
+ * Row of one sensor. Reuses WITHOUT duplicating: line → <div class="widget-chart"> (uPlot mount)
+ * + Ampliar button; gauge → renderGauge(meta,value); boolean → renderBooleanIndicator.
+ * value=null = no-data state (real: backend 503 without hardware). Data via textContent.
  * @param {import('../sensor_display_catalog.js').ResolvedMeta} meta
  * @param {number|null} value
  * @param {string[]} pinned
@@ -300,7 +300,7 @@ export function syncPinButtons(container, pinned) {
  */
 export function renderSensorRow(meta, value, pinned) { … }
 ```
-Estructura DOM EXACTA:
+EXACT DOM structure:
 ```
 <div class="sensor-row" data-did="{meta.did}" data-category="{meta.category}">
   <div class="sensor-info">
@@ -310,23 +310,23 @@ Estructura DOM EXACTA:
   <div class="sensor-viz">
     <!-- line: -->   <div class="widget-chart" data-did="{meta.did}"></div>
                      <button class="sensor-expand-btn" type="button" data-expand-key="{meta.did}" aria-label="Ampliar">{EXPAND_SVG}</button>
-    <!-- gauge: -->  {renderGauge(meta, value)}          (produce .gauge-wrap.small)
+    <!-- gauge: -->  {renderGauge(meta, value)}          (produces .gauge-wrap.small)
     <!-- boolean: --> {renderBooleanIndicator(value != null && value !== 0)}
   </div>
   <div class="sensor-value">
     <!-- line/gauge: --> <span class="sensor-value-num mono"><b>{value|—}</b><small>{meta.unit}</small></span>
-    <!-- boolean: -->    <span class="sensor-value-num mono"><b>—</b></span>   (sin unit; el ON/OFF vive en la viz)
+    <!-- boolean: -->    <span class="sensor-value-num mono"><b>—</b></span>   (no unit; ON/OFF lives in the viz)
   </div>
   {renderPinButton(meta.did, pinButtonState(meta.did, pinned))}
 </div>
 ```
-- El botón "Ampliar" (`data-expand-key`) SOLO se emite para `vizKind==='line'` (RF5).
-- El `.widget-chart` es un `<div>` (mount de uPlot), **nunca** `<canvas>` a mano (CA5).
-- Para line/gauge el valor inicial es `—` (sin-datos); el poller lo actualiza.
+- The "Ampliar" button (`data-expand-key`) is ONLY emitted for `vizKind==='line'` (FR5).
+- `.widget-chart` is a `<div>` (uPlot mount), **never** a hand-made `<canvas>` (AC5).
+- For line/gauge the initial value is `—` (no-data); the poller updates it.
 
 ```js
 /**
- * Lista completa: una fila por DID del catálogo, en orden. DIDs sin meta se omiten. (CA1)
+ * Full list: one row per catalog DID, in order. DIDs without meta are omitted. (AC1)
  * @param {ReadonlyArray<string>} dids
  * @param {(did:string)=>(import('../sensor_display_catalog.js').ResolvedMeta|undefined)} resolve
  * @param {string[]} pinned
@@ -334,31 +334,31 @@ Estructura DOM EXACTA:
  */
 export function buildSensorList(dids, resolve, pinned) { … }
 ```
-**Oráculo CA1 (Tests):** `buildSensorList(SENSOR_CATALOG.map(s=>s.did), getDisplayMeta,
-['IDE00193'])`: `querySelectorAll('.sensor-row').length===3`; cada fila tiene
-`data-category==='Climatización'`; la fila `IDE00201` (line) tiene `.widget-chart` y
-`[data-expand-key]`; `IDE00193` (gauge) tiene `.gauge-wrap`; `IDE00202` (boolean) tiene
-`.sensor-bitfield`; el botón de `IDE00193` es `pinned` (`Anclado ✓`), los otros dos
+**AC1 oracle (Tests):** `buildSensorList(SENSOR_CATALOG.map(s=>s.did), getDisplayMeta,
+['IDE00193'])`: `querySelectorAll('.sensor-row').length===3`; each row has
+`data-category==='Climatización'`; the `IDE00201` row (line) has `.widget-chart` and
+`[data-expand-key]`; `IDE00193` (gauge) has `.gauge-wrap`; `IDE00202` (boolean) has
+`.sensor-bitfield`; the `IDE00193` button is `pinned` (`Anclado ✓`), the other two
 `available` (`Anclar a inicio`).
 
-### 3.6 Seam del modal "Ampliar" (RF5 · CA5) — FACTORY unit-testeable
+### 3.6 "Ampliar" modal seam (FR5 · AC5): unit-testable FACTORY
 
 ```js
 /**
  * @typedef {Object} ExpandModal
  * @property {(meta:import('../sensor_display_catalog.js').ResolvedMeta)=>void} open
  * @property {()=>void} close
- * @property {(ts:number,value:number)=>void} push   - alimenta la gráfica si está abierta.
+ * @property {(ts:number,value:number)=>void} push   - feeds the chart if open.
  * @property {()=>(string|null)} currentDid
  * @property {()=>boolean} isOpen
  */
 
 /**
- * Controlador del modal de gráfica ampliada. Monta UNA instancia createChart a mayor
- * tamaño (width 600 / height 300) al abrir y la DESTRUYE al cerrar. `open` cierra
- * defensivamente cualquier instancia previa → como mucho 1 chart vivo; sin fugas en
- * aperturas repetidas (mismo patrón de verificación que 0016 CA3). createChart inyectable.
- * @param {HTMLElement} backdrop  - el #adv-chart-backdrop (§4)
+ * Controller of the enlarged chart modal. Mounts ONE createChart instance at a larger
+ * size (width 600 / height 300) on open and DESTROYS it on close. `open` defensively
+ * closes any previous instance → at most 1 live chart; no leaks on repeated
+ * openings (same verification pattern as 0016 AC3). createChart is injectable.
+ * @param {HTMLElement} backdrop  - the #adv-chart-backdrop (§4)
  * @param {{ createChart?: typeof createChart }} [deps]
  * @returns {ExpandModal}
  */
@@ -373,7 +373,7 @@ export function createExpandModal(backdrop, deps = {}) {
     backdrop.hidden = true;
   };
   const open = (meta) => {
-    close();                                   // destruye cualquier previa (no leak)
+    close();                                   // destroys any previous one (no leak)
     backdrop.querySelector('.modal-chart-title').textContent = meta.name;
     backdrop.querySelector('.modal-chart-sub').textContent = `${meta.category} · ${VIZ_LABEL.line}`;
     chart = make(mount, { label: meta.name, width: 600, height: 300 });
@@ -385,37 +385,37 @@ export function createExpandModal(backdrop, deps = {}) {
 }
 ```
 
-**Oráculos CA5 (Tests, `createChart` spy):**
+**AC5 oracles (Tests, `createChart` spy):**
 ```js
 const destroy = jest.fn();
 const spy = jest.fn(() => ({ push: jest.fn(), reset: jest.fn(), destroy, size: () => 0 }));
-const backdrop = /* DOM del §4 construido en jsdom */;
+const backdrop = /* DOM of §4 built in jsdom */;
 const modal = createExpandModal(backdrop, { createChart: spy });
 const meta = getDisplayMeta('IDE00201');
 modal.open(meta); modal.close();
 modal.open(meta); modal.close();
 modal.open(meta); modal.close();
-expect(spy).toHaveBeenCalledTimes(3);                       // una instancia por apertura
-expect(destroy).toHaveBeenCalledTimes(3);                   // destruida en cada cierre → sin acumulación
+expect(spy).toHaveBeenCalledTimes(3);                       // one instance per opening
+expect(destroy).toHaveBeenCalledTimes(3);                   // destroyed on every close → no accumulation
 expect(spy.mock.calls[0][1]).toEqual(expect.objectContaining({ label: 'Corriente N280 Compresor', width: 600, height: 300 }));
 expect(modal.isOpen()).toBe(false);
 ```
-(Verifica: monta `createChart`/uPlot — no dibujo a mano — y no fuga instancias entre
-aperturas.)
+(Verifies: it mounts `createChart`/uPlot, not hand drawing, and does not leak instances between
+openings.)
 
-### 3.7 Wiring IO — `mountTelemetryAdvanced` (CA3/CA4/CA6 · manual-verify + 1 lifecycle test)
+### 3.7 IO wiring: `mountTelemetryAdvanced` (AC3/AC4/AC6 · manual-verify + 1 lifecycle test)
 
 ```js
 /**
  * @typedef {Object} TelemetryAdvancedHandle
- * @property {() => void} dispose - detiene poller, destruye charts (filas + modal), quita
- *   listeners, retira el modal del body y limpia la sección. Idempotente. (CA6)
+ * @property {() => void} dispose - stops the poller, destroys charts (rows + modal), removes
+ *   listeners, removes the modal from the body and clears the section. Idempotent. (AC6)
  */
 
 /**
- * Monta la vista avanzada en `root` (#telemetry-advanced): chips de filtro + lista de filas
- * + charts de línea + poller único + modal "Ampliar". IO/side-effecting. Devuelve un handle
- * con dispose() (patrón 0016). Deps inyectables para test headless.
+ * Mounts the advanced view in `root` (#telemetry-advanced): filter chips + row list
+ * + line charts + a single poller + "Ampliar" modal. IO/side-effecting. Returns a handle
+ * with dispose() (0016 pattern). Injectable deps for headless test.
  * @param {HTMLElement} root
  * @param {{ createChart?: typeof createChart, readSensor?: typeof api.readSensor,
  *          intervalMs?: number }} [deps]
@@ -424,80 +424,80 @@ aperturas.)
 export function mountTelemetryAdvanced(root, deps = {}) { … }
 ```
 
-**Comportamiento EXACTO de `mountTelemetryAdvanced` (Dev):**
+**EXACT behavior of `mountTelemetryAdvanced` (Dev):**
 - `const make = deps.createChart || createChart;` `const read = deps.readSensor || api.readSensor;`
 - `const dids = SENSOR_CATALOG.map((s) => s.did);`
-- `let pinned = loadPinned();`  (estado mutable en la clausura)
-- **Filtro:** `const categories = listCategories(dids, getDisplayMeta);` `let activeCat = ALL_CATEGORY;`
-  Rellenar `#adv-filters` con `renderFilterChips(categories, activeCat)`.
-- **Lista:** rellenar `#adv-sensor-list` con las filas de `buildSensorList(dids, getDisplayMeta, pinned)`.
-  (Construir la lista y `filtersEl.replaceChildren(...)` / `listEl.replaceChildren(...)`; los
-  contenedores YA existen en `index.html`.)
-- **Charts de línea (`charts = new Map()`):** por cada DID con `vizKind==='line'`, localizar su
-  `.widget-chart[data-did]` y `charts.set(did, mountLine(mount, meta))` donde
-  `mountLine(el, meta) => make(el, { label: meta.name })`. (Mismo seam que 0019
-  `mountLineWidget`, pero con `make` inyectable.)
+- `let pinned = loadPinned();`  (mutable state in the closure)
+- **Filter:** `const categories = listCategories(dids, getDisplayMeta);` `let activeCat = ALL_CATEGORY;`
+  Fill `#adv-filters` with `renderFilterChips(categories, activeCat)`.
+- **List:** fill `#adv-sensor-list` with the rows from `buildSensorList(dids, getDisplayMeta, pinned)`.
+  (Build the list and `filtersEl.replaceChildren(...)` / `listEl.replaceChildren(...)`; the
+  containers ALREADY exist in `index.html`.)
+- **Line charts (`charts = new Map()`):** for each DID with `vizKind==='line'`, locate its
+  `.widget-chart[data-did]` and `charts.set(did, mountLine(mount, meta))` where
+  `mountLine(el, meta) => make(el, { label: meta.name })`. (Same seam as 0019
+  `mountLineWidget`, but with an injectable `make`.)
 - **Modal:** `const backdrop = ensureExpandModal();` `const expand = createExpandModal(backdrop, { createChart: make });`
-- **Poller único** (`createPoller({ intervalMs: deps.intervalMs ?? 2000, onTick })`):
-  `onTick` por cada DID: `try { applyReading(meta, (await read(did)).value); } catch { /* keep no-data */ }`.
+- **Single poller** (`createPoller({ intervalMs: deps.intervalMs ?? 2000, onTick })`):
+  `onTick` for each DID: `try { applyReading(meta, (await read(did)).value); } catch { /* keep no-data */ }`.
   `applyReading`:
-    - line → `charts.get(did)?.push(Date.now(), value)`; actualizar `.sensor-value-num b`.textContent
-      de la fila; si `expand.currentDid()===did` → `expand.push(Date.now(), value)`.
+    - line → `charts.get(did)?.push(Date.now(), value)`; update the row's `.sensor-value-num b`.textContent
+      ; if `expand.currentDid()===did` → `expand.push(Date.now(), value)`.
     - gauge → `row.querySelector('.gauge-wrap')?.replaceWith(renderGauge(meta, value))`.
     - boolean → `row.querySelector('.sensor-bitfield')?.replaceWith(renderBooleanIndicator(value !== 0))`.
-  Errores/503 dejan la fila en sin-datos (no rompen el loop) — igual que `dashboard.js:onTick`.
-- **Listeners (guardar refs para quitarlos en dispose):**
-  - `#adv-filters` click (delegación `[data-category]`): set `activeCat`, actualizar `.active`
-    en los chips (o re-`renderFilterChips`), `applyFilter(listEl, activeCat)`.
-  - `#adv-sensor-list` click (delegación):
-    - `[data-pin-key]` → **toggle**: si `pinned.includes(did)` → `splice` (desanclar); si no y
-      `pinned.length < MAX_WIDGETS` → `push` (anclar); si no (`limit`) → no-op. Luego
+  Errors/503 leave the row in no-data (they do not break the loop), same as `dashboard.js:onTick`.
+- **Listeners (keep refs to remove them in dispose):**
+  - `#adv-filters` click (delegation `[data-category]`): set `activeCat`, update `.active`
+    on the chips (or re-`renderFilterChips`), `applyFilter(listEl, activeCat)`.
+  - `#adv-sensor-list` click (delegation):
+    - `[data-pin-key]` → **toggle**: if `pinned.includes(did)` → `splice` (unpin); otherwise, if
+      `pinned.length < MAX_WIDGETS` → `push` (pin); otherwise (`limit`) → no-op. Then
       `savePinned(pinned)`; `syncPinButtons(listEl, pinned)`; **`document.dispatchEvent(new
-      CustomEvent(PINNED_CHANGED_EVENT))`** (sincroniza Home, §0.3). Respetar `activeCat`:
-      re-aplicar `applyFilter(listEl, activeCat)` no es necesario (toggle no cambia categorías).
+      CustomEvent(PINNED_CHANGED_EVENT))`** (syncs Home, §0.3). Respect `activeCat`:
+      re-applying `applyFilter(listEl, activeCat)` is not needed (toggle does not change categories).
     - `[data-expand-key]` → `expand.open(getDisplayMeta(did))`.
-  - `#adv-chart-close` click y click en `backdrop` (target===backdrop) → `expand.close()`.
-- **`dispose()` (idempotente, CA6):**
+  - `#adv-chart-close` click and click on `backdrop` (target===backdrop) → `expand.close()`.
+- **`dispose()` (idempotent, AC6):**
   ```
   poller.stop();
   for (const c of charts.values()) c.destroy();  charts.clear();
-  expand.close();                                  // destruye el chart del modal
-  quitar los listeners añadidos (filters/list/close/backdrop);
-  backdrop.remove();                               // retira el modal del body
-  filtersEl.replaceChildren(); listEl.replaceChildren();  // limpia la sección
+  expand.close();                                  // destroys the modal's chart
+  remove the added listeners (filters/list/close/backdrop);
+  backdrop.remove();                               // removes the modal from the body
+  filtersEl.replaceChildren(); listEl.replaceChildren();  // clears the section
   ```
-  Guardar un flag `disposed` para hacerlo idempotente (como `vehicle_3d.js`).
+  Keep a `disposed` flag to make it idempotent (like `vehicle_3d.js`).
 
-`ensureExpandModal()` (privada): si `#adv-chart-backdrop` ya existe lo devuelve; si no, crea el
-DOM del §4 en `document.body` (una vez) y lo devuelve. `dispose` lo elimina → re-mount lo
-recrea limpio.
+`ensureExpandModal()` (private): if `#adv-chart-backdrop` already exists it returns it; otherwise it creates the
+DOM of §4 in `document.body` (once) and returns it. `dispose` removes it → re-mount
+recreates it clean.
 
-**Oráculo CA6 (lifecycle test, headless):**
+**AC6 oracle (lifecycle test, headless):**
 ```js
 jest.useFakeTimers();
 const destroy = jest.fn();
 const make = jest.fn(() => ({ push: jest.fn(), reset: jest.fn(), destroy, size: () => 0 }));
-const read = jest.fn(() => Promise.reject(new Error('503')));  // sin hardware
-// root = <section> con #adv-filters + #adv-sensor-list en jsdom
+const read = jest.fn(() => Promise.reject(new Error('503')));  // no hardware
+// root = <section> with #adv-filters + #adv-sensor-list in jsdom
 const handle = mountTelemetryAdvanced(root, { createChart: make, readSensor: read, intervalMs: 1000 });
-expect(root.querySelectorAll('.sensor-row').length).toBe(3);   // se pintó (CA1 vía mount)
-expect(make).toHaveBeenCalledTimes(1);                         // 1 chart de línea (IDE00201)
+expect(root.querySelectorAll('.sensor-row').length).toBe(3);   // painted (AC1 via mount)
+expect(make).toHaveBeenCalledTimes(1);                         // 1 line chart (IDE00201)
 handle.dispose();
-expect(destroy).toHaveBeenCalledTimes(1);                      // chart de la fila destruido
-expect(document.getElementById('adv-chart-backdrop')).toBeNull(); // modal retirado
+expect(destroy).toHaveBeenCalledTimes(1);                      // the row's chart destroyed
+expect(document.getElementById('adv-chart-backdrop')).toBeNull(); // modal removed
 read.mockClear();
 jest.advanceTimersByTime(3000);
-expect(read).not.toHaveBeenCalled();                           // poller detenido (sin fugas)
-expect(() => handle.dispose()).not.toThrow();                  // idempotente
+expect(read).not.toHaveBeenCalled();                           // poller stopped (no leaks)
+expect(() => handle.dispose()).not.toThrow();                  // idempotent
 ```
-(Verifica mount→unmount sin fuga de charts/timers; re-mount seguro por el flag `disposed`.)
+(Verifies mount→unmount without leaking charts/timers; safe re-mount thanks to the `disposed` flag.)
 
 ---
 
-## 4. Modal "Ampliar" — DOM inyectado en `document.body` (Dev, dentro de `ensureExpandModal`)
+## 4. "Ampliar" modal: DOM injected into `document.body` (Dev, inside `ensureExpandModal`)
 
-Reutiliza `chart.js`/uPlot; **NO** reproduce los ejes X/Y a mano del diseño (RF5). Sin
-`.chart-y-axis`/`.chart-x-axis`/`<canvas>` manuales — un `<div>` mount para uPlot.
+Reuses `chart.js`/uPlot; does **NOT** reproduce the design's hand-made X/Y axes (FR5). No
+manual `.chart-y-axis`/`.chart-x-axis`/`<canvas>`; a mount `<div>` for uPlot.
 ```html
 <div class="modal-backdrop" id="adv-chart-backdrop" hidden>
   <div class="modal modal-wide modal-chart" role="dialog" aria-modal="true" aria-labelledby="adv-chart-title">
@@ -512,16 +512,16 @@ Reutiliza `chart.js`/uPlot; **NO** reproduce los ejes X/Y a mano del diseño (RF
   </div>
 </div>
 ```
-`.modal-backdrop`/`.modal`/`.modal-wide`/`.modal-head`/`.modal-close`/`.modal-sub` YA existen
-(portados en 0019). Nuevos a portar en §6: `.modal-chart`, `.chart-expanded`,
+`.modal-backdrop`/`.modal`/`.modal-wide`/`.modal-head`/`.modal-close`/`.modal-sub` ALREADY exist
+(ported in 0019). New ones to port in §6: `.modal-chart`, `.chart-expanded`,
 `.chart-canvas-wrap`, `.chart-expanded-mount`.
 
 ---
 
-## 5. `chart.js` (MODIFICADO — Dev · §0.2) y `sensor_display_catalog.js` (MODIFICADO)
+## 5. `chart.js` (MODIFIED: Dev · §0.2) and `sensor_display_catalog.js` (MODIFIED)
 
-### 5.1 `chart.js` — width/height opcionales (defaults inalterados)
-En `createChart`, cambiar el objeto `uOpts` (líneas 52-56) para leer opts con default:
+### 5.1 `chart.js`: optional width/height (defaults unchanged)
+In `createChart`, change the `uOpts` object (lines 52-56) to read opts with a default:
 ```js
 const uOpts = {
   width: opts.width === undefined ? 400 : opts.width,
@@ -529,167 +529,167 @@ const uOpts = {
   series: [{}, { label: opts.label }],
 };
 ```
-Y documentar en el typedef `ChartOptions`: `@property {number} [width=400]` /
-`@property {number} [height=120]`. Los 6 tests de `web_chart_window.test.ts` NO inspeccionan
-`width/height` → siguen verdes. **Tests (opcional, refuerzo):** añadir en ese archivo una
-aserción de que `createChart(mount,{width:600,height:300},{uPlotCtor:spy})` pasa
-`args[0].width===600` y `args[0].height===300` — NO modificar las 6 aserciones existentes.
+And document in the `ChartOptions` typedef: `@property {number} [width=400]` /
+`@property {number} [height=120]`. The 6 tests of `web_chart_window.test.ts` do NOT inspect
+`width/height` → they stay green. **Tests (optional, reinforcement):** add in that file an
+assertion that `createChart(mount,{width:600,height:300},{uPlotCtor:spy})` passes
+`args[0].width===600` and `args[0].height===300`; do NOT modify the 6 existing assertions.
 
-### 5.2 `sensor_display_catalog.js` — nombre del evento compartido (fuente única)
-Añadir un export (junto a `STORAGE_KEY`/`MAX_WIDGETS`):
+### 5.2 `sensor_display_catalog.js`: shared event name (single source)
+Add an export (next to `STORAGE_KEY`/`MAX_WIDGETS`):
 ```js
-/** Evento en `document` que dispara la avanzada tras savePinned; lo escucha home.js. */
+/** Event on `document` dispatched by the advanced view after savePinned; home.js listens to it. */
 export const PINNED_CHANGED_EVENT = 'telemetry:pinnedchanged';
 ```
-No cambia `loadPinned`/`savePinned` ni ningún oráculo de 0019.
+It does not change `loadPinned`/`savePinned` nor any 0019 oracle.
 
 ---
 
-## 6. `home.js` (MODIFICADO — Dev · §0.3) — escucha la sincronización
+## 6. `home.js` (MODIFIED: Dev · §0.3): listens to the sync
 
-**Conservar sin cambios** todos los exports y el wiring actuales (los cubren tests verdes).
-Un único añadido dentro de `initTelemetryWidgets` (clausura con `pinned` y `rebuildGrid` ya
-definidos):
-- Importar `PINNED_CHANGED_EVENT` de `../sensor_display_catalog.js`.
-- Registrar (una vez, al final de `initTelemetryWidgets`):
+**Keep unchanged** all current exports and wiring (covered by green tests).
+A single addition inside `initTelemetryWidgets` (closure with `pinned` and `rebuildGrid` already
+defined):
+- Import `PINNED_CHANGED_EVENT` from `../sensor_display_catalog.js`.
+- Register (once, at the end of `initTelemetryWidgets`):
   ```js
   document.addEventListener(PINNED_CHANGED_EVENT, () => { pinned = loadPinned(); rebuildGrid(); });
   ```
-- La Home **NO** despacha `PINNED_CHANGED_EVENT` en sus propias mutaciones de modal (ya llama
-  `rebuildGrid()` directo) → evita bucle de realimentación. Solo escucha (dirección única
-  Avanzada→Home).
+- Home does **NOT** dispatch `PINNED_CHANGED_EVENT` on its own modal mutations (it already calls
+  `rebuildGrid()` directly) → avoids a feedback loop. It only listens (single direction
+  Advanced→Home).
 
-**Nota de Review (LESSONS §12):** verificar que `rebuildGrid()` sigue llamando
-`destroyCharts()` antes de reconstruir también cuando lo dispara el listener externo — no hay
-camino nuevo de fuga (reutiliza el `rebuildGrid` existente).
+**Review note (LESSONS §12):** verify that `rebuildGrid()` still calls
+`destroyCharts()` before rebuilding also when triggered by the external listener; there is no
+new leak path (it reuses the existing `rebuildGrid`).
 
 ---
 
-## 7. `public/css/app.css` (MODIFICADO — Dev) — portar del `css/advanced.css` del diseño
+## 7. `public/css/app.css` (MODIFIED: Dev): port from the design's `css/advanced.css`
 
-Portar **verbatim** (valores exactos ya verificados en el diseño), adaptando SOLO donde la
-SPA reutiliza componentes de 0019 en vez del marcado del diseño:
-- **Cabecera intra-sección:** `.adv-header` (advanced.css l3), `.adv-header h1` (l10-14),
-  `.adv-sub` (l15). (NO portar `.back-link`: la nav la da el topnav.)
-- **Filtros:** `.adv-filters` (l17), `.filter-chip`(+`:hover`/`.active`) (l18-24).
-- **Lista/fila:** `.sensor-list` (l26), `.sensor-row` (l27-32), `.sensor-info` (l34),
+Port **verbatim** (exact values already verified in the design), adapting ONLY where the
+SPA reuses 0019 components instead of the design's markup:
+- **Intra-section header:** `.adv-header` (advanced.css l3), `.adv-header h1` (l10-14),
+  `.adv-sub` (l15). (Do NOT port `.back-link`: navigation is provided by the topnav.)
+- **Filters:** `.adv-filters` (l17), `.filter-chip`(+`:hover`/`.active`) (l18-24).
+- **List/row:** `.sensor-list` (l26), `.sensor-row` (l27-32), `.sensor-info` (l34),
   `.sensor-category-tag` (l35-38), `.sensor-info h3` (l39), `.sensor-viz` (l41),
   `.sensor-expand-btn`(+`:hover`) (l47-53), `.sensor-value`(+`-num`/`small`) (l55-59),
-  `.sensor-status` (l60) [opcional], `.sensor-pin-btn`(+`:hover`/`.pinned`/`.pinned:hover`/`:disabled`) (l62-73).
-  - **Adaptación de `.sensor-viz`:** el diseño usa `.sensor-canvas`/`.sensor-gauge` propios; la
-    SPA reutiliza `.widget-chart` (line, ya estilada en 0019), `.gauge-wrap.small` (gauge, ya
-    estilada en 0019) y `.sensor-bitfield` (boolean, ya estilada en 0014). Añadir SOLO un
-    encaje de altura para el mini-chart en la fila: `.sensor-viz .widget-chart{height:40px}`
-    (o el valor que cuadre con `.sensor-viz{height:40px}`). NO portar `.sensor-canvas`/`.sensor-gauge`
-    del diseño (colisionarían con `.sensor-gauge` de `dashboard.js`, ya existente y distinta).
-- **Responsive:** `@media (max-width:900px)` (l75-84) y `@media (max-width:520px)` (l85-89),
-  adaptando los selectores `.sensor-*` de la fila (mismos nombres). Añadir estos bloques a los
-  `@media` existentes o como bloques nuevos — sin scroll horizontal (NF).
-- **Modal ampliado:** `.modal.modal-wide.modal-chart` (l92), `.chart-expanded` (l93),
-  `.chart-canvas-wrap` (l99-102) y un `.chart-expanded-mount{width:100%;height:240px;display:block}`
-  (sustituye a `.chart-canvas-big` — nuestro mount es `<div>` para uPlot, no `<canvas>`).
-  **NO** portar `.chart-y-axis`/`.chart-x-axis`/`.chart-canvas-big` (ejes a mano — RF5 los evita).
+  `.sensor-status` (l60) [optional], `.sensor-pin-btn`(+`:hover`/`.pinned`/`.pinned:hover`/`:disabled`) (l62-73).
+  - **`.sensor-viz` adaptation:** the design uses its own `.sensor-canvas`/`.sensor-gauge`; the
+    SPA reuses `.widget-chart` (line, already styled in 0019), `.gauge-wrap.small` (gauge, already
+    styled in 0019) and `.sensor-bitfield` (boolean, already styled in 0014). Add ONLY a
+    height fit for the mini-chart in the row: `.sensor-viz .widget-chart{height:40px}`
+    (or the value that matches `.sensor-viz{height:40px}`). Do NOT port `.sensor-canvas`/`.sensor-gauge`
+    from the design (they would collide with `dashboard.js`'s `.sensor-gauge`, already existing and different).
+- **Responsive:** `@media (max-width:900px)` (l75-84) and `@media (max-width:520px)` (l85-89),
+  adapting the row's `.sensor-*` selectors (same names). Add these blocks to the
+  existing `@media` or as new blocks, with no horizontal scroll (NFR).
+- **Enlarged modal:** `.modal.modal-wide.modal-chart` (l92), `.chart-expanded` (l93),
+  `.chart-canvas-wrap` (l99-102) and a `.chart-expanded-mount{width:100%;height:240px;display:block}`
+  (replaces `.chart-canvas-big`; our mount is a `<div>` for uPlot, not a `<canvas>`).
+  Do **NOT** port `.chart-y-axis`/`.chart-x-axis`/`.chart-canvas-big` (hand-made axes; FR5 avoids them).
 
-**Colisión a vigilar:** `.sensor-gauge` existe ya en `app.css` (de `dashboard.js`, una barra
-horizontal) y en `advanced.css` (un SVG rotado). **NO portar** la `.sensor-gauge` del diseño;
-el gauge de la fila usa `renderGauge` → `.gauge-wrap.small` (0019). Sin colisión.
+**Collision to watch:** `.sensor-gauge` already exists in `app.css` (from `dashboard.js`, a horizontal
+bar) and in `advanced.css` (a rotated SVG). **Do NOT port** the design's `.sensor-gauge`;
+the row's gauge uses `renderGauge` → `.gauge-wrap.small` (0019). No collision.
 
 ---
 
-## 8. Archivos a crear/modificar (responsable)
+## 8. Files to create/modify (owner)
 
-| Archivo | Acción | Responsable |
+| File | Action | Owner |
 |---|---|---|
-| `packages/backend/public/js/app.js` | MODIFICADO — `SECTIONS` += `'telemetry-advanced'`; `syncTelemetryAdvanced` (mount/dispose lazy) en hashchange + DOMContentLoaded | Dev |
-| `packages/backend/public/index.html` | MODIFICADO — nueva `<section id="telemetry-advanced" class="view">` con `#adv-filters` + `#adv-sensor-list` | Dev |
-| `packages/backend/public/js/views/telemetry_advanced.js` | NUEVO — puros (filtro/chips/fila/pin/lista) + `createExpandModal` (seam) + `mountTelemetryAdvanced` (IO) | Dev |
-| `packages/backend/public/js/chart.js` | MODIFICADO — `width`/`height` opcionales en `ChartOptions` (defaults 400/120) | Dev |
-| `packages/backend/public/js/sensor_display_catalog.js` | MODIFICADO — `export const PINNED_CHANGED_EVENT` | Dev |
-| `packages/backend/public/js/views/home.js` | MODIFICADO — listener de `PINNED_CHANGED_EVENT` → `pinned=loadPinned(); rebuildGrid()` (§0.3) | Dev |
-| `packages/backend/public/css/app.css` | MODIFICADO — portar `.adv-*`/`.sensor-row`/`.filter-chip`/`.sensor-pin-btn`/modal-chart + responsive | Dev |
-| `packages/backend/tests/unit/web_telemetry_advanced_render.test.ts` | NUEVO — `listCategories`, `applyFilter` (CA2), `renderFilterChips`, `pinButtonState`/`renderPinButton`/`syncPinButtons` (CA4), `renderSensorRow`/`buildSensorList` (CA1) | Tests |
-| `packages/backend/tests/unit/web_telemetry_advanced_lifecycle.test.ts` | NUEVO — `createExpandModal` no-leak (CA5) + `mountTelemetryAdvanced` mount→dispose (CA6, `createChart`/`readSensor` inyectados, fake timers) | Tests |
-| `packages/backend/tests/unit/web_chart_window.test.ts` | OPCIONAL extendido — 1 aserción de `width`/`height` (NO tocar las 6 existentes) | Tests |
+| `packages/backend/public/js/app.js` | MODIFIED: `SECTIONS` += `'telemetry-advanced'`; `syncTelemetryAdvanced` (lazy mount/dispose) in hashchange + DOMContentLoaded | Dev |
+| `packages/backend/public/index.html` | MODIFIED: new `<section id="telemetry-advanced" class="view">` with `#adv-filters` + `#adv-sensor-list` | Dev |
+| `packages/backend/public/js/views/telemetry_advanced.js` | NEW: pure functions (filter/chips/row/pin/list) + `createExpandModal` (seam) + `mountTelemetryAdvanced` (IO) | Dev |
+| `packages/backend/public/js/chart.js` | MODIFIED: optional `width`/`height` in `ChartOptions` (defaults 400/120) | Dev |
+| `packages/backend/public/js/sensor_display_catalog.js` | MODIFIED: `export const PINNED_CHANGED_EVENT` | Dev |
+| `packages/backend/public/js/views/home.js` | MODIFIED: `PINNED_CHANGED_EVENT` listener → `pinned=loadPinned(); rebuildGrid()` (§0.3) | Dev |
+| `packages/backend/public/css/app.css` | MODIFIED: port `.adv-*`/`.sensor-row`/`.filter-chip`/`.sensor-pin-btn`/modal-chart + responsive | Dev |
+| `packages/backend/tests/unit/web_telemetry_advanced_render.test.ts` | NEW: `listCategories`, `applyFilter` (AC2), `renderFilterChips`, `pinButtonState`/`renderPinButton`/`syncPinButtons` (AC4), `renderSensorRow`/`buildSensorList` (AC1) | Tests |
+| `packages/backend/tests/unit/web_telemetry_advanced_lifecycle.test.ts` | NEW: `createExpandModal` no-leak (AC5) + `mountTelemetryAdvanced` mount→dispose (AC6, `createChart`/`readSensor` injected, fake timers) | Tests |
+| `packages/backend/tests/unit/web_chart_window.test.ts` | OPTIONAL extended: 1 `width`/`height` assertion (do NOT touch the 6 existing ones) | Tests |
 
-**Infra de test (no tocar):** proyecto jest `web` (jsdom) con `tsconfig.jest-web.json`
-(`allowJs`+`isolatedModules`); imports desde `../../public/js/...`. Ejecutar por ruta directa:
+**Test infra (do not touch):** jest project `web` (jsdom) with `tsconfig.jest-web.json`
+(`allowJs`+`isolatedModules`); imports from `../../public/js/...`. Run by direct path:
 `cd packages/backend && ../../node_modules/.bin/jest.cmd --selectProjects web --silent`.
-`telemetry_advanced.js` NO tiene `window.addEventListener` de auto-init → seguro de importar
-en jsdom. `web_home_render.test.ts`, `web_widgets_grid.test.ts`, `web_gauge.test.ts`,
-`web_dashboard_viewmodel.test.ts` y `web_chart_window.test.ts` (sus 6 casos) DEBEN seguir
-verdes = CA3/CA7 y no-regresión.
+`telemetry_advanced.js` has NO auto-init `window.addEventListener` → safe to import
+in jsdom. `web_home_render.test.ts`, `web_widgets_grid.test.ts`, `web_gauge.test.ts`,
+`web_dashboard_viewmodel.test.ts` and `web_chart_window.test.ts` (its 6 cases) MUST stay
+green = AC3/AC7 and non-regression.
 
 ---
 
-## 9. Reparto Tests ↔ Dev (contratos exactos = verde a la primera)
+## 9. Tests ↔ Dev split (exact contracts = green on the first try)
 
-- **Archivos disjuntos:** Tests escribe SOLO en `tests/unit/web_telemetry_advanced_*.test.ts`
-  (+ opcional 1 línea en `web_chart_window.test.ts`); Dev SOLO en `public/js/...`,
-  `public/css/app.css`, `public/index.html`. Sin solape.
-- **Contrato que Tests da por sentado (Dev debe implementar EXACTO):** nombres de export
+- **Disjoint files:** Tests writes ONLY in `tests/unit/web_telemetry_advanced_*.test.ts`
+  (+ optionally 1 line in `web_chart_window.test.ts`); Dev ONLY in `public/js/...`,
+  `public/css/app.css`, `public/index.html`. No overlap.
+- **Contract that Tests takes for granted (Dev must implement EXACTLY):** export names
   (`ALL_CATEGORY`, `PIN_LABELS`, `listCategories`, `applyFilter`, `renderFilterChips`,
   `pinButtonState`, `renderPinButton`, `syncPinButtons`, `renderSensorRow`, `buildSensorList`,
-  `createExpandModal`, `mountTelemetryAdvanced`, `TelemetryAdvancedHandle`); textos EXACTOS de
-  `PIN_LABELS`; clases DOM EXACTAS (`.sensor-row`, `data-category`, `.widget-chart`,
+  `createExpandModal`, `mountTelemetryAdvanced`, `TelemetryAdvancedHandle`); EXACT texts of
+  `PIN_LABELS`; EXACT DOM classes (`.sensor-row`, `data-category`, `.widget-chart`,
   `.gauge-wrap`, `.sensor-bitfield`, `.sensor-expand-btn`, `data-expand-key`,
   `.sensor-pin-btn`/`.pinned`, `data-pin-key`, `.filter-chip`/`.active`, `data-category`);
-  firma de `createExpandModal(backdrop, { createChart })` y de
-  `mountTelemetryAdvanced(root, { createChart, readSensor, intervalMs })`; tamaño del chart del
-  modal `{ width: 600, height: 300 }`.
-- Tests escribe contra ESTE contrato, no contra código verde; Dev implementa exactamente esta
-  forma. Los oráculos de valores están calculados por fórmula/estructura (no ejemplos a mano)
-  → sin riesgo de oráculo mal calculado (LESSONS §14).
+  signature of `createExpandModal(backdrop, { createChart })` and of
+  `mountTelemetryAdvanced(root, { createChart, readSensor, intervalMs })`; modal chart size
+  `{ width: 600, height: 300 }`.
+- Tests writes against THIS contract, not against green code; Dev implements exactly this
+  shape. The value oracles are computed by formula/structure (not hand-made examples)
+  → no risk of a wrongly computed oracle (LESSONS §14).
 
 ---
 
-## 10. RF/CA → dónde se verifica
+## 10. FR/AC → where it is verified
 
-| Req | Verificación |
+| Req | Verification |
 |---|---|
-| RF1 (SECTIONS + section + mount/dispose) | `app.js` + `index.html` (manual-verify navegando `#telemetry-advanced`); mount cubierto por lifecycle test |
-| RF2 / CA2 (filtro dinámico) | `listCategories` + `applyFilter` (unit) |
-| RF3 / CA1 (filas reutilizando viz) | `renderSensorRow` + `buildSensorList` (unit) |
-| RF3/RF4 / CA4 (pin + límite) | `pinButtonState`/`renderPinButton`/`syncPinButtons` (unit) |
-| RF4 / CA3 (sync localStorage Home↔Avanzada) | round-trip `savePinned`/`loadPinned` (ya en 0019); DOM live-sync vía `PINNED_CHANGED_EVENT` = **manual-verify** (marcar en la SPEC) |
-| RF5 / CA5 (modal reusa chart, sin fugas) | `createExpandModal` no-leak (unit, `createChart` spy) |
-| NF lazy / CA6 (dispose al salir) | `mountTelemetryAdvanced` mount→dispose (unit, fake timers) |
-| RF6 (tokens 0018) | sin trabajo nuevo (CSS ya migrado); verificación visual manual |
-| NF responsive (sin scroll-x) | **verificación manual del usuario** en la matriz de viewports |
+| FR1 (SECTIONS + section + mount/dispose) | `app.js` + `index.html` (manual-verify navigating to `#telemetry-advanced`); mount covered by the lifecycle test |
+| FR2 / AC2 (dynamic filter) | `listCategories` + `applyFilter` (unit) |
+| FR3 / AC1 (rows reusing viz) | `renderSensorRow` + `buildSensorList` (unit) |
+| FR3/FR4 / AC4 (pin + limit) | `pinButtonState`/`renderPinButton`/`syncPinButtons` (unit) |
+| FR4 / AC3 (localStorage sync Home↔Advanced) | `savePinned`/`loadPinned` round-trip (already in 0019); live DOM sync via `PINNED_CHANGED_EVENT` = **manual-verify** (mark in the SPEC) |
+| FR5 / AC5 (modal reuses chart, no leaks) | `createExpandModal` no-leak (unit, `createChart` spy) |
+| NFR lazy / AC6 (dispose on exit) | `mountTelemetryAdvanced` mount→dispose (unit, fake timers) |
+| FR6 (tokens 0018) | no new work (CSS already migrated); manual visual verification |
+| NFR responsive (no horizontal scroll) | **manual user verification** across the viewport matrix |
 
-CAs que NO se cierran headless (marcar como **verificación manual del usuario** en la SPEC al
-mover a completed/): apariencia/responsive (NF), y la reflectividad DOM en vivo de CA3
-(el estado compartido en sí sí se testea al nivel localStorage).
+ACs that are NOT closed headless (mark as **manual user verification** in the SPEC when
+moving to completed/): appearance/responsive (NFR), and the live DOM reflectivity of AC3
+(the shared state itself is tested at the localStorage level).
 
 ---
 
-## 11. Riesgos + mitigación (coste trivial)
+## 11. Risks + mitigation (trivial cost)
 
-1. **Sección ausente de `SECTIONS`/DOM (§0.1)** — sin ella `showSection` no la muestra y
-   `currentSection()` cae a `home`. Mitigación: los 3 cambios de RF1 (array + `<section
-   class="view">` + `syncTelemetryAdvanced`). Es la trampa principal de RF1.
-2. **`chart.js` sin tamaño (§0.2)** — el modal no podría ampliar. Mitigación: `width`/`height`
-   opcionales con defaults 400/120 → 6 tests de 0014 intactos, modal a 600×300. Coste: 3 líneas.
-3. **Sync Home↔Avanzada sin recargar (§0.3)** — Home montada una sola vez no vería anclajes de
-   la avanzada. Mitigación: `PINNED_CHANGED_EVENT` unidireccional (avanzada despacha, Home
-   escucha) → sin bucle; Home→Avanzada se resuelve por re-mount fresco. Coste: 1 export + ~2
-   líneas en cada vista.
-4. **Fuga de instancias uPlot** (LESSONS §12) — filas line + chart del modal. Mitigación:
-   `charts.destroy()` en `dispose`; `createExpandModal.open` cierra la previa antes de crear;
-   `dispose` llama `expand.close()`. Verificado por CA5 (no-leak) y CA6 (dispose). Review
-   apunta a la correctitud de `dispose`/`onTick`/`open`.
-5. **Doble mount en hashchange rápido** — el guard `telemetryAdvMounting` + `if
-   (telemetryAdvHandle) return` (clon de `syncVehicle3d`) lo evita. `dispose` idempotente
-   (flag `disposed`) → re-entrada segura.
-6. **Colisión `.sensor-gauge`** (dashboard barra vs. design SVG) — NO portar la del diseño; el
-   gauge de la fila usa `renderGauge`→`.gauge-wrap.small` (0019). Sin colisión (§7).
-7. **`telemetry_advanced.js` auto-init** — NO debe tener `window.addEventListener
-   ('DOMContentLoaded')`: lo monta `app.js` lazy. Si se añadiera, montaría en secciones no
-   activas (rompe NF lazy + importa en jsdom con side effects). Marcado explícito (§1.2/§3).
-8. **`VIZ_LABEL` importado de `widgets_grid.js`** — reutiliza la etiqueta legible sin duplicar;
-   dirección de import única (`telemetry_advanced.js` → `widgets_grid.js`), sin ciclo.
+1. **Section absent from `SECTIONS`/DOM (§0.1)**: without it `showSection` does not show it and
+   `currentSection()` falls back to `home`. Mitigation: the 3 FR1 changes (array + `<section
+   class="view">` + `syncTelemetryAdvanced`). It is the main trap of FR1.
+2. **`chart.js` without size (§0.2)**: the modal could not enlarge. Mitigation: optional `width`/`height`
+   with defaults 400/120 → 6 tests of 0014 intact, modal at 600×300. Cost: 3 lines.
+3. **Home↔Advanced sync without reload (§0.3)**: Home mounted only once would not see pins from
+   the advanced view. Mitigation: unidirectional `PINNED_CHANGED_EVENT` (advanced dispatches, Home
+   listens) → no loop; Home→Advanced is solved by a fresh re-mount. Cost: 1 export + ~2
+   lines in each view.
+4. **uPlot instance leak** (LESSONS §12): line rows + modal chart. Mitigation:
+   `charts.destroy()` in `dispose`; `createExpandModal.open` closes the previous one before creating;
+   `dispose` calls `expand.close()`. Verified by AC5 (no-leak) and AC6 (dispose). Review
+   targets the correctness of `dispose`/`onTick`/`open`.
+5. **Double mount on rapid hashchange**: the `telemetryAdvMounting` guard + `if
+   (telemetryAdvHandle) return` (clone of `syncVehicle3d`) prevents it. Idempotent `dispose`
+   (`disposed` flag) → safe re-entry.
+6. **`.sensor-gauge` collision** (dashboard bar vs. design SVG): do NOT port the design's; the
+   row's gauge uses `renderGauge`→`.gauge-wrap.small` (0019). No collision (§7).
+7. **`telemetry_advanced.js` auto-init**: it must NOT have `window.addEventListener
+   ('DOMContentLoaded')`: `app.js` mounts it lazily. If it were added, it would mount in non-active
+   sections (breaks NFR lazy + imports in jsdom with side effects). Explicitly marked (§1.2/§3).
+8. **`VIZ_LABEL` imported from `widgets_grid.js`**: reuses the readable label without duplicating;
+   single import direction (`telemetry_advanced.js` → `widgets_grid.js`), no cycle.
 
-**Sin import circular:** `telemetry_advanced.js` → `{api_client, sensor_catalog,
-sensor_display_catalog, gauge, boolean_indicator, chart, polling, widgets_grid}` (todas
-dirección única); `home.js` → `sensor_display_catalog.js` (ya existente, solo añade el import
-de `PINNED_CHANGED_EVENT`); ningún módulo importa `telemetry_advanced.js` salvo el import
-dinámico de `app.js` (no crea ciclo estático).
+**No circular import:** `telemetry_advanced.js` → `{api_client, sensor_catalog,
+sensor_display_catalog, gauge, boolean_indicator, chart, polling, widgets_grid}` (all
+single direction); `home.js` → `sensor_display_catalog.js` (already existing, only adds the import
+of `PINNED_CHANGED_EVENT`); no module imports `telemetry_advanced.js` except the dynamic import
+in `app.js` (it does not create a static cycle).

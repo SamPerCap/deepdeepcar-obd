@@ -16,13 +16,13 @@ beforeEach(() => {
 });
 
 describe('vehicle_profile_store (P1-5)', () => {
-  it('sin nada guardado usa el perfil por defecto', async () => {
+  it('with nothing saved it uses the default profile', async () => {
     mockGet.mockResolvedValue(null);
     await useVehicleProfileStore.getState().hydrate();
     expect(currentVoltageProfile()).toBe(VOLTAGE_PROFILES[DEFAULT_VOLTAGE_PROFILE_ID]);
   });
 
-  it('hydrate carga el perfil guardado y set lo persiste', async () => {
+  it('hydrate loads the saved profile and set persists it', async () => {
     mockGet.mockResolvedValue('conventional');
     await useVehicleProfileStore.getState().hydrate();
     expect(currentVoltageProfile().id).toBe('conventional');
@@ -32,7 +32,7 @@ describe('vehicle_profile_store (P1-5)', () => {
     expect(currentVoltageProfile().id).toBe('smart_alternator');
   });
 
-  it('un fallo de BD no rompe: se queda el valor en memoria', async () => {
+  it('a DB failure does not break it: the in-memory value stays', async () => {
     mockGet.mockRejectedValue(new Error('db'));
     await useVehicleProfileStore.getState().hydrate();
     mockStore.mockRejectedValue(new Error('db'));

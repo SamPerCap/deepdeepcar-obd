@@ -1,6 +1,6 @@
 /**
- * ESLint mínimo (auditoría P1-25): TS + reglas de hooks de React. Sin estilo:
- * el formato no se impone aquí (no hay Prettier todavía).
+ * Minimal ESLint (audit P1-25): TS + React hooks rules. No style rules:
+ * formatting is not enforced here (there is no Prettier yet).
  */
 module.exports = {
   root: true,
@@ -11,13 +11,13 @@ module.exports = {
   env: { es2022: true, node: true, jest: true },
   rules: {
     '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrors: 'none' }],
-    // Los tests usan require() dentro de jest.mock/isolateModules a propósito.
+    // Tests use require() inside jest.mock/isolateModules on purpose.
     '@typescript-eslint/no-var-requires': 'off',
     '@typescript-eslint/no-require-imports': 'off',
-    // Lo comprueba tsc; en JS-con-TS da falsos positivos con globals de RN.
+    // tsc checks this; in JS-with-TS it gives false positives with RN globals.
     'no-undef': 'off',
-    // Hermes usa el polyfill 'buffer' 5.x: subarray() devuelve Uint8Array sin readUInt16BE/toString('hex'). Usa slice().
-    'no-restricted-properties': ['error', { property: 'subarray', message: "En Hermes devuelve Uint8Array, no Buffer: usa slice()." }]
+    // Hermes uses the 'buffer' 5.x polyfill: subarray() returns Uint8Array without readUInt16BE/toString('hex'). Use slice().
+    'no-restricted-properties': ['error', { property: 'subarray', message: "On Hermes it returns Uint8Array, not Buffer: use slice()." }]
   },
   overrides: [
     {

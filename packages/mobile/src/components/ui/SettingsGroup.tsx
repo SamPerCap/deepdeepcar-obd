@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, fonts, typography, weights, radii } from '@/theme/tokens';
 import type { IconName } from './icons';
 
-/** Grupo delimitado al estilo de los ajustes de Android/iOS: una tarjeta con filas separadas por línea. */
+/** Delimited group in the style of Android/iOS settings: a card with rows separated by lines. */
 export function Group({ testID, children }: { testID?: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <View testID={testID} style={styles.group}>
@@ -14,7 +14,7 @@ export function Group({ testID, children }: { testID?: string; children: React.R
   );
 }
 
-/** Fila de ajuste: icono, título, una línea corta y chevron. */
+/** Settings row: icon, title, a short line and chevron. */
 export function ListRow({ testID, icon, title, subtitle, onPress, divider = false }: {
   testID?: string;
   icon: IconName;
@@ -36,8 +36,8 @@ export function ListRow({ testID, icon, title, subtitle, onPress, divider = fals
 }
 
 /**
- * Grupo plegado (avanzado, desarrollador): cabecera tocable con icono, título y
- * chevron; el contenido solo se monta abierto.
+ * Collapsible group (advanced, developer): tappable header with icon, title and
+ * chevron; the content is only mounted when open.
  */
 export function Collapsible({ testID, toggleTestID, title, icon, subtitle, children }: {
   testID?: string;

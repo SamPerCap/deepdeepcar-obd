@@ -7,13 +7,13 @@ import { useAlertStore } from '@/store/alert_store';
 
 beforeEach(() => useAlertStore.getState().clear());
 
-describe('InAppAlertBanner (auditoría P1-18)', () => {
-  it('sin alertas no pinta nada', () => {
+describe('InAppAlertBanner (audit P1-18)', () => {
+  it('with no alerts it draws nothing', () => {
     const { queryByTestId } = render(<InAppAlertBanner />);
     expect(queryByTestId('in-app-alert')).toBeNull();
   });
 
-  it('muestra la más grave con palabra, qué hacer y se descarta', () => {
+  it('shows the most severe one with word, what to do, and is dismissible', () => {
     act(() => {
       useAlertStore.getState().push({ id: 'coldHighRpm', level: 'info', measured: 4000, threshold: 3000, title: 'Motor frío', body: 'x' }, 1);
       useAlertStore.getState().push({ id: 'overheat', level: 'critical', measured: 118, threshold: 115, title: 'Motor sobrecalentado', body: 'y' }, 2);

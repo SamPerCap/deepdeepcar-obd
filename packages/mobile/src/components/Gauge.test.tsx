@@ -36,13 +36,13 @@ describe('Gauge (smoke, CA2)', () => {
   });
 });
 
-describe('Gauge (estado sin dato — nunca inventa un valor)', () => {
-  it('con value real muestra el número y la unidad', () => {
+describe('Gauge (no-data state — never invents a value)', () => {
+  it('with a real value shows the number and the unit', () => {
     render(<Gauge value={12} min={0} max={25} unit="bar" />);
     expect(screen.getByTestId('gauge-value')).toHaveTextContent('12 bar');
   });
 
-  it('con value null muestra "—", NO el mínimo del rango (bug del "5 bar" desconectado)', () => {
+  it('with null value shows "—", NOT the range minimum (the disconnected "5 bar" bug)', () => {
     render(<Gauge value={null} min={5} max={16} unit="bar" />);
     const text = screen.getByTestId('gauge-value');
     expect(text).toHaveTextContent('—');
@@ -50,17 +50,17 @@ describe('Gauge (estado sin dato — nunca inventa un valor)', () => {
     expect(text).not.toHaveTextContent('bar');
   });
 
-  it('con value NaN también muestra "—"', () => {
+  it('with NaN value also shows "—"', () => {
     render(<Gauge value={NaN} min={5} max={16} unit="bar" />);
     expect(screen.getByTestId('gauge-value')).toHaveTextContent('—');
   });
 
-  it('no dibuja la aguja sin dato (solo el hub)', () => {
+  it('does not draw the needle without data (hub only)', () => {
     const { toJSON: withData } = render(<Gauge value={12} min={0} max={25} unit="bar" />);
     const needleColor = JSON.stringify(withData()).match(/"payload":\d+/g)?.length ?? 0;
     const { toJSON: noData } = render(<Gauge value={null} min={0} max={25} unit="bar" />);
     const noNeedleColors = JSON.stringify(noData()).match(/"payload":\d+/g)?.length ?? 0;
-    // Con dato: hub + aguja (2 colores svg). Sin dato: solo hub (1). La aguja desaparece.
+    // With data: hub + needle (2 svg colors). Without data: hub only (1). The needle disappears.
     expect(noNeedleColors).toBeLessThan(needleColor);
   });
 });
@@ -136,40 +136,40 @@ describe('Gauge geometry (SPEC 0039 — needle tip stays inside the viewBox)', (
   });
 });
 
-describe('Gauge (UI paso 8 — zonas, valor y unidad)', () => {
+describe('Gauge (UI step 8 — zones, value and unit)', () => {
   const th = [
     { limit: 18, state: 'ok' as const, text: 'Normal' },
     { limit: 25, state: 'warn' as const, text: 'Elevada' },
     { state: 'danger' as const, text: 'Critica' }
   ];
-  it('dibuja las zonas de aviso y peligro con sus colores de estado', () => {
+  it('draws the warning and danger zones with their state colors', () => {
     const s = JSON.stringify(render(<Gauge value={10} min={0} max={30} unit="bar" thresholds={th} />).toJSON());
     expect(s).toContain(`"payload":${toRNSvgColorPayload(colors.warn)}`);
     expect(s).toContain(`"payload":${toRNSvgColorPayload(colors.danger)}`);
   });
-  it('valor en zona de peligro se colorea con danger', () => {
+  it('value in the danger zone is colored with danger', () => {
     render(<Gauge value={28} min={0} max={30} unit="bar" thresholds={th} />);
     expect(screen.getByTestId('gauge-value')).toHaveStyle({ color: colors.danger });
   });
-  it('fuera de rango: la aguja se recorta pero el texto muestra el valor real', () => {
+  it('out of range: the needle is clamped but the text shows the real value', () => {
     render(<Gauge value={40} min={0} max={30} unit="bar" />);
     expect(screen.getByTestId('gauge-value')).toHaveTextContent('40 bar');
   });
-  it('redondea a decimales razonables', () => {
+  it('rounds to reasonable decimals', () => {
     render(<Gauge value={12.3456} min={0} max={25} unit="bar" />);
     expect(screen.getByTestId('gauge-value')).toHaveTextContent('12.3 bar');
   });
-  it('etiquetas de minimo y maximo', () => {
+  it('min and max labels', () => {
     const s = JSON.stringify(render(<Gauge value={1} min={0} max={8000} unit="rpm" />).toJSON());
     expect(s).toContain('"content":"0"');
     expect(s).toContain('"content":"8000"');
   });
 });
 
-describe('Gauge (rango con signo)', () => {
-  it('el arco de valor nace en 0, no en el minimo', () => {
+describe('Gauge (signed range)', () => {
+  it('the value arc starts at 0, not at the minimum', () => {
     const s = JSON.stringify(render(<Gauge value={-2} min={-100} max={100} unit="%" />).toJSON());
-    const zero = needleTip(0, -100, 100); // punta a 0 grados -> x = cx
+    const zero = needleTip(0, -100, 100); // tip at 0 degrees -> x = cx
     const arcs = (s.match(/"d":"M[^"]*A80[^"]*"/g) ?? []).filter((d) => !d.includes('A80 80 0 1 1'));
     expect(arcs).toHaveLength(1);
     expect(arcs[0]).toContain(`${zero.x.toFixed(2)} 20.00`);

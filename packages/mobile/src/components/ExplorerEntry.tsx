@@ -1,7 +1,7 @@
 import React from 'react';
 import { Group, ListRow } from '@/components/ui/SettingsGroup';
 
-/** UI paso 4: acceso al Explorador de PIDs/DIDs desde Home, En vivo y Diagnóstico (paso 7: fila de grupo). */
+/** UI step 4: entry to the PID/DID Explorer from Home, Live and Diagnostics (step 7: group row). */
 export function ExplorerEntry({ testID, onPress }: { testID: string; onPress: () => void }): React.JSX.Element {
   return (
     <Group>

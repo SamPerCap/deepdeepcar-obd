@@ -56,18 +56,18 @@ describe('AppHeader (SPEC 0025 — CA2, connection pill)', () => {
   });
 });
 
-describe('AppHeader (auditoría 2026-11-29, bloque C: P1-11 y U3)', () => {
-  it('ya no tiene el menú-avatar «DC»: la navegación vive en MainNavBar y en la cabecera nativa', () => {
+describe('AppHeader (audit 2026-11-29, block C: P1-11 and U3)', () => {
+  it('no longer has the «DC» avatar menu: navigation lives in MainNavBar and the native header', () => {
     renderHeader('connected');
     expect(screen.queryByTestId('header-menu-trigger')).toBeNull();
   });
 
-  it('muestra el distintivo DEMO solo en sesión de demo/simulador', () => {
+  it('shows the DEMO badge only in a demo/simulator session', () => {
     renderHeader('connected', true);
     expect(screen.getByTestId('demo-badge')).toBeTruthy();
   });
 
-  it('sin demo no hay distintivo', () => {
+  it('without demo there is no badge', () => {
     renderHeader('connected');
     expect(screen.queryByTestId('demo-badge')).toBeNull();
   });

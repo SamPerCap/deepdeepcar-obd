@@ -1,50 +1,50 @@
-# SPEC: Pantalla de Telemetría avanzada (lista completa + gráfica ampliada)
+# SPEC: Advanced Telemetry screen (full list + enlarged chart)
 
-## Objetivo
-Añadir la sección `#telemetry-advanced` (nueva ruta hash de la SPA) que lista todos los sensores del catálogo con filtro por categoría, botón de anclar/desanclar a la Home, y un modal de gráfica ampliada — replicando `telemetria-avanzada.html` del diseño REVLINK dentro de la arquitectura SPA existente.
+## Objective
+Add the `#telemetry-advanced` section (a new hash route of the SPA) that lists every sensor in the catalog with a category filter, a pin/unpin button for the Home, and an enlarged-chart modal, replicating `telemetria-avanzada.html` from the REVLINK design inside the existing SPA architecture.
 
-## Problema/Contexto
-El diseño exporta `telemetria-avanzada.html` como pantalla independiente con: chips de filtro por categoría, lista de filas de sensor (visualización + valor + botón anclar), y un modal de gráfica grande con ejes. Por la decisión de reconciliación de la SPEC 0018, esto se implementa como una nueva sección hash (`#telemetry-advanced`) dentro de `index.html`, no como un archivo HTML suelto.
+## Problem/Context
+The design exports `telemetria-avanzada.html` as a standalone screen with: category filter chips, a list of sensor rows (visualization + value + pin button), and a large chart modal with axes. Per the reconciliation decision of SPEC 0018, this is implemented as a new hash section (`#telemetry-advanced`) inside `index.html`, not as a loose HTML file.
 
-## Requisitos Funcionales
-- [x] RF1: Registrar `telemetry-advanced` en el array `SECTIONS` del router (`js/app.js`) y añadir el enlace correspondiente en el topnav (ya preparado como placeholder en SPEC 0018 RF2).
-- [x] RF2: Chips de filtro por categoría, generados dinámicamente desde las categorías presentes en `sensor_display_catalog.js` (SPEC 0019) — "Todos" + una por categoría real. Con el catálogo actual de 3 DIDs esto puede colapsar a 1-2 categorías; el componente no debe asumir un número fijo.
-- [x] RF3: Lista de filas de sensor: cada fila muestra categoría, nombre, visualización (`chart.js`/`uplot` para `line`, `gauge.js` para `gauge`, `BooleanIndicator` para `boolean` — todos reutilizados de SPEC 0019, cero duplicación), valor+unidad actual, y botón "Anclar a inicio"/"Anclado ✓"/"Límite alcanzado" según el estado de `loadPinned()`.
-- [x] RF4: Botón de anclar/desanclar desde esta vista actualiza el mismo estado (`localStorage`) que el grid de la Home — deben verse sincronizados sin recargar la página si el usuario navega entre `#home` y `#telemetry-advanced` en la misma sesión.
-- [x] RF5: Botón "Ampliar" en filas de tipo `line` abre un modal con gráfica grande — reutiliza `chart.js`/`uplot` a mayor tamaño (mismo componente, más ancho/alto), NO reimplementa el dibujo del eje X/Y a mano como hace el diseño.
-- [x] RF6: Aplicar los tokens visuales ya migrados en SPEC 0018 (sin trabajo adicional de tokens en esta SPEC).
+## Functional Requirements
+- [x] FR1: Register `telemetry-advanced` in the router's `SECTIONS` array (`js/app.js`) and add the matching link in the topnav (already prepared as a placeholder in SPEC 0018 FR2).
+- [x] FR2: Category filter chips, generated dynamically from the categories present in `sensor_display_catalog.js` (SPEC 0019): "Todos" (All) + one per real category. With the current catalog of 3 DIDs this may collapse to 1-2 categories; the component must not assume a fixed number.
+- [x] FR3: List of sensor rows: each row shows category, name, visualization (`chart.js`/`uplot` for `line`, `gauge.js` for `gauge`, `BooleanIndicator` for `boolean`, all reused from SPEC 0019, zero duplication), current value+unit, and a button "Anclar a inicio" (Pin to home) / "Anclado ✓" (Pinned) / "Límite alcanzado" (Limit reached) depending on the state of `loadPinned()`.
+- [x] FR4: The pin/unpin button in this view updates the same state (`localStorage`) as the Home grid; they must stay in sync without reloading the page if the user navigates between `#home` and `#telemetry-advanced` in the same session.
+- [x] FR5: An "Ampliar" (Enlarge) button on `line` rows opens a modal with a large chart; it reuses `chart.js`/`uplot` at a larger size (same component, wider/taller) and does NOT reimplement the X/Y axis drawing by hand as the design does.
+- [x] FR6: Apply the visual tokens already migrated in SPEC 0018 (no additional token work in this SPEC).
 
-## Requisitos No-Funcionales
-- Reutiliza el 100% de los componentes de visualización de SPEC 0019 — esta SPEC es orquestación/listado, no un motor de gráficas nuevo.
-- Responsive: sin scroll horizontal en la matriz de viewports del `DESIGN-MANIFEST.json`.
-- Lazy: la vista solo se monta/pinta cuando `#telemetry-advanced` está activa (mismo patrón de dispose-al-salir que el visor 3D, SPEC 0016, para no acumular listeners/intervals si el catálogo crece).
+## Non-Functional Requirements
+- Reuses 100% of the visualization components from SPEC 0019; this SPEC is orchestration/listing, not a new chart engine.
+- Responsive: no horizontal scroll across the viewport matrix of `DESIGN-MANIFEST.json`.
+- Lazy: the view is only mounted/painted when `#telemetry-advanced` is active (same dispose-on-exit pattern as the 3D viewer, SPEC 0016, to avoid accumulating listeners/intervals if the catalog grows).
 
-## Criterios de Aceptación
-- [x] CA1: Navegar a `#telemetry-advanced` renderiza una fila por cada entrada del catálogo, agrupadas/filtrables por categoría (test jsdom sobre la función de render pura).
-- [x] CA2: El filtro "Todos" muestra todas las filas; seleccionar una categoría oculta las que no coinciden (test unit sobre la función `applyFilter` pura, sin necesitar DOM real de navegador).
-- [x] CA3: Anclar un sensor desde esta vista y volver a `#home` muestra el widget anclado en el grid (test de integración de estado compartido vía `localStorage`).
-- [x] CA4: Con los 3 slots llenos, el botón de anclar de un sensor no anclado muestra "Límite alcanzado" y está deshabilitado.
-- [x] CA5: Abrir "Ampliar" en un sensor de tipo `line` monta una instancia de `chart.js`/`uplot` (no dibuja manualmente en `<canvas>`) y `dispose()` la limpia al cerrar el modal — sin fugas de recursos entre aperturas repetidas (mismo patrón de verificación que SPEC 0016 CA3).
-- [x] CA6: Salir de `#telemetry-advanced` hacia otra sección limpia listeners/intervals de la vista (sin acumulación si se visita repetidamente).
+## Acceptance Criteria
+- [x] AC1: Navigating to `#telemetry-advanced` renders one row per catalog entry, grouped/filterable by category (jsdom test on the pure render function).
+- [x] AC2: The "Todos" filter shows all rows; selecting a category hides the non-matching ones (unit test on the pure `applyFilter` function, no real browser DOM needed).
+- [x] AC3: Pinning a sensor from this view and going back to `#home` shows the pinned widget in the grid (integration test of shared state via `localStorage`).
+- [x] AC4: With all 3 slots full, the pin button of an unpinned sensor shows "Límite alcanzado" and is disabled.
+- [x] AC5: Opening "Ampliar" on a `line` sensor mounts a `chart.js`/`uplot` instance (no manual drawing on `<canvas>`) and `dispose()` cleans it up when the modal closes, with no resource leaks across repeated openings (same verification pattern as SPEC 0016 AC3).
+- [x] AC6: Leaving `#telemetry-advanced` for another section cleans up the view's listeners/intervals (no accumulation on repeated visits).
 
-## Restricciones Arquitectónicas
-- Cero lógica de dominio nueva; pura orquestación de presentación sobre catálogos y componentes ya existentes.
-- SRP: `views/telemetry_advanced.js` nuevo, separado de `views/home.js` — comparten `sensor_display_catalog.js`/`gauge.js`/`chart.js` por import, no por copia.
-- OCP: añadir una categoría o un sensor nuevo al catálogo no debe requerir tocar el código de filtro/render de esta vista.
+## Architectural Constraints
+- Zero new domain logic; pure presentation orchestration over existing catalogs and components.
+- SRP: new `views/telemetry_advanced.js`, separate from `views/home.js`; they share `sensor_display_catalog.js`/`gauge.js`/`chart.js` by import, not by copy.
+- OCP: adding a new category or sensor to the catalog must not require touching this view's filter/render code.
 
-## Archivos Afectados (previsto)
-- `packages/backend/public/js/app.js` (MODIFICADO — nueva sección en `SECTIONS`, mount/dispose)
-- `packages/backend/public/index.html` (MODIFICADO — nueva `<section id="telemetry-advanced">`)
-- `packages/backend/public/js/views/telemetry_advanced.js` (NUEVO)
-- `packages/backend/tests/unit/web_telemetry_advanced_render.test.ts` (NUEVO)
-- `packages/backend/tests/unit/web_telemetry_advanced_lifecycle.test.ts` (NUEVO)
+## Affected Files (planned)
+- `packages/backend/public/js/app.js` (MODIFIED: new section in `SECTIONS`, mount/dispose)
+- `packages/backend/public/index.html` (MODIFIED: new `<section id="telemetry-advanced">`)
+- `packages/backend/public/js/views/telemetry_advanced.js` (NEW)
+- `packages/backend/tests/unit/web_telemetry_advanced_render.test.ts` (NEW)
+- `packages/backend/tests/unit/web_telemetry_advanced_lifecycle.test.ts` (NEW)
 
-## Dependencias / orden
-- Depende de: SPEC 0018 (tokens/topnav/enlace preparado), SPEC 0019 (`sensor_display_catalog.js`, `gauge.js`, estado de anclaje compartido).
-- No bloquea nada; es la última pantalla puramente visual de la cadena.
+## Dependencies / order
+- Depends on: SPEC 0018 (tokens/topnav/prepared link), SPEC 0019 (`sensor_display_catalog.js`, `gauge.js`, shared pinning state).
+- Blocks nothing; it is the last purely visual screen in the chain.
 
-## Esfuerzo Estimado
-- [X] M (1-2 días). Wall-clock agentes esperado: ~60-90 min nominal (~12-18 min real según calibración histórica).
+## Estimated Effort
+- [X] M (1-2 days). Expected agent wall-clock: ~60-90 min nominal (~12-18 min real per historical calibration).
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 8 · Especificidad 8 · Contexto 8 (deja explícito qué reutiliza vs qué es nuevo) · Accionabilidad 8 · Alcance 8 (M acotado, depende limpiamente de 0018/0019). **Score ≈ 8.0/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 8 · Specificity 8 · Context 8 (states explicitly what is reused vs. what is new) · Actionability 8 · Scope 8 (bounded M, depends cleanly on 0018/0019). **Score ≈ 8.0/10 → PASSES.**

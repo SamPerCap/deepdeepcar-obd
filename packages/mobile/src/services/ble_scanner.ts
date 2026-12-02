@@ -6,17 +6,17 @@ const SCAN_DURATION_MS = 30000;
 const CONNECT_TIMEOUT_MS = 10000;
 
 /**
- * BleErrorCode.LocationServicesDisabled de react-native-ble-plx: el escaneo BLE
- * en Android exige que el interruptor de Ubicación del sistema (GPS) esté
- * encendido, aparte del permiso. No es un permiso — no se resuelve con un
- * diálogo de permiso, solo llevando al usuario a los ajustes de ubicación.
+ * BleErrorCode.LocationServicesDisabled of react-native-ble-plx: BLE scanning
+ * on Android requires the system Location switch (GPS) to be
+ * on, apart from the permission. It is not a permission — it is not solved with a
+ * permission dialog, only by taking the user to the location settings.
  */
 export const LOCATION_SERVICES_DISABLED_CODE = 601;
 
 /**
- * True si el error del escaneo es "servicios de ubicación desactivados" (el
- * interruptor de Ubicación apagado, distinto de un permiso denegado). Lee el
- * `errorCode` de BleError de forma defensiva y cae al texto por si acaso.
+ * True if the scan error is "location services disabled" (the
+ * Location switch off, as opposed to a denied permission). Reads the
+ * BleError `errorCode` defensively and falls back to the text just in case.
  */
 export function isLocationServicesDisabledError(error: unknown): boolean {
   const code = (error as { errorCode?: number } | null)?.errorCode;
@@ -29,10 +29,10 @@ export function isLocationServicesDisabledError(error: unknown): boolean {
 
 export interface DiscoveredDevice {
   id: string;
-  /** Nombre anunciado (name o localName); null si el dispositivo no anuncia ninguno. */
+  /** Advertised name (name or localName); null if the device advertises none. */
   name: string | null;
   rssi: number;
-  /** UUIDs de servicio del anuncio; null si no anuncia ninguno. */
+  /** Service UUIDs from the advert; null if it advertises none. */
   serviceUUIDs: string[] | null;
 }
 
@@ -53,7 +53,7 @@ export class BLEScanner {
   private errorListener: ErrorListener | null = null;
   private scanStoppedListener: ScanStoppedListener | null = null;
   private scanTimeout: ReturnType<typeof setTimeout> | null = null;
-  /** Ids ya registrados en el log en este escaneo (los anuncios repetidos no se registran). */
+  /** Ids already logged in this scan (repeated adverts are not logged). */
   private readonly loggedIds = new Set<string>();
 
   constructor() {
@@ -68,17 +68,17 @@ export class BLEScanner {
     this.errorListener = listener;
   }
 
-  /** Se dispara cuando el escaneo termina, ya sea por timeout o por stopScan(). */
+  /** Fires when the scan ends, whether by timeout or by stopScan(). */
   onScanStopped(listener: ScanStoppedListener): void {
     this.scanStoppedListener = listener;
   }
 
   /**
-   * True solo si el adaptador Bluetooth está encendido y disponible. El
-   * escaneo asumía antes que lo estaba: con el BT apagado `startDeviceScan`
-   * no encuentra nada y el usuario no sabe por qué. Un fallo al consultar el
-   * estado se trata como "no listo" (conservador: mejor avisar que escanear
-   * en vano).
+   * True only if the Bluetooth adapter is on and available. Scanning
+   * used to assume it was: with BT off `startDeviceScan`
+   * finds nothing and the user does not know why. A failure while querying the
+   * state is treated as "not ready" (conservative: better to warn than to scan
+   * in vain).
    */
   async isBluetoothOn(): Promise<boolean> {
     try {
@@ -92,11 +92,11 @@ export class BLEScanner {
   }
 
   /**
-   * Pide encender el Bluetooth mostrando el diálogo del sistema de Android
-   * (`BleManager.enable`, Android-only; bloquea hasta PoweredOn). Devuelve
-   * true si el adaptador queda encendido, false si el usuario lo rechaza o
-   * la plataforma no lo permite (p. ej. restricciones de Android reciente),
-   * para que el llamador caiga a un mensaje en vez de romper.
+   * Asks to turn Bluetooth on by showing the Android system dialog
+   * (`BleManager.enable`, Android-only; blocks until PoweredOn). Returns
+   * true if the adapter ends up on, false if the user rejects it or
+   * the platform does not allow it (e.g. restrictions in recent Android),
+   * so the caller falls back to a message instead of breaking.
    */
   async enableBluetooth(): Promise<boolean> {
     try {
@@ -113,14 +113,14 @@ export class BLEScanner {
    * Scans for BLE devices for up to 30 seconds (NFR: performance), only
    * surfacing devices whose advertised name contains "Vgate" (BR1). The scan
    * runs in background until the 30s timeout (o `stopScan()`); `onScanStopped`
-   * avisa al final para que la UI pueda quitar el indicador de carga.
+   * notifies at the end so the UI can remove the loading indicator.
    */
   async scan(): Promise<void> {
     logInfo('ble_scanner', 'scan started');
     this.loggedIds.clear();
-    // allowDuplicates: cada anuncio llega de nuevo (en Android ya ocurre siempre;
-    // la opción afecta a iOS) para refrescar RSSI y la marca "visto por última
-    // vez" con la que la pantalla descarta los que dejan de anunciarse.
+    // allowDuplicates: every advert arrives again (on Android this already always happens;
+    // the option only affects iOS) to refresh RSSI and the "last seen"
+    // mark with which the screen discards devices that stop advertising.
     this.manager.startDeviceScan(null, { allowDuplicates: true }, (error, device) => {
       if (error) {
         logError('ble_scanner', 'scan error', { error: String(error) });
@@ -135,7 +135,7 @@ export class BLEScanner {
     }, SCAN_DURATION_MS);
   }
 
-  /** Cancela un escaneo en curso a petición del usuario (botón "Cancelar"). */
+  /** Cancels a scan in progress at the user's request ("Cancelar" button). */
   stopScan(): void {
     if (this.scanTimeout) {
       clearTimeout(this.scanTimeout);
@@ -143,7 +143,7 @@ export class BLEScanner {
     this.finishScan();
   }
 
-  /** Para el escaneo del SDK, limpia el timeout y notifica una sola vez. */
+  /** Stops the SDK scan, clears the timeout and notifies only once. */
   private finishScan(): void {
     this.scanTimeout = null;
     this.manager.stopDeviceScan();
@@ -172,10 +172,10 @@ export class BLEScanner {
       return;
     }
 
-    // Se muestran TODOS los dispositivos: filtrar por nombre "Vgate" ocultaba
-    // el adaptador cuando anuncia otro nombre (clones ELM327: 'OBDII', 'V-LINK')
-    // o cuando Android deja `name` en null y el nombre real vive en `localName`.
-    // El usuario elige de la lista; el nombre nulo se muestra por su dirección.
+    // ALL devices are shown: filtering by the "Vgate" name hid
+    // the adapter when it advertises another name (ELM327 clones: 'OBDII', 'V-LINK')
+    // or when Android leaves `name` null and the real name lives in `localName`.
+    // The user picks from the list; a null name is shown by its address.
     const name = device.name ?? device.localName ?? null;
     if (!this.loggedIds.has(device.id)) {
       this.loggedIds.add(device.id);

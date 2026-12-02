@@ -1,17 +1,17 @@
-// SPEC 0054: el logger persiste en SQLite fire-and-forget; aquí no hay BD.
+// SPEC 0054: the logger persists to SQLite fire-and-forget; there is no DB here.
 jest.mock('@/services/log_repository', () => ({ insertLog: jest.fn(async () => undefined) }));
 /**
- * SPEC 0033 (§6.2) — readCode/readCodeByRef sobre sensor_reader.ts: PID Mode
- * 01 crudo, DID de catálogo VAG (vía readDataByIdentifier, equivalente a
- * readSensor), DID raw (0x22 crudo), DTO raw sin entrada de catálogo,
- * malformadas, y serialización del transporte (mutex enqueue, NFR
- * concurrencia §2). Mocks al nivel `connector.send` / `handler.
- * readDataByIdentifier` con Buffers UDS YA decodificados (§5/§7 del
- * contrato) — NUNCA ASCII a ese nivel.
+ * SPEC 0033 (§6.2) — readCode/readCodeByRef over sensor_reader.ts: raw PID Mode
+ * 01, VAG catalog DID (via readDataByIdentifier, equivalent to
+ * readSensor), raw DID (raw 0x22), raw DTO without catalog entry,
+ * malformed ones, and transport serialisation (mutex enqueue, NFR
+ * concurrency §2). Mocks at the `connector.send` / `handler.
+ * readDataByIdentifier` level with ALREADY decoded UDS Buffers (§5/§7 of the
+ * contract) — NEVER ASCII at that level.
  *
- * Regla del fichero: todo deferred creado en un test se resuelve/rechaza
- * dentro del propio test — el mutex de sensor_reader es estado de módulo
- * compartido entre tests.
+ * File rule: every deferred created in a test is resolved/rejected
+ * inside the test itself — the sensor_reader mutex is module state
+ * shared between tests.
  */
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { ProtocolError } from '@/core/exceptions/protocol_error';
@@ -56,7 +56,7 @@ beforeEach(() => {
 });
 
 describe('parseRefString / refKey', () => {
-  it('parsea refs canónicas y devuelve null para DIDs legados', () => {
+  it('parses canonical refs and returns null for legacy DIDs', () => {
     expect(parseRefString('PID:0C')).toEqual({ kind: 'PID', code: '0C' });
     expect(parseRefString('DID:0093')).toEqual({ kind: 'DID', code: '0093' });
     expect(parseRefString('IDE00193')).toBeNull();
@@ -65,8 +65,8 @@ describe('parseRefString / refKey', () => {
   });
 });
 
-describe('readCode — CA4 (sin sesión)', () => {
-  it('lanza NoActiveSessionError y no toca el transporte', async () => {
+describe('readCode — CA4 (no session)', () => {
+  it('throws NoActiveSessionError and does not touch the transport', async () => {
     mockActiveSession = null;
 
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(NoActiveSessionError);
@@ -75,7 +75,7 @@ describe('readCode — CA4 (sin sesión)', () => {
 });
 
 describe('readCode — CA1 (PID identificado, Mode 01)', () => {
-  it('decodifica 41 0C 1A F8 como 1726 rpm con la fórmula del catálogo', async () => {
+  it('decodes 41 0C 1A F8 as 1726 rpm with the catalog formula', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x0c, 0x1a, 0xf8]));
 
     const result = await readCode({ kind: 'PID', code: '0C' });
@@ -85,7 +85,7 @@ describe('readCode — CA1 (PID identificado, Mode 01)', () => {
     expect(mockReadDataByIdentifier).not.toHaveBeenCalled();
   });
 
-  it('decodifica 41 0D 78 como 120 km/h', async () => {
+  it('decodes 41 0D 78 as 120 km/h', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x0d, 0x78]));
 
     const result = await readCode({ kind: 'PID', code: '0D' });
@@ -94,8 +94,8 @@ describe('readCode — CA1 (PID identificado, Mode 01)', () => {
   });
 });
 
-describe('readCode — CA2 (DID VAG, equivalencia con el odxId legado (P1-9: un solo camino))', () => {
-  it('DID:0093 devuelve EXACTAMENTE lo mismo que readCodeByRef(IDE00193)', async () => {
+describe('readCode — CA2 (VAG DID, equivalence with the legacy odxId (P1-9: a single path))', () => {
+  it('DID:0093 returns EXACTLY the same as readCodeByRef(IDE00193)', async () => {
     mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
 
     const viaCode = await readCode({ kind: 'DID', code: '0093' });
@@ -108,8 +108,8 @@ describe('readCode — CA2 (DID VAG, equivalencia con el odxId legado (P1-9: un 
   });
 });
 
-describe('readCode — RF4 (raw sin catálogo)', () => {
-  it('PID fuera de catálogo devuelve DTO raw con rawHex', async () => {
+describe('readCode — RF4 (raw without catalog)', () => {
+  it('PID outside the catalog returns raw DTO with rawHex', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x5b, 0x06]));
 
     const result = await readCode({ kind: 'PID', code: '5B' });
@@ -117,7 +117,7 @@ describe('readCode — RF4 (raw sin catálogo)', () => {
     expect(result).toEqual({ did: 'PID:5B', value: 1, unit: '', withinRange: true, range: [0, 0], rawHex: '06' });
   });
 
-  it('DID fuera de catálogo lee por 0x22 crudo y devuelve DTO raw', async () => {
+  it('DID outside the catalog reads via raw 0x22 and returns raw DTO', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x62, 0xab, 0xcd, 0x01, 0x02]));
 
     const result = await readCode({ kind: 'DID', code: 'ABCD' });
@@ -134,7 +134,7 @@ describe('readCode — RF4 (raw sin catálogo)', () => {
     expect(mockReadDataByIdentifier).not.toHaveBeenCalled();
   });
 
-  it('DID raw con respuesta negativa 7F rechaza UDSNegativeResponseError', async () => {
+  it('raw DID with negative response 7F rejects UDSNegativeResponseError', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x7f, 0x22, 0x31]));
 
     await expect(readCode({ kind: 'DID', code: 'ABCD' })).rejects.toBeInstanceOf(UDSNegativeResponseError);
@@ -142,32 +142,32 @@ describe('readCode — RF4 (raw sin catálogo)', () => {
 });
 
 describe('readCode — CA3 (malformadas)', () => {
-  it('eco de PID distinto rechaza ProtocolError', async () => {
+  it('echo of a different PID rejects ProtocolError', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x0b, 0x12]));
 
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(ProtocolError);
   });
 
-  it('NO DATA del ELM327 rechaza Elm327Error', async () => {
+  it('ELM327 NO DATA rejects Elm327Error', async () => {
     mockSend.mockRejectedValue(new Elm327Error('ELM327: NO DATA (no response from ECU)'));
 
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(Elm327Error);
   });
 
-  it('payload corto para la fórmula rechaza InvalidSensorDataError', async () => {
+  it('payload too short for the formula rejects InvalidSensorDataError', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x0c, 0x1a]));
 
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(InvalidSensorDataError);
   });
 
-  it('código con formato inválido rechaza ProtocolError sin tocar el transporte', async () => {
+  it('code with invalid format rejects ProtocolError without touching the transport', async () => {
     await expect(readCode({ kind: 'PID', code: 'ZZ' })).rejects.toBeInstanceOf(ProtocolError);
     expect(mockSend).not.toHaveBeenCalled();
   });
 });
 
 describe('readCodeByRef — despacho (RF3/RF5)', () => {
-  it('una ref canónica PID va por connector.send', async () => {
+  it('a canonical PID ref goes through connector.send', async () => {
     mockSend.mockResolvedValue(Buffer.from([0x41, 0x0c, 0x1a, 0xf8]));
 
     const result = await readCodeByRef('PID:0C');
@@ -176,7 +176,7 @@ describe('readCodeByRef — despacho (RF3/RF5)', () => {
     expect(mockReadDataByIdentifier).not.toHaveBeenCalled();
   });
 
-  it('un DID legado se migra a su ref canónica y va por el handler', async () => {
+  it('a legacy DID is migrated to its canonical ref and goes through the handler', async () => {
     mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
 
     const result = await readCodeByRef('IDE00193');
@@ -186,8 +186,8 @@ describe('readCodeByRef — despacho (RF3/RF5)', () => {
   });
 });
 
-describe('serialización del transporte (NFR concurrencia, contrato §2)', () => {
-  it('dos readCode concurrentes no solapan send(): el 2º espera al 1º', async () => {
+describe('transport serialisation (NFR concurrency, contract §2)', () => {
+  it('two concurrent readCode calls do not overlap send(): the 2nd waits for the 1st', async () => {
     const first = deferred<Buffer>();
     mockSend.mockReturnValueOnce(first.promise).mockResolvedValueOnce(Buffer.from([0x41, 0x0d, 0x78]));
 
@@ -205,7 +205,7 @@ describe('serialización del transporte (NFR concurrencia, contrato §2)', () =>
     expect(r2.value).toBe(120);
   });
 
-  it('un fallo en la cola no bloquea la lectura siguiente', async () => {
+  it('a failure in the queue does not block the next read', async () => {
     mockSend
       .mockRejectedValueOnce(new Elm327Error('ELM327: NO DATA (no response from ECU)'))
       .mockResolvedValueOnce(Buffer.from([0x41, 0x0d, 0x78]));
@@ -218,7 +218,7 @@ describe('serialización del transporte (NFR concurrencia, contrato §2)', () =>
     expect(r2.value).toBe(120);
   });
 
-  it('el odxId legado y readCode comparten el mismo mutex', async () => {
+  it('the legacy odxId and readCode share the same mutex', async () => {
     const first = deferred<Buffer>();
     mockReadDataByIdentifier.mockReturnValueOnce(first.promise);
     mockSend.mockResolvedValueOnce(Buffer.from([0x41, 0x0d, 0x78]));

@@ -7,7 +7,7 @@ import { formatDuration } from '@/lib/history_timeline';
 import { formatValue } from '@/lib/chart_scale';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
 
-/** Paso del reloj del reproductor (ms reales) y avance por paso a velocidad 1x. */
+/** Player clock step (real ms) and advance per step at 1x speed. */
 export const REPLAY_TICK_MS = 250;
 const SKIP_MS = 10_000;
 
@@ -17,9 +17,9 @@ export interface RecordingReplayProps {
 }
 
 /**
- * UI paso 3 — replay de una grabación: reproducir/pausa, saltos de 10 s, barra de posición
- * (pulsar para buscar) y una gráfica por serie que se dibuja hasta la posición actual.
- * El intervalo se limpia al pausar, al acabar y al desmontar (§12).
+ * UI step 3 — recording replay: play/pause, 10 s jumps, position bar
+ * (tap to seek) and one chart per series drawn up to the current position.
+ * The interval is cleared on pause, at the end and on unmount (§12).
  */
 export function RecordingReplay({ durationMs, series }: RecordingReplayProps): React.JSX.Element {
   const [position, setPosition] = useState(0);

@@ -8,32 +8,32 @@ import type { GaugeThreshold } from '@/lib/sensor_display_catalog';
 
 import type { TimedPoint } from '@/lib/sensor_status';
 
-/** Punto con tiempo (ms). Para series de una grabacion o de widgets en vivo. */
+/** Timed point (ms). For series from a recording or live widgets. */
 export type { TimedPoint };
 
 export interface LineChartProps {
-  /** Serie sin tiempo (buffer de ventana fija), la mas antigua primero. */
+  /** Untimed series (fixed-window buffer), oldest first. */
   points?: readonly number[];
-  /** Serie con tiempo; si se da, tiene prioridad sobre `points` y activa el eje de tiempo y los huecos. */
+  /** Timed series; if given, it takes priority over `points` and enables the time axis and gaps. */
   series?: readonly TimedPoint[];
-  /** Ancho en px; sin el, la grafica ocupa el ancho del contenedor. */
+  /** Width in px; without it, the chart fills the container width. */
   width?: number;
-  /** Alto en px (por defecto 120). */
+  /** Height in px (default 120). */
   height?: number;
-  /** Limites fisicos del sensor: el eje no los rebasa y los valores fuera se recortan. */
+  /** Physical sensor limits: the axis does not exceed them and out-of-range values are clamped. */
   min?: number | null;
   max?: number | null;
-  /** Unidad, junto a las marcas y en el tooltip. */
+  /** Unit, next to the ticks and in the tooltip. */
   unit?: string;
-  /** Umbrales de aviso/peligro (lineas discontinuas con el color de estado). */
+  /** Warning/danger thresholds (dashed lines in the state color). */
   thresholds?: readonly GaugeThreshold[] | null;
-  /** Eje X fijo en ms (p. ej. [0, duracion] en el replay); sin el, se ajusta a la serie. */
+  /** Fixed X axis in ms (e.g. [0, duration] in replay); without it, fits the series. */
   xDomain?: readonly [number, number];
-  /** Posicion de reproduccion (ms): lo anterior va en acento, lo posterior atenuado. */
+  /** Playback position (ms): earlier is in accent, later is dimmed. */
   playhead?: number;
-  /** Tocar muestra un cursor con el valor y la hora. */
+  /** Tapping shows a cursor with the value and time. */
   interactive?: boolean;
-  /** Fila de minimo y maximo de la ventana bajo la grafica. */
+  /** Row with the window min and max below the chart. */
   showStats?: boolean;
 }
 
@@ -62,11 +62,11 @@ function prepare(points: readonly number[] | undefined, series: readonly TimedPo
 }
 
 /**
- * Grafica de linea (UI paso 8): eje Y con marcas redondas y unidad, rejilla sutil, curva
- * monotona sin overshoot con relleno degradado, huecos como huecos, umbrales con colores de
- * estado, dominio con histeresis (no salta en cada lectura) y cursor opcional al tocar.
- * Memoizada: a 1-5 Hz solo se recalculan las rutas; rejilla y ejes se reutilizan mientras el
- * dominio no cambie.
+ * Line chart (UI step 8): Y axis with round ticks and unit, subtle grid, monotone
+ * curve without overshoot with gradient fill, gaps as gaps, thresholds in state
+ * colors, hysteresis domain (does not jump on every reading) and an optional tap cursor.
+ * Memoized: at 1-5 Hz only the paths are recomputed; grid and axes are reused while the
+ * domain does not change.
  */
 function LineChartImpl({
   points,
@@ -91,7 +91,7 @@ function LineChartImpl({
   const xLo = xDomain ? xDomain[0] : data.ts[0] ?? 0;
   const xHi = xDomain ? xDomain[1] : data.ts[data.ts.length - 1] ?? 1;
 
-  // Dominio Y con histeresis: se guarda entre renders y solo cambia cuando hace falta.
+  // Y domain with hysteresis: kept across renders and only changes when needed.
   const domainRef = useRef<Domain | null>(null);
   const extent = useMemo(() => finiteExtent(data.vs), [data]);
   const tickCount = Math.max(2, Math.min(5, Math.floor((height - PAD.top) / 32)));
@@ -113,7 +113,7 @@ function LineChartImpl({
     return plot.y1 - ((c - domain.min) / (domain.max - domain.min)) * (plot.y1 - plot.y0);
   };
 
-  // Rejilla, marcas y umbrales: dependen solo del dominio y del tamano.
+  // Grid, ticks and thresholds: depend only on the domain and the size.
   const grid = useMemo(() => {
     if (!domain || !showAxis) return null;
     const ticks = niceTicks(domain.min, domain.max, tickCount);
@@ -146,16 +146,16 @@ function LineChartImpl({
       );
     }
     return els;
-    // sx/sy dependen de lo listado
+    // sx/sy depend on what is listed
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [domain, w, height, showAxis, timeAxis, xLo, xHi, thresholds, tickCount]);
 
-  // Rutas: se recalculan con los datos.
+  // Paths: recomputed with the data.
   const paths = useMemo(() => {
     if (!domain) return null;
     const maxGap = data.timed ? gapThreshold(data.ts) : Infinity;
     const pts = data.ts.map((t, i) => ({ x: sx(t), y: Number.isFinite(data.vs[i]) ? sy(data.vs[i]) : null }));
-    // Suelo del 4 % del ancho: lecturas algo mas espaciadas que la mediana no se pintan sueltas.
+    // Floor of 4 % of the width: readings slightly more spaced than the median are not drawn as isolated points.
     const gapPx = data.timed && Number.isFinite(maxGap)
       ? Math.max((plot.x1 - plot.x0) * 0.04, (maxGap / Math.max(1, xHi - xLo)) * (plot.x1 - plot.x0))
       : Infinity;
@@ -238,7 +238,7 @@ function LineChartImpl({
 function Cursor({ x, y, plot, label }: { x: number; y: number; plot: { x0: number; x1: number; y0: number; y1: number }; label: string }): React.JSX.Element {
   const boxW = Math.max(60, label.length * 7.5 + 12);
   const bx = Math.min(plot.x1 - boxW, Math.max(plot.x0, x - boxW / 2));
-  // La caja va en la mitad contraria al punto para no taparlo.
+  // The box goes on the opposite half from the point so it does not cover it.
   const by = y < (plot.y0 + plot.y1) / 2 ? plot.y1 - 24 : plot.y0;
   return (
     <>

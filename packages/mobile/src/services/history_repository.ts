@@ -15,8 +15,8 @@ import { errorMeta } from '@/lib/error_meta';
 import { logWarn } from '@/lib/logger';
 
 /**
- * Evolución de UI, paso 3 — persistencia de los eventos del Historial (tabla v2 `history_events`).
- * Guardar nunca lanza: un fallo al archivar no debe romper el chequeo o la lectura que lo produjo.
+ * UI evolution, step 3 — persistence of History events (v2 table `history_events`).
+ * Saving never throws: a failure while archiving must not break the check or read that produced it.
  */
 export const MAX_HISTORY_EVENTS = 200;
 
@@ -29,7 +29,7 @@ async function insertEvent(kind: HistoryEventKind, summary: unknown, payload: un
       `INSERT INTO ${HISTORY_EVENTS_TABLE} (kind, created_at, summary_json, payload_json) VALUES (?, ?, ?, ?)`,
       [kind, createdAt, JSON.stringify(summary), payload === null ? null : JSON.stringify(payload)]
     );
-    // Retención: call-site de producción de la purga (§36).
+    // Retention: production call-site of the purge (§36).
     await execAsync(
       `DELETE FROM ${HISTORY_EVENTS_TABLE} WHERE id NOT IN (SELECT id FROM ${HISTORY_EVENTS_TABLE} ORDER BY created_at DESC, id DESC LIMIT ?)`,
       [MAX_HISTORY_EVENTS]
@@ -47,7 +47,7 @@ export const saveHealthCheckEvent = (r: HealthCheckResult, at: number = Date.now
 export const saveDtcReadEvent = (r: DtcReport, at: number = Date.now()): Promise<number | null> =>
   insertEvent('dtc_read', summarizeDtcRead(r), serializeDtcReport(r), at);
 
-/** `sections` = claves no nulas del informe exportado (el PDF no se guarda: solo el hecho). */
+/** `sections` = non-null keys of the exported report (the PDF is not stored: only the fact). */
 export const saveReportEvent = (sections: string[], at: number = Date.now()): Promise<number | null> =>
   insertEvent('report', { sections }, null, at);
 
@@ -58,7 +58,7 @@ export async function listHistoryEvents(): Promise<HistoryEventSummary[]> {
     try {
       return [{ id: r.id, kind: r.kind, createdAt: r.created_at, summary: JSON.parse(r.summary_json) } as HistoryEventSummary];
     } catch {
-      return []; // fila corrupta: se omite en vez de romper la lista
+      return []; // corrupt row: skipped instead of breaking the list
     }
   });
 }
@@ -68,7 +68,7 @@ export type HistoryEventDetail =
   | { kind: 'dtc_read'; createdAt: number; report: DtcReport }
   | { kind: 'report'; createdAt: number; sections: string[] };
 
-/** Lanza si no existe. */
+/** Throws if it does not exist. */
 export async function loadHistoryEvent(id: number): Promise<HistoryEventDetail> {
   await initConnectionTables();
   const res = await execAsync(`SELECT id, kind, created_at, summary_json, payload_json FROM ${HISTORY_EVENTS_TABLE} WHERE id = ?`, [id]);

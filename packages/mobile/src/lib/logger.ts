@@ -2,12 +2,12 @@ import { enqueueLog, type LogEntry, type LogLevel } from '@/services/log_reposit
 import { getLogContext } from '@/lib/log_context';
 export { errorMeta } from '@/lib/error_meta';
 
-export type { LogEntry, LogLevel }; // re-export para consumidores
+export type { LogEntry, LogLevel }; // re-export for consumers
 
 declare const __DEV__: boolean;
 
-/** Núcleo compartido: construye la entrada (con el contexto de sesión, SPEC 0054 RF1), la espeja a
- *  consola si __DEV__, y dispara la persistencia SIN esperar ni propagar. NUNCA lanza. */
+/** Shared core: builds the entry (with the session context, SPEC 0054 RF1), mirrors it to
+ *  console if __DEV__, and fires persistence WITHOUT awaiting or propagating. NEVER throws. */
 function emit(level: LogLevel, tag: string, message: string, meta?: Record<string, unknown>): void {
   try {
     const ctx = getLogContext();
@@ -17,9 +17,9 @@ function emit(level: LogLevel, tag: string, message: string, meta?: Record<strin
       // eslint-disable-next-line no-console
       console[level === 'debug' ? 'log' : level](`[${tag}] ${message}`, merged);
     }
-    enqueueLog(entry); // cola por lotes (R1); jamás re-lanza
+    enqueueLog(entry); // batched queue (R1); never rethrows
   } catch {
-    /* el logger nunca puede ser la causa de un crash (NFR) */
+    /* the logger can never be the cause of a crash (NFR) */
   }
 }
 
@@ -40,7 +40,7 @@ interface ZodLikeError {
   issues: ReadonlyArray<{ path: ReadonlyArray<string | number>; message: string }>;
 }
 
-/** SPEC 0054 RF5 — resume un rechazo de zod (máx 10 issues) con el contexto de quién validaba. */
+/** SPEC 0054 RF5 — summarizes a zod rejection (max 10 issues) with the context of who was validating. */
 export function logZodError(tag: string, error: unknown, context: Record<string, unknown> = {}): void {
   const issues = (error as ZodLikeError)?.issues;
   const summary = Array.isArray(issues)
@@ -49,7 +49,7 @@ export function logZodError(tag: string, error: unknown, context: Record<string,
   emit('error', tag, 'schema validation failed', { ...context, issues: summary, issueCount: issues?.length ?? 1 });
 }
 
-/** Decisión de diagnóstico explicable (SPEC 0054 RF6): regla, valor medido, umbral y resultado. */
+/** Explainable diagnostic decision (SPEC 0054 RF6): rule, measured value, threshold and result. */
 export interface DiagnosticDecision {
   rule: string;
   measured: number | string | boolean | null;

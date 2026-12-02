@@ -3,23 +3,23 @@ import type { CodeKind, CodeStatus, DiscoveredCode } from '@/core/value_objects/
 import { sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
 
 /**
- * UI paso 4 — Explorador de PIDs/DIDs. Lógica pura: construcción de filas a
- * partir del discovery persistido, derivación de estados, contadores,
- * búsqueda y filtros. La pantalla solo pinta.
+ * UI step 4 — PID/DID Explorer. Pure logic: building rows from
+ * the persisted discovery, state derivation, counters,
+ * search and filters. The screen only paints.
  */
 
-/** De dónde sale la identificación: SAE J1979, catálogo del fabricante (VAG) o ninguno. */
+/** Where the identification comes from: SAE J1979, manufacturer catalog (VAG) or none. */
 export type ExplorerOrigin = 'sae' | 'oem' | 'unknown';
 
 export type ExplorerFilter = 'all' | 'sae' | 'oem' | 'unknown' | 'favorites';
 
 export interface ExplorerItem {
-  /** Clave canónica 'PID:0C' / 'DID:0093' (la misma que usan widget_store y readCodeByRef). */
+  /** Canonical key 'PID:0C' / 'DID:0093' (the same one used by widget_store and readCodeByRef). */
   readonly key: string;
   readonly kind: CodeKind;
   readonly code: string;
   readonly ecuAddress: string;
-  /** Resultado del discovery para este código. */
+  /** Discovery result for this code. */
   readonly support: CodeStatus;
   readonly definition?: SensorDefinition;
   readonly origin: ExplorerOrigin;
@@ -30,17 +30,17 @@ export interface ExplorerItem {
   readonly sampleBytes: readonly number[];
 }
 
-/** Última lectura en vivo de un código; `prevAt` sirve para la frecuencia. */
+/** Last live reading of a code; `prevAt` is used for the update rate. */
 export type ReadSlot =
   | { readonly ok: true; readonly dto: SensorReadingResponseDTO; readonly at: number; readonly prevAt?: number }
   | { readonly ok: false; readonly unsupported: boolean; readonly at: number }
   | undefined;
 
 /**
- * Tres estados de producto que no son equivalentes, más el de no compatible:
- * - discovered: aparece en el bitmap o en el escaneo, pero aún no ha dado una lectura.
- * - responding: la centralita contesta, pero el valor no es válido (fuera de rango, crudo).
- * - valid: decodificado con el catálogo y dentro de su rango.
+ * Three product states that are not equivalent, plus the not-compatible one:
+ * - discovered: appears in the bitmap or in the scan, but has not yielded a reading yet.
+ * - responding: the ECU answers, but the value is not valid (out of range, raw).
+ * - valid: decoded with the catalog and within its range.
  */
 export type ExplorerState = 'not_compatible' | 'discovered' | 'responding' | 'valid';
 
@@ -90,7 +90,7 @@ function describe(def: SensorDefinition | undefined, support: CodeStatus): strin
   return `${def.category}. ${scope}`;
 }
 
-/** Une los códigos descubiertos (todos los estados) con el catálogo unificado. Orden de entrada. */
+/** Merges the discovered codes (all states) with the unified catalog. Input order. */
 export function buildExplorerItems(
   codes: readonly DiscoveredCode[],
   index: ReadonlyMap<string, SensorDefinition>
@@ -137,7 +137,7 @@ export function countItems(items: readonly ExplorerItem[], slots: Readonly<Recor
   return { discovered: items.length, available: items.length - notCompatible, notCompatible };
 }
 
-/** Minúsculas, sin tildes y sin separadores, para comparar «PID 0C», «pid:0c» y «0c». */
+/** Lowercase, without accents and separators, to compare «PID 0C», «pid:0c» and «0c». */
 function normalize(text: string): string {
   return text
     .normalize('NFD')
@@ -175,7 +175,7 @@ export function filterItems(items: readonly ExplorerItem[], { query, filter, fav
 
 const BYTE_NAMES = ['A', 'B', 'C', 'D'];
 
-/** Fórmula legible con la unidad de salida. */
+/** Readable formula with the output unit. */
 export function formulaText(def: SensorDefinition | undefined): string {
   if (!def) return 'Sin fórmula: se muestran los bytes en crudo';
   const unit = def.unit ? ` → ${def.unit}` : '';
@@ -193,7 +193,7 @@ export function formulaText(def: SensorDefinition | undefined): string {
   }
 }
 
-/** Frecuencia observada entre las dos últimas lecturas correctas. */
+/** Frequency observed between the last two correct readings. */
 export function updateRateText(slot: ReadSlot): string {
   if (!slot || !slot.ok) return 'Sin lecturas todavía';
   if (slot.prevAt === undefined) return 'Una lectura';
@@ -201,7 +201,7 @@ export function updateRateText(slot: ReadSlot): string {
   return `cada ${seconds.toFixed(1).replace('.', ',')} s`;
 }
 
-/** Valor actual para la lista y la ficha. */
+/** Current value for the list and the detail card. */
 export function valueText(item: ExplorerItem, slot: ReadSlot): string {
   if (!slot || !slot.ok) return '—';
   const { dto } = slot;

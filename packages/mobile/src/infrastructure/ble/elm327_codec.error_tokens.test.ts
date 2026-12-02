@@ -1,4 +1,4 @@
-/** Auditoría 2026-11-29 P1-2 — tokens de error del ELM327 que faltaban y '?' como línea completa. */
+/** Audit 2026-11-29 P1-2 - missing ELM327 error tokens and '?' as a complete line. */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 import { decodeElm327ToUds, findElm327ErrorToken } from './elm327_codec';
@@ -6,7 +6,7 @@ import { Elm327Error } from './elm327_errors';
 import { Elm327DeviceConnector, DEFAULT_ELM327_OPTIONS } from './elm327_device_connector';
 import type { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 
-describe('tokens de error del ELM327', () => {
+describe('ELM327 error tokens', () => {
   it.each([
     ['BUS ERROR\r\r>', 'BUS ERROR'],
     ['BUS BUSY\r\r>', 'BUS BUSY'],
@@ -22,17 +22,17 @@ describe('tokens de error del ELM327', () => {
     expect(() => decodeElm327ToUds(raw)).toThrow(Elm327Error);
   });
 
-  it("un '?' dentro de una línea no es el token de comando no reconocido", () => {
+  it("a '?' inside a line is not the unrecognized-command token", () => {
     expect(findElm327ErrorToken('ELM327 V1.5?\r>')).toBeNull();
   });
 
-  it('respuestas normales siguen sin token', () => {
+  it('normal responses still have no token', () => {
     expect(findElm327ErrorToken('41 0C 1A F8\r\r>')).toBeNull();
     expect(findElm327ErrorToken('OK\r>')).toBeNull();
   });
 });
 
-describe('reintentos según token', () => {
+describe('retries by token', () => {
   function connectorWith(responses: string[]): { connector: Elm327DeviceConnector; writeAndRead: jest.Mock } {
     const writeAndRead = jest.fn();
     for (const r of responses) writeAndRead.mockResolvedValueOnce(Buffer.from(r, 'ascii'));
@@ -46,21 +46,21 @@ describe('reintentos según token', () => {
     return { connector: new Elm327DeviceConnector(pipe, { ...DEFAULT_ELM327_OPTIONS, initSequence: [], functionalHeader: undefined }), writeAndRead };
   }
 
-  it('BUS BUSY es transitorio: se reintenta', async () => {
+  it('BUS BUSY is transient: it is retried', async () => {
     const { connector, writeAndRead } = connectorWith(['OK\r>', 'BUS BUSY\r>', '41 0C 1A F8\r>']);
     await connector.connect('X');
     await expect(connector.send(Buffer.from([0x01, 0x0c]))).resolves.toEqual(Buffer.from([0x41, 0x0c, 0x1a, 0xf8]));
     expect(writeAndRead).toHaveBeenCalledTimes(3);
   });
 
-  it('BUS ERROR es definitivo: no se reintenta', async () => {
+  it('BUS ERROR is final: it is not retried', async () => {
     const { connector, writeAndRead } = connectorWith(['OK\r>', 'BUS ERROR\r>']);
     await connector.connect('X');
     await expect(connector.send(Buffer.from([0x01, 0x0c]))).rejects.toThrow('BUS ERROR');
     expect(writeAndRead).toHaveBeenCalledTimes(2);
   });
 
-  it('ATZ usa su propio timeout (P1-3) y el init incluye ATAT1', async () => {
+  it('ATZ uses its own timeout (P1-3) and init includes ATAT1', async () => {
     const writeAndRead = jest.fn(async () => Buffer.from('OK\r>', 'ascii'));
     const pipe: BleBytePipe = { open: jest.fn(async () => undefined), close: jest.fn(async () => undefined), isOpen: () => true, writeAndRead, drain: jest.fn(async () => undefined) };
     await new Elm327DeviceConnector(pipe).connect('X');

@@ -1,10 +1,10 @@
 /**
- * Root stack (SPEC 0008, D1) con cinco pestañas por intención (evolución de UI, paso 2):
- * Inicio (Home), En vivo (TelemetryAdvanced), Diagnóstico (Health), Historial (History) y
- * Ajustes (Settings). Las pestañas son pantallas raíz del mismo stack con `MainNavBar` debajo:
- * se conservan los nombres de ruta, así los `navigate('Health')`, `navigate('Dashboard', { ref })`
- * y demás enlaces internos siguen funcionando. Dashboard, Devices, Logs y Diagnostic son detalles
- * apilados encima, con cabecera nativa y «atrás».
+ * Root stack (SPEC 0008, D1) with five tabs by intent (UI evolution, step 2):
+ * Inicio (Home), En vivo (TelemetryAdvanced), Diagnóstico (Health), Historial (History) and
+ * Ajustes (Settings). The tabs are root screens of the same stack with `MainNavBar` below:
+ * route names are kept, so `navigate('Health')`, `navigate('Dashboard', { ref })`
+ * and other internal links keep working. Dashboard, Devices, Logs and Diagnostic are details
+ * stacked on top, with native header and «back».
  */
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
@@ -30,7 +30,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 type TabProps<K extends MainNavTarget> = NativeStackScreenProps<RootStackParamList, K>;
 
-/** Envuelve una pantalla raíz con la barra de pestañas (`switchTab`: Inicio siempre debajo). */
+/** Wraps a root screen with the tab bar (`switchTab`: Inicio always at the bottom). */
 export function withTabBar<K extends MainNavTarget>(
   tab: K,
   Screen: React.ComponentType<TabProps<K>>
@@ -39,7 +39,7 @@ export function withTabBar<K extends MainNavTarget>(
   function TabScreen(props: TabProps<K>): React.JSX.Element {
     return (
       <View style={styles.tab}>
-        {/* UI paso 7: título grande con icono en cada pestaña; Inicio lo pinta con marca y estado (AppHeader). */}
+        {/* UI step 7: large title with icon on each tab; Inicio draws it with brand and status (AppHeader). */}
         {tab === 'Home' ? null : <ScreenHeader testID={`tab-header-${tab}`} title={item.label} icon={item.iconActive} />}
         <View style={styles.tab}>
           <Screen {...props} />
@@ -59,8 +59,8 @@ const HistoryTab = withTabBar('History', HistoryScreen);
 const SettingsTab = withTabBar('Settings', SettingsScreen);
 
 /**
- * Las pestañas no muestran flecha de volver: «atrás» del sistema regresa a Inicio. UI paso 7: sin
- * cabecera nativa (la sustituye `ScreenHeader`, más grande y con icono); `title` se conserva.
+ * Tabs show no back arrow: the system «back» returns to Inicio. UI step 7: no
+ * native header (replaced by `ScreenHeader`, larger and with an icon); `title` is kept.
  */
 const TAB_OPTIONS = { headerShown: false, headerBackVisible: false, animation: 'none' } as const;
 

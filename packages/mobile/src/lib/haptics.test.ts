@@ -11,37 +11,37 @@ jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 
 const notify = Haptics.notificationAsync as jest.Mock;
 
-describe('haptics (auditoría UI 2026-12, #8)', () => {
+describe('haptics (UI audit 2026-12, #8)', () => {
   beforeEach(() => notify.mockClear());
 
-  it('éxito y error usan la notificación correspondiente', () => {
+  it('success and error use the matching notification', () => {
     hapticSuccess();
     hapticError();
     expect(notify.mock.calls).toEqual([['success'], ['error']]);
   });
 
-  it('nunca lanza aunque el módulo nativo falle', () => {
-    notify.mockImplementationOnce(() => { throw new Error('sin módulo'); });
+  it('never throws even if the native module fails', () => {
+    notify.mockImplementationOnce(() => { throw new Error('no module'); });
     expect(() => hapticSuccess()).not.toThrow();
     notify.mockImplementationOnce(() => Promise.reject(new Error('x')));
     expect(() => hapticError()).not.toThrow();
   });
 
-  it('useAsyncAction: una vibración de éxito al llegar el resultado', async () => {
+  it('useAsyncAction: one success vibration when the result arrives', async () => {
     const { result } = renderHook(() => useAsyncAction('t', () => Promise.resolve(1)));
     act(() => result.current.trigger());
     await waitFor(() => expect(result.current.result).toBe(1));
     expect(notify.mock.calls).toEqual([['success']]);
   });
 
-  it('useAsyncAction: una vibración de error si falla', async () => {
+  it('useAsyncAction: one error vibration if it fails', async () => {
     const { result } = renderHook(() => useAsyncAction('t', () => Promise.reject(new Error('fallo'))));
     act(() => result.current.trigger());
     await waitFor(() => expect(result.current.error).not.toBeNull());
     expect(notify.mock.calls).toEqual([['error']]);
   });
 
-  it('useAsyncAction: sin vibración si la pantalla ya se cerró', async () => {
+  it('useAsyncAction: no vibration if the screen has already closed', async () => {
     let resolve: (v: number) => void = () => undefined;
     const { result, unmount } = renderHook(() => useAsyncAction('t', () => new Promise<number>((r) => { resolve = r; })));
     act(() => result.current.trigger());

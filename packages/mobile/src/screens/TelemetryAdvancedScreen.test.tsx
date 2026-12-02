@@ -1,11 +1,11 @@
 /**
- * SPEC 0034 (contract §8.6) — TelemetryAdvancedScreen.tsx REESCRITO:
- * vista catálogo-dirigida (useIdentifiedCatalog: descubrimiento persistido ×
- * catálogo 0032, fallback VAG con aviso) + chips de filtro por categoría +
- * anclar/desanclar por fila (refs canónicas) + modal de gráfica para vizKind
- * 'line' + sección de códigos sin identificar (RF2). usePinnedWidgets,
- * useLiveReadings y useIdentifiedCatalog están mockeados — SQLite/timers los
- * cubren sus propios test files (usePinnedWidgets.test.tsx,
+ * SPEC 0034 (contract §8.6) — TelemetryAdvancedScreen.tsx REWRITTEN:
+ * catalog-driven view (useIdentifiedCatalog: persisted discovery x
+ * catalog 0032, VAG fallback with notice) + category filter chips +
+ * pin/unpin per row (canonical refs) + chart modal for vizKind
+ * 'line' + section of unidentified codes (RF2). usePinnedWidgets,
+ * useLiveReadings and useIdentifiedCatalog are mocked — SQLite/timers are
+ * covered by their own test files (usePinnedWidgets.test.tsx,
  * useLiveReadings.test.ts, identified_catalog.test.ts,
  * useIdentifiedCatalog.test.ts).
  */
@@ -46,7 +46,7 @@ import { useDrivingStore } from '@/store/driving_store';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
-  if (!definition) throw new Error(`fixture: ${kind}:${code} no está en el catálogo 0032`);
+  if (!definition) throw new Error(`fixture: ${kind}:${code} is not in catalog 0032`);
   return {
     kind,
     code,
@@ -85,7 +85,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     mockCatalog = { sensors: fallbackVagSensors(), source: 'fallback', ready: true };
   });
 
-  it('CA2: sin descubrimiento lista el fallback VAG con el aviso, sin crashear', () => {
+  it('CA2: without discovery lists the VAG fallback with the notice, without crashing', () => {
     render(<TelemetryAdvancedScreen />);
 
     expect(screen.getByTestId('telemetry-advanced-screen')).toBeTruthy();
@@ -96,7 +96,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-unidentified-section')).toBeNull();
   });
 
-  it('CA1: con descubrimiento lista identificados con categoría y el desconocido como "Sin identificar"', () => {
+  it('CA1: with discovery lists identified ones with category and the unknown one as "Sin identificar"', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     render(<TelemetryAdvancedScreen />);
 
@@ -111,7 +111,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-discovery-notice')).toBeNull();
   });
 
-  it('los chips derivan de las categorías del catálogo y filtran filas (RF2)', () => {
+  it('chips derive from the catalog categories and filter rows (RF2)', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     render(<TelemetryAdvancedScreen />);
 
@@ -127,7 +127,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-row-DID:0093')).toBeNull();
   });
 
-  it('la sección de no identificados no se ve afectada por el filtro de categoría', () => {
+  it('the unidentified section is not affected by the category filter', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     render(<TelemetryAdvancedScreen />);
 
@@ -136,7 +136,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.getByTestId('adv-unknown-PID-AB')).toBeTruthy();
   });
 
-  it('anclar un sensor identificado llama toggle con su ref canónica (RF2/CA3-adj)', () => {
+  it('pinning an identified sensor calls toggle with its canonical ref (RF2/CA3-adj)', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     mockPinned = ['DID:0093', 'DID:0001'];
     render(<TelemetryAdvancedScreen />);
@@ -146,7 +146,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(mockToggle).toHaveBeenCalledWith('PID:0C');
   });
 
-  it('deshabilita el anclaje al llegar al límite', () => {
+  it('disables pinning when the limit is reached', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     mockPinned = ['DID:0093', 'DID:0001', 'PID:0D'];
     render(<TelemetryAdvancedScreen />);
@@ -154,7 +154,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.getByTestId('adv-pin-PID:0C').props.accessibilityState?.disabled).toBe(true);
   });
 
-  it('el desconocido no ofrece ni viz ni anclaje', () => {
+  it('the unknown one offers neither viz nor pinning', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     render(<TelemetryAdvancedScreen />);
 
@@ -162,7 +162,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-viz-PID:AB')).toBeNull();
   });
 
-  it('abre y cierra el modal de gráfica para un sensor line (fallback VAG: DID:0001)', () => {
+  it('opens and closes the chart modal for a line sensor (VAG fallback: DID:0001)', () => {
     render(<TelemetryAdvancedScreen />);
 
     expect(screen.queryByTestId('adv-chart-modal')).toBeNull();
@@ -174,24 +174,24 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-chart-modal')).toBeNull();
   });
 
-  it('no ofrece Ampliar para gauge/boolean', () => {
+  it('does not offer Ampliar for gauge/boolean', () => {
     render(<TelemetryAdvancedScreen />);
 
     expect(screen.queryByTestId('adv-expand-DID:0093')).toBeNull();
     expect(screen.queryByTestId('adv-expand-DID:0002')).toBeNull();
   });
 
-  it('se desmonta limpio con el modal abierto', () => {
+  it('unmounts cleanly with the modal open', () => {
     const { unmount } = render(<TelemetryAdvancedScreen />);
 
     fireEvent.press(screen.getByTestId('adv-expand-DID:0001'));
     expect(() => unmount()).not.toThrow();
   });
 
-  describe('auditoría P1-16/P1-17', () => {
+  describe('Audit P1-16/P1-17', () => {
     afterEach(() => act(() => useDrivingStore.getState().reset()));
 
-    it('la lista es una FlatList y solo se sondean como mucho las filas iniciales', () => {
+    it('the list is a FlatList and at most only the initial rows are polled', () => {
       mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
       render(<TelemetryAdvancedScreen />);
       const polled = mockUseLiveReadings.mock.calls.at(-1)![0] as string[];
@@ -199,7 +199,7 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
       expect(polled.length).toBeLessThanOrEqual(6);
     });
 
-    it('en marcha muestra solo 3 valores grandes, sin lista ni filtros, y sondea solo esos', () => {
+    it('while driving shows only 3 large values, no list or filters, and polls only those', () => {
       act(() => useDrivingStore.getState().updateSpeed(80));
       render(<TelemetryAdvancedScreen />);
       expect(screen.getByTestId('adv-driving-view')).toBeTruthy();

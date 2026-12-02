@@ -1,48 +1,48 @@
-# SPEC 0026 — Contrato de Arquitectura (Telemetría en vivo on-device + unificación de conexión + grid ancable, mobile)
+# SPEC 0026 — Architecture Contract (On-device live telemetry + connection unification + pinnable grid, mobile)
 
-Fase 3 mobile. Dos capas fusionadas (decisión del usuario) con **secuenciación interna obligatoria**:
+Mobile Phase 3. Two merged layers (user decision) with **mandatory internal sequencing**:
 
-- **Capa A — Conexión (RF0-RF2)**: persistencia local de dispositivos (SQLite), sesión BLE+UDS unificada (`activeSession`), cierre de la cadena DID/ODX on-device. **Dev implementa y verifica esta capa PRIMERO.**
-- **Capa B — Telemetría (RF3-RF7)**: `sensor_reader`, catálogo de presentación, grid ancable, vista avanzada, retema de componentes. Construye sobre la capa A ya cerrada.
-- **RF7 (retema) es independiente de todo**: solo depende de `theme/tokens.ts` (ya estable). Dev puede hacerlo en paralelo desde el minuto 0.
+- **Layer A — Connection (FR0-FR2)**: local device persistence (SQLite), unified BLE+UDS session (`activeSession`), closure of the on-device DID/ODX chain. **Dev implements and verifies this layer FIRST.**
+- **Layer B — Telemetry (FR3-FR7)**: `sensor_reader`, presentation catalog, pinnable grid, advanced view, component retheme. Builds on the already closed layer A.
+- **FR7 (retheme) is independent of everything**: it only depends on `theme/tokens.ts` (already stable). Dev can do it in parallel from minute 0.
 
-Tests y Dev trabajan **en paralelo sobre ficheros disjuntos** (tests co-localizados `*.test.ts(x)` vs `src/`) contra los contratos exactos de este documento — verde-a-la-primera. Convenciones confirmadas contra el código real (no supuestas):
+Tests and Dev work **in parallel on disjoint files** (co-located tests `*.test.ts(x)` vs `src/`) against the exact contracts of this document — green-on-the-first-try. Conventions confirmed against the real code (not assumed):
 
-- **Tests co-localizados**: `jest.config.js` → `roots:['<rootDir>/src']`, `testMatch:['**/*.test.tsx','**/*.test.ts']`. NO existe `tests/unit/`.
-- Alias `@/*` → `packages/mobile/src/*` y `@shared/*` → `packages/shared/src/*` en `tsconfig.json`/`babel.config.js`/`jest.config.js`. Copiar del backend conservando layout relativo hace resolver los `@/core/...`/`@/infrastructure/...` sin tocar imports (patrón SPEC 0024).
-- `preset:'jest-expo'`, `coverageThreshold` global 80%. `expo-sqlite` **NO** se auto-mockea bajo jest-expo: cada test que toque persistencia mockea `expo-sqlite` con el patrón de `src/services/storage.test.ts` (§13.3).
-- `@deepdeepcar/shared` exporta `SensorReadingResponseDTO { did; value; unit; withinRange; range:[number,number] }` — contrato de lectura que NO cambia (lo consumen `DashboardScreen`/`useSensorHistory`).
-- `createVgateStack()` (SPEC 0024) **ya existe** en `src/infrastructure/ble/vgate_stack.ts` y devuelve `{ connector: Elm327DeviceConnector; handler: UDSHandler }` (tipo `VgateStack`). `handler.openSession('extended')` + `handler.readDataByIdentifier(did)` ya funcionan contra el mock de `react-native-ble-plx` de `0024_contract.md`.
+- **Co-located tests**: `jest.config.js` → `roots:['<rootDir>/src']`, `testMatch:['**/*.test.tsx','**/*.test.ts']`. There is NO `tests/unit/`.
+- Alias `@/*` → `packages/mobile/src/*` and `@shared/*` → `packages/shared/src/*` in `tsconfig.json`/`babel.config.js`/`jest.config.js`. Copying from the backend keeping the relative layout makes `@/core/...`/`@/infrastructure/...` resolve without touching imports (SPEC 0024 pattern).
+- `preset:'jest-expo'`, global `coverageThreshold` 80%. `expo-sqlite` is **NOT** auto-mocked under jest-expo: each test that touches persistence mocks `expo-sqlite` with the pattern of `src/services/storage.test.ts` (§13.3).
+- `@deepdeepcar/shared` exports `SensorReadingResponseDTO { did; value; unit; withinRange; range:[number,number] }` — reading contract that does NOT change (consumed by `DashboardScreen`/`useSensorHistory`).
+- `createVgateStack()` (SPEC 0024) **already exists** in `src/infrastructure/ble/vgate_stack.ts` and returns `{ connector: Elm327DeviceConnector; handler: UDSHandler }` (type `VgateStack`). `handler.openSession('extended')` + `handler.readDataByIdentifier(did)` already work against the `react-native-ble-plx` mock of `0024_contract.md`.
 
 ---
 
-## 0. Colisiones RF ↔ tests existentes — ficheros que se REESCRIBEN (responsabilidad de Tests)
+## 0. FR ↔ existing tests collisions — files that are REWRITTEN (Tests' responsibility)
 
-Igual que 0025 §0.1: la capa A cambia la pila de conexión y la fuente de lectura, así que **tests que asertan la superficie ANTIGUA se reescriben**. No son regresiones — son actualizaciones legítimas del contrato. Lista cerrada (Tests NO toca ningún otro):
+Same as 0025 §0.1: layer A changes the connection stack and the reading source, so **tests that assert the OLD surface are rewritten**. They are not regressions — they are legitimate contract updates. Closed list (Tests does NOT touch any other):
 
-| Fichero de test | Acción | Motivo |
+| Test file | Action | Reason |
 |---|---|---|
-| `src/services/device_api.test.ts` | **ELIMINADO** | `device_api.ts` (HTTP/axios) se borra; lo sustituye `device_repository.test.ts` (§13). |
-| `src/hooks/useConnection.test.ts` | **REESCRITO** | La pila pasa de `BLEScanner` → `createVgateStack()`. Mockea `@/infrastructure/ble/vgate_stack` + `@/services/device_repository` (§3.4). Preserva el comportamiento observable de montaje (auto-reconnect + guard cancelled). |
-| `src/screens/DevicesScreen.test.tsx` | **REESCRITO** | `handleSelect` usa `createVgateStack()` + `openSession` + `saveDevice` local (§3.5). |
-| `src/screens/DashboardScreen.test.tsx` | **REESCRITO** | `sensor_api` → `sensor_reader`: cambia el `jest.mock('@/services/sensor_api')` por `jest.mock('@/services/sensor_reader')` (§5.4). Todo lo demás del test se conserva. |
-| `src/screens/HomeScreen.test.tsx` | **REESCRITO** | Home monta el grid + navega a TelemetryAdvanced. Añade mocks de `@/hooks/usePinnedWidgets` y `@/hooks/useLiveReadings` (§8.4/§11). Conserva TODAS las aserciones 0025 existentes (header, health cards, quick actions, alerts, SensorMenu, diagnostic-button). |
-| `src/components/AppHeader.test.tsx` | **MODIFICADO** | El ítem `TelemetryAdvanced` deja de ser placeholder (§11.2): la aserción de su `-note 'Próximamente'` se elimina; se añade que pulsarlo llama `onNavigate('TelemetryAdvanced')`. |
+| `src/services/device_api.test.ts` | **DELETED** | `device_api.ts` (HTTP/axios) is deleted; replaced by `device_repository.test.ts` (§13). |
+| `src/hooks/useConnection.test.ts` | **REWRITTEN** | The stack goes from `BLEScanner` → `createVgateStack()`. Mocks `@/infrastructure/ble/vgate_stack` + `@/services/device_repository` (§3.4). Preserves the observable mount behavior (auto-reconnect + cancelled guard). |
+| `src/screens/DevicesScreen.test.tsx` | **REWRITTEN** | `handleSelect` uses `createVgateStack()` + `openSession` + local `saveDevice` (§3.5). |
+| `src/screens/DashboardScreen.test.tsx` | **REWRITTEN** | `sensor_api` → `sensor_reader`: replaces `jest.mock('@/services/sensor_api')` with `jest.mock('@/services/sensor_reader')` (§5.4). Everything else in the test is kept. |
+| `src/screens/HomeScreen.test.tsx` | **REWRITTEN** | Home mounts the grid + navigates to TelemetryAdvanced. Adds mocks of `@/hooks/usePinnedWidgets` and `@/hooks/useLiveReadings` (§8.4/§11). Keeps ALL existing 0025 assertions (header, health cards, quick actions, alerts, SensorMenu, diagnostic-button). |
+| `src/components/AppHeader.test.tsx` | **MODIFIED** | The `TelemetryAdvanced` item stops being a placeholder (§11.2): the assertion of its `-note 'Próximamente'` is removed; a check is added that pressing it calls `onNavigate('TelemetryAdvanced')`. |
 
-> **Trampa principal:** Dev NO conserva las aserciones viejas de estos ficheros; Tests las reescribe. Tests NO reescribe ningún otro de los 23 ficheros de test. `sensor_catalog.test.ts` NO se toca (§6 crea un fichero de display SEPARADO, no modifica `sensor_catalog.ts`).
+> **Main trap:** Dev does NOT keep the old assertions of these files; Tests rewrites them. Tests does NOT rewrite any other of the 23 test files. `sensor_catalog.test.ts` is NOT touched (§6 creates a SEPARATE display file, it does not modify `sensor_catalog.ts`).
 
 ---
 
-# CAPA A — CONEXIÓN (RF0-RF2)
+# LAYER A — CONNECTION (FR0-FR2)
 
-## 1. Persistencia local — esquema SQLite exacto (RF0/RF5)
+## 1. Local persistence — exact SQLite schema (FR0/FR5)
 
-**Decisión: motor único `expo-sqlite`, reutilizando el fichero `coche.db` de SPEC 0007.** No se introduce `@react-native-async-storage/async-storage`. `storage.ts` (readings, SPEC 0007) **NO se toca** (su test mockea `./storage`). Se crea un módulo de acceso nuevo `src/db/database.ts` que abre el MISMO `DB_NAME` (`'coche.db'`) con su propio choke-point `execAsync` (dos `openDatabase('coche.db')` devuelven handles al mismo fichero — inocuo). `db/schema.ts` se EXTIENDE con las DDL nuevas (constantes exportadas).
+**Decision: single engine `expo-sqlite`, reusing the `coche.db` file from SPEC 0007.** `@react-native-async-storage/async-storage` is not introduced. `storage.ts` (readings, SPEC 0007) is **NOT touched** (its test mocks `./storage`). A new access module `src/db/database.ts` is created that opens the SAME `DB_NAME` (`'coche.db'`) with its own `execAsync` choke-point (two `openDatabase('coche.db')` return handles to the same file — harmless). `db/schema.ts` is EXTENDED with the new DDLs (exported constants).
 
-### 1.1 `src/db/schema.ts` (MODIFICADO — Dev) — añadir al final, sin tocar lo existente
+### 1.1 `src/db/schema.ts` (MODIFIED — Dev) — add at the end, without touching the existing content
 
 ```ts
-/** SPEC 0026: dispositivos emparejados (RF0). address = clave natural; id numérico para orden estable. */
+/** SPEC 0026: paired devices (FR0). address = natural key; numeric id for stable ordering. */
 export const PAIRED_DEVICES_TABLE = 'paired_devices';
 export const CREATE_PAIRED_DEVICES_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${PAIRED_DEVICES_TABLE} (
@@ -58,7 +58,7 @@ export const CREATE_PAIRED_DEVICES_INDEX_SQL = `
   ON ${PAIRED_DEVICES_TABLE} (last_connected_at);
 `;
 
-/** SPEC 0026: widgets anclados al grid de Home (RF5). `position` preserva el orden de anclaje. */
+/** SPEC 0026: widgets pinned to the Home grid (FR5). `position` preserves the pin order. */
 export const PINNED_WIDGETS_TABLE = 'pinned_widgets';
 export const CREATE_PINNED_WIDGETS_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${PINNED_WIDGETS_TABLE} (
@@ -68,7 +68,7 @@ export const CREATE_PINNED_WIDGETS_TABLE_SQL = `
 `;
 ```
 
-### 1.2 `src/db/database.ts` (NUEVO — Dev) — choke-point compartido
+### 1.2 `src/db/database.ts` (NEW — Dev) — shared choke-point
 
 ```ts
 import * as SQLite from 'expo-sqlite';
@@ -78,25 +78,25 @@ import { DB_NAME,
 
 const db = SQLite.openDatabase(DB_NAME);
 
-/** Mismo patrón que storage.ts: promesa sobre executeSql (v11), rechaza en error (no traga). */
+/** Same pattern as storage.ts: promise over executeSql (v11), rejects on error (does not swallow). */
 export function execAsync(sql: string, params?: (string | number)[]): Promise<SQLite.SQLResultSet>;
 
-/** Idempotente. Crea paired_devices (+índice) y pinned_widgets. Llamar antes de cualquier lectura. */
+/** Idempotent. Creates paired_devices (+index) and pinned_widgets. Call before any read. */
 export function initConnectionTables(): Promise<void>;
 ```
 
-`execAsync` es byte-idéntico al de `storage.ts` líneas 25-42 (transaction → executeSql → resolve/reject). `initConnectionTables` corre las 3 DDL de §1.1 en secuencia.
+`execAsync` is byte-identical to that of `storage.ts` lines 25-42 (transaction → executeSql → resolve/reject). `initConnectionTables` runs the 3 DDLs of §1.1 in sequence.
 
 ---
 
-## 2. `src/services/device_repository.ts` (NUEVO — Dev, REEMPLAZA `device_api.ts`)
+## 2. `src/services/device_repository.ts` (NEW — Dev, REPLACES `device_api.ts`)
 
-`device_api.ts` (axios) se **ELIMINA**. Cero red. Firma exacta:
+`device_api.ts` (axios) is **DELETED**. Zero network. Exact signature:
 
 ```ts
 export type PairedDeviceType = 'BLE' | 'Serial' | 'WiFi';
 
-/** Dispositivo emparejado persistido localmente (RF0). Reemplaza DeviceDTO para este flujo. */
+/** Paired device persisted locally (FR0). Replaces DeviceDTO for this flow. */
 export interface PairedDevice {
   address: string;
   name: string;
@@ -110,18 +110,18 @@ export interface SaveDeviceInput {
   type: PairedDeviceType;
 }
 
-/** Lectura local ordenada por recencia (más reciente primero). initConnectionTables() se llama dentro. */
+/** Local read ordered by recency (most recent first). initConnectionTables() is called inside. */
 export function getSavedDevices(): Promise<PairedDevice[]>;
 
-/** Upsert por address. Bumpea last_connected_at a `now`. Devuelve el registro persistido. */
+/** Upsert by address. Bumps last_connected_at to `now`. Returns the persisted record. */
 export function saveDevice(input: SaveDeviceInput, now?: number): Promise<PairedDevice>;
 
-/** Bumpea last_connected_at del address dado (recencia) y devuelve el registro. null si no existe. */
+/** Bumps last_connected_at of the given address (recency) and returns the record. null if it does not exist. */
 export function reconnectDevice(address: string, now?: number): Promise<PairedDevice | null>;
 ```
 
-**SQL exacto:**
-- `getSavedDevices`: `SELECT address, name, type, last_connected_at FROM paired_devices ORDER BY last_connected_at DESC` → map fila → `PairedDevice` (`last_connected_at` → `lastConnectedAt`).
+**Exact SQL:**
+- `getSavedDevices`: `SELECT address, name, type, last_connected_at FROM paired_devices ORDER BY last_connected_at DESC` → map row → `PairedDevice` (`last_connected_at` → `lastConnectedAt`).
 - `saveDevice`:
   ```sql
   INSERT INTO paired_devices (address, name, type, last_connected_at)
@@ -129,46 +129,46 @@ export function reconnectDevice(address: string, now?: number): Promise<PairedDe
   ON CONFLICT(address) DO UPDATE SET
     name = excluded.name, type = excluded.type, last_connected_at = excluded.last_connected_at;
   ```
-  (`now = now ?? Date.now()`). Luego devuelve `{ ...input, lastConnectedAt: now }`.
-- `reconnectDevice`: `UPDATE paired_devices SET last_connected_at = ? WHERE address = ?`; si `rowsAffected === 0` → `return null`; si no, `SELECT ... WHERE address = ?` y devuelve la fila.
+  (`now = now ?? Date.now()`). Then returns `{ ...input, lastConnectedAt: now }`.
+- `reconnectDevice`: `UPDATE paired_devices SET last_connected_at = ? WHERE address = ?`; if `rowsAffected === 0` → `return null`; otherwise `SELECT ... WHERE address = ?` and returns the row.
 
-**Nota de compatibilidad con `useConnection`:** los llamadores solo usan `.address` y `.name` del elemento `[0]` de `getSavedDevices()` → `PairedDevice` cubre ambos. `DeviceDTO`/`CreateDeviceRequestDTO` de `@deepdeepcar/shared` dejan de importarse en mobile para este flujo.
+**Compatibility note with `useConnection`:** callers only use `.address` and `.name` of element `[0]` of `getSavedDevices()` → `PairedDevice` covers both. `DeviceDTO`/`CreateDeviceRequestDTO` from `@deepdeepcar/shared` stop being imported in mobile for this flow.
 
 ---
 
-## 3. Sesión unificada BLE+UDS (RF1)
+## 3. Unified BLE+UDS session (FR1)
 
-### 3.1 `src/store/device_store.ts` (MODIFICADO — Dev) — campo `activeSession`
+### 3.1 `src/store/device_store.ts` (MODIFIED — Dev) — `activeSession` field
 
-Añadir al `DeviceStoreState` y al `create(...)`, SIN tocar lo existente:
+Add to `DeviceStoreState` and to `create(...)`, WITHOUT touching the existing content:
 
 ```ts
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
-// ... dentro de DeviceStoreState:
-  /** Sesión UDS viva (connector+handler) tras conectar. null = desconectado / sin sesión. */
+// ... inside DeviceStoreState:
+  /** Live UDS session (connector+handler) after connecting. null = disconnected / no session. */
   activeSession: VgateStack | null;
   setActiveSession: (session: VgateStack | null) => void;
-// ... dentro del create initial state:
+// ... inside the create initial state:
   activeSession: null,
   setActiveSession: (session) => set({ activeSession: session }),
 ```
 
-**Consistencia entre pantallas:** `activeSession` es la única fuente de verdad. Las pantallas la leen por selector (`useDeviceStore(s => s.activeSession)`). `sensor_reader` (§5) la lee con `useDeviceStore.getState().activeSession` **en el momento de la llamada** (no captura una referencia vieja) → siempre ve el estado actual. Escritura siempre en pareja con `connectionStatus`:
-- éxito de conexión → `setActiveSession({connector,handler})` + `setConnectionStatus('connected')`.
-- fallo/error/desconexión → `setActiveSession(null)` + `setConnectionStatus('disconnected')`.
+**Consistency between screens:** `activeSession` is the single source of truth. Screens read it by selector (`useDeviceStore(s => s.activeSession)`). `sensor_reader` (§5) reads it with `useDeviceStore.getState().activeSession` **at the time of the call** (it does not capture an old reference) → it always sees the current state. Write always paired with `connectionStatus`:
+- connection success → `setActiveSession({connector,handler})` + `setConnectionStatus('connected')`.
+- failure/error/disconnection → `setActiveSession(null)` + `setConnectionStatus('disconnected')`.
 
-### 3.2 Helper de conexión compartido — `src/services/connection_session.ts` (NUEVO — Dev)
+### 3.2 Shared connection helper — `src/services/connection_session.ts` (NEW — Dev)
 
-Para no duplicar la secuencia connect+openSession entre `useConnection` y `DevicesScreen` (SRP/DRY):
+To avoid duplicating the connect+openSession sequence between `useConnection` and `DevicesScreen` (SRP/DRY):
 
 ```ts
 import { createVgateStack, VgateStack } from '@/infrastructure/ble/vgate_stack';
 
 /**
- * Establece la pila completa: createVgateStack → connector.connect(address) →
- * handler.openSession('extended'). Devuelve la sesión viva. Lanza si connect
- * o openSession fallan (el llamador limpia activeSession + status).
- * `factory` inyectable para tests (default createVgateStack).
+ * Establishes the full stack: createVgateStack → connector.connect(address) →
+ * handler.openSession('extended'). Returns the live session. Throws if connect
+ * or openSession fail (the caller cleans up activeSession + status).
+ * `factory` injectable for tests (default createVgateStack).
  */
 export async function establishSession(
   address: string,
@@ -176,18 +176,18 @@ export async function establishSession(
 ): Promise<VgateStack>;
 ```
 
-Cuerpo (≤20 líneas): `const stack = factory(); await stack.connector.connect(address); await stack.handler.openSession('extended'); return stack;`
+Body (≤20 lines): `const stack = factory(); await stack.connector.connect(address); await stack.handler.openSession('extended'); return stack;`
 
-### 3.3 `src/infrastructure/ble/did_codec.ts` fix — NO aplica aquí (ver §4). El grid/lectura usa `defaultDidMap()` con los 3 DIDs.
+### 3.3 `src/infrastructure/ble/did_codec.ts` fix — does NOT apply here (see §4). The grid/reading uses `defaultDidMap()` with the 3 DIDs.
 
-### 3.4 `src/hooks/useConnection.ts` (MODIFICADO — Dev) — firma preservada, pila cambiada
+### 3.4 `src/hooks/useConnection.ts` (MODIFIED — Dev) — signature preserved, stack changed
 
-Se conserva EXACTAMENTE la firma pública `UseConnectionResult { error; reconnect }` y el comportamiento de montaje (auto-reconnect + guard `cancelled`). Cambia SOLO el interior de `runReconnect`: `new BLEScanner().connect(...)` → `establishSession(...)` + set de `activeSession`.
+The public signature `UseConnectionResult { error; reconnect }` and the mount behavior (auto-reconnect + `cancelled` guard) are preserved EXACTLY. ONLY the interior of `runReconnect` changes: `new BLEScanner().connect(...)` → `establishSession(...)` + set of `activeSession`.
 
 ```ts
 const runReconnect = useCallback(async (isCancelled: () => boolean): Promise<void> => {
   let savedDevices;
-  try { savedDevices = await getSavedDevices(); } catch { return; }   // igual que hoy
+  try { savedDevices = await getSavedDevices(); } catch { return; }   // same as today
   const mostRecent = savedDevices[0];
   if (!mostRecent || isCancelled()) { setConnectionStatus('disconnected'); return; }
   setConnectionStatus('connecting');
@@ -197,7 +197,7 @@ const runReconnect = useCallback(async (isCancelled: () => boolean): Promise<voi
     setActiveSession(session);
     setConnectedDeviceName(mostRecent.name);
     setConnectionStatus('connected');
-    void reconnectDevice(mostRecent.address);   // bump recencia, fire-and-forget
+    void reconnectDevice(mostRecent.address);   // bump recency, fire-and-forget
   } catch (connectError) {
     if (isCancelled()) return;
     setActiveSession(null);
@@ -207,9 +207,9 @@ const runReconnect = useCallback(async (isCancelled: () => boolean): Promise<voi
 }, [setConnectionStatus, setConnectedDeviceName, setActiveSession]);
 ```
 
-Imports nuevos: `establishSession` de `@/services/connection_session`, `getSavedDevices`/`reconnectDevice` de `@/services/device_repository`, `setActiveSession` del store. Se ELIMINA el import de `@/services/ble_scanner` y `@/services/device_api`.
+New imports: `establishSession` from `@/services/connection_session`, `getSavedDevices`/`reconnectDevice` from `@/services/device_repository`, `setActiveSession` from the store. The imports of `@/services/ble_scanner` and `@/services/device_api` are REMOVED.
 
-**Test reescrito (`useConnection.test.ts`):**
+**Rewritten test (`useConnection.test.ts`):**
 ```ts
 const mockConnect = jest.fn();
 const mockOpenSession = jest.fn();
@@ -227,11 +227,11 @@ jest.mock('@/services/device_repository', () => ({
   reconnectDevice: (...a: unknown[]) => mockReconnectDevice(...a),
 }));
 ```
-Los 6 casos originales se re-expresan: "reconnects to most recent" → `expect(mockConnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF')` **y** `expect(mockOpenSession).toHaveBeenCalledWith('extended')`; "sets connecting while in flight" (openSession pendiente); "sets connected + activeSession no-null tras éxito" (nuevo, CA1); "disconnected si getSavedDevices vacío/rechaza"; "error en connect → disconnected + activeSession null". Reset de store en `beforeEach` incluyendo `activeSession: null`.
+The 6 original cases are re-expressed: "reconnects to most recent" → `expect(mockConnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF')` **and** `expect(mockOpenSession).toHaveBeenCalledWith('extended')`; "sets connecting while in flight" (pending openSession); "sets connected + non-null activeSession after success" (new, AC1); "disconnected if getSavedDevices is empty/rejects"; "error in connect → disconnected + activeSession null". Store reset in `beforeEach` including `activeSession: null`.
 
-### 3.5 `src/screens/DevicesScreen.tsx` (MODIFICADO — Dev) — `handleSelect` con pila unificada
+### 3.5 `src/screens/DevicesScreen.tsx` (MODIFIED — Dev) — `handleSelect` with unified stack
 
-`handleSelect` cambia `scanner.connect(device.address)` por la pila UDS + persistencia local. `scanner` sigue usándose SOLO para `scan()`/`onDeviceFound`/`onError` (el escaneo no cambia). Nuevo cuerpo de `handleSelect`:
+`handleSelect` replaces `scanner.connect(device.address)` with the UDS stack + local persistence. `scanner` is still used ONLY for `scan()`/`onDeviceFound`/`onError` (scanning does not change). New body of `handleSelect`:
 
 ```ts
 const setActiveSession = useDeviceStore((s) => s.setActiveSession);
@@ -254,21 +254,21 @@ const handleSelect = useCallback(async (device: ScannedDevice) => {
   }
   setConnecting(false);
   try { await saveDevice({ address: device.address, name: device.name, type: 'BLE' }); }
-  catch { /* best-effort local persist; la conexión ya es correcta */ }
+  catch { /* best-effort local persist; the connection is already correct */ }
 }, [selectDevice, setConnecting, setConnectionStatus, setConnectedDeviceName, setActiveSession]);
 ```
 
-Imports: `establishSession` de `@/services/connection_session`, `saveDevice` de `@/services/device_repository`. Se ELIMINA import de `saveDevice` de `@/services/device_api`. El bloque `styles`/JSX de la lista NO cambia (nota: sus colores `#2f6fed`/`#666`/`#eee` quedan fuera de RF7 — DevicesScreen no está en el alcance de retema de esta SPEC; se documenta como deuda de una Fase futura, igual que en 0025 §10).
+Imports: `establishSession` from `@/services/connection_session`, `saveDevice` from `@/services/device_repository`. The import of `saveDevice` from `@/services/device_api` is REMOVED. The `styles` block/list JSX does NOT change (note: its colors `#2f6fed`/`#666`/`#eee` are outside FR7 — DevicesScreen is not in the retheme scope of this SPEC; it is documented as debt of a future Phase, same as in 0025 §10).
 
-**Test reescrito (`DevicesScreen.test.tsx`):** mockea `@/infrastructure/ble/vgate_stack` (createVgateStack → {connector:{connect},handler:{openSession}}) + `@/services/device_repository` (saveDevice). Mantiene el mock de `@/services/ble_scanner` para `scan()`. Aserción de `handleSelect`: press fila → `mockConnect` + `mockOpenSession('extended')` llamados, `connectionStatus==='connected'`, `saveDevice` llamado con `{address,name,type:'BLE'}`.
+**Rewritten test (`DevicesScreen.test.tsx`):** mocks `@/infrastructure/ble/vgate_stack` (createVgateStack → {connector:{connect},handler:{openSession}}) + `@/services/device_repository` (saveDevice). Keeps the mock of `@/services/ble_scanner` for `scan()`. `handleSelect` assertion: press row → `mockConnect` + `mockOpenSession('extended')` called, `connectionStatus==='connected'`, `saveDevice` called with `{address,name,type:'BLE'}`.
 
 ---
 
-## 4. Cadena DID/ODX on-device (RF2)
+## 4. On-device DID/ODX chain (FR2)
 
-### 4.1 `src/infrastructure/did_codec.ts` (MODIFICADO — Dev) — completar `defaultDidMap()`
+### 4.1 `src/infrastructure/did_codec.ts` (MODIFIED — Dev) — complete `defaultDidMap()`
 
-Añadir la entrada que falta. Fichero resultante:
+Add the missing entry. Resulting file:
 
 ```ts
 export function defaultDidMap(): ReadonlyMap<string, Buffer> {
@@ -280,27 +280,27 @@ export function defaultDidMap(): ReadonlyMap<string, Buffer> {
 }
 ```
 
-> **DECISIÓN UNILATERAL (sanity-check del orquestador):** los 2 bytes de `IDE00202` **no tienen fuente de verdad** en el repo — el mapping DID→bytes es "source of truth: SPEC mocks, not hexCode arithmetic" (`did_codec.test.ts` backend), e `IDE00202` nunca estuvo mapeado en ningún sitio. Elijo `[0x00, 0x02]` por continuidad con `IDE00201 → [0x00,0x01]`. Es correcto para CA2/CA3 (Tests usan el MISMO valor en el eco del mock). El valor real del Vgate solo se confirma con hardware (CA12, manual) — si al conectar el dispositivo real `IDE00202` devuelve negativo/eco erróneo, se corrige aquí en 1 línea.
+> **UNILATERAL DECISION (orchestrator sanity-check):** the 2 bytes of `IDE00202` **have no source of truth** in the repo — the DID→bytes mapping is "source of truth: SPEC mocks, not hexCode arithmetic" (backend `did_codec.test.ts`), and `IDE00202` was never mapped anywhere. I choose `[0x00, 0x02]` for continuity with `IDE00201 → [0x00,0x01]`. It is correct for AC2/AC3 (Tests use the SAME value in the mock echo). The real Vgate value is only confirmed with hardware (AC12, manual) — if when connecting the real device `IDE00202` returns a negative/wrong echo, it is corrected here in 1 line.
 
-### 4.2 Puerto de la cadena ODX — ficheros a copiar de `packages/backend/src`
+### 4.2 ODX chain port — files to copy from `packages/backend/src`
 
-Mismo patrón que SPEC 0024 (copiar a `packages/mobile/src` conservando layout; los alias `@/` resuelven sin tocar imports). **`packages/backend/src` NO se modifica.**
+Same pattern as SPEC 0024 (copy to `packages/mobile/src` keeping the layout; the `@/` aliases resolve without touching imports). **`packages/backend/src` is NOT modified.**
 
-| Destino (mobile) | Origen (backend) | Adaptación |
+| Destination (mobile) | Origin (backend) | Adaptation |
 |---|---|---|
 | `src/infrastructure/odx_translator.ts` | `infrastructure/odx_translator.ts` | **verbatim** |
-| `src/infrastructure/odx_formula_schema.ts` | `infrastructure/odx_formula_schema.ts` | **verbatim** (usa `zod`, ya dep transitiva; declarar `"zod"` en `package.json`, §12) |
+| `src/infrastructure/odx_formula_schema.ts` | `infrastructure/odx_formula_schema.ts` | **verbatim** (uses `zod`, already a transitive dep; declare `"zod"` in `package.json`, §12) |
 | `src/infrastructure/odx_formula_strategies.ts` | `infrastructure/odx_formula_strategies.ts` | **verbatim** |
 | `src/infrastructure/odx_formulas.json` | `infrastructure/odx_formulas.json` | **verbatim** |
-| `src/infrastructure/odx_formula_loader.ts` | `infrastructure/odx_formula_loader.ts` | **ADAPTADA** (única): `fs.readFileSync` → `import` estático del JSON |
-| `src/core/exceptions/odx_error.ts` | `core/exceptions/odx_error.ts` | **verbatim** (extiende `ParseError`, ya copiado por 0024) |
-| `src/core/value_objects/sensor_reading.ts` | `core/value_objects/sensor_reading.ts` | **verbatim** (`SensorValue`, extiende `InvalidSensorValueError` de `parse_error.ts` ya copiado por 0024) |
+| `src/infrastructure/odx_formula_loader.ts` | `infrastructure/odx_formula_loader.ts` | **ADAPTED** (only one): `fs.readFileSync` → static `import` of the JSON |
+| `src/core/exceptions/odx_error.ts` | `core/exceptions/odx_error.ts` | **verbatim** (extends `ParseError`, already copied by 0024) |
+| `src/core/value_objects/sensor_reading.ts` | `core/value_objects/sensor_reading.ts` | **verbatim** (`SensorValue`, extends `InvalidSensorValueError` from `parse_error.ts` already copied by 0024) |
 
-`parse_error.ts` (`InvalidSensorDataError`, `InvalidSensorValueError`) **ya está en `src/core/exceptions/`** (copiado por 0024) — reutilizar, no re-copiar. Verificar que la copia de 0024 incluye `InvalidSensorValueError`/`InvalidSensorDataError` (§13.5).
+`parse_error.ts` (`InvalidSensorDataError`, `InvalidSensorValueError`) **is already in `src/core/exceptions/`** (copied by 0024) — reuse, do not re-copy. Verify that 0024's copy includes `InvalidSensorValueError`/`InvalidSensorDataError` (§13.5).
 
-### 4.3 `src/infrastructure/odx_formula_loader.ts` (ADAPTADA) — forma exacta
+### 4.3 `src/infrastructure/odx_formula_loader.ts` (ADAPTED) — exact form
 
-Sustituye la lectura de disco por `import` estático (Metro empaqueta el JSON). Mantiene la validación Zod y el mismo error `InvalidFormulaConfigError`:
+Replaces the disk read with a static `import` (Metro bundles the JSON). Keeps the Zod validation and the same error `InvalidFormulaConfigError`:
 
 ```ts
 import { ZodError } from 'zod';
@@ -308,35 +308,35 @@ import { InvalidFormulaConfigError } from '@/core/exceptions/odx_error';
 import { ODXFormula, odxFormulaFileSchema } from '@/infrastructure/odx_formula_schema';
 import odxFormulasJson from '@/infrastructure/odx_formulas.json';
 
-/** Carga el catálogo ODX empaquetado por Metro (sin fs). Falla-rápido a InvalidFormulaConfigError. */
+/** Loads the ODX catalog bundled by Metro (no fs). Fails fast to InvalidFormulaConfigError. */
 export function loadOdxFormulas(): ReadonlyMap<string, ODXFormula> {
   const result = odxFormulaFileSchema.safeParse(odxFormulasJson);
   if (!result.success) throw new InvalidFormulaConfigError(summarizeZodError(result.error));
   return new Map(Object.entries(result.data));
 }
 
-function summarizeZodError(error: ZodError): string { /* idéntico al backend */ }
+function summarizeZodError(error: ZodError): string { /* identical to the backend */ }
 ```
 
-Se ELIMINAN `import fs`/`import path`, `DEFAULT_ODX_FORMULAS_PATH`, `readJsonFile`, el parámetro `filePath` y `toFormulaMap` (inlined). `tsconfig.json` de mobile debe permitir `resolveJsonModule` (verificar; si falta, añadirlo — cambio de config trivial, §12).
+`import fs`/`import path`, `DEFAULT_ODX_FORMULAS_PATH`, `readJsonFile`, the `filePath` parameter and `toFormulaMap` (inlined) are REMOVED. Mobile's `tsconfig.json` must allow `resolveJsonModule` (verify; if missing, add it — trivial config change, §12).
 
-### 4.4 Coverage: excluir las copias verbatim en `jest.config.js` (Dev)
+### 4.4 Coverage: exclude the verbatim copies in `jest.config.js` (Dev)
 
-Añadir a `collectCoverageFrom` (mismas razones que 0024 §6.1 — ya 100% cubiertas en backend, re-testarlas rompería el gate 80%):
+Add to `collectCoverageFrom` (same reasons as 0024 §6.1 — already 100% covered in the backend, re-testing them would break the 80% gate):
 ```js
 '!src/infrastructure/odx_translator.ts',
 '!src/infrastructure/odx_formula_schema.ts',
 '!src/infrastructure/odx_formula_strategies.ts',
 ```
-`odx_formula_loader.ts` (adaptado) **NO** se excluye → lo cubre su test (§13.5). `did_codec.ts` YA está excluido por 0024. `sensor_reader.ts` (nuevo) NO se excluye.
+`odx_formula_loader.ts` (adapted) is **NOT** excluded → its test covers it (§13.5). `did_codec.ts` is ALREADY excluded by 0024. `sensor_reader.ts` (new) is NOT excluded.
 
 ---
 
-# CAPA B — TELEMETRÍA (RF3-RF7)
+# LAYER B — TELEMETRY (FR3-FR7)
 
-## 5. `src/services/sensor_reader.ts` (NUEVO — Dev, REEMPLAZA `sensor_api.ts`)
+## 5. `src/services/sensor_reader.ts` (NEW — Dev, REPLACES `sensor_api.ts`)
 
-`sensor_api.ts` (axios) se **ELIMINA**. Lee del `UDSHandler` vivo + traduce con la cadena ODX. Devuelve el MISMO `SensorReadingResponseDTO` que consumía `sensor_api` (no rompe `DashboardScreen`/`useSensorHistory`).
+`sensor_api.ts` (axios) is **DELETED**. It reads from the live `UDSHandler` + translates with the ODX chain. Returns the SAME `SensorReadingResponseDTO` that `sensor_api` consumed (does not break `DashboardScreen`/`useSensorHistory`).
 
 ```ts
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
@@ -344,7 +344,7 @@ import { useDeviceStore } from '@/store/device_store';
 import { ODXTranslator } from '@/infrastructure/odx_translator';
 import { loadOdxFormulas } from '@/infrastructure/odx_formula_loader';
 
-/** Error reconocible cuando no hay sesión UDS viva. Los consumidores lo mapean a "desconectado". */
+/** Recognizable error when there is no live UDS session. Consumers map it to "disconnected". */
 export class NoActiveSessionError extends Error {
   constructor() {
     super('No hay sesión de conexión activa. Conecta un dispositivo antes de leer sensores.');
@@ -353,14 +353,14 @@ export class NoActiveSessionError extends Error {
   }
 }
 
-/** Singleton del traductor (catálogo cargado una vez). */
+/** Translator singleton (catalog loaded once). */
 const translator = new ODXTranslator(loadOdxFormulas());
 
 /**
- * Lee un DID de la sesión UDS activa y lo traduce a SensorReadingResponseDTO.
- * @throws NoActiveSessionError si device_store.activeSession es null.
- * Propaga cualquier error de UDS/ODX (TimeoutError, UnknownDidError, FormulaNotFoundError…)
- * al llamador, que decide la política (DashboardScreen → estado desconectado).
+ * Reads a DID from the active UDS session and translates it to SensorReadingResponseDTO.
+ * @throws NoActiveSessionError if device_store.activeSession is null.
+ * Propagates any UDS/ODX error (TimeoutError, UnknownDidError, FormulaNotFoundError…)
+ * to the caller, which decides the policy (DashboardScreen → disconnected state).
  */
 export async function readSensor(did: string): Promise<SensorReadingResponseDTO> {
   const session = useDeviceStore.getState().activeSession;
@@ -371,19 +371,19 @@ export async function readSensor(did: string): Promise<SensorReadingResponseDTO>
 }
 ```
 
-**Firma de reemplazo drop-in:** `readSensor(did)` tiene la misma forma que `getSensorReading(did)` de `sensor_api`. `DashboardScreen.tsx` cambia el import `getSensorReading` de `@/services/sensor_api` → `readSensor` de `@/services/sensor_reader` y renombra la llamada (§5.4). Todo lo demás de `DashboardScreen` intacto.
+**Drop-in replacement signature:** `readSensor(did)` has the same shape as `getSensorReading(did)` of `sensor_api`. `DashboardScreen.tsx` changes the import `getSensorReading` from `@/services/sensor_api` → `readSensor` from `@/services/sensor_reader` and renames the call (§5.4). Everything else in `DashboardScreen` intact.
 
-### 5.4 `src/screens/DashboardScreen.tsx` (MODIFICADO — Dev)
-- Línea 4: `import { getSensorReading } from '@/services/sensor_api';` → `import { readSensor } from '@/services/sensor_reader';`
-- Línea 102: `const r = await getSensorReading(sensor.did);` → `const r = await readSensor(sensor.did);`
-- El `catch {}` de `refresh` (línea 107) ya mapea cualquier throw (incluido `NoActiveSessionError`) a `setConnected(false)` → CA4 sin cambios. Nada más cambia.
-- **Test (`DashboardScreen.test.tsx` reescrito):** `jest.mock('@/services/sensor_api', ...)` → `jest.mock('@/services/sensor_reader', () => ({ readSensor: (...a) => mockReadSensor(...a), NoActiveSessionError: class extends Error {} }))`. El resto de casos (valor, alerta, reconnect en fallo) idénticos.
+### 5.4 `src/screens/DashboardScreen.tsx` (MODIFIED — Dev)
+- Line 4: `import { getSensorReading } from '@/services/sensor_api';` → `import { readSensor } from '@/services/sensor_reader';`
+- Line 102: `const r = await getSensorReading(sensor.did);` → `const r = await readSensor(sensor.did);`
+- The `catch {}` of `refresh` (line 107) already maps any throw (including `NoActiveSessionError`) to `setConnected(false)` → AC4 without changes. Nothing else changes.
+- **Test (`DashboardScreen.test.tsx` rewritten):** `jest.mock('@/services/sensor_api', ...)` → `jest.mock('@/services/sensor_reader', () => ({ readSensor: (...a) => mockReadSensor(...a), NoActiveSessionError: class extends Error {} }))`. The rest of the cases (value, alert, reconnect on failure) identical.
 
 ---
 
-## 6. `src/lib/sensor_display_catalog.ts` (NUEVO — Dev) — metadatos de presentación (RF4)
+## 6. `src/lib/sensor_display_catalog.ts` (NEW — Dev) — presentation metadata (FR4)
 
-**DECISIÓN (delta explícito frente al literal de RF4):** RF4 dice "extender `sensor_catalog.ts`". Lo implemento como **fichero separado** `sensor_display_catalog.ts` que importa el dominio de `sensor_catalog.ts` — mismo patrón que el web `sensor_display_catalog.js` y lo que exige la NFR "SRP: metadatos de presentación separados". Ventaja adicional: `sensor_catalog.ts` y su `sensor_catalog.test.ts` **NO se tocan** (siguen verdes). Forma vinculante (portada del web, valores idénticos):
+**DECISION (explicit delta vs. the literal FR4):** FR4 says "extend `sensor_catalog.ts`". I implement it as a **separate file** `sensor_display_catalog.ts` that imports the domain from `sensor_catalog.ts` — same pattern as the web `sensor_display_catalog.js` and what the NFR "SRP: presentation metadata separated" demands. Additional advantage: `sensor_catalog.ts` and its `sensor_catalog.test.ts` are **NOT touched** (they stay green). Binding shape (ported from the web, identical values):
 
 ```ts
 import { SENSOR_CATALOG, type SensorCatalogEntry } from '@/lib/sensor_catalog';
@@ -394,7 +394,7 @@ export interface DisplayMeta {
   category: string;
   vizKind: VizKind;
   decimals: number;
-  gaugeMax: number | null;               // techo del gauge; null para line/boolean
+  gaugeMax: number | null;               // gauge ceiling; null for line/boolean
   thresholds: readonly GaugeThreshold[] | null;
 }
 export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry {}  // + did/name/unit/kind/min/max
@@ -411,24 +411,24 @@ export const DISPLAY_META: Readonly<Record<string, DisplayMeta>> = {
   IDE00202: { category: 'Climatización', vizKind: 'boolean', decimals: 0, gaugeMax: null, thresholds: null },
 };
 
-/** DID → dominio + presentación. undefined si el DID no está en ambas fuentes. */
+/** DID → domain + presentation. undefined if the DID is not in both sources. */
 export function getDisplayMeta(did: string): ResolvedDisplayMeta | undefined;
 
-/** ['Todos', ...categorías presentes en orden de aparición]. OCP: derivado del catálogo. */
+/** ['Todos', ...categories present in order of appearance]. OCP: derived from the catalog. */
 export const ALL_CATEGORY = 'Todos';
 export function listCategories(dids: readonly string[]): string[];
 
-/** DIDs del catálogo que pasan el filtro. ALL_CATEGORY → todos. Función pura (CA7). */
+/** Catalog DIDs that pass the filter. ALL_CATEGORY → all. Pure function (AC7). */
 export function filterByCategory(dids: readonly string[], category: string): string[];
 
-/** Estado del botón anclar. (portado de telemetry_advanced.js) */
+/** State of the pin button. (ported from telemetry_advanced.js) */
 export type PinState = 'pinned' | 'available' | 'limit';
 export function pinButtonState(did: string, pinned: readonly string[]): PinState;
 export const PIN_LABELS: Record<PinState, string> = {
   pinned: 'Anclado ✓', available: 'Anclar a inicio', limit: 'Límite alcanzado',
 };
 
-/** Normaliza una lista de pinned: filtra DIDs sin DISPLAY_META, dedup, cap a MAX_WIDGETS. Nunca vacía → DEFAULT_PINNED. */
+/** Normalizes a pinned list: filters DIDs without DISPLAY_META, dedups, caps to MAX_WIDGETS. Never empty → DEFAULT_PINNED. */
 export function normalizePinned(dids: readonly string[]): string[];
 ```
 
@@ -439,76 +439,76 @@ export function normalizePinned(dids: readonly string[]): string[];
 
 ---
 
-## 7. Persistencia + estado reactivo de anclados (RF5/RF6/CA5/CA8)
+## 7. Persistence + reactive state of pinned widgets (FR5/FR6/AC5/AC8)
 
-Dos capas (SRP): SQLite = persistencia; Zustand = reactividad cross-pantalla (CA8 "sin recargar").
+Two layers (SRP): SQLite = persistence; Zustand = cross-screen reactivity (AC8 "without reloading").
 
-### 7.1 `src/services/widget_repository.ts` (NUEVO — Dev)
+### 7.1 `src/services/widget_repository.ts` (NEW — Dev)
 ```ts
-/** Lee los DIDs anclados (ORDER BY position). Vacío/error → DEFAULT_PINNED. Nunca lanza. */
+/** Reads the pinned DIDs (ORDER BY position). Empty/error → DEFAULT_PINNED. Never throws. */
 export function loadPinnedWidgets(): Promise<string[]>;
-/** Persiste la lista (DELETE + INSERT por posición, en una transacción). Nunca lanza. */
+/** Persists the list (DELETE + INSERT per position, in a transaction). Never throws. */
 export function savePinnedWidgets(dids: string[]): Promise<void>;
 ```
-- `loadPinnedWidgets`: `initConnectionTables()`; `SELECT did FROM pinned_widgets ORDER BY position ASC`; `normalizePinned(rows)`; en cualquier error → `[...DEFAULT_PINNED]` (resiliente, patrón `useSensorHistory`).
-- `savePinnedWidgets`: `initConnectionTables()`; `DELETE FROM pinned_widgets`; por cada `(did, i)` → `INSERT INTO pinned_widgets (did, position) VALUES (?, ?)`; try/catch traga (log warn, no throw).
+- `loadPinnedWidgets`: `initConnectionTables()`; `SELECT did FROM pinned_widgets ORDER BY position ASC`; `normalizePinned(rows)`; on any error → `[...DEFAULT_PINNED]` (resilient, `useSensorHistory` pattern).
+- `savePinnedWidgets`: `initConnectionTables()`; `DELETE FROM pinned_widgets`; for each `(did, i)` → `INSERT INTO pinned_widgets (did, position) VALUES (?, ?)`; try/catch swallows (log warn, no throw).
 
-### 7.2 `src/store/widget_store.ts` (NUEVO — Dev) — estado reactivo puro
+### 7.2 `src/store/widget_store.ts` (NEW — Dev) — pure reactive state
 ```ts
 export interface WidgetStoreState {
-  pinned: string[];                       // inicial = [...DEFAULT_PINNED] (grid renderiza aun sin hidratar)
+  pinned: string[];                       // initial = [...DEFAULT_PINNED] (grid renders even without hydrating)
   setPinned: (dids: string[]) => void;
-  togglePin: (did: string) => void;       // respeta MAX_WIDGETS; unpin siempre permitido
+  togglePin: (did: string) => void;       // respects MAX_WIDGETS; unpin always allowed
 }
 ```
-`togglePin`: si está → quitar; si no y `pinned.length < MAX_WIDGETS` → añadir al final; si no → no-op. Estado inicial `pinned: [...DEFAULT_PINNED]`. NO toca SQLite (puro).
+`togglePin`: if present → remove; if not and `pinned.length < MAX_WIDGETS` → append; otherwise → no-op. Initial state `pinned: [...DEFAULT_PINNED]`. Does NOT touch SQLite (pure).
 
-### 7.3 `src/hooks/usePinnedWidgets.ts` (NUEVO — Dev) — puente store↔SQLite
+### 7.3 `src/hooks/usePinnedWidgets.ts` (NEW — Dev) — store↔SQLite bridge
 ```ts
 export interface UsePinnedWidgets {
   pinned: string[];
-  toggle: (did: string) => void;          // actualiza store Y persiste (write-through)
+  toggle: (did: string) => void;          // updates store AND persists (write-through)
   ready: boolean;
 }
 export function usePinnedWidgets(): UsePinnedWidgets;
 ```
-- En montaje (una vez, `startedRef`): `loadPinnedWidgets().then(setPinned).finally(()=>setReady(true))`. Hidrata el store desde SQLite.
-- `toggle(did)`: `togglePin(did)` (store) y tras el update `savePinnedWidgets(next)` (fire-and-forget). Devuelve `pinned` del store (reactivo) → Home y Advanced comparten estado sin recargar (CA8); SQLite garantiza supervivencia a remount/reinicio (CA5).
-- Resiliente: fallos de SQLite degradan a solo-memoria (nunca lanza), patrón `useSensorHistory`.
+- On mount (once, `startedRef`): `loadPinnedWidgets().then(setPinned).finally(()=>setReady(true))`. Hydrates the store from SQLite.
+- `toggle(did)`: `togglePin(did)` (store) and after the update `savePinnedWidgets(next)` (fire-and-forget). Returns the store's `pinned` (reactive) → Home and Advanced share state without reloading (AC8); SQLite guarantees survival to remount/restart (AC5).
+- Resilient: SQLite failures degrade to memory-only (never throws), `useSensorHistory` pattern.
 
-### 7.4 `src/hooks/useLiveReadings.ts` (NUEVO — Dev, manual-verify para CA12)
+### 7.4 `src/hooks/useLiveReadings.ts` (NEW — Dev, manual-verify for AC12)
 ```ts
 export interface LiveReadingsState { [did: string]: SensorReadingResponseDTO | null; }
-/** Sondea readSensor(did) para cada DID en `dids` cada `intervalMs` (default 1000). Sin activeSession → todos null (no-data). Limpia el intervalo al desmontar. `read` inyectable para tests. */
+/** Polls readSensor(did) for each DID in `dids` every `intervalMs` (default 1000). Without activeSession → all null (no-data). Clears the interval on unmount. `read` injectable for tests. */
 export function useLiveReadings(dids: readonly string[], intervalMs?: number,
   read?: (did: string) => Promise<SensorReadingResponseDTO>): LiveReadingsState;
 ```
-Reusa el patrón `useAutoRefresh` (setInterval + cleanup). Mantiene un buffer por-DID opcional para `line` (últimos N valores) expuesto vía un `Record<did, number[]>` secundario si el grid lo necesita; MVP: el grid/row mantiene su propio buffer con `pushReading` (`@/lib/sensor_status`). La actualización viva es **verificación manual (CA12)**; headless solo se testea que sin sesión devuelve nulls y que limpia el intervalo.
+Reuses the `useAutoRefresh` pattern (setInterval + cleanup). Maintains an optional per-DID buffer for `line` (last N values) exposed via a secondary `Record<did, number[]>` if the grid needs it; MVP: the grid/row keeps its own buffer with `pushReading` (`@/lib/sensor_status`). The live update is **manual verification (AC12)**; headless only tests that without a session it returns nulls and that it clears the interval.
 
 ---
 
-## 8. `src/components/TelemetryWidgetGrid.tsx` (NUEVO — Dev) — grid ancable (RF5)
+## 8. `src/components/TelemetryWidgetGrid.tsx` (NEW — Dev) — pinnable grid (FR5)
 
-Presentación (casi) pura: recibe `pinned` + `readings`, resuelve meta internamente, **nunca renderiza más de `MAX_WIDGETS` tarjetas** y rellena huecos.
+(Almost) pure presentation: receives `pinned` + `readings`, resolves meta internally, **never renders more than `MAX_WIDGETS` cards** and fills gaps.
 
 ```ts
 export interface TelemetryWidgetGridProps {
   pinned: string[];
   readings?: Record<string, SensorReadingResponseDTO | null>;   // default {}
-  history?: Record<string, number[]>;                            // series para vizKind 'line'; default {}
+  history?: Record<string, number[]>;                            // series for vizKind 'line'; default {}
   onUnpin?: (did: string) => void;
-  onAddPress?: () => void;                                       // navega a TelemetryAdvanced (huecos)
+  onAddPress?: () => void;                                       // navigates to TelemetryAdvanced (gaps)
 }
 export function TelemetryWidgetGrid(props: TelemetryWidgetGridProps): React.JSX.Element;
 ```
 
-**Estructura:**
+**Structure:**
 - `<View testID="telemetry-widget-grid">`.
-- `const capped = pinned.slice(0, MAX_WIDGETS);` → por cada `did` con `meta = getDisplayMeta(did)` válido, `<TelemetryWidgetCard testID={`telemetry-widget-${did}`} meta reading history onUnpin/>`.
-- Huecos: por cada índice `rendered..MAX_WIDGETS-1` → `<Pressable testID={`telemetry-widget-empty-${i}`} accessibilityRole="button" onPress={onAddPress}>` con label `'Añadir telemetría'`.
-- CA5: como `capped` está limitado a 3 y los DIDs sin meta se saltan, **el nº de tarjetas ∈ [0,3]** aunque `pinned` traiga más (test defensivo con 5 entradas → 3 tarjetas, 0 huecos).
+- `const capped = pinned.slice(0, MAX_WIDGETS);` → for each `did` with valid `meta = getDisplayMeta(did)`, `<TelemetryWidgetCard testID={`telemetry-widget-${did}`} meta reading history onUnpin/>`.
+- Gaps: for each index `rendered..MAX_WIDGETS-1` → `<Pressable testID={`telemetry-widget-empty-${i}`} accessibilityRole="button" onPress={onAddPress}>` with label `'Añadir telemetría'`.
+- AC5: since `capped` is limited to 3 and DIDs without meta are skipped, **the number of cards ∈ [0,3]** even if `pinned` brings more (defensive test with 5 entries → 3 cards, 0 gaps).
 
-### 8.1 `src/components/TelemetryWidgetCard.tsx` (NUEVO — Dev) — render por vizKind
+### 8.1 `src/components/TelemetryWidgetCard.tsx` (NEW — Dev) — render by vizKind
 ```ts
 export interface TelemetryWidgetCardProps {
   testID: string;
@@ -518,206 +518,206 @@ export interface TelemetryWidgetCardProps {
   onUnpin?: () => void;
 }
 ```
-- `<View testID={testID} style={card}>` (fondo `colors.surface`, borde `colors.border`, `radii.md`, padding `spacing.lg`).
-  - Cabecera: `<Text style={{color: colors.fg, fontFamily: fonts.display}}>{meta.name}</Text>` + botón `<Pressable testID={`${testID}-unpin`} onPress={onUnpin}><Text>Anclado ✓</Text></Pressable>` (si `onUnpin`).
-  - Cuerpo por `meta.vizKind`:
+- `<View testID={testID} style={card}>` (background `colors.surface`, border `colors.border`, `radii.md`, padding `spacing.lg`).
+  - Header: `<Text style={{color: colors.fg, fontFamily: fonts.display}}>{meta.name}</Text>` + button `<Pressable testID={`${testID}-unpin`} onPress={onUnpin}><Text>Anclado ✓</Text></Pressable>` (if `onUnpin`).
+  - Body by `meta.vizKind`:
     - `'gauge'` → `<Gauge value={reading?.value ?? meta.min ?? 0} min={meta.min ?? 0} max={meta.gaugeMax ?? meta.max ?? 0} unit={meta.unit} />`.
-    - `'line'` → `<LineChart points={history ?? []} min={meta.min ?? 0} max={meta.max ?? 25} />` + chip de valor `reading?.value ?? '—'`.
+    - `'line'` → `<LineChart points={history ?? []} min={meta.min ?? 0} max={meta.max ?? 25} />` + value chip `reading?.value ?? '—'`.
     - `'boolean'` → `<BooleanIndicator value={reading?.value ?? 0} label={meta.name} />`.
-  - Estado no-data: cuando `reading == null`, gauge/line muestran su fallback ya existente (`--`/svg vacío); boolean → OFF. Sin crash (CA4).
+  - No-data state: when `reading == null`, gauge/line show their already existing fallback (`--`/empty svg); boolean → OFF. No crash (AC4).
 
-**Todos los componentes de viz consumidos aquí están retemados (RF7, §10)** → ningún color de la paleta antigua (CA6).
+**All the viz components consumed here are rethemed (FR7, §10)** → no color from the old palette (AC6).
 
-### 8.4 Tests del grid (`TelemetryWidgetGrid.test.tsx`, NUEVO — Tests)
-- CA5 defensivo: `pinned=['IDE00193','IDE00201','IDE00202','IDE00193','X']` → `queryAllByTestId(/^telemetry-widget-(?!empty)/)` length `=== 3`; 0 huecos.
-- Con `pinned=['IDE00193']` → 1 tarjeta + 2 huecos (`telemetry-widget-empty-1`, `-empty-2`); press hueco → `onAddPress` llamado.
-- CA6: `getByTestId('telemetry-widget-IDE00193')` contiene `gauge`; `-IDE00201` contiene `line-chart`; `-IDE00202` contiene `boolean-indicator`. Aserción de estilos: ninguno con `#2f6fed`/`#333`/`#2e7d32`/`#9e9e9e`/`#fff` (patrón CA1 de 0025).
+### 8.4 Grid tests (`TelemetryWidgetGrid.test.tsx`, NEW — Tests)
+- Defensive AC5: `pinned=['IDE00193','IDE00201','IDE00202','IDE00193','X']` → `queryAllByTestId(/^telemetry-widget-(?!empty)/)` length `=== 3`; 0 gaps.
+- With `pinned=['IDE00193']` → 1 card + 2 gaps (`telemetry-widget-empty-1`, `-empty-2`); press gap → `onAddPress` called.
+- AC6: `getByTestId('telemetry-widget-IDE00193')` contains `gauge`; `-IDE00201` contains `line-chart`; `-IDE00202` contains `boolean-indicator`. Style assertion: none with `#2f6fed`/`#333`/`#2e7d32`/`#9e9e9e`/`#fff` (AC1 pattern of 0025).
 
 ---
 
-## 9. `src/screens/TelemetryAdvancedScreen.tsx` (NUEVO — Dev) — vista avanzada (RF6)
+## 9. `src/screens/TelemetryAdvancedScreen.tsx` (NEW — Dev) — advanced view (FR6)
 
-Lista completa del catálogo + chips de filtro + anclar/desanclar por fila (mismo estado que Home vía `usePinnedWidgets`) + modal de gráfica ampliada para `line`.
+Full list of the catalog + filter chips + pin/unpin per row (same state as Home via `usePinnedWidgets`) + enlarged chart modal for `line`.
 
 ```ts
 export function TelemetryAdvancedScreen(
   props?: Partial<TelemetryAdvancedScreenProps>
 ): React.JSX.Element;
 ```
-(navigation opcional → montable en tests sin navegador, patrón HomeScreen/DashboardScreen).
+(optional navigation → mountable in tests without a navigator, HomeScreen/DashboardScreen pattern).
 
-**Estado local:** `activeCat: string` (`useState(ALL_CATEGORY)`); `expandedDid: string | null` (modal). `pinned`/`toggle` de `usePinnedWidgets()`. `readings` de `useLiveReadings(SENSOR_CATALOG.map(s=>s.did))`.
+**Local state:** `activeCat: string` (`useState(ALL_CATEGORY)`); `expandedDid: string | null` (modal). `pinned`/`toggle` from `usePinnedWidgets()`. `readings` from `useLiveReadings(SENSOR_CATALOG.map(s=>s.did))`.
 
-**Estructura:**
-- `<View testID="telemetry-advanced-screen" style={{flex:1, backgroundColor: colors.bg}}>` + `<AppHeader .../>` opcional (o cabecera propia — el header de stack ya da título/back; usar cabecera simple).
-- **Chips de filtro** `<View testID="adv-filters">`: por cada `cat` de `listCategories(dids)` → `<Pressable testID={`adv-filter-${cat}`} onPress={()=>setActiveCat(cat)} style={cat===activeCat ? chipActive : chip}><Text>{cat}</Text></Pressable>`.
-- **Lista** `<ScrollView testID="adv-sensor-list">`: `filterByCategory(dids, activeCat)` → por cada `did` con `meta`:
+**Structure:**
+- `<View testID="telemetry-advanced-screen" style={{flex:1, backgroundColor: colors.bg}}>` + optional `<AppHeader .../>` (or own header — the stack header already gives title/back; use a simple header).
+- **Filter chips** `<View testID="adv-filters">`: for each `cat` of `listCategories(dids)` → `<Pressable testID={`adv-filter-${cat}`} onPress={()=>setActiveCat(cat)} style={cat===activeCat ? chipActive : chip}><Text>{cat}</Text></Pressable>`.
+- **List** `<ScrollView testID="adv-sensor-list">`: `filterByCategory(dids, activeCat)` → for each `did` with `meta`:
   - `<View testID={`adv-row-${did}`}>`:
     - Info: `<Text testID={`adv-row-${did}-category`}>{meta.category}</Text>` + `<Text>{meta.name}</Text>`.
-    - Viz (reusa `TelemetryWidgetCard` cuerpo o inline): gauge/line/boolean con `readings[did]`. Para `line`, botón `<Pressable testID={`adv-expand-${did}`} onPress={()=>setExpandedDid(did)}><Text>Ampliar</Text></Pressable>`.
-    - Botón anclar: `const st = pinButtonState(did, pinned);` `<Pressable testID={`adv-pin-${did}`} disabled={st==='limit'} onPress={()=>toggle(did)}><Text>{PIN_LABELS[st]}</Text></Pressable>`.
-- **Modal ampliar** (`expandedDid !== null`): `<Modal testID="adv-chart-modal" visible transparent onRequestClose={()=>setExpandedDid(null)}>` con `<LineChart points={history[expandedDid]} width={340} height={260} min max />` + `<Pressable testID="adv-chart-close" onPress={()=>setExpandedDid(null)}>`. **Dispose-on-unmount (CA9):** el `useLiveReadings` limpia su intervalo en el cleanup del `useEffect`; el `Modal`/`LineChart` no crea timers/listeners propios (LineChart es SVG puro sin estado) → cerrar el modal (setExpandedDid(null)) desmonta el LineChart ampliado sin dejar nada colgando. Test de lifecycle: montar → abrir modal → desmontar screen → `useLiveReadings` interval `clearInterval` llamado (spy), sin warnings de "state update on unmounted".
+    - Viz (reuses `TelemetryWidgetCard` body or inline): gauge/line/boolean with `readings[did]`. For `line`, button `<Pressable testID={`adv-expand-${did}`} onPress={()=>setExpandedDid(did)}><Text>Ampliar</Text></Pressable>`.
+    - Pin button: `const st = pinButtonState(did, pinned);` `<Pressable testID={`adv-pin-${did}`} disabled={st==='limit'} onPress={()=>toggle(did)}><Text>{PIN_LABELS[st]}</Text></Pressable>`.
+- **Enlarge modal** (`expandedDid !== null`): `<Modal testID="adv-chart-modal" visible transparent onRequestClose={()=>setExpandedDid(null)}>` with `<LineChart points={history[expandedDid]} width={340} height={260} min max />` + `<Pressable testID="adv-chart-close" onPress={()=>setExpandedDid(null)}>`. **Dispose-on-unmount (AC9):** `useLiveReadings` clears its interval in the `useEffect` cleanup; the `Modal`/`LineChart` creates no timers/listeners of its own (LineChart is stateless pure SVG) → closing the modal (setExpandedDid(null)) unmounts the enlarged LineChart leaving nothing dangling. Lifecycle test: mount → open modal → unmount screen → `useLiveReadings` interval `clearInterval` called (spy), no "state update on unmounted" warnings.
 
-### 9.4 Tests (`TelemetryAdvancedScreen.test.tsx`, NUEVO — Tests)
-Mockea `@/hooks/usePinnedWidgets` (pinned controlado + toggle spy), `@/hooks/useLiveReadings` (→ `{}` o valores fijos). CA7: filtro `Todos` → 3 filas; press `adv-filter-Climatización` → 3 filas (única categoría) / un filtro inexistente ocultaría no-coincidentes (test sobre `filterByCategory` puro en `sensor_display_catalog.test.ts`). CA8: press `adv-pin-IDE00202` cuando no está anclado → `toggle('IDE00202')` llamado. CA9: abrir `adv-expand-IDE00201` → `getByTestId('adv-chart-modal')` visible; press `adv-chart-close` → modal desaparece; desmontar → interval limpiado.
-
----
-
-## 10. RF7 — Retema exacto de componentes de viz (hex → token)
-
-`import { colors, fonts } from '@/theme/tokens';` en cada fichero. Mapeo VINCULANTE (Dev aplica exactamente esto; Tests asertan ausencia de los hex viejos):
-
-### `src/components/Gauge.tsx` (MODIFICADO)
-| Hex viejo | Ubicación | → Token |
-|---|---|---|
-| `#333` | `<Circle fill>` (hub, línea 36) | `colors.muted` |
-| `#2f6fed` | `<Line stroke>` (aguja, línea 38) | `colors.accent` |
-| (sin color) | `styles.value` Text | añadir `color: colors.fg` |
-
-### `src/components/LineChart.tsx` (MODIFICADO)
-| Hex viejo | Ubicación | → Token |
-|---|---|---|
-| `#2f6fed` | `<Polyline stroke>` (línea 44) | `colors.accent` |
-
-### `src/components/BooleanIndicator.tsx` (MODIFICADO)
-| Hex viejo | Ubicación | → Token |
-|---|---|---|
-| `#2e7d32` | badge ON `backgroundColor` (línea 23) | `colors.success` |
-| `#9e9e9e` | badge OFF `backgroundColor` (línea 23) | `colors.muted` |
-| `#333` | `styles.label color` (línea 40) | `colors.fg` |
-| `#fff` | `styles.state color` (línea 48) | `colors.bg` |
-
-Ningún cambio de estructura/testID/props en los 3 componentes — solo colores (y el `color` añadido al value del Gauge). `Gauge.test.tsx`/`BooleanIndicator.test.tsx` existentes NO se tocan salvo que aserten un hex viejo (verificar; si lo hacen, entra en el set de reescritura — comprobar en §13). **RF7 es independiente de RF0-RF6: Dev puede aplicarlo primero.**
-
-### 10.1 Test de retema (`Gauge.test.tsx`/`LineChart.test.tsx`/`BooleanIndicator.test.tsx`, ampliados — Tests)
-CA6: por componente, render y aserción de que el árbol NO contiene los hex viejos de su tabla y SÍ el token correspondiente (`toHaveStyle`/props de `stroke`/`fill`). `LineChart` no tiene test hoy → **NUEVO** `LineChart.test.tsx`.
+### 9.4 Tests (`TelemetryAdvancedScreen.test.tsx`, NEW — Tests)
+Mocks `@/hooks/usePinnedWidgets` (controlled pinned + toggle spy), `@/hooks/useLiveReadings` (→ `{}` or fixed values). AC7: filter `Todos` → 3 rows; press `adv-filter-Climatización` → 3 rows (single category) / a non-existent filter would hide non-matching ones (test on the pure `filterByCategory` in `sensor_display_catalog.test.ts`). AC8: press `adv-pin-IDE00202` when not pinned → `toggle('IDE00202')` called. AC9: open `adv-expand-IDE00201` → `getByTestId('adv-chart-modal')` visible; press `adv-chart-close` → modal disappears; unmount → interval cleared.
 
 ---
 
-## 11. Navegación + AppHeader + HomeScreen (RF6 wiring, RF5 montaje)
+## 10. FR7 — Exact retheme of viz components (hex → token)
 
-### 11.1 `src/navigation/types.ts` (MODIFICADO — Dev)
+`import { colors, fonts } from '@/theme/tokens';` in each file. BINDING mapping (Dev applies exactly this; Tests assert the absence of the old hex values):
+
+### `src/components/Gauge.tsx` (MODIFIED)
+| Old hex | Location | → Token |
+|---|---|---|
+| `#333` | `<Circle fill>` (hub, line 36) | `colors.muted` |
+| `#2f6fed` | `<Line stroke>` (needle, line 38) | `colors.accent` |
+| (no color) | `styles.value` Text | add `color: colors.fg` |
+
+### `src/components/LineChart.tsx` (MODIFIED)
+| Old hex | Location | → Token |
+|---|---|---|
+| `#2f6fed` | `<Polyline stroke>` (line 44) | `colors.accent` |
+
+### `src/components/BooleanIndicator.tsx` (MODIFIED)
+| Old hex | Location | → Token |
+|---|---|---|
+| `#2e7d32` | ON badge `backgroundColor` (line 23) | `colors.success` |
+| `#9e9e9e` | OFF badge `backgroundColor` (line 23) | `colors.muted` |
+| `#333` | `styles.label color` (line 40) | `colors.fg` |
+| `#fff` | `styles.state color` (line 48) | `colors.bg` |
+
+No structure/testID/props change in the 3 components — only colors (and the added `color` on the Gauge's value). The existing `Gauge.test.tsx`/`BooleanIndicator.test.tsx` are NOT touched unless they assert an old hex (verify; if they do, they enter the rewrite set — check in §13). **FR7 is independent of FR0-FR6: Dev can apply it first.**
+
+### 10.1 Retheme test (`Gauge.test.tsx`/`LineChart.test.tsx`/`BooleanIndicator.test.tsx`, extended — Tests)
+AC6: per component, render and assert that the tree does NOT contain the old hex values from its table and DOES contain the corresponding token (`toHaveStyle`/`stroke`/`fill` props). `LineChart` has no test today → **NEW** `LineChart.test.tsx`.
+
+---
+
+## 11. Navigation + AppHeader + HomeScreen (FR6 wiring, FR5 mounting)
+
+### 11.1 `src/navigation/types.ts` (MODIFIED — Dev)
 ```ts
 export type RootStackParamList = {
   Home: undefined; Dashboard: { sensor: SensorCatalogEntry };
   Devices: undefined; Diagnostic: undefined;
-  TelemetryAdvanced: undefined;                 // NUEVO
+  TelemetryAdvanced: undefined;                 // NEW
 };
 export type TelemetryAdvancedScreenProps = NativeStackScreenProps<RootStackParamList, 'TelemetryAdvanced'>;
 ```
 
-### 11.2 `src/navigation/RootNavigator.tsx` (MODIFICADO — Dev)
-Añadir `import { TelemetryAdvancedScreen } from '@/screens/TelemetryAdvancedScreen';` y `<Stack.Screen name="TelemetryAdvanced" component={TelemetryAdvancedScreen} options={{ title: 'Telemetría avanzada' }} />`.
+### 11.2 `src/navigation/RootNavigator.tsx` (MODIFIED — Dev)
+Add `import { TelemetryAdvancedScreen } from '@/screens/TelemetryAdvancedScreen';` and `<Stack.Screen name="TelemetryAdvanced" component={TelemetryAdvancedScreen} options={{ title: 'Telemetría avanzada' }} />`.
 
-### 11.3 `src/components/AppHeader.tsx` (MODIFICADO — Dev)
-`HEADER_MENU_ITEMS`: `TelemetryAdvanced` pasa de `placeholder: true` → `placeholder: false` (RF6 lo activa). `Settings` sigue `placeholder: true`. Ningún otro cambio.
-**Test (`AppHeader.test.tsx` MODIFICADO):** eliminar la aserción de `header-menu-item-TelemetryAdvanced-note` ('Próximamente'); añadir: press `header-menu-item-TelemetryAdvanced` → `onNavigate('TelemetryAdvanced')`. `Settings` sigue mostrando su `-note`.
+### 11.3 `src/components/AppHeader.tsx` (MODIFIED — Dev)
+`HEADER_MENU_ITEMS`: `TelemetryAdvanced` goes from `placeholder: true` → `placeholder: false` (FR6 activates it). `Settings` stays `placeholder: true`. No other change.
+**Test (`AppHeader.test.tsx` MODIFIED):** remove the assertion of `header-menu-item-TelemetryAdvanced-note` ('Próximamente'); add: press `header-menu-item-TelemetryAdvanced` → `onNavigate('TelemetryAdvanced')`. `Settings` still shows its `-note`.
 
-### 11.4 `src/screens/HomeScreen.tsx` (MODIFICADO — Dev)
-- `handleNavigate`: añadir `if (target === 'TelemetryAdvanced') navigation?.navigate('TelemetryAdvanced');` (deja de ser no-op).
-- Montar el grid **bajo el hero, sobre las quick actions** (posición 2.1 bis en la composición §5.2 de 0025):
+### 11.4 `src/screens/HomeScreen.tsx` (MODIFIED — Dev)
+- `handleNavigate`: add `if (target === 'TelemetryAdvanced') navigation?.navigate('TelemetryAdvanced');` (stops being a no-op).
+- Mount the grid **below the hero, above the quick actions** (position 2.1 bis in the composition §5.2 of 0025):
   ```tsx
   const { pinned, toggle } = usePinnedWidgets();
   const readings = useLiveReadings(pinned);
-  // ...tras <VehicleInfoCard/>, antes de los HealthCards:
+  // ...after <VehicleInfoCard/>, before the HealthCards:
   <TelemetryWidgetGrid pinned={pinned} readings={readings}
     onUnpin={toggle} onAddPress={() => navigation?.navigate('TelemetryAdvanced')} />
   ```
-- **Test (`HomeScreen.test.tsx` REESCRITO):** añade `jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: ['IDE00193','IDE00201','IDE00202'], toggle: jest.fn(), ready: true }) }))` y `jest.mock('@/hooks/useLiveReadings', () => ({ useLiveReadings: () => ({}) }))` (evita SQLite/timers en el árbol de Home). Nueva aserción: `getByTestId('telemetry-widget-grid')` presente con 3 tarjetas. **Conserva** todas las aserciones 0025 (header/pill/health cards/quick actions/alerts/SensorMenu/diagnostic-button/CA6 reconnect).
+- **Test (`HomeScreen.test.tsx` REWRITTEN):** adds `jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: ['IDE00193','IDE00201','IDE00202'], toggle: jest.fn(), ready: true }) }))` and `jest.mock('@/hooks/useLiveReadings', () => ({ useLiveReadings: () => ({}) }))` (avoids SQLite/timers in the Home tree). New assertion: `getByTestId('telemetry-widget-grid')` present with 3 cards. **Keeps** all 0025 assertions (header/pill/health cards/quick actions/alerts/SensorMenu/diagnostic-button/AC6 reconnect).
 
 ---
 
-## 12. Cambios de configuración / dependencias
+## 12. Configuration / dependency changes
 
-- `packages/mobile/package.json`: añadir a `dependencies` `"zod": "^3.22.4"` (lo usa `odx_formula_schema.ts` portado; alinear versión con backend). `axios` deja de usarse en mobile (device_api/sensor_api borrados) — puede quitarse de `dependencies` si ningún otro import lo usa (verificar con grep; si algo más lo usa, dejarlo). Dev corre `npm install` en la raíz tras editar.
-- `packages/mobile/tsconfig.json`: asegurar `"resolveJsonModule": true` y `"esModuleInterop": true` (para `import odxFormulasJson from '...json'`). Si ya están (heredados del base), no tocar.
-- `packages/mobile/jest.config.js`: exclusiones de coverage de §4.4.
-- **Buffer**: ya polyfilled por 0024 (`buffer` dep + polyfill en entry). `odx_translator`/`sensor_reading` usan `Buffer` global → OK en Jest (Node) y en Hermes (polyfill 0024). No hay cambio nuevo.
-
----
-
-## 13. Plan fichero-por-fichero (Dev / Tests disjuntos)
-
-### 13.1 Producción (Dev) — Capa A
-| Fichero | Acción |
-|---|---|
-| `src/db/schema.ts` | MODIFICADO (+2 tablas DDL, §1.1) |
-| `src/db/database.ts` | NUEVO (execAsync + initConnectionTables, §1.2) |
-| `src/services/device_repository.ts` | NUEVO (reemplaza device_api.ts, §2) |
-| `src/services/device_api.ts` | **ELIMINADO** |
-| `src/services/connection_session.ts` | NUEVO (establishSession, §3.2) |
-| `src/store/device_store.ts` | MODIFICADO (+activeSession, §3.1) |
-| `src/hooks/useConnection.ts` | MODIFICADO (pila unificada, §3.4) |
-| `src/screens/DevicesScreen.tsx` | MODIFICADO (handleSelect, §3.5) |
-| `src/infrastructure/did_codec.ts` | MODIFICADO (+IDE00202, §4.1) |
-| `src/infrastructure/odx_translator.ts` | NUEVO (copia verbatim) |
-| `src/infrastructure/odx_formula_schema.ts` | NUEVO (copia verbatim) |
-| `src/infrastructure/odx_formula_strategies.ts` | NUEVO (copia verbatim) |
-| `src/infrastructure/odx_formulas.json` | NUEVO (copia verbatim) |
-| `src/infrastructure/odx_formula_loader.ts` | NUEVO (adaptado import estático, §4.3) |
-| `src/core/exceptions/odx_error.ts` | NUEVO (copia verbatim) |
-| `src/core/value_objects/sensor_reading.ts` | NUEVO (copia verbatim) |
-
-### 13.2 Producción (Dev) — Capa B
-| Fichero | Acción |
-|---|---|
-| `src/services/sensor_reader.ts` | NUEVO (§5); `src/services/sensor_api.ts` **ELIMINADO** |
-| `src/screens/DashboardScreen.tsx` | MODIFICADO (import readSensor, §5.4) |
-| `src/lib/sensor_display_catalog.ts` | NUEVO (§6) |
-| `src/services/widget_repository.ts` | NUEVO (§7.1) |
-| `src/store/widget_store.ts` | NUEVO (§7.2) |
-| `src/hooks/usePinnedWidgets.ts` | NUEVO (§7.3) |
-| `src/hooks/useLiveReadings.ts` | NUEVO (§7.4) |
-| `src/components/TelemetryWidgetGrid.tsx` | NUEVO (§8) |
-| `src/components/TelemetryWidgetCard.tsx` | NUEVO (§8.1) |
-| `src/screens/TelemetryAdvancedScreen.tsx` | NUEVO (§9) |
-| `src/components/Gauge.tsx` | MODIFICADO (RF7, §10) |
-| `src/components/LineChart.tsx` | MODIFICADO (RF7, §10) |
-| `src/components/BooleanIndicator.tsx` | MODIFICADO (RF7, §10) |
-| `src/navigation/types.ts` | MODIFICADO (§11.1) |
-| `src/navigation/RootNavigator.tsx` | MODIFICADO (§11.2) |
-| `src/components/AppHeader.tsx` | MODIFICADO (§11.3) |
-| `src/screens/HomeScreen.tsx` | MODIFICADO (§11.4) |
-| `packages/mobile/package.json` | MODIFICADO (+zod, §12) |
-| `packages/mobile/jest.config.js` | MODIFICADO (coverage, §4.4) |
-| `packages/mobile/tsconfig.json` | MODIFICADO si falta resolveJsonModule (§12) |
-
-### 13.3 Tests (Tests) — nuevos
-| Fichero | Cubre |
-|---|---|
-| `src/services/device_repository.test.ts` | CA0 (SQL local, cero red — espía axios/fetch no llamados) |
-| `src/services/connection_session.test.ts` | establishSession (connect+openSession en orden) |
-| `src/services/sensor_reader.test.ts` | CA3 (traducción 3 DIDs vs oráculos odx_formulas) + CA4 (NoActiveSessionError sin sesión) |
-| `src/lib/sensor_display_catalog.test.ts` | CA2-adj (getDisplayMeta 3 DIDs), CA7 (filterByCategory puro), pinButtonState, normalizePinned |
-| `src/services/widget_repository.test.ts` | CA5-adj (round-trip SQLite pinned) |
-| `src/store/widget_store.test.ts` | togglePin respeta MAX_WIDGETS |
-| `src/hooks/usePinnedWidgets.test.tsx` | hidratación + write-through (CA5/CA8 base) |
-| `src/hooks/useLiveReadings.test.ts` | sin sesión → nulls; limpia intervalo al desmontar |
-| `src/components/TelemetryWidgetGrid.test.tsx` | CA5 (max 3), CA6 (vizKind→componente + sin hex viejos) |
-| `src/screens/TelemetryAdvancedScreen.test.tsx` | CA7/CA8/CA9 |
-| `src/components/LineChart.test.tsx` | RF7 (stroke=accent, sin #2f6fed) |
-| `src/infrastructure/odx_formula_loader.test.ts` | carga JSON estático → 3 DIDs (CA2/CA3 base) |
-| `src/infrastructure/did_codec.test.ts` | **NUEVO en mobile** (o AMPLIADO si ya existe copia): IDE00202→[0x00,0x02], CA2 |
-
-### 13.4 Tests (Tests) — reescritos/modificados (§0)
-`device_api.test.ts` (ELIMINADO), `useConnection.test.ts` (REESCRITO), `DevicesScreen.test.tsx` (REESCRITO), `DashboardScreen.test.tsx` (REESCRITO), `HomeScreen.test.tsx` (REESCRITO), `AppHeader.test.tsx` (MODIFICADO), `Gauge.test.tsx`/`BooleanIndicator.test.tsx` (AMPLIADOS con aserción RF7 si no cubren hex; verificar).
-
-### 13.5 Verificaciones previas que Dev debe hacer (no asumir)
-- Confirmar que `src/core/exceptions/parse_error.ts` (copiado por 0024) incluye `InvalidSensorValueError` **y** `InvalidSensorDataError` (los usa `sensor_reading.ts`/`odx_translator.ts`). Si 0024 copió una versión recortada, completar con las clases del backend (verbatim).
-- Confirmar que existe `src/core/exceptions/protocol_error.ts` y `did_codec.ts`/`uds_handler.ts` (copiados por 0024) — sí (verificado en repo).
-- Grep `axios` en `src/` tras borrar device_api/sensor_api: si queda 0 usos, quitar `axios` de `package.json`; si no, dejarlo.
-
-**Disjunción Dev↔Tests:** Dev escribe SOLO `src/**` de producción + config; Tests escribe SOLO `*.test.ts(x)`. Ningún fichero aparece en ambas columnas. Los ficheros de test reescritos (§13.4) son responsabilidad EXCLUSIVA de Tests; Dev no los toca.
+- `packages/mobile/package.json`: add to `dependencies` `"zod": "^3.22.4"` (used by the ported `odx_formula_schema.ts`; align version with backend). `axios` stops being used in mobile (device_api/sensor_api deleted) — it can be removed from `dependencies` if no other import uses it (verify with grep; if something else uses it, leave it). Dev runs `npm install` at the root after editing.
+- `packages/mobile/tsconfig.json`: ensure `"resolveJsonModule": true` and `"esModuleInterop": true` (for `import odxFormulasJson from '...json'`). If already there (inherited from the base), do not touch.
+- `packages/mobile/jest.config.js`: coverage exclusions of §4.4.
+- **Buffer**: already polyfilled by 0024 (`buffer` dep + polyfill in entry). `odx_translator`/`sensor_reading` use the global `Buffer` → OK in Jest (Node) and in Hermes (polyfill 0024). No new change.
 
 ---
 
-## 14. Riesgos + evaluación de alcance
+## 13. File-by-file plan (Dev / Tests disjoint)
 
-1. **`IDE00202` sin fuente de verdad de bytes** (§4.1) — decisión unilateral `[0x00,0x02]`, verificable solo con hardware (CA12). Mitigación: Tests usa el mismo valor en el mock → CA2/CA3 verdes; corrección de 1 línea si el Vgate discrepa.
-2. **Tests reescritos por cambio de pila** (§0) — trampa análoga a 0025 §0.1. Sin reescribir `useConnection`/`DevicesScreen`/`DashboardScreen`/`HomeScreen` tests, no hay verde-a-la-primera.
-3. **SQLite en el árbol de Home** — `usePinnedWidgets`/`useLiveReadings` abren `expo-sqlite`/timers; `HomeScreen.test` DEBE mockear ambos hooks (§11.4) o rompe. Documentado.
-4. **`activeSession` guarda instancias de clase en Zustand** — es consistente con el store actual (ya guarda objetos `selectedDevice`); la lectura vía `getState()` en `sensor_reader` evita staleness. No se serializa (no hay persist middleware). OK.
-5. **CA9 lifecycle** — el diseño evita timers/listeners propios en el modal (LineChart es SVG puro; el único intervalo es `useLiveReadings`, con cleanup). Bajo riesgo.
+### 13.1 Production (Dev) — Layer A
+| File | Action |
+|---|---|
+| `src/db/schema.ts` | MODIFIED (+2 DDL tables, §1.1) |
+| `src/db/database.ts` | NEW (execAsync + initConnectionTables, §1.2) |
+| `src/services/device_repository.ts` | NEW (replaces device_api.ts, §2) |
+| `src/services/device_api.ts` | **DELETED** |
+| `src/services/connection_session.ts` | NEW (establishSession, §3.2) |
+| `src/store/device_store.ts` | MODIFIED (+activeSession, §3.1) |
+| `src/hooks/useConnection.ts` | MODIFIED (unified stack, §3.4) |
+| `src/screens/DevicesScreen.tsx` | MODIFIED (handleSelect, §3.5) |
+| `src/infrastructure/did_codec.ts` | MODIFIED (+IDE00202, §4.1) |
+| `src/infrastructure/odx_translator.ts` | NEW (verbatim copy) |
+| `src/infrastructure/odx_formula_schema.ts` | NEW (verbatim copy) |
+| `src/infrastructure/odx_formula_strategies.ts` | NEW (verbatim copy) |
+| `src/infrastructure/odx_formulas.json` | NEW (verbatim copy) |
+| `src/infrastructure/odx_formula_loader.ts` | NEW (adapted static import, §4.3) |
+| `src/core/exceptions/odx_error.ts` | NEW (verbatim copy) |
+| `src/core/value_objects/sensor_reading.ts` | NEW (verbatim copy) |
 
-**Evaluación de alcance (nota honesta al orquestador):** la SPEC se autoclasifica M/L; el diseño confirma que es **L real** — ~35 ficheros tocados (18 producción nuevos/modificados en capa A+B, ~13 tests nuevos, 6 tests reescritos). Es coherente con la fusión deliberada de dos capas, pero está en el límite superior de "una sola orquestación". **Recomendación:** Dev secuencia estrictamente **Capa A (RF0-RF2) → verificar suite → Capa B (RF3-RF7)**, con RF7 (retema, independiente) hecho en cualquier momento. Si durante la implementación la Capa B se desborda, el punto de corte natural (ya previsto en la "Reconciliación de alcance" de la SPEC) es cerrar la Capa A como entrega parcial verde y mover RF3-RF7 a una segunda orquestación — NO cortar por la mitad ninguna de las dos capas. No hay lógica de dominio nueva inventada: todo RF0-RF3 es recableado/puerto de código ya probado (`UDSHandler`, `ODXTranslator`, `createVgateStack`).
+### 13.2 Production (Dev) — Layer B
+| File | Action |
+|---|---|
+| `src/services/sensor_reader.ts` | NEW (§5); `src/services/sensor_api.ts` **DELETED** |
+| `src/screens/DashboardScreen.tsx` | MODIFIED (import readSensor, §5.4) |
+| `src/lib/sensor_display_catalog.ts` | NEW (§6) |
+| `src/services/widget_repository.ts` | NEW (§7.1) |
+| `src/store/widget_store.ts` | NEW (§7.2) |
+| `src/hooks/usePinnedWidgets.ts` | NEW (§7.3) |
+| `src/hooks/useLiveReadings.ts` | NEW (§7.4) |
+| `src/components/TelemetryWidgetGrid.tsx` | NEW (§8) |
+| `src/components/TelemetryWidgetCard.tsx` | NEW (§8.1) |
+| `src/screens/TelemetryAdvancedScreen.tsx` | NEW (§9) |
+| `src/components/Gauge.tsx` | MODIFIED (FR7, §10) |
+| `src/components/LineChart.tsx` | MODIFIED (FR7, §10) |
+| `src/components/BooleanIndicator.tsx` | MODIFIED (FR7, §10) |
+| `src/navigation/types.ts` | MODIFIED (§11.1) |
+| `src/navigation/RootNavigator.tsx` | MODIFIED (§11.2) |
+| `src/components/AppHeader.tsx` | MODIFIED (§11.3) |
+| `src/screens/HomeScreen.tsx` | MODIFIED (§11.4) |
+| `packages/mobile/package.json` | MODIFIED (+zod, §12) |
+| `packages/mobile/jest.config.js` | MODIFIED (coverage, §4.4) |
+| `packages/mobile/tsconfig.json` | MODIFIED if resolveJsonModule is missing (§12) |
+
+### 13.3 Tests (Tests) — new
+| File | Covers |
+|---|---|
+| `src/services/device_repository.test.ts` | AC0 (local SQL, zero network — spies that axios/fetch are not called) |
+| `src/services/connection_session.test.ts` | establishSession (connect+openSession in order) |
+| `src/services/sensor_reader.test.ts` | AC3 (translation of 3 DIDs vs odx_formulas oracles) + AC4 (NoActiveSessionError without session) |
+| `src/lib/sensor_display_catalog.test.ts` | AC2-adj (getDisplayMeta 3 DIDs), AC7 (pure filterByCategory), pinButtonState, normalizePinned |
+| `src/services/widget_repository.test.ts` | AC5-adj (pinned SQLite round-trip) |
+| `src/store/widget_store.test.ts` | togglePin respects MAX_WIDGETS |
+| `src/hooks/usePinnedWidgets.test.tsx` | hydration + write-through (AC5/AC8 base) |
+| `src/hooks/useLiveReadings.test.ts` | without session → nulls; clears interval on unmount |
+| `src/components/TelemetryWidgetGrid.test.tsx` | AC5 (max 3), AC6 (vizKind→component + no old hex) |
+| `src/screens/TelemetryAdvancedScreen.test.tsx` | AC7/AC8/AC9 |
+| `src/components/LineChart.test.tsx` | FR7 (stroke=accent, no #2f6fed) |
+| `src/infrastructure/odx_formula_loader.test.ts` | static JSON load → 3 DIDs (AC2/AC3 base) |
+| `src/infrastructure/did_codec.test.ts` | **NEW in mobile** (or EXTENDED if a copy already exists): IDE00202→[0x00,0x02], AC2 |
+
+### 13.4 Tests (Tests) — rewritten/modified (§0)
+`device_api.test.ts` (DELETED), `useConnection.test.ts` (REWRITTEN), `DevicesScreen.test.tsx` (REWRITTEN), `DashboardScreen.test.tsx` (REWRITTEN), `HomeScreen.test.tsx` (REWRITTEN), `AppHeader.test.tsx` (MODIFIED), `Gauge.test.tsx`/`BooleanIndicator.test.tsx` (EXTENDED with FR7 assertion if they do not cover hex; verify).
+
+### 13.5 Prior verifications that Dev must do (do not assume)
+- Confirm that `src/core/exceptions/parse_error.ts` (copied by 0024) includes `InvalidSensorValueError` **and** `InvalidSensorDataError` (used by `sensor_reading.ts`/`odx_translator.ts`). If 0024 copied a trimmed version, complete it with the backend's classes (verbatim).
+- Confirm that `src/core/exceptions/protocol_error.ts` and `did_codec.ts`/`uds_handler.ts` (copied by 0024) exist — yes (verified in repo).
+- Grep `axios` in `src/` after deleting device_api/sensor_api: if 0 uses remain, remove `axios` from `package.json`; otherwise, leave it.
+
+**Dev↔Tests disjunction:** Dev writes ONLY production `src/**` + config; Tests writes ONLY `*.test.ts(x)`. No file appears in both columns. The rewritten test files (§13.4) are the EXCLUSIVE responsibility of Tests; Dev does not touch them.
+
+---
+
+## 14. Risks + scope assessment
+
+1. **`IDE00202` with no byte source of truth** (§4.1) — unilateral decision `[0x00,0x02]`, verifiable only with hardware (AC12). Mitigation: Tests uses the same value in the mock → AC2/AC3 green; 1-line correction if the Vgate disagrees.
+2. **Tests rewritten due to the stack change** (§0) — trap analogous to 0025 §0.1. Without rewriting the `useConnection`/`DevicesScreen`/`DashboardScreen`/`HomeScreen` tests, there is no green-on-the-first-try.
+3. **SQLite in the Home tree** — `usePinnedWidgets`/`useLiveReadings` open `expo-sqlite`/timers; `HomeScreen.test` MUST mock both hooks (§11.4) or it breaks. Documented.
+4. **`activeSession` stores class instances in Zustand** — consistent with the current store (it already stores `selectedDevice` objects); reading via `getState()` in `sensor_reader` avoids staleness. It is not serialized (no persist middleware). OK.
+5. **AC9 lifecycle** — the design avoids own timers/listeners in the modal (LineChart is pure SVG; the only interval is `useLiveReadings`, with cleanup). Low risk.
+
+**Scope assessment (honest note to the orchestrator):** the SPEC classifies itself as M/L; the design confirms it is **a real L** — ~35 files touched (18 new/modified production in layer A+B, ~13 new tests, 6 rewritten tests). It is consistent with the deliberate merge of two layers, but it is at the upper limit of "a single orchestration". **Recommendation:** Dev sequences strictly **Layer A (FR0-FR2) → verify suite → Layer B (FR3-FR7)**, with FR7 (retheme, independent) done at any time. If during implementation Layer B overflows, the natural cut point (already foreseen in the SPEC's "Scope reconciliation") is to close Layer A as a green partial delivery and move FR3-FR7 to a second orchestration — do NOT cut either layer in half. There is no new invented domain logic: all of FR0-FR3 is rewiring/port of already tested code (`UDSHandler`, `ODXTranslator`, `createVgateStack`).
 ```

@@ -4,7 +4,7 @@
  * and translates the raw bytes with the REAL ODX chain (ODXTranslator +
  * loadOdxFormulas), so the translator/formulas here are NOT mocked — this is
  * an integration test of the translation math against odx_formulas.json,
- * matching CA3 ("oráculos verificables contra odx_formulas.json").
+ * matching CA3 ("verifiable oracles against odx_formulas.json").
  *
  * Oracles (raw byte -> value), all LINEAR scale applied against
  * odx_formulas.json (verified against the JSON contents directly):
@@ -35,7 +35,7 @@ describe('sensor_reader (SPEC 0026)', () => {
     mockActiveSession = { handler: { readDataByIdentifier: mockReadDataByIdentifier } };
   });
 
-  describe('readCodeByRef con odxId legado (CA4 — no active session)', () => {
+  describe('readCodeByRef with legacy odxId (CA4 — no active session)', () => {
     it('throws NoActiveSessionError when device_store.activeSession is null', async () => {
       mockActiveSession = null;
 
@@ -44,7 +44,7 @@ describe('sensor_reader (SPEC 0026)', () => {
     });
   });
 
-  describe('readCodeByRef con odxId legado (CA3 — real ODX translation)', () => {
+  describe('readCodeByRef with legacy odxId (CA3 — real ODX translation)', () => {
     it('translates IDE00193 (LINEAR HVAC pressure) to 12 bar', async () => {
       mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
 
@@ -87,7 +87,7 @@ describe('sensor_reader (SPEC 0026)', () => {
     });
   });
 
-  describe('readCodeByRef con odxId legado (error propagation)', () => {
+  describe('readCodeByRef with legacy odxId (error propagation)', () => {
     it('propagates a UDS/transport error from readDataByIdentifier', async () => {
       mockReadDataByIdentifier.mockRejectedValue(new Error('UDS timeout'));
 
@@ -101,15 +101,15 @@ describe('sensor_reader (SPEC 0026)', () => {
     });
   });
 
-  describe('códigos que la ECU rechaza (NOTAS 2026-11-30)', () => {
-    it('tras NRC 0x31 deja de pedir ese código al bus en la misma sesión', async () => {
+  describe('codes the ECU rejects (NOTES 2026-11-30)', () => {
+    it('after NRC 0x31 stops requesting that code on the bus in the same session', async () => {
       mockReadDataByIdentifier.mockRejectedValue(new UDSNegativeResponseError(0x22, 0x31));
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(UDSNegativeResponseError);
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(CodeNotSupportedError);
       expect(mockReadDataByIdentifier).toHaveBeenCalledTimes(1);
     });
 
-    it('una sesión nueva vuelve a intentarlo', async () => {
+    it('a new session tries again', async () => {
       mockReadDataByIdentifier.mockRejectedValue(new UDSNegativeResponseError(0x22, 0x31));
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(UDSNegativeResponseError);
       mockActiveSession = { handler: { readDataByIdentifier: mockReadDataByIdentifier } };
@@ -117,13 +117,13 @@ describe('sensor_reader (SPEC 0026)', () => {
       expect(mockReadDataByIdentifier).toHaveBeenCalledTimes(2);
     });
 
-    it('un error transitorio no marca el código', async () => {
+    it('a transient error does not flag the code', async () => {
       mockReadDataByIdentifier.mockRejectedValueOnce(new Error('UDS timeout')).mockResolvedValue(Buffer.from([0x18]));
       await expect(readCodeByRef('IDE00193')).rejects.toThrow('UDS timeout');
       await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
     });
 
-    it('clasifica NRC 0x31 y NO DATA como definitivos; otros NRC no', () => {
+    it('classifies NRC 0x31 and NO DATA as definitive; other NRCs not', () => {
       expect(isUnsupportedResponse(new UDSNegativeResponseError(0x22, 0x31))).toBe(true);
       expect(isUnsupportedResponse(new Elm327Error('ELM327: NO DATA'))).toBe(true);
       expect(isUnsupportedResponse(new UDSNegativeResponseError(0x22, 0x78))).toBe(false);

@@ -24,10 +24,10 @@ const PHASE: Record<ConnectionStatus, ConnectionPhase> = {
 let installed = false;
 
 /**
- * SPEC 0054 RF7 — registra errores JS no capturados (encadenando el handler
- * previo, que en RN muestra la pantalla roja / cierra la app) y promesas
- * rechazadas sin catch (tracker de Hermes). También refleja el estado de
- * conexión del store en el contexto de log. Idempotente.
+ * SPEC 0054 RF7 — logs uncaught JS errors (chaining the previous
+ * handler, which in RN shows the red screen / closes the app) and promises
+ * rejected without catch (Hermes tracker). It also mirrors the store's
+ * connection state into the log context. Idempotent.
  */
 export function installGlobalErrorHandlers(
   errorUtils: ErrorUtilsLike | undefined = (globalThis as { ErrorUtils?: ErrorUtilsLike }).ErrorUtils,
@@ -57,7 +57,7 @@ export function installGlobalErrorHandlers(
   });
   setLogContext({ connection: PHASE[useDeviceStore.getState().connectionStatus] });
   useDeviceStore.subscribe((state) =>
-    // Al desconectar, la grabación de esa sesión ya está cerrada: los logs siguientes no le pertenecen.
+    // On disconnect, that session's recording is already closed: later logs do not belong to it.
     setLogContext(
       state.connectionStatus === 'disconnected'
         ? { connection: 'idle', sessionId: null }

@@ -9,10 +9,10 @@ import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
 import vagDidCatalogJson from '@/infrastructure/vag_did_catalog.json';
 
 /**
- * Carga los catálogos de identificación empaquetados por Metro (imports
- * estáticos, sin fs — mismo patrón que el antiguo odx_formula_loader).
- * Valida con Zod y memoiza: el JSON se parsea una única vez por proceso.
- * OCP: añadir un sensor = añadir una entrada JSON, cero cambios de código.
+ * Loads the identification catalogs bundled by Metro (static
+ * imports, no fs - same pattern as the old odx_formula_loader).
+ * Validates with Zod and memoizes: the JSON is parsed once per process.
+ * OCP: adding a sensor = adding a JSON entry, zero code changes.
  */
 
 let standardCache: readonly SensorDefinition[] | null = null;
@@ -23,7 +23,7 @@ function summarizeZodError(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`).join('; ');
 }
 
-/** Los 18 PIDs estándar OBD-II Mode 01 (RF2). */
+/** The 18 standard OBD-II Mode 01 PIDs (RF2). */
 export function loadStandardCatalog(): readonly SensorDefinition[] {
   if (!standardCache) {
     const result = obdStandardCatalogSchema.safeParse(obdStandardCatalogJson);
@@ -36,7 +36,7 @@ export function loadStandardCatalog(): readonly SensorDefinition[] {
   return standardCache;
 }
 
-/** El catálogo VAG curado (RF3), en orden de fichero (IDE00193 primero). */
+/** The curated VAG catalog (RF3), in file order (IDE00193 first). */
 export function loadVagCatalog(): readonly SensorDefinition[] {
   if (!vagCache) {
     const result = vagDidCatalogSchema.safeParse(vagDidCatalogJson);
@@ -49,7 +49,7 @@ export function loadVagCatalog(): readonly SensorDefinition[] {
   return vagCache;
 }
 
-/** Índice de cruce 'kind:code' → definición, sobre AMBOS catálogos (RF4). */
+/** Cross-reference index 'kind:code' → definition, over BOTH catalogs (RF4). */
 export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   if (!indexCache) {
     const all = [...loadStandardCatalog(), ...loadVagCatalog()];
@@ -59,8 +59,8 @@ export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
 }
 
 /**
- * Puente al patrón ODX existente: definición del catálogo → ODXFormula que
- * ODXTranslator/formulaStrategies ya saben ejecutar (OCP, cero reescrituras).
+ * Bridge to the existing ODX pattern: catalog definition → ODXFormula that
+ * ODXTranslator/formulaStrategies already know how to run (OCP, zero rewrites).
  */
 export function toOdxFormula(def: SensorDefinition): ODXFormula {
   if (def.decode.type === 'BITFIELD') {

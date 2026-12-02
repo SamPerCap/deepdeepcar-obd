@@ -1,64 +1,64 @@
 # Rules of Business — OBD II & Sensor Conversion
 
-Reglas críticas de negocio que coaccionan el desarrollo de Coche.
+Critical business rules that constrain the development of Coche.
 
 ---
 
-## Protocolos & Estándares
+## Protocols & Standards
 
 ### UDS — Unified Diagnostic Services (ISO 14229)
 
 - **Standard**: ISO 14229-1:2020 (Application Layer)
-- **Usado en**: Vehículos Volkswagen Group (VAG), Mercedes, BMW, Audi, Seat, Skoda
-- **DIDs**: Data Identifiers (ej: IDE00193 = Presión Refrigerante)
-- **Sesiones**: Extended Diagnostic Session (0x10 0x03) para leer datos en tiempo real
-- **Timeout**: Típicamente 2-5 segundos por lectura
+- **Used in**: Volkswagen Group (VAG), Mercedes, BMW, Audi, Seat, Skoda vehicles
+- **DIDs**: Data Identifiers (e.g. IDE00193 = Refrigerant Pressure)
+- **Sessions**: Extended Diagnostic Session (0x10 0x03) to read real-time data
+- **Timeout**: Typically 2-5 seconds per read
 
 ### CAN Bus — Controller Area Network (ISO 11898-1)
 
-- **Velocidad**: 500 kbaud (OBD II estándar)
-- **Formato**: ID (11-bit) + DLC (0-8 bytes) + Data
-- **En Seat Ibiza MQB A0**: ECU principal (Engine, HVAC, ABS) multiplexa en CAN físico
+- **Speed**: 500 kbaud (OBD II standard)
+- **Format**: ID (11-bit) + DLC (0-8 bytes) + Data
+- **On the Seat Ibiza MQB A0**: the main ECU (Engine, HVAC, ABS) multiplexes on the physical CAN
 
 ---
 
 ## Sensor Readings & ODX Conversion (SPEC 0004)
 
-### BR1: Presión Normal HVAC
+### BR1: Normal HVAC Pressure
 
 - **DID**: IDE00193 (Refrigerant Pressure)
-- **Rango normal**: 5-16 bar (alarma < 2 o > 25 bar)
-- **Fórmula**: `presión = byte × 0.5` (LINEAR)
-- **Ejemplo**: 0x18 (24 decimal) × 0.5 = 12.0 bar ✓
-- **Precisión**: 0.1 bar (IEEE 754 safe rounding)
+- **Normal range**: 5-16 bar (alarm < 2 or > 25 bar)
+- **Formula**: `pressure = byte × 0.5` (LINEAR)
+- **Example**: 0x18 (24 decimal) × 0.5 = 12.0 bar ✓
+- **Precision**: 0.1 bar (IEEE 754 safe rounding)
 
-### BR2: Corriente Válida (Compresor A/C)
+### BR2: Valid Current (A/C Compressor)
 
 - **DID**: IDE00201 (N280 Compressor Current)
-- **Rango normal**: 0-300 mA
-- **Fórmula**: `corriente = byte × 1` (LINEAR, escala 1:1)
-- **Ejemplo**: 0x32 (50 decimal) = 50 mA
-- **Precisión**: 1 mA
+- **Normal range**: 0-300 mA
+- **Formula**: `current = byte × 1` (LINEAR, 1:1 scale)
+- **Example**: 0x32 (50 decimal) = 50 mA
+- **Precision**: 1 mA
 
-### BR3: Estado ON/OFF (Booleano)
+### BR3: ON/OFF State (Boolean)
 
 - **DID**: IDE00202 (A/C Compressor Activation Status)
-- **Representación**: 1 (ON) | 0 (OFF)
-- **Fórmula**: `estado = (byte >> bitPosition) & 1` (BITFIELD, bit 0)
-- **Ejemplo**: 0x01 → bit 0 = 1 → compressor ON
-- **Unidad**: 'boolean' (pero internamente 1|0 para uniformidad)
+- **Representation**: 1 (ON) | 0 (OFF)
+- **Formula**: `state = (byte >> bitPosition) & 1` (BITFIELD, bit 0)
+- **Example**: 0x01 → bit 0 = 1 → compressor ON
+- **Unit**: 'boolean' (but internally 1|0 for uniformity)
 
-### BR4: Valores Especiales ECU (Descopado)
+### BR4: Special ECU Values (Descoped)
 
-- **Valores**: 0xFF o 0x00 pueden indicar error ECU
-- **Decisión**: Pospuesto al Roadmap (Feature futura "plausibility flags")
-- **Razón**: Depende de análisis DID específico y feedback ECU
+- **Values**: 0xFF or 0x00 may indicate an ECU error
+- **Decision**: Postponed to the Roadmap (future "plausibility flags" feature)
+- **Reason**: Depends on DID-specific analysis and ECU feedback
 
-### BR5: Precisión Mínima (0.1 unidades)
+### BR5: Minimum Precision (0.1 units)
 
-- **Objetivo**: Evitar artefactos de punto flotante en UI (ej: 12.0000001)
-- **Implementación**: `Math.round(value * 10) / 10` (IEEE 754 safe)
-- **No se usa**: `toFixed()` (retorna string) ni truncación simple (pierde precisión)
+- **Goal**: Avoid floating-point artifacts in the UI (e.g. 12.0000001)
+- **Implementation**: `Math.round(value * 10) / 10` (IEEE 754 safe)
+- **Not used**: `toFixed()` (returns a string) nor simple truncation (loses precision)
 
 ---
 
@@ -84,72 +84,72 @@ Response: [0x59] [dtc1_high] [dtc1_mid] [dtc1_low] [status1] ...
 ## Database & Storage
 
 ### Device Entity
-- **Campos**: id (UUID), name, address (MAC), type (BLE|Serial|WiFi), lastConnected (timestamp)
-- **Regla**: Un device activo a la vez (BR2 — desconectar si hay otro)
-- **Persistencia**: PostgreSQL backend + SQLite mobile
+- **Fields**: id (UUID), name, address (MAC), type (BLE|Serial|WiFi), lastConnected (timestamp)
+- **Rule**: One active device at a time (BR2 — disconnect if there is another)
+- **Persistence**: PostgreSQL backend + SQLite mobile
 
 ### Sensor Entity
-- **Campos**: id, did (IDE00193), name, unit, normalRange
-- **Relación**: 1:N con SensorReading
-- **Auditoría**: Cada lectura registra timestamp, source (UDS vs CAN)
+- **Fields**: id, did (IDE00193), name, unit, normalRange
+- **Relationship**: 1:N with SensorReading
+- **Audit**: Each reading records timestamp, source (UDS vs CAN)
 
 ### SensorReading Entity
-- **Campos**: id, sensorId (FK), value, unit, timestamp, source, isOutOfRange
-- **Retención**: Típicamente 24-48 horas (sliding window)
-- **Análisis**: Histórico para detectar tendencias (ej: presión decreciente → fuga)
+- **Fields**: id, sensorId (FK), value, unit, timestamp, source, isOutOfRange
+- **Retention**: Typically 24-48 hours (sliding window)
+- **Analysis**: History to detect trends (e.g. decreasing pressure → leak)
 
 ---
 
 ## Performance Targets
 
-| Métrica | Target | Criticidad |
+| Metric | Target | Criticality |
 |---------|--------|-----------|
-| UDS Single Read | <500ms | Alta (UI responsiva) |
-| Batch Read (5 DIDs) | <2s | Alta |
-| ODX Translation | <10ms | Media (no es bottleneck típico) |
-| API Response | <100ms | Media (99th percentile) |
-| BLE Connection | <10s | Alta (user patience) |
+| UDS Single Read | <500ms | High (responsive UI) |
+| Batch Read (5 DIDs) | <2s | High |
+| ODX Translation | <10ms | Medium (not a typical bottleneck) |
+| API Response | <100ms | Medium (99th percentile) |
+| BLE Connection | <10s | High (user patience) |
 
 ---
 
 ## Error Handling
 
-### Gravedades Críticas
+### Critical Severities
 
-1. **Connection Lost**: Reconectar automáticamente (max 5 intentos)
-2. **DID Not Found**: Retornar 404, no silenciar
-3. **Out Of Range**: Log + alert UI, pero no fatal
-4. **Invalid Sensor Data**: Retornar 400 Bad Request
+1. **Connection Lost**: Reconnect automatically (max 5 attempts)
+2. **DID Not Found**: Return 404, do not silence
+3. **Out Of Range**: Log + alert UI, but not fatal
+4. **Invalid Sensor Data**: Return 400 Bad Request
 
-### Clases de Excepción (SPEC 0004)
+### Exception Classes (SPEC 0004)
 
 ```typescript
-// Jerarquía de errores
+// Error hierarchy
 ParseError (base)
-  ├─ InvalidSensorDataError (buffer vacío, formato inválido)
-  └─ ODXError (fórmula específica)
-      ├─ FormulaNotFoundError (DID no existe)
-      └─ InvalidFormulaConfigError (schema Zod fail)
+  ├─ InvalidSensorDataError (empty buffer, invalid format)
+  └─ ODXError (specific formula)
+      ├─ FormulaNotFoundError (DID does not exist)
+      └─ InvalidFormulaConfigError (Zod schema fail)
 ```
 
 ---
 
 ## Compliance & Auditing
 
-- **Traceabilidad**: Cada lectura con timestamp, source, user (móvil)
-- **Logs**: JSON estructurado con contexto (deviceId, did, value, error)
-- **Retención**: Conformidad con GDPR (anonimización tras 90 días opcional)
-- **Verificabilidad**: Pruebas de recuperación de datos históricos
+- **Traceability**: Every reading with timestamp, source, user (mobile)
+- **Logs**: Structured JSON with context (deviceId, did, value, error)
+- **Retention**: GDPR compliance (optional anonymization after 90 days)
+- **Verifiability**: Recovery tests for historical data
 
 ---
 
 ## Future Roadmap (Not Implemented Yet)
 
-- **HVAC Predictive**: Curvas de presión vs tiempo → alerta preventiva
-- **ODX Real Files**: Cargar desde archivos Bosch format (XML)
-- **DB-Backed Catalogs**: DIDs sin code change (admin UI)
-- **Multi-Vehicle**: Soporte simultáneo de múltiples vehículos
-- **Cloud Sync**: Telemetría opcional a backend remoto
+- **HVAC Predictive**: Pressure vs time curves → preventive alert
+- **ODX Real Files**: Load from Bosch-format files (XML)
+- **DB-Backed Catalogs**: DIDs without code changes (admin UI)
+- **Multi-Vehicle**: Simultaneous support for multiple vehicles
+- **Cloud Sync**: Optional telemetry to a remote backend
 
 ---
 
@@ -162,5 +162,5 @@ ParseError (base)
 
 ---
 
-**Last Updated**: 2026-07-03 (SPEC 0004 completada)  
-**Maintained by**: Agente Docs
+**Last Updated**: 2026-07-03 (SPEC 0004 completed)  
+**Maintained by**: Docs Agent

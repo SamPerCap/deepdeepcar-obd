@@ -5,19 +5,19 @@ import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 export type HealthState = 'ok' | 'warn' | 'danger' | 'nodata';
 
 export interface HealthCardProps {
-  /** Requerido: raíz testID; sub-elementos derivan `${testID}-value` / `-status` / `-bar-fill`. */
+  /** Required: root testID; sub-elements derive `${testID}-value` / `-status` / `-bar-fill`. */
   testID: string;
   label: string;
-  /** Valor a mostrar; en 'nodata' se ignora y se pinta '—'. */
+  /** Value to show; ignored in 'nodata' and '—' is drawn. */
   value?: string;
   unit?: string;
-  /** Por defecto 'nodata'. */
+  /** Defaults to 'nodata'. */
   state?: HealthState;
-  /** Relleno de barra 0..1; por defecto 0. En 'nodata' siempre 0. */
+  /** Bar fill 0..1; defaults to 0. Always 0 in 'nodata'. */
   fraction?: number;
 }
 
-/** Texto del chip de estado por estado. */
+/** Status chip text per state. */
 export const HEALTH_STATUS_LABELS: Record<HealthState, string> = {
   ok: 'Correcto',
   warn: 'Revisar',
@@ -25,10 +25,10 @@ export const HEALTH_STATUS_LABELS: Record<HealthState, string> = {
   nodata: 'No disponible',
 };
 
-/** UI paso 5b: icono de texto por estado (mismo juego que `status_badge`), para no depender del color. */
+/** UI step 5b: text icon per state (same set as `status_badge`), so it does not rely on color. */
 export const HEALTH_STATUS_ICONS: Record<HealthState, string> = { ok: '✓', warn: '!', danger: '✕', nodata: '?' };
 
-/** Color del chip por estado. 'nodata' → muted (sin color de alarma). */
+/** Chip color per state. 'nodata' → muted (no alarm color). */
 export const HEALTH_STATUS_COLORS: Record<HealthState, string> = {
   ok: colors.success,
   warn: colors.warn,
@@ -37,8 +37,8 @@ export const HEALTH_STATUS_COLORS: Record<HealthState, string> = {
 };
 
 /**
- * Tarjeta de salud (batería, refrigerante…). En 'nodata' (uso de HomeScreen)
- * pinta '—', sin unidad, chip "Sin datos" y barra vacía. Presentación pura.
+ * Health card (battery, coolant…). In 'nodata' (HomeScreen usage)
+ * draws '—', no unit, a "Sin datos" chip and an empty bar. Pure presentation.
  */
 export function HealthCard({
   testID,

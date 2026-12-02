@@ -3,7 +3,7 @@ import dtcCatalogJson from './dtc_catalog.json';
 import type { Dtc } from '@/core/value_objects/dtc';
 import { logZodError } from '@/lib/logger';
 
-/** SPEC 0046 — gravedad orientativa (criterio propio; la UI lleva descargo de responsabilidad). */
+/** SPEC 0046 - indicative severity (own criterion; the UI carries a disclaimer). */
 export type DtcSeverity = 'low' | 'medium' | 'high' | 'unknown';
 
 const entrySchema = z.object({
@@ -23,7 +23,7 @@ export const dtcCatalogSchema = z.object({
 export interface DtcInfo extends Dtc {
   readonly description: string;
   readonly severity: DtcSeverity;
-  /** true si la descripción viene del catálogo; false si es la genérica del subsistema. */
+  /** true if the description comes from the catalog; false if it is the generic subsystem one. */
   readonly known: boolean;
 }
 
@@ -40,7 +40,7 @@ function catalog(): Map<string, z.infer<typeof entrySchema>> {
   return index;
 }
 
-/** Subsistema por el tercer carácter de los P0/P2 (estructura pública de J2012), redactado aquí. */
+/** Subsystem by the third character of P0/P2 codes (public J2012 structure), worded here. */
 const P_SUBSYSTEM: Readonly<Record<string, string>> = {
   '0': 'control de emisiones y distribución variable',
   '1': 'medición de aire y combustible',
@@ -72,7 +72,7 @@ function fallbackDescription(dtc: Dtc): string {
   return `${owner} de ${SYSTEM_NAME[dtc.system]}. Sin descripción detallada en el catálogo.`;
 }
 
-/** Descripción y gravedad de un DTC; nunca falla para un DTC válido. */
+/** Description and severity of a DTC; never fails for a valid DTC. */
 export function describeDtc(dtc: Dtc): DtcInfo {
   const entry = catalog().get(dtc.code);
   return entry

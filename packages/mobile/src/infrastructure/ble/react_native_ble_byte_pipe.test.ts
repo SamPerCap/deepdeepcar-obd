@@ -8,9 +8,9 @@ import { TimeoutError } from '@/core/exceptions/timeout_error';
  * via the pipe's constructor (contract §5, §8 risk #1/#2) — every test
  * builds its own fake manager/device, no singleton to reset between tests.
  *
- * SPEC pos-0024 (fix Vgate real): el pipe ya no exige UUIDs fijos — auto-
- * descubre la característica notify (RX) y write (TX) por capacidad. Los fakes
- * de característica llevan flags `isNotifiable`/`isWritableWithResponse`/etc.
+ * SPEC pos-0024 (real Vgate fix): the pipe no longer requires fixed UUIDs - it auto-
+ * discovers the notify (RX) and write (TX) characteristic by capability. The
+ * characteristic fakes carry flags `isNotifiable`/`isWritableWithResponse`/etc.
  */
 jest.mock('react-native-ble-plx', () => ({}));
 jest.mock('@/lib/logger', () => ({
@@ -33,7 +33,7 @@ const OPTIONS: ReactNativeBleBytePipeOptions = {
   writeTimeoutMs: 1000
 };
 
-// Perfil por defecto de los fakes: FFF0 con FFF1 (notify) / FFF2 (write-with-response).
+// Default profile of the fakes: FFF0 with FFF1 (notify) / FFF2 (write-with-response).
 const SERVICE = '0000fff0-0000-1000-8000-00805f9b34fb';
 const RX = '0000fff1-0000-1000-8000-00805f9b34fb';
 const TX = '0000fff2-0000-1000-8000-00805f9b34fb';
@@ -55,7 +55,7 @@ interface FakeServiceSpec {
   characteristics: FakeChar[];
 }
 
-/** Perfil FFF0 estándar de dos características (el caso más común). */
+/** Standard two-characteristic FFF0 profile (the most common case). */
 function defaultProfile(): FakeServiceSpec[] {
   return [
     {
@@ -189,7 +189,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
 
     it('rejects and cancels the connection when no service has a notify+write pair', async () => {
       const { manager, connectToDevice, cancelDeviceConnection } = buildFakeManager();
-      // Solo un servicio genérico sin características notify/write (p. ej. Device Info).
+      // Only a generic service without notify/write characteristics (e.g. Device Info).
       const { device } = buildFakeDevice(ADDRESS, [
         { uuid: '0000180a-0000-1000-8000-00805f9b34fb', characteristics: [{ uuid: '00002a29-0000-1000-8000-00805f9b34fb' }] }
       ]);
@@ -212,7 +212,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
     it('rejects when a service has notify but no writable characteristic', async () => {
       const { manager, connectToDevice } = buildFakeManager();
       const { device } = buildFakeDevice(ADDRESS, [
-        { uuid: SERVICE, characteristics: [{ uuid: RX, isNotifiable: true }] } // sin write
+        { uuid: SERVICE, characteristics: [{ uuid: RX, isNotifiable: true }] } // no write
       ]);
       connectToDevice.mockResolvedValue(device);
       const pipe = new ReactNativeBleBytePipe(manager, OPTIONS);
@@ -221,8 +221,8 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       expect(pipe.isOpen()).toBe(false);
     });
 
-    describe('auto-descubrimiento de perfil (funciona con cualquier firmware del Vgate)', () => {
-      it('descubre el perfil 18F0/2AF0/2AF1 sin UUIDs configurados', async () => {
+    describe('profile auto-discovery (works with any Vgate firmware)', () => {
+      it('discovers the 18F0/2AF0/2AF1 profile without configured UUIDs', async () => {
         const profile: FakeServiceSpec[] = [
           {
             uuid: '000018f0-0000-1000-8000-00805f9b34fb',
@@ -241,7 +241,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
         );
       });
 
-      it('soporta el perfil de característica única FFE0/FFE1 (rx === tx, write sin respuesta)', async () => {
+      it('supports the single-characteristic FFE0/FFE1 profile (rx === tx, write without response)', async () => {
         const profile: FakeServiceSpec[] = [
           {
             uuid: '0000ffe0-0000-1000-8000-00805f9b34fb',
@@ -257,7 +257,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
         const { pipe, device, emitNotify } = await openedPipe(profile);
 
         const resultPromise = pipe.writeAndRead(Buffer.from('ATZ\r', 'ascii'));
-        // La misma característica FFE1 es notify Y write, sin respuesta.
+        // The same FFE1 characteristic is notify AND write, without response.
         expect(device.writeCharacteristicWithoutResponseForService).toHaveBeenCalledWith(
           '0000ffe0-0000-1000-8000-00805f9b34fb',
           '0000ffe1-0000-1000-8000-00805f9b34fb',
@@ -269,17 +269,17 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
         await expect(resultPromise).resolves.toBeDefined();
       });
 
-      it('prefiere el servicio OBD conocido cuando hay varios candidatos notify+write', async () => {
+      it('prefers the known OBD service when there are several notify+write candidates', async () => {
         const profile: FakeServiceSpec[] = [
           {
-            uuid: '0000abcd-0000-1000-8000-00805f9b34fb', // genérico, aparece primero
+            uuid: '0000abcd-0000-1000-8000-00805f9b34fb', // generic, appears first
             characteristics: [
               { uuid: '0000abc1-0000-1000-8000-00805f9b34fb', isNotifiable: true },
               { uuid: '0000abc2-0000-1000-8000-00805f9b34fb', isWritableWithResponse: true }
             ]
           },
           {
-            uuid: SERVICE, // FFF0 conocido, debe ganar pese a ir después
+            uuid: SERVICE, // known FFF0, must win despite coming later
             characteristics: [
               { uuid: RX, isNotifiable: true },
               { uuid: TX, isWritableWithResponse: true }
@@ -303,8 +303,8 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
     });
   });
 
-  describe('corte del enlace (auditoría C2)', () => {
-    it('rechaza al momento el writeAndRead en vuelo con ConnectionError y avisa a los listeners', async () => {
+  describe('link drop (audit C2)', () => {
+    it('immediately rejects the in-flight writeAndRead with ConnectionError and notifies the listeners', async () => {
       const { pipe, onDeviceDisconnected } = await openedPipe();
       const listener = jest.fn();
       pipe.onDisconnected(listener);
@@ -319,7 +319,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       expect(pipe.isOpen()).toBe(false);
     });
 
-    it('close() pedido no avisa como corte', async () => {
+    it('a requested close() does not notify as a drop', async () => {
       const { pipe } = await openedPipe();
       const listener = jest.fn();
       pipe.onDisconnected(listener);
@@ -327,7 +327,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
-    it('la baja del listener funciona', async () => {
+    it('unsubscribing the listener works', async () => {
       const { pipe, onDeviceDisconnected } = await openedPipe();
       const listener = jest.fn();
       const off = pipe.onDisconnected(listener);
@@ -336,7 +336,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       expect(listener).not.toHaveBeenCalled();
     });
 
-    it('acepta un timeout por petición (ATZ lento, P1-3)', async () => {
+    it('accepts a per-request timeout (slow ATZ, P1-3)', async () => {
       jest.useFakeTimers();
       try {
         const { pipe } = await openedPipe();
@@ -460,23 +460,23 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
     });
   });
 
-  describe('drain() (SPEC 0037 — RF1/RF2, limpia salida sobrante del ELM327 al reconectar)', () => {
+  describe('drain() (SPEC 0037 - RF1/RF2, clears leftover ELM327 output on reconnect)', () => {
     const QUIET_MS = 60;
     const MAX_MS = 500;
 
-    it('descarta chunks entrantes y resuelve tras quietMs de silencio, sin contaminar un writeAndRead posterior', async () => {
+    it('discards incoming chunks and resolves after quietMs of silence, without contaminating a later writeAndRead', async () => {
       jest.useFakeTimers();
       try {
         const { pipe, emitNotify } = await openedPipe();
 
         const drainPromise = pipe.drain(QUIET_MS, MAX_MS);
-        // Salida sobrante de la sesión previa, llega mientras se drena.
+        // Leftover output from the previous session, arrives while draining.
         emitNotify(Buffer.from('OK\r>', 'ascii'));
         await jest.advanceTimersByTimeAsync(QUIET_MS);
         await drainPromise;
 
-        // El siguiente writeAndRead real solo debe ver SU propia respuesta,
-        // no el 'OK' descartado durante el drain.
+        // The next real writeAndRead must only see ITS own response,
+        // not the 'OK' discarded during the drain.
         const resultPromise = pipe.writeAndRead(Buffer.from('ATZ\r', 'ascii'));
         emitNotify(Buffer.from('ELM327 v2.1\r>', 'ascii'));
         const result = await resultPromise;
@@ -487,7 +487,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       }
     });
 
-    it('resuelve al alcanzar el cap maxMs cuando llegan chunks continuos que nunca dejan un hueco de silencio', async () => {
+    it('resolves on reaching the maxMs cap when continuous chunks arrive that never leave a quiet gap', async () => {
       jest.useFakeTimers();
       try {
         const { pipe, emitNotify } = await openedPipe();
@@ -498,7 +498,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
           resolved = true;
         });
 
-        // Emite un chunk cada 40ms (< quietMs) para que el silencio nunca se alcance.
+        // Emits a chunk every 40ms (< quietMs) so the quiet period is never reached.
         for (let elapsed = 0; elapsed < MAX_MS; elapsed += 40) {
           emitNotify(Buffer.from('OK\r>', 'ascii'));
           await jest.advanceTimersByTimeAsync(40);
@@ -511,7 +511,7 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       }
     });
 
-    it('es no-op si el pipe no está abierto: resuelve sin lanzar ni tocar estado', async () => {
+    it('is a no-op if the pipe is not open: resolves without throwing or touching state', async () => {
       const { manager } = buildFakeManager();
       const pipe = new ReactNativeBleBytePipe(manager, OPTIONS);
 

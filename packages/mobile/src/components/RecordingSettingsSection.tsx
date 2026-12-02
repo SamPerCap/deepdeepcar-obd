@@ -18,8 +18,8 @@ import {
 import { colors, spacing, radii, typography } from '@/theme/tokens';
 
 /**
- * SPEC 0044 — sección de Ajustes: «Grabar sesiones», «Modo demo» (+ conectar en
- * replay). La lista de grabaciones, su replay y «Exportar (anonimizada)» viven en Historial (UI paso 3).
+ * SPEC 0044 — Settings section: «Grabar sesiones», «Modo demo» (+ connect in
+ * replay). The recordings list, its replay and «Exportar (anonimizada)» live in History (UI step 3).
  */
 export function RecordingSettingsSection(): React.JSX.Element {
   const [recording, setRecording] = useState(false);

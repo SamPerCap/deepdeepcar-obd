@@ -1,69 +1,69 @@
-# SPEC: Replay/Scripted DeviceConnector — Iteration Harness (sin hardware)
+# SPEC: Replay/Scripted DeviceConnector — Iteration Harness (no hardware)
 
-## Objetivo
-Un `IDeviceConnector` alternativo que devuelve respuestas UDS **guionizadas** (deterministas), seleccionable por configuración, para poder ejercitar de punta a punta el pipeline HTTP → UDS → ODX **sin el dongle** y con datos realistas — el banco de pruebas para iterar los protocolos rápido y de forma robusta.
+## Objective
+An alternative `IDeviceConnector` that returns **scripted** (deterministic) UDS responses, selectable via configuration, to exercise the HTTP → UDS → ODX pipeline end to end **without the dongle** and with realistic data — the test bench for iterating on the protocols quickly and robustly.
 
-## Problema/Contexto
-Hoy el conector por defecto (`BLEConnection`) es un stub que lanza → cualquier lectura da 503. Para afinar los protocolos "muchas veces" hace falta un camino determinista que NO dependa del hardware ni de Windows/BLE: así se valida que UDS (0003) + ODX (0004) + la ruta HTTP funcionan y se itera sobre el parsing/formato antes de pelear con el BLE real (0011).
+## Problem/Context
+Today the default connector (`BLEConnection`) is a stub that throws → any read gives 503. To tune the protocols "many times" a deterministic path is needed that does NOT depend on the hardware or on Windows/BLE: this validates that UDS (0003) + ODX (0004) + the HTTP route work and lets us iterate on parsing/format before fighting with the real BLE (0011).
 
-## Reconciliación con el dominio actual (Paso 1)
-- `IDeviceConnector` (core) ya existe: `connect(address)`, `disconnect()`, `isConnected()`, `send(data: Buffer): Promise<Buffer>`. DIP en su sitio.
-- `di_container.ts` liga `TYPES.DeviceConnector → BLEConnection` (singleton). El propio comentario dice que cambiarlo es "one-line rebind". → añadir un conector nuevo = 1 binding + selección.
-- El `UDSHandler` envía bytes crudos (`[0x10,0x03]`, `[0x22, didHi, didLo]`) y espera `[0x50,0x03]`, `[0x62, didHi, didLo, ...data]`, o `[0x7F, sid, nrc]`. El replay debe responder EXACTAMENTE en ese formato crudo (igual que los mocks de test `UDS_RESPONSES`).
-- Los DIDs y sus rangos están en `odx_formulas.json` (IDE00193 bar, IDE00201 mA, IDE00202 boolean). El replay puede sembrar valores plausibles dentro de esos rangos.
-- Ya existe el patrón de "respuestas UDS canónicas" en `tests/mocks/ble_responses.ts` — reutilizable como semilla.
+## Reconciliation with the current domain (Step 1)
+- `IDeviceConnector` (core) already exists: `connect(address)`, `disconnect()`, `isConnected()`, `send(data: Buffer): Promise<Buffer>`. DIP in place.
+- `di_container.ts` binds `TYPES.DeviceConnector → BLEConnection` (singleton). The comment itself says that changing it is a "one-line rebind". → adding a new connector = 1 binding + selection.
+- The `UDSHandler` sends raw bytes (`[0x10,0x03]`, `[0x22, didHi, didLo]`) and expects `[0x50,0x03]`, `[0x62, didHi, didLo, ...data]`, or `[0x7F, sid, nrc]`. The replay must respond EXACTLY in that raw format (same as the `UDS_RESPONSES` test mocks).
+- The DIDs and their ranges are in `odx_formulas.json` (IDE00193 bar, IDE00201 mA, IDE00202 boolean). The replay can seed plausible values within those ranges.
+- The "canonical UDS responses" pattern already exists in `tests/mocks/ble_responses.ts` — reusable as a seed.
 
-## Requisitos Funcionales
-- [x] RF1: `ReplayDeviceConnector implements IDeviceConnector`. `connect`/`disconnect`/`isConnected` triviales. `send(request)` inspecciona el request y devuelve la respuesta UDS cruda guionizada.
-- [x] RF2: Comandos del `UDSHandler`: DiagnosticSessionControl (`10 03`→`50 03`, `10 01`→`50 01`) y ReadDataByIdentifier (`22 hi lo`→`62 hi lo <data>`), con NRC (`7F 22 31`) para DID no sembrado/negativo.
-- [x] RF3: Datos por DID desde `replay_seed.ts` (mapa `didKey(hi,lo)→{data,negativeNrc?}`, no hardcode en el connector). Semilla: IDE00193→`[0x18]` (12 bar), IDE00201→`[0x96]` (150 mA).
-- [x] RF4: Selección por env `DEVICE_CONNECTOR=replay|ble` (default `ble`), leída en `config.ts`, bind condicional en `di_container`.
-- [ ] RF5: (Opcional, NO implementado) jitter entre lecturas — diferido; el valor es fijo. Trivial de añadir en `replay_seed`/connector.
+## Functional Requirements
+- [x] FR1: `ReplayDeviceConnector implements IDeviceConnector`. `connect`/`disconnect`/`isConnected` trivial. `send(request)` inspects the request and returns the scripted raw UDS response.
+- [x] FR2: `UDSHandler` commands: DiagnosticSessionControl (`10 03`→`50 03`, `10 01`→`50 01`) and ReadDataByIdentifier (`22 hi lo`→`62 hi lo <data>`), with NRC (`7F 22 31`) for an unseeded/negative DID.
+- [x] FR3: Per-DID data from `replay_seed.ts` (map `didKey(hi,lo)→{data,negativeNrc?}`, not hardcoded in the connector). Seed: IDE00193→`[0x18]` (12 bar), IDE00201→`[0x96]` (150 mA).
+- [x] FR4: Selection via env `DEVICE_CONNECTOR=replay|ble` (default `ble`), read in `config.ts`, conditional bind in `di_container`.
+- [ ] FR5: (Optional, NOT implemented) jitter between reads — deferred; the value is fixed. Trivial to add in `replay_seed`/connector.
 
-## Criterios de Aceptación
-- [x] CA1: Con `DEVICE_CONNECTOR=replay`, `GET /api/sensors/IDE00193/readings` → 200 `{did,value:12,unit:'bar',withinRange:true,range}` (no 503). Test de integración.
-- [x] CA2: valor coherente con el rango (ODX sobre los bytes guionizados → 12 bar en [5,16]).
-- [x] CA3: DID no sembrado/negativo → NRC → **502** end-to-end. Test de integración.
-- [x] CA4: default `ble` → comportamiento actual (503) intacto; los 267 tests previos verdes (sin regresión).
-- [x] CA5: openSession/read/closeSession y secuencia completa funcionan (el 200 del integration implica la secuencia).
+## Acceptance Criteria
+- [x] AC1: With `DEVICE_CONNECTOR=replay`, `GET /api/sensors/IDE00193/readings` → 200 `{did,value:12,unit:'bar',withinRange:true,range}` (not 503). Integration test.
+- [x] AC2: value consistent with the range (ODX over the scripted bytes → 12 bar in [5,16]).
+- [x] AC3: unseeded/negative DID → NRC → **502** end-to-end. Integration test.
+- [x] AC4: default `ble` → current behavior (503) intact; the 267 previous tests green (no regression).
+- [x] AC5: openSession/read/closeSession and the full sequence work (the integration 200 implies the sequence).
 
-## Restricciones Arquitectónicas
-- Clean/SRP: el conector solo simula transporte; NO conoce ODX ni HTTP. El mapa de datos es config inyectada. DIP intacto (se liga a `IDeviceConnector`).
-- Sin `any`, funciones ≤20 líneas, imports `@/`, JSDoc. Reutilizar `UDS_SERVICE`/`UDS_POSITIVE_RESPONSE` de 0003 para construir las respuestas (no números mágicos).
-- No romper los 267 tests backend ni el binding por defecto.
+## Architectural Constraints
+- Clean/SRP: the connector only simulates transport; it does NOT know ODX or HTTP. The data map is injected config. DIP intact (bound to `IDeviceConnector`).
+- No `any`, functions ≤20 lines, `@/` imports, JSDoc. Reuse `UDS_SERVICE`/`UDS_POSITIVE_RESPONSE` from 0003 to build the responses (no magic numbers).
+- Do not break the 267 backend tests nor the default binding.
 
-## Archivos Afectados (previsto)
+## Affected Files (planned)
 - `packages/backend/src/infrastructure/replay_device_connector.ts` (new)
-- `packages/backend/src/infrastructure/replay_seed.ts` (new) — mapa DID→dataBytes (+ marca opcional de negativo)
-- `packages/backend/src/config.ts` (modificar) — leer `DEVICE_CONNECTOR`
-- `packages/backend/src/di_container.ts` (modificar) — bind condicional del conector
+- `packages/backend/src/infrastructure/replay_seed.ts` (new) — map DID→dataBytes (+ optional negative marker)
+- `packages/backend/src/config.ts` (modify) — read `DEVICE_CONNECTOR`
+- `packages/backend/src/di_container.ts` (modify) — conditional connector bind
 - `packages/backend/tests/unit/replay_device_connector.test.ts` (new)
-- `packages/backend/tests/integration/sensors_replay.test.ts` (new) — GET readings con replay → 200
+- `packages/backend/tests/integration/sensors_replay.test.ts` (new) — GET readings with replay → 200
 
-## Tests Requeridos
-- Unit: `send([0x10,0x03])`→`[0x50,0x03]`; `send([0x22,0x00,0x93])`→`[0x62,0x00,0x93,<data>]`; DID negativo→`[0x7F,0x22,0x31]`; DID desconocido→decidir (NRC o error).
-- Integration: con replay bindeado, GET /api/sensors/IDE00193/readings → 200 con valor en rango; DID negativo → 502; regresión: por defecto sigue 503.
+## Required Tests
+- Unit: `send([0x10,0x03])`→`[0x50,0x03]`; `send([0x22,0x00,0x93])`→`[0x62,0x00,0x93,<data>]`; negative DID→`[0x7F,0x22,0x31]`; unknown DID→decide (NRC or error).
+- Integration: with replay bound, GET /api/sensors/IDE00193/readings → 200 with in-range value; negative DID → 502; regression: by default it is still 503.
 
-## Esfuerzo Estimado
-- [X] S — Wall-clock agentes: ~30-60 min nominal (~3-4x menos real).
+## Estimated Effort
+- [X] S — Agent wall-clock: ~30-60 min nominal (~3-4x less actual).
 
 ## Retrospective — SPEC 0010
 
-_(Implementada INLINE por el orquestador: el agente Arquitecto murió por límite de sesión de la cuenta (2ª vez esta jornada); la SPEC ya tenía contratos exactos y la feature es S, así que implementarla inline fue más eficiente que re-lanzar 3 agentes que seguían cayendo — coherente con la preocupación del usuario por el consumo.)_
+_(Implemented INLINE by the orchestrator: the Architect agent died due to the account session limit (2nd time this day); the SPEC already had exact contracts and the feature is S, so implementing it inline was more efficient than relaunching 3 agents that kept failing — consistent with the user's concern about consumption.)_
 
-### Qué salió bien
-- **Recuperación ante corte de agente (lección 0004 aplicada)**: antes de relanzar, se verificó en disco que el Arquitecto no había escrito nada; se implementó inline en vez de reintentar a ciegas.
-- La arquitectura limpia pagó: cambiar el transporte fue un **bind condicional de 1 rama** (`config.deviceConnector`), sin tocar `UDSHandler`/servicios/rutas (DIP). El harness da el pipeline HTTP→UDS→ODX determinista sin hardware → el usuario ya puede iterar protocolos.
-- Cero fricción de contratos (los definí en la SPEC): `send` responde exactamente lo que `UDSHandler` espera (incluido el echo de DID bytes que valida `assertEcho`). 276/276 backend + typecheck limpio a la primera.
+### What went well
+- **Recovery from an agent cutoff (lesson 0004 applied)**: before relaunching, it was verified on disk that the Architect had not written anything; it was implemented inline instead of retrying blindly.
+- The clean architecture paid off: changing the transport was a **1-branch conditional bind** (`config.deviceConnector`), without touching `UDSHandler`/services/routes (DIP). The harness gives the deterministic HTTP→UDS→ODX pipeline without hardware → the user can now iterate on protocols.
+- Zero contract friction (I defined them in the SPEC): `send` responds exactly what `UDSHandler` expects (including the DID bytes echo that `assertEcho` validates). 276/276 backend + clean typecheck on the first try.
 
-### Qué salió mal / notas
-- **Límite de sesión recurrente**: los agentes (Arquitecto de 0009 y 0010) murieron a mitad. Patrón: para features S bien especificadas, implementar inline es más robusto que orquestar bajo presión de límite.
-- `@unmanaged()` de nuevo necesario (Inversify 6) en el param con default del connector — ya documentado en QUICK_REFERENCE desde 0003.
-- Docs: 0010 es tooling/harness (no flujo de usuario) → por convención NO recibe sección propia en index.html; consolidación ligera (specs + metadata + QUICK_REFERENCE), no las 9 tareas completas.
+### What went wrong / notes
+- **Recurring session limit**: the agents (Architect of 0009 and 0010) died midway. Pattern: for well-specified S features, implementing inline is more robust than orchestrating under limit pressure.
+- `@unmanaged()` was needed again (Inversify 6) on the connector's param with a default — already documented in QUICK_REFERENCE since 0003.
+- Docs: 0010 is tooling/harness (not a user flow) → by convention it does NOT get its own section in index.html; light consolidation (specs + metadata + QUICK_REFERENCE), not the full 9 tasks.
 
-### Precisión de estimación
-- Estimado: S / ~30-60 min agentes — Real: ~implementación inline en una pasada (sin agentes de Arch/Tests/Dev). El "coste" fue del orquestador, no de subagentes.
+### Estimation accuracy
+- Estimated: S / ~30-60 min agents — Actual: ~inline implementation in one pass (no Arch/Tests/Dev agents). The "cost" was the orchestrator's, not subagents'.
 
-### Acción sobre CLAUDE.md / templates
-- Reforzada (implícito): para SPECs S con contratos ya exactos, considerar implementación inline directa cuando el entorno esté golpeando límites de sesión — ahorra 3 spawns.
-- Próximo: SPEC 0011 (BLE real Vgate/ELM327), spike-first con el dongle.
+### Action on CLAUDE.md / templates
+- Reinforced (implicit): for S SPECs with already exact contracts, consider direct inline implementation when the environment is hitting session limits — saves 3 spawns.
+- Next: SPEC 0011 (real BLE Vgate/ELM327), spike-first with the dongle.

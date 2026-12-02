@@ -3,12 +3,12 @@ import type { DtcSeverity } from '@/infrastructure/dtc_catalog_loader';
 import type { Traffic } from '@/lib/health_view';
 
 /**
- * Auditoría U6: un estado se comunica con palabra + icono + color, nunca solo con color.
- * UI paso 5b: cuatro estados en toda la app: Correcto, Revisar, Problema y No disponible.
+ * Audit U6: a state is communicated with word + icon + color, never with color alone.
+ * UI step 5b: four states across the app: Correcto, Revisar, Problema and No disponible.
  */
 export interface StatusBadge {
   readonly word: string;
-  /** Glifo de texto (no emoji): distinguible sin color. */
+  /** Text glyph (not emoji): distinguishable without color. */
   readonly icon: string;
   readonly color: string;
 }
@@ -30,7 +30,7 @@ const SEVERITY: Readonly<Record<DtcSeverity, StatusBadge>> = {
 export const trafficBadge = (t: Traffic): StatusBadge => TRAFFIC[t];
 export const severityBadge = (s: DtcSeverity): StatusBadge => SEVERITY[s];
 
-/** Texto que lee TalkBack para una fila de estado. */
+/** Text read by TalkBack for a state row. */
 export function statusA11yLabel(badge: StatusBadge, label: string, detail?: string): string {
   return [badge.word, label, detail].filter((x): x is string => Boolean(x)).join('. ');
 }

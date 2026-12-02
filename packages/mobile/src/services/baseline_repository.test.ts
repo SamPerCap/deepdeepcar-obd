@@ -1,4 +1,4 @@
-/** SPEC 0052 — repositorio de líneas base (SQL mockeado, patrón log_repository.test). */
+/** SPEC 0052 — baseline repository (mocked SQL, log_repository.test pattern). */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 const mockExec = jest.fn();
 jest.mock('@/db/database', () => ({
@@ -11,7 +11,7 @@ import { baselinePointsFrom, loadBaselineSeries, resetBaseline, saveBaselinePoin
 beforeEach(() => mockExec.mockReset());
 
 describe('baseline_repository', () => {
-  it('baselinePointsFrom: solo medidas no grises', () => {
+  it('baselinePointsFrom: only measured, non-grey', () => {
     expect(
       baselinePointsFrom({
         verdict: 'green',
@@ -26,7 +26,7 @@ describe('baseline_repository', () => {
     ).toEqual({ restVoltage: 12.6, fuelTrim: 12 });
   });
 
-  it('save: INSERT + purga por métrica con el tope', async () => {
+  it('save: INSERT + purge per metric with the cap', async () => {
     mockExec.mockResolvedValue({ rows: { _array: [] } });
     await saveBaselinePoints({ restVoltage: 12.6 }, 1000);
     expect(mockExec.mock.calls[0][1]).toEqual([1000, 'restVoltage', 12.6]);
@@ -34,14 +34,14 @@ describe('baseline_repository', () => {
     expect(mockExec.mock.calls[1][1]).toEqual(['restVoltage', 'restVoltage', MAX_POINTS_PER_METRIC]);
   });
 
-  it('load agrupa en orden y es resiliente a fallos', async () => {
+  it('load groups in order and is resilient to failures', async () => {
     mockExec.mockResolvedValueOnce({ rows: { _array: [{ metric: 'fuelTrim', value: 1 }, { metric: 'fuelTrim', value: 2 }, { metric: 'restVoltage', value: 12.5 }] } });
     await expect(loadBaselineSeries()).resolves.toEqual({ fuelTrim: [1, 2], restVoltage: [12.5] });
     mockExec.mockRejectedValueOnce(new Error('sql'));
     await expect(loadBaselineSeries()).resolves.toEqual({});
   });
 
-  it('resetBaseline borra todo o una métrica y no lanza ante fallo (P1-7)', async () => {
+  it('resetBaseline deletes everything or one metric and does not throw on failure (P1-7)', async () => {
     mockExec.mockResolvedValue({ rows: { _array: [] } });
     await expect(resetBaseline()).resolves.toBe(true);
     expect(mockExec.mock.calls[0]).toEqual(['DELETE FROM health_baselines']);

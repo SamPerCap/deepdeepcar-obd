@@ -4,14 +4,14 @@ import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import type { ConnectionStatus } from '@/store/device_store';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 
-/** Etiquetas del pill de conexión por estado (portadas de topnav.js CONN_PILL_LABELS). */
+/** Connection pill labels per state (ported from topnav.js CONN_PILL_LABELS). */
 export const CONN_PILL_LABELS: Record<ConnectionStatus, string> = {
   connected: 'Conectado · OBD-II',
   connecting: 'Sincronizando…',
   disconnected: 'Sin enlace',
 };
 
-/** Color del punto/icono del pill por estado. */
+/** Pill dot/icon color per state. */
 export const CONN_PILL_COLORS: Record<ConnectionStatus, string> = {
   connected: colors.success,
   connecting: colors.warn,
@@ -19,13 +19,13 @@ export const CONN_PILL_COLORS: Record<ConnectionStatus, string> = {
 };
 
 export interface AppHeaderProps {
-  /** Estado de conexión real (HomeScreen lo lee del store y lo pasa). */
+  /** Real connection state (HomeScreen reads it from the store and passes it down). */
   connectionStatus: ConnectionStatus;
-  /** Sesión de demo/simulador: distintivo «DEMO» fijo (bloque C, U3). */
+  /** Demo/simulator session: fixed «DEMO» badge (block C, U3). */
   demo?: boolean;
 }
 
-/** Pill de conexión (centro/derecha): punto de color + etiqueta por estado. */
+/** Connection pill (center/right): colored dot + per-state label. */
 function ConnectionPill({ status }: { status: ConnectionStatus }): React.JSX.Element {
   return (
     <View
@@ -43,9 +43,9 @@ function ConnectionPill({ status }: { status: ConnectionStatus }): React.JSX.Ele
 }
 
 /**
- * Cabecera de Inicio (UI paso 7): el mismo `ScreenHeader` que el resto de pestañas
- * (icono + «Inicio» grande), con la marca como línea pequeña encima y, a la
- * derecha, el estado de conexión (+ «DEMO»).
+ * Home header (UI step 7): the same `ScreenHeader` as the other tabs
+ * (icon + large «Inicio»), with the brand as a small line above and, on the
+ * right, the connection state (+ «DEMO»).
  */
 export function AppHeader({ connectionStatus, demo = false }: AppHeaderProps): React.JSX.Element {
   return (

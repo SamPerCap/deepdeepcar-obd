@@ -91,7 +91,7 @@ describe('LogsScreen (SPEC 0029)', () => {
     });
   });
 
-  it('no monta cabecera propia (un único shell, auditoría P1-11)', async () => {
+  it('does not mount its own header (a single shell, Audit P1-11)', async () => {
     render(<LogsScreen />);
     await waitFor(() => expect(mockGetRecentLogs).toHaveBeenCalled());
     expect(screen.queryByTestId('app-header')).toBeNull();

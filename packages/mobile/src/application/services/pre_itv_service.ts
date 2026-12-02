@@ -19,16 +19,16 @@ export interface PreItvResult {
 }
 
 /**
- * Monitores incompletos que se toleran antes de pasar a ámbar. 0: criterio
- * conservador (la ITV española valora MIL y DTC; el criterio sobre monitores
- * no está confirmado, roadmap duda 5).
+ * Incomplete monitors tolerated before turning amber. 0: conservative
+ * criterion (the Spanish ITV inspection weighs MIL and DTCs; the criterion on monitors
+ * is not confirmed, roadmap question 5).
  */
 export const MAX_INCOMPLETE_MONITORS = 0;
 
 
-/** SPEC 0047 — regla pura del pre-ITV; registra cada decisión. */
+/** SPEC 0047 — pure pre-ITV rule; records each decision. */
 export function evaluatePreItv(readiness: ReadinessStatus, dtc: DtcReport): Omit<PreItvResult, 'readiness' | 'dtc'> {
-  // La ECU también cuenta los confirmados en PID 01: se usa el mayor por si el modo 03 se quedó corto.
+  // The ECU also counts confirmed codes in PID 01: the larger one is used in case mode 03 fell short.
   const stored = Math.max(dtc.dtcs.filter((d) => d.status === 'stored').length, readiness.dtcCount ?? 0);
   const mode03Failed = dtc.errors.some((e) => e.mode === '03');
   const pending = dtc.dtcs.filter((d) => d.status === 'pending').length;
@@ -82,11 +82,11 @@ export function evaluatePreItv(readiness: ReadinessStatus, dtc: DtcReport): Omit
     result: checks[3].traffic,
     incomplete: incomplete.map((m) => m.id)
   });
-  const verdict = worstTraffic(checks.map((c) => c.traffic)); // UI paso 5b
+  const verdict = worstTraffic(checks.map((c) => c.traffic)); // UI step 5b
   return { verdict, checks };
 }
 
-/** Lee PID 01 (monitores desde borrado). */
+/** Reads PID 01 (monitors since clear). */
 export async function readReadiness(requester: ObdRequester): Promise<ReadinessStatus> {
   const [resp] = await requester.sendAll(Buffer.from([0x01, 0x01]));
   try {
@@ -97,7 +97,7 @@ export async function readReadiness(requester: ObdRequester): Promise<ReadinessS
   }
 }
 
-/** SPEC 0047 — monitores + DTC → veredicto pre-ITV. Llamar dentro de `withTransport`. */
+/** SPEC 0047 — monitors + DTCs → pre-ITV verdict. Call inside `withTransport`. */
 export async function runPreItv(requester: ObdRequester): Promise<PreItvResult> {
   const readiness = await readReadiness(requester);
   const dtc = await readDtcReport(requester);

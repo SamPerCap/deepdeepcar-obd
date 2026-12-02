@@ -2,10 +2,10 @@ import { execAsync, initConnectionTables } from '@/db/database';
 import { APP_META_TABLE } from '@/db/schema';
 import { isVoltageProfileId, type VoltageProfileId } from '@/core/constants/voltage_profiles';
 
-/** Auditoría P1-5 — perfil de tensión elegido (clave en app_meta; sin migración nueva). */
+/** Audit P1-5 — chosen voltage profile (key in app_meta; no new migration). */
 const VOLTAGE_PROFILE_KEY = 'voltage_profile';
 
-/** null si no se ha elegido nunca o el valor guardado no es válido (se usa el defecto). */
+/** null if never chosen or the stored value is not valid (the default is used). */
 export async function getStoredVoltageProfileId(): Promise<VoltageProfileId | null> {
   await initConnectionTables();
   const result = await execAsync(`SELECT value FROM ${APP_META_TABLE} WHERE key = ?`, [VOLTAGE_PROFILE_KEY]);

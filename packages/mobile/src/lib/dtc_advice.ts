@@ -1,7 +1,7 @@
 import type { DtcSeverity } from '@/infrastructure/dtc_catalog_loader';
 import type { DtcStatus } from '@/core/value_objects/dtc';
 
-/** Auditoría P1-19 — DTC con «qué hago ahora»: orden, resumen y consejo en lenguaje llano. */
+/** Audit P1-19 — DTC with «what do I do now»: order, summary and advice in plain language. */
 interface DtcLike {
   readonly code: string;
   readonly severity: DtcSeverity;
@@ -10,7 +10,7 @@ interface DtcLike {
 
 const ORDER: readonly DtcSeverity[] = ['high', 'medium', 'unknown', 'low'];
 
-/** Más grave primero; a igual gravedad, confirmadas antes que pendientes. No muta la entrada. */
+/** Most severe first; at equal severity, confirmed before pending. Does not mutate the input. */
 export function sortDtcs<T extends DtcLike>(dtcs: readonly T[]): T[] {
   return [...dtcs].sort(
     (a, b) =>
@@ -45,7 +45,7 @@ const NEXT_STEP: Readonly<Record<DtcSeverity, string>> = {
   low: 'No es urgente: coméntalo en el próximo mantenimiento.'
 };
 
-/** Qué hacer ahora, según la avería más grave. */
+/** What to do now, according to the most severe fault. */
 export function dtcNextStep(dtcs: readonly DtcLike[]): string {
   if (dtcs.length === 0) return 'No hay nada que hacer ahora.';
   const worst = sortDtcs(dtcs)[0];

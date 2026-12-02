@@ -8,9 +8,9 @@ import { alertAdvice, alertBadge } from '@/lib/alert_view';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
 
 /**
- * Auditoría P1-18 — la alerta más grave, dentro de la app y sobre cualquier
- * pantalla: palabra + icono + color, qué hacer y botón grande para descartarla.
- * No depende del permiso de notificaciones.
+ * Audit P1-18 — the most severe alert, inside the app and above any
+ * screen: word + icon + color, what to do, and a large dismiss button.
+ * Does not depend on the notifications permission.
  */
 export function InAppAlertBanner(): React.JSX.Element | null {
   const alert = useAlertStore((s) => s.alerts[0]);

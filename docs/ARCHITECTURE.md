@@ -2,7 +2,7 @@
 
 ## Clean Architecture Overview
 
-Coche sigue **Clean Architecture** con 4 capas independientes que se comunican hacia adentro:
+Coche follows **Clean Architecture** with 4 independent layers that communicate inwards:
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -11,15 +11,15 @@ Coche sigue **Clean Architecture** con 4 capas independientes que se comunican h
 │ ├─ Routes (/health, /devices, /sensors)            │
 │ └─ Schemas (Zod validation)                        │
 └─────────────────────────────────────────────────────┘
-            ↓ depende de (injected)
+            ↓ depends on (injected)
 ┌─────────────────────────────────────────────────────┐
 │ Application Layer (Business Logic)                  │
 │ ├─ Services (ScanService, DiagnosisService)        │
 │ ├─ DTOs (DeviceReadingDTO, SensorDTO)              │
 │ ├─ Mappers (Entity ↔ DTO)                          │
-│ └─ Use Cases (orquestación)                        │
+│ └─ Use Cases (orchestration)                       │
 └─────────────────────────────────────────────────────┘
-            ↓ depende de (interfaces)
+            ↓ depends on (interfaces)
 ┌─────────────────────────────────────────────────────┐
 │ Core/Domain Layer (Business Rules)                  │
 │ ├─ Entities (Device, Sensor, SensorReading)        │
@@ -27,7 +27,7 @@ Coche sigue **Clean Architecture** con 4 capas independientes que se comunican h
 │ ├─ Interfaces (IDeviceConnector, IProtocolHandler) │
 │ └─ Exceptions (ConnectionError, ProtocolError)     │
 └─────────────────────────────────────────────────────┘
-            ↑ implementado por
+            ↑ implemented by
 ┌─────────────────────────────────────────────────────┐
 │ Infrastructure Layer (Adapters & I/O)              │
 │ ├─ BLE Adapter (Vgate iCar Pro)                    │
@@ -49,28 +49,28 @@ Coche sigue **Clean Architecture** con 4 capas independientes que se comunican h
 
 ## Dependency Direction
 
-- **API** depende de **Application** (inyecta servicios)
-- **Application** depende de **Core** (inyecta interfaces)
-- **Core** NO depende de nada (puro dominio)
-- **Infrastructure** implementa interfaces de **Core**
+- **API** depends on **Application** (injects services)
+- **Application** depends on **Core** (injects interfaces)
+- **Core** depends on nothing (pure domain)
+- **Infrastructure** implements **Core** interfaces
 
-**Regla crítica**: Nunca importes de una capa más externa a una más interna. Ejemplo:
+**Critical rule**: Never import from an outer layer into an inner one. Example:
 
 ```typescript
-// ✅ CORRECTO
-// api/controllers/device_controller.ts importa Application
+// ✅ CORRECT
+// api/controllers/device_controller.ts imports Application
 import { ScanService } from '@/application/services'
 
-// ✅ CORRECTO
-// application/services/scan_service.ts importa Core (interfaces)
+// ✅ CORRECT
+// application/services/scan_service.ts imports Core (interfaces)
 import { IDeviceConnector } from '@/core/interfaces'
 
-// ❌ INCORRECTO
-// core/entities/device.ts importa de API
+// ❌ INCORRECT
+// core/entities/device.ts imports from API
 import { DeviceController } from '@/api/controllers' // NO HAGAS ESTO
 
-// ❌ INCORRECTO
-// core/entities/device.ts importa Infrastructure concretamente
+// ❌ INCORRECT
+// core/entities/device.ts imports Infrastructure concretely
 import { BLEConnection } from '@/infrastructure' // NO HAGAS ESTO
 ```
 
@@ -141,22 +141,22 @@ src/
 │   │       └── 1720000002000-CreateReadingsTable.ts
 │   │
 │   ├── cache/
-│   │   └── redis_cache.ts             ← Caching layer (opcional)
+│   │   └── redis_cache.ts             ← Caching layer (optional)
 │   │
 │   └── external/
 │       └── odx_loader.ts              ← Load ODX XML files
 │
 ├── application/                       ← Business logic layer
 │   ├── services/
-│   │   ├── scan_service.ts            ← Orquesta conexión + lectura
-│   │   ├── sensor_reading_service.ts  ← Orquesta UDS + ODX parsing (SPEC 0003)
-│   │   ├── diagnosis_service.ts       ← Lee DTCs + análisis
-│   │   ├── hvac_analyzer.ts           ← Temperatura, A/C
-│   │   └── alert_service.ts           ← Alertas de faults
+│   │   ├── scan_service.ts            ← Orchestrates connection + reading
+│   │   ├── sensor_reading_service.ts  ← Orchestrates UDS + ODX parsing (SPEC 0003)
+│   │   ├── diagnosis_service.ts       ← Reads DTCs + analysis
+│   │   ├── hvac_analyzer.ts           ← Temperature, A/C
+│   │   └── alert_service.ts           ← Fault alerts
 │   │
 │   ├── dto.ts                         ← DeviceDTO, SensorDTO, ReadingDTO
 │   ├── mappers.ts                     ← Entity ↔ DTO mappings
-│   └── use_cases/                     ← Orchestration (futuro)
+│   └── use_cases/                     ← Orchestration (future)
 │
 ├── api/                               ← HTTP layer (Express)
 │   ├── routes/
@@ -394,7 +394,7 @@ import { TYPES } from '@/types'
 
 const container = new Container()
 
-// Registrar múltiples implementaciones (named)
+// Register multiple implementations (named)
 container.bind<IDeviceConnector>(TYPES.DeviceConnector)
   .to(BLEConnection)
   .whenTargetNamed('ble')
@@ -452,10 +452,10 @@ export class ConnectorFactory {
 ```
 
 **Benefits**:
-- ✅ `ScanService` no cambia
-- ✅ WiFi adapter es completamente independiente
-- ✅ Tests pueden mockear `IDeviceConnector` sin conocer WiFi
-- ✅ Fácil agregar USB, LTE, etc. en el futuro
+- ✅ `ScanService` does not change
+- ✅ WiFi adapter is completely independent
+- ✅ Tests can mock `IDeviceConnector` without knowing about WiFi
+- ✅ Easy to add USB, LTE, etc. in the future
 
 ---
 
@@ -463,36 +463,36 @@ export class ConnectorFactory {
 
 ### Single Responsibility (SRP)
 
-Cada clase hace **una cosa**:
+Each class does **one thing**:
 
 ```typescript
-// ✅ CORRECTO
+// ✅ CORRECT
 export class BLEConnection implements IDeviceConnector {
-  // Solo maneja BLE connection
+  // Only handles the BLE connection
   async connect(address: string): Promise<void> { }
 }
 
 export class UDSHandler implements IProtocolHandler {
-  // Solo maneja protocolo UDS
+  // Only handles the UDS protocol
   async openSession(type: string): Promise<void> { }
 }
 
-// ❌ INCORRECTO
+// ❌ INCORRECT
 export class BLEConnection implements IDeviceConnector, IProtocolHandler {
-  // Hace dos cosas: connection Y protocol
+  // Does two things: connection AND protocol
 }
 ```
 
 ### Open/Closed (OCP)
 
-Extensible sin modificar:
+Extensible without modification:
 
 ```typescript
-// ✅ CORRECTO
-// Para agregar WiFi, crear nueva clase, no modificar BLEConnection
+// ✅ CORRECT
+// To add WiFi, create a new class; do not modify BLEConnection
 export class WiFiConnection implements IDeviceConnector { }
 
-// ❌ INCORRECTO
+// ❌ INCORRECT
 export class BLEConnection implements IDeviceConnector {
   async connect(address: string, protocol?: 'ble' | 'wifi') {
     if (protocol === 'wifi') {
@@ -504,22 +504,22 @@ export class BLEConnection implements IDeviceConnector {
 
 ### Liskov Substitution (LSP)
 
-Implementaciones intercambiables:
+Interchangeable implementations:
 
 ```typescript
-// ✅ CORRECTO
+// ✅ CORRECT
 const connector: IDeviceConnector = 
   isBLE ? new BLEConnection() : new WiFiConnection()
 
-await connector.connect(address) // Funciona igual
+await connector.connect(address) // Works the same
 ```
 
 ### Interface Segregation (ISP)
 
-Interfaces mínimas:
+Minimal interfaces:
 
 ```typescript
-// ✅ CORRECTO
+// ✅ CORRECT
 interface IDeviceConnector {
   connect(address: string): Promise<void>
   disconnect(): Promise<void>
@@ -527,22 +527,22 @@ interface IDeviceConnector {
   send(data: Buffer): Promise<Buffer>
 }
 
-// ❌ INCORRECTO
+// ❌ INCORRECT
 interface IAll {
   connect()
   disconnect()
   send()
-  readSensor() // No todos los adaptadores leen sensores
-  parseDTC()   // No todos los adaptadores parsean DTCs
+  readSensor() // Not all adapters read sensors
+  parseDTC()   // Not all adapters parse DTCs
 }
 ```
 
 ### Dependency Inversion (DI)
 
-Depende de abstracciones, no implementaciones:
+Depend on abstractions, not implementations:
 
 ```typescript
-// ✅ CORRECTO
+// ✅ CORRECT
 export class ScanService {
   constructor(
     private connector: IDeviceConnector, // Interfaz
@@ -550,7 +550,7 @@ export class ScanService {
   ) {}
 }
 
-// ❌ INCORRECTO
+// ❌ INCORRECT
 export class ScanService {
   private connector = new BLEConnection() // Concreto
   private parser = new ODXTranslator()    // Concreto
@@ -563,7 +563,7 @@ export class ScanService {
 
 ### Unit Tests
 
-Test **una clase en aislamiento** con mocks de dependencias:
+Test **a single class in isolation** with mocked dependencies:
 
 ```typescript
 // tests/unit/application/services/scan_service.test.ts
@@ -592,7 +592,7 @@ describe('ScanService', () => {
 
 ### Integration Tests
 
-Test **múltiples componentes juntos** (e.g., API + Database):
+Test **multiple components together** (e.g., API + Database):
 
 ```typescript
 // tests/integration/api.integration.test.ts
@@ -613,7 +613,7 @@ describe('GET /health', () => {
 
 ### E2E Tests
 
-Test **flujo completo** (mobile app + backend + device):
+Test the **complete flow** (mobile app + backend + device):
 
 ```typescript
 // tests/e2e/device_scan.e2e.test.ts (Detox for mobile)

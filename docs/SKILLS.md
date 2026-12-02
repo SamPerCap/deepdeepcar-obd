@@ -432,16 +432,16 @@ async scan(): Promise<Device[]> {
 ## 6️⃣ UDS Protocol Handler (from SPEC 0003)
 
 ### When to Use
-- Implementar un protocolo request/response sobre un transporte inyectado (BLE, Serial)
-- Necesitas timeout por comando + retry selectivo sin acoplar el servicio de aplicación
-- Traducir identificadores de dominio (strings) a representación de wire (bytes) sin hardcodear
+- Implementing a request/response protocol over an injected transport (BLE, Serial)
+- Need a per-command timeout + selective retry without coupling the application service
+- Translating domain identifiers (strings) to a wire representation (bytes) without hardcoding
 
-### Pattern A — Timeout + Retry sobre connector inyectado
+### Pattern A — Timeout + Retry over an injected connector
 
 ```typescript
 // packages/backend/src/infrastructure/uds_handler.ts
-// Timeout: Promise manual con setTimeout + clearTimeout en AMBOS paths
-// (evita open handles en Jest; NO Promise.race sin limpieza).
+// Timeout: manual Promise with setTimeout + clearTimeout on BOTH paths
+// (avoids open handles in Jest; NO Promise.race without cleanup).
 private sendWithTimeout(request: Buffer, op: string): Promise<Buffer> {
   return new Promise<Buffer>((resolve, reject) => {
     const timer = setTimeout(() => reject(new TimeoutError(this.options.timeoutMs, op)), this.options.timeoutMs)
@@ -451,39 +451,39 @@ private sendWithTimeout(request: Buffer, op: string): Promise<Buffer> {
   })
 }
 
-// Retry: SOLO ante TimeoutError (un NRC/error de conexión no se recupera
-// reintentando). maxAttempts = intentos TOTALES (2 = 1 original + 1 retry).
-private async withRetry<T>(fn: () => Promise<T>): Promise<T> { /* ver uds_handler.ts */ }
+// Retry: ONLY on TimeoutError (an NRC/connection error does not recover
+// by retrying). maxAttempts = TOTAL attempts (2 = 1 original + 1 retry).
+private async withRetry<T>(fn: () => Promise<T>): Promise<T> { /* see uds_handler.ts */ }
 ```
 
-### Pattern B — Codec de identificadores como configuración inyectable
+### Pattern B — Identifier codec as injectable configuration
 
 ```typescript
-// core/interfaces/did_codec.ts — interface mínima (ISP), 1 método
+// core/interfaces/did_codec.ts — minimal interface (ISP), 1 method
 export interface DidCodec { encode(did: string): Buffer }
 
-// infrastructure/did_codec.ts — mapa inyectado; añadir un DID nuevo
-// = 1 entrada de config, CERO cambios en UDSHandler (OCP)
+// infrastructure/did_codec.ts — injected map; adding a new DID
+// = 1 config entry, ZERO changes in UDSHandler (OCP)
 export function defaultDidMap(): ReadonlyMap<string, Buffer> {
   return new Map([['IDE00193', Buffer.from([0x00, 0x93])], ['IDE00201', Buffer.from([0x00, 0x01])]])
 }
 ```
 
-### Pattern C — Jerarquía de excepciones con statusCode para middleware genérico
+### Pattern C — Exception hierarchy with statusCode for generic middleware
 
 ```typescript
-// core/exceptions/uds_error.ts — el error_handler middleware ya mapea
-// error.statusCode → HTTP status; los dominios solo declaran el código.
-// UDSError extends ProtocolError (statusCode 502 default)
+// core/exceptions/uds_error.ts — the error_handler middleware already maps
+// error.statusCode → HTTP status; domains only declare the code.
+// UDSError extends ProtocolError (default statusCode 502)
 //   ├─ SessionNotOpenError  → statusCode = 409
 //   ├─ UnknownDidError      → statusCode = 404
-//   └─ UDSNegativeResponseError / UnexpectedResponseError → 502 (heredado)
-// TimeoutError extends Error (genérico, reusable) → statusCode = 504
+//   └─ UDSNegativeResponseError / UnexpectedResponseError → 502 (inherited)
+// TimeoutError extends Error (generic, reusable) → statusCode = 504
 ```
 
-### Gotcha — Inversify 6 + import circular
-- Todo argumento de constructor de una clase `@injectable()` necesita decorador: para opciones planas usa `@unmanaged()` + default de TypeScript (ver `UDSHandler`).
-- Las clases decoradas importan `TYPES` desde `@/di_types` (NO `@/di_container`): el container importa las clases para bindearlas, y el import inverso deja `TYPES` undefined en tiempo de decoración.
+### Gotcha — Inversify 6 + circular import
+- Every constructor argument of an `@injectable()` class needs a decorator: for flat options use `@unmanaged()` + a TypeScript default (see `UDSHandler`).
+- Decorated classes import `TYPES` from `@/di_types` (NOT `@/di_container`): the container imports the classes to bind them, and the reverse import leaves `TYPES` undefined at decoration time.
 
 ---
 
@@ -570,7 +570,7 @@ lib/sensor_status.test.ts
 ### Performance Targets
 
 - Poll interval: 500ms (user-configurable)
-- Render frame: < 16ms (verify manually, CA6)
+- Render frame: < 16ms (verify manually, AC6)
 - Buffer size: 100 (hardcoded), ~50s of history @ 500ms
 - Component mount: <100ms
 
@@ -632,7 +632,7 @@ packages/mobile/src/db/schema.ts
   ├─ READINGS_TABLE = 'sensor_readings'
   └─ CREATE_READINGS_TABLE_SQL
 
-// 2. Pure logic (no I/O, fully testeable)
+// 2. Pure logic (no I/O, fully testable)
 packages/mobile/src/lib/reading_retention.ts
   ├─ RETENTION_DAYS = 7
   ├─ isExpired(ts, now, days) → boolean
@@ -666,7 +666,7 @@ packages/mobile/src/hooks/useSensorHistory.ts
    - Public functions reject on error → callers decide resilience
 
 3. **Pure vs I/O separation**:
-   - `reading_retention.ts`: pure functions (testeable, no mocks)
+   - `reading_retention.ts`: pure functions (testable, no mocks)
    - `storage.ts`: wrapper that can fail (mocked in tests)
    - `useSensorHistory.ts`: owns resilience (try/catch, degrade)
 
@@ -688,7 +688,7 @@ packages/mobile/src/hooks/useSensorHistory.ts
 ✓ storage.test.ts → initDatabase, insertReading, getRecentReadings, deleteOlderThan (mock expo-sqlite)
 ✓ useSensorHistory.test.ts → bootstrap (init+seed+cleanup), persist (fire-and-forget)
 ✓ DashboardScreen.test.tsx → smoke (no crash, persist called, seed applied)
-✓ CA4: persist throws → no crash, logged only
+✓ AC4: persist throws → no crash, logged only
 ```
 
 ---
@@ -700,7 +700,7 @@ packages/mobile/src/hooks/useSensorHistory.ts
 - Auto-rotating product displays or visual assets
 - Optimizing large 3D files with meshopt compression
 - Handling GL failures gracefully with fallback UI
-- Testing GL code in jest (mockeado sin GL real)
+- Testing GL code in jest (mocked, without a real GL)
 
 ### Architecture Pattern
 
@@ -720,60 +720,60 @@ packages/mobile/src/hooks/useSensorHistory.ts
 │  └─ Attribute visible: "Modelo 3D: Ddiaz Design (CC BY-NC)"
 └──────────────────────────────────────────┘
         ↓
-  VehicleInfoCard (monta Vehicle3D)
+  VehicleInfoCard (mounts Vehicle3D)
         ↓
-  HomeScreen (renderiza VehicleInfoCard)
+  HomeScreen (renders VehicleInfoCard)
 ```
 
 ### Files Structure
 
 ```
 packages/mobile/src/
-├── components/Vehicle3D.tsx          ← Main component (máquina de estados, GL logic)
+├── components/Vehicle3D.tsx          ← Main component (state machine, GL logic)
 ├── components/Vehicle3D.test.tsx     ← Smoke tests (mock expo-gl)
-├── components/VehicleInfoCard.tsx    ← MODIFICADO: monta Vehicle3D
+├── components/VehicleInfoCard.tsx    ← MODIFIED: mounts Vehicle3D
 │
 packages/mobile/
 ├── metro.config.js                   ← NEW: assetExts += glb,gltf,bin
 ├── __mocks__/expo-gl.js              ← NEW: global jest mock
 │
 packages/mobile/assets/models/
-└── seat_ibiza_fr.glb                 ← Asset optimizado (6.35 MB, meshopt)
+└── seat_ibiza_fr.glb                 ← Optimized asset (6.35 MB, meshopt)
 ```
 
 ### Key Implementation Details
 
-#### 1. **Máquina de Estados**
-- `'loading'` (inicial) → renderiza placeholder (ej. en jest, GL no disponible)
-- `'ready'` (setup GL completado) → oculta placeholder, muestra GLView
-- `'error'` (cualquier fallo) → vuelve al placeholder (robusto)
+#### 1. **State Machine**
+- `'loading'` (initial) → renders placeholder (e.g. in jest, GL not available)
+- `'ready'` (GL setup completed) → hides placeholder, shows GLView
+- `'error'` (any failure) → falls back to the placeholder (robust)
 
-#### 2. **Carga del GLB**
+#### 2. **Loading the GLB**
 ```typescript
 const loadModel = async (): Promise<THREE.Group> => {
   const asset = Asset.fromModule(require('../../assets/models/seat_ibiza_fr.glb'));
   await asset.downloadAsync();
   const uri = asset.localUri ?? asset.uri;
   const loader = new GLTFLoader();
-  loader.setMeshoptDecoder(MeshoptDecoder);  // ← CRÍTICO: sin esto, falla
+  loader.setMeshoptDecoder(MeshoptDecoder);  // ← CRITICAL: without this, it fails
   const gltf = await loader.loadAsync(uri);
   return gltf.scene;
 };
 ```
 
-**Imprescindible**: `loader.setMeshoptDecoder(MeshoptDecoder)`. El GLB usa compresión meshopt → sin decoder, la carga falla → `setState('error')` → fallback.
+**Mandatory**: `loader.setMeshoptDecoder(MeshoptDecoder)`. The GLB uses meshopt compression → without the decoder, loading fails → `setState('error')` → fallback.
 
 #### 3. **Render Loop**
 ```typescript
 const tick = (): void => {
-  model.rotation.y += 0.008;  // Auto-rotación suave
+  model.rotation.y += 0.008;  // Smooth auto-rotation
   renderer.render(scene, camera);
-  gl.endFrameEXP();           // expo-gl: presenta el frame
+  gl.endFrameEXP();           // expo-gl: presents the frame
   rafRef.current = requestAnimationFrame(tick);
 };
 ```
 
-#### 4. **Cleanup (crítico para evitar fugas GPU)**
+#### 4. **Cleanup (critical to avoid GPU leaks)**
 ```typescript
 useEffect(() => {
   return () => {
@@ -790,9 +790,9 @@ useEffect(() => {
 }, []);
 ```
 
-Los `?.` protegen contra null (importante en jest donde GL nunca inicializa).
+The `?.` guards protect against null (important in jest where GL never initializes).
 
-#### 5. **Metro Config (OBLIGATORIO)**
+#### 5. **Metro Config (REQUIRED)**
 ```js
 // packages/mobile/metro.config.js
 const { getDefaultConfig } = require('expo/metro-config');
@@ -801,7 +801,7 @@ config.resolver.assetExts.push('glb', 'gltf', 'bin');
 module.exports = config;
 ```
 
-Sin esto, `require('...glb')` no resuelve en Metro.
+Without this, `require('...glb')` does not resolve in Metro.
 
 #### 6. **Jest Mocking (expo-gl)**
 ```js
@@ -811,38 +811,38 @@ const { View } = require('react-native');
 exports.GLView = (props) => React.createElement(View, { testID: props.testID });
 ```
 
-Jest auto-aplica `__mocks__/`. Vehicle3D queda en 'loading' (sin `onContextCreate`) → renderiza placeholder+atribución (CA3 verificada).
+Jest auto-applies `__mocks__/`. Vehicle3D stays in 'loading' (no `onContextCreate`) → renders placeholder + attribution (AC3 verified).
 
-### Optimización del Asset GLB
+### GLB Asset Optimization
 
 ```bash
 npm install -g gltf-transform @gltf-transform/core @gltf-transform/extensions
 
-# Comprimir: 45.83 MB → 6.35 MB (7x)
+# Compress: 45.83 MB → 6.35 MB (7x)
 gltf-transform optimize --compress meshopt --texture-size 512 \
   original.glb optimized.glb
 ```
 
-**Por qué meshopt**: compresión geométrica eficiente; decompresión rápida en GPU; overhead mínimo.
+**Why meshopt**: efficient geometric compression; fast GPU decompression; minimal overhead.
 
-### Criterios de Aceptación Verificables en Tests
+### Verifiable Acceptance Criteria in Tests
 
-| CA | Verificación | Método |
+| AC | Verification | Method |
 |----|---|---|
-| CA1 | Modelo visible en pantalla | Manual (Expo Go) |
-| CA2 | Auto-rotación suave | Manual |
-| CA3 | Sin asset → placeholder, sin crash | Jest smoke test |
-| CA4 | Atribución visible | Jest: `getByTestId('vehicle-3d-attribution')` |
-| CA5 | Sin fugas GPU/FPS | Manual (app stress test) |
+| AC1 | Model visible on screen | Manual (Expo Go) |
+| AC2 | Smooth auto-rotation | Manual |
+| AC3 | No asset → placeholder, no crash | Jest smoke test |
+| AC4 | Visible attribution | Jest: `getByTestId('vehicle-3d-attribution')` |
+| AC5 | No GPU leaks/FPS drops | Manual (app stress test) |
 
 ### Applicability Notes
 
 - **Compatible with**: React Native 0.70+, Expo SDK 49+, three.js 0.155+
-- **Limitations**: No gestos (swipe rotation) en esta SPEC → diferido a SPEC futura
-- **Performance**: Modelo low-poly, 1 DirectionalLight, single Renderer → 30-60 FPS típico en dispositivos medios
-- **Fallback resilience**: Try/catch total en `onContextCreate` → ningún fallo de GL crashea la app
+- **Limitations**: No gestures (swipe rotation) in this SPEC → deferred to a future SPEC
+- **Performance**: Low-poly model, 1 DirectionalLight, single Renderer → typically 30-60 FPS on mid-range devices
+- **Fallback resilience**: Full try/catch in `onContextCreate` → no GL failure crashes the app
 
-### Dependencias
+### Dependencies
 
 ```json
 {
@@ -856,12 +856,12 @@ gltf-transform optimize --compress meshopt --texture-size 512 \
 ### Testing Checklist
 
 ```
-✓ Vehicle3D monta sin crash (render(<Vehicle3D />))
-✓ Placeholder visible en jest (GL mockeado, nunca 'ready')
-✓ Atribución ("Ddiaz Design (CC BY-NC)") present
-✓ VehicleInfoCard 95 tests previos aún verdes (regresión)
-✓ __mocks__/expo-gl.js auto-aplicado por jest
-✗ CA1/CA2/CA5 (render real, rotación, perf) → Manual usuario en Expo
+✓ Vehicle3D mounts without crashing (render(<Vehicle3D />))
+✓ Placeholder visible in jest (GL mocked, never 'ready')
+✓ Attribution ("Ddiaz Design (CC BY-NC)") present
+✓ VehicleInfoCard's 95 previous tests still green (regression)
+✓ __mocks__/expo-gl.js auto-applied by jest
+✗ AC1/AC2/AC5 (real render, rotation, perf) → Manual user check in Expo
 ```
 
 ---
@@ -962,7 +962,7 @@ Mobile Navigation Scaffold:
 
 5. **3D placeholder** (D3):
    - Deferred to future SPEC (requires expo-gl + asset)
-   - Marked in UI: "Modelo 3D — próximamente"
+   - Marked in UI: "Modelo 3D — próximamente" ("3D model — coming soon")
    - Reserve visual space in VehicleInfoCard
 
 ### Tests to Include

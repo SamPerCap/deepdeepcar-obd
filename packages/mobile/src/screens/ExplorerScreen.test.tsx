@@ -56,7 +56,7 @@ describe('ExplorerScreen', () => {
     mockTogglePin.mockClear();
   });
 
-  it('muestra contadores, estados en texto y valor actual', async () => {
+  it('shows counters, text states and current value', async () => {
     await renderScreen();
     expect(txt('explorer-count-discovered')).toContain('3');
     expect(txt('explorer-count-available')).toContain('2');
@@ -67,13 +67,13 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-value-PID:0C')).toContain('812 rpm');
   });
 
-  it('solo sondea los códigos soportados', async () => {
+  it('only polls supported codes', async () => {
     await renderScreen();
     const keys = mockUseReadings.mock.calls.at(-1)?.[0] as string[];
     expect(keys).toEqual(['PID:0C', 'DID:0093']);
   });
 
-  it('busca y filtra', async () => {
+  it('searches and filters', async () => {
     await renderScreen();
     fireEvent.changeText(screen.getByTestId('explorer-search'), 'pid 0c');
     expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
@@ -86,7 +86,7 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-no-results')).toMatch(/Aún no tienes favoritos/);
   });
 
-  it('ficha: fórmula, frecuencia, añadir a telemetría y favorito', async () => {
+  it('detail sheet: formula, rate, add to telemetry and favorite', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('explorer-row-PID:0C'));
     expect(txt('explorer-detail-formula')).toContain('(A·256+B) × 1 / 4 + 0 → rpm');
@@ -100,7 +100,7 @@ describe('ExplorerScreen', () => {
     expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
   });
 
-  it('sin discovery: estado vacío que lleva a Ajustes', async () => {
+  it('without discovery: empty state that leads to Settings', async () => {
     mockList = [];
     const navigate = jest.fn();
     render(<ExplorerScreen navigation={{ navigate } as never} />);

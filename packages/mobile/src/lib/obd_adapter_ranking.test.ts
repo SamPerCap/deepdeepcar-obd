@@ -12,7 +12,7 @@ function dev(address: string, name: string | null, rssi: number, extra: Partial<
 }
 
 describe('matchesObdName', () => {
-  it('reconoce el nombre del Vgate iCar Pro BLE sin distinguir mayúsculas ni guiones', () => {
+  it('recognizes the Vgate iCar Pro BLE name regardless of case and hyphens', () => {
     expect(matchesObdName('IOS-Vlink')).toBe(true);
     expect(matchesObdName('ios-vlink')).toBe(true);
     expect(matchesObdName('V-LINK')).toBe(true);
@@ -21,7 +21,7 @@ describe('matchesObdName', () => {
     expect(matchesObdName('vGate iCar Pro')).toBe(true);
   });
 
-  it('no marca nombres ajenos ni nulos', () => {
+  it('does not flag foreign or null names', () => {
     expect(matchesObdName(null)).toBe(false);
     expect(matchesObdName('')).toBe(false);
     expect(matchesObdName('Televisor')).toBe(false);
@@ -31,34 +31,34 @@ describe('matchesObdName', () => {
 });
 
 describe('hasObdServiceUuid', () => {
-  it('acepta UUID corto y largo (Bluetooth base) en cualquier caja', () => {
+  it('accepts short and long UUIDs (Bluetooth base) in any case', () => {
     expect(hasObdServiceUuid(['FFF0'])).toBe(true);
     expect(hasObdServiceUuid(['0000ffe0-0000-1000-8000-00805f9b34fb'])).toBe(true);
     expect(hasObdServiceUuid(['000018F0-0000-1000-8000-00805F9B34FB'])).toBe(true);
   });
 
-  it('rechaza ausencia de UUIDs y UUIDs ajenos', () => {
+  it('rejects missing UUIDs and foreign UUIDs', () => {
     expect(hasObdServiceUuid(undefined)).toBe(false);
     expect(hasObdServiceUuid(null)).toBe(false);
     expect(hasObdServiceUuid([])).toBe(false);
     expect(hasObdServiceUuid(['180d', '0000180f-0000-1000-8000-00805f9b34fb'])).toBe(false);
-    // un UUID de 128 bits propietario que solo contiene "fff0" no cuenta
+    // a proprietary 128-bit UUID that merely contains "fff0" does not count
     expect(hasObdServiceUuid(['1234fff0-aaaa-bbbb-cccc-ddddeeeeffff'])).toBe(false);
   });
 });
 
 describe('isLikelyObdAdapter', () => {
-  it('un dispositivo sin nombre que anuncia FFF0 es probable OBD', () => {
+  it('a device without a name that advertises FFF0 is likely OBD', () => {
     expect(isLikelyObdAdapter(dev('AA', null, -60, { serviceUUIDs: ['fff0'] }))).toBe(true);
   });
 
-  it('un dispositivo sin nombre ni UUIDs no lo es', () => {
+  it('a device without a name or UUIDs is not', () => {
     expect(isLikelyObdAdapter(dev('AA', null, -40))).toBe(false);
   });
 });
 
 describe('rankScannedDevices', () => {
-  // Escaneo tipico (recortado): el adaptador es IOS-Vlink a -31 dBm.
+  // Typical scan (trimmed): the adapter is IOS-Vlink at -31 dBm.
   const scan = [
     dev('7B:30', null, -80),
     dev('38:8C', 'Televisor', -82),
@@ -67,20 +67,20 @@ describe('rankScannedDevices', () => {
     dev('F2:25', null, -81, { serviceUUIDs: ['FFE0'] })
   ];
 
-  it('separa adaptadores OBD (por nombre o UUID) del resto y oculta el resto por defecto', () => {
+  it('separates OBD adapters (by name or UUID) from the rest and hides the rest by default', () => {
     const result = rankScannedDevices(scan, { showAll: false });
     expect(result.adapters.map((e) => e.device.address)).toEqual(['02:00:00:00:00:01', 'F2:25']);
     expect(result.others).toEqual([]);
     expect(result.hiddenCount).toBe(3);
   });
 
-  it('con showAll incluye el resto ordenado por señal', () => {
+  it('with showAll includes the rest sorted by signal', () => {
     const result = rankScannedDevices(scan, { showAll: true });
     expect(result.others.map((e) => e.device.address)).toEqual(['7B:30', '38:8C', 'C0:84']);
     expect(result.hiddenCount).toBe(0);
   });
 
-  it('el último usado va primero aunque tenga peor señal, y marcado', () => {
+  it('the last used goes first even with a worse signal, and flagged', () => {
     const result = rankScannedDevices(
       [dev('A', 'OBDII', -40), dev('B', 'IOS-Vlink', -90)],
       { showAll: false, lastUsedAddress: 'B' }
@@ -91,7 +91,7 @@ describe('rankScannedDevices', () => {
     ]);
   });
 
-  it('el último usado entra en la sección de adaptadores aunque su nombre no coincida', () => {
+  it('the last used enters the adapters section even if its name does not match', () => {
     const result = rankScannedDevices([dev('aa:bb', null, -70), dev('CC', 'TY', -50)], {
       showAll: false,
       lastUsedAddress: 'AA:BB'
@@ -101,12 +101,12 @@ describe('rankScannedDevices', () => {
     expect(result.hiddenCount).toBe(1);
   });
 
-  it('sin último usado presente en el escaneo no marca ninguno', () => {
+  it('without the last used present in the scan, flags none', () => {
     const result = rankScannedDevices(scan, { showAll: false, lastUsedAddress: 'ZZ' });
     expect(result.adapters.some((e) => e.lastUsed)).toBe(false);
   });
 
-  it('empate de RSSI: orden determinista por nombre, sin nombre al final, luego dirección', () => {
+  it('RSSI tie: deterministic order by name, nameless last, then address', () => {
     const result = rankScannedDevices(
       [dev('3', null, -60), dev('2', 'beta', -60), dev('1', 'alpha', -60), dev('0', null, -60)],
       { showAll: true }
@@ -114,13 +114,13 @@ describe('rankScannedDevices', () => {
     expect(result.others.map((e) => e.device.address)).toEqual(['1', '2', '0', '3']);
   });
 
-  it('lista vacía', () => {
+  it('empty list', () => {
     expect(rankScannedDevices([], { showAll: false })).toEqual({ adapters: [], others: [], hiddenCount: 0 });
   });
 });
 
 describe('pruneStaleDevices', () => {
-  it('descarta los no vistos en la ventana y conserva los recientes, los de keepIds y los sin marca', () => {
+  it('discards those not seen in the window and keeps the recent ones, those in keepIds and those without a mark', () => {
     const now = 100_000;
     const devices = [
       dev('fresh', 'a', -50, { lastSeenAt: now - 5_000 }),

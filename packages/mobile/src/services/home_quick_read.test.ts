@@ -21,7 +21,7 @@ describe('quickRead (bloque C, U1/U2)', () => {
     jest.clearAllMocks();
   });
 
-  it('guarda DTC, testigo y VIN en el store', async () => {
+  it('saves DTC, warning lamp and VIN in the store', async () => {
     mockReadiness.mockResolvedValue({ milOn: true });
     mockDtc.mockResolvedValue(REPORT);
     mockVin.mockResolvedValue('VSSZZZ6JZHR000001');
@@ -32,7 +32,7 @@ describe('quickRead (bloque C, U1/U2)', () => {
     expect(s.vin).toBe('VSSZZZ6JZHR000001');
   });
 
-  it('si el PID 01 falla, sigue con los DTC y deja el testigo como no leído', async () => {
+  it('if PID 01 fails, continues with the DTCs and leaves the lamp as unread', async () => {
     mockReadiness.mockRejectedValue(new Error('NO DATA'));
     mockDtc.mockResolvedValue(REPORT);
     mockVin.mockResolvedValue(null);
@@ -41,7 +41,7 @@ describe('quickRead (bloque C, U1/U2)', () => {
     expect(useHealthReportStore.getState().dtc).toBe(REPORT);
   });
 
-  it('si los DTC fallan, propaga el error y no toca el store', async () => {
+  it('if the DTCs fail, propagates the error and does not touch the store', async () => {
     mockReadiness.mockResolvedValue({ milOn: false });
     mockDtc.mockRejectedValue(new Error('timeout'));
     await expect(quickRead()).rejects.toThrow('timeout');

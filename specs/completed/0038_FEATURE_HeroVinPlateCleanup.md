@@ -1,70 +1,70 @@
-# SPEC: Limpiar VIN y Matrícula del hero del vehículo (quitar placeholders muertos)
+# SPEC: Clean up VIN and License plate in the vehicle hero (remove dead placeholders)
 
-## Objetivo
-Eliminar del hero del vehículo los meta-chips "VIN" y "Matrícula", que muestran siempre un `"—"` hardcodeado sin cablear a ninguna lectura real, para no mostrar datos vacíos/inertes al usuario aunque haya enlace activo.
+## Objective
+Remove from the vehicle hero the "VIN" and "Matrícula" (License plate) meta-chips, which always show a hardcoded `"—"` not wired to any real reading, so as not to show empty/inert data to the user even when there is an active link.
 
-## Problema/Contexto
-Bug de UI encontrado probando el APK (2026-07-26): en el panel principal, con el badge en "Enlace activo", el **VIN y la Matrícula salen siempre como `—`**.
+## Problem/Context
+UI bug found testing the APK (2026-07-26): in the main panel, with the badge on "Enlace activo" (Active link), the **VIN and the License plate always show as `—`**.
 
-Causa raíz verificada en código: en `packages/mobile/src/components/VehicleInfoCard.tsx:76-78` la fila de meta-chips es:
+Root cause verified in code: in `packages/mobile/src/components/VehicleInfoCard.tsx:76-78` the meta-chip row is:
 ```tsx
 <MetaChip label="Plataforma" value={platform} valueTestID="vehicle-platform" />
 <MetaChip label="VIN" value="—" />
 <MetaChip label="Matrícula" value="—" />
 ```
-VIN y Matrícula tienen el `value` hardcodeado a `"—"` — nunca se cablearon a ninguna fuente de datos, así que da igual el estado de conexión: siempre vacíos.
+VIN and License plate have their `value` hardcoded to `"—"` — they were never wired to any data source, so regardless of the connection state: always empty.
 
-Decisiones (confirmadas con el usuario, 2026-07-26):
-- **Matrícula: eliminar.** No se obtiene de la centralita — es un dato administrativo que el ECU no conoce. No tiene sentido reservarle un chip.
-- **VIN: quitar el placeholder muerto por ahora.** Coherente con la regla del proyecto de no mostrar datos falsos/simulados (misma línea que el fix de los gauges no-data). El VIN **sí** es obtenible del vehículo (OBD Mode 09 PID 02 / UDS DID `F190`), pero cablearlo a una lectura real es una **feature futura aparte**, NO parte de este bugfix.
+Decisions (confirmed with the user, 2026-07-26):
+- **License plate: remove.** It is not obtained from the ECU — it is administrative data that the ECU does not know. It makes no sense to reserve a chip for it.
+- **VIN: remove the dead placeholder for now.** Consistent with the project rule of not showing fake/simulated data (same line as the no-data gauges fix). The VIN **is** obtainable from the vehicle (OBD Mode 09 PID 02 / UDS DID `F190`), but wiring it to a real reading is a separate **future feature**, NOT part of this bugfix.
 
-Contexto para el Arquitecto (no forma parte de este bug): el nombre del vehículo y la plataforma que muestra el hero también son constantes hardcodeadas en `HomeScreen` (`VEHICLE`/`PLATFORM`), no leídas del coche — se deja anotado por si en el futuro se generaliza la identidad del vehículo, pero queda fuera de alcance aquí.
+Context for the Architect (not part of this bug): the vehicle name and platform shown by the hero are also hardcoded constants in `HomeScreen` (`VEHICLE`/`PLATFORM`), not read from the car — noted in case vehicle identity is generalized in the future, but out of scope here.
 
-## Requisitos Funcionales
-- [x] RF1: Eliminar el chip "Matrícula" de `VehicleInfoCard` (`VehicleInfoCard.tsx:78`). **Hecho.**
-- [x] RF2: Eliminar el chip "VIN" con su placeholder `"—"` (`VehicleInfoCard.tsx:77`). No se sustituye por una lectura real en esta SPEC. **Hecho.**
-- [x] RF3: Conservar el chip "Plataforma" (valor real por prop) y el resto del hero (silueta, badge de enlace, nombre) intactos. **Hecho** (solo se quitaron las 2 líneas de VIN/Matrícula; Plataforma con `valueTestID="vehicle-platform"` intacto).
-- [x] RF4: Dejar constancia en el propio texto de la SPEC (sección de notas) de que el VIN real (Mode 09 PID 02 / UDS F190) es una feature futura, para no perder la idea. **Hecho** (sección "Nota de feature futura" al pie).
+## Functional Requirements
+- [x] RF1: Remove the "Matrícula" chip from `VehicleInfoCard` (`VehicleInfoCard.tsx:78`). **Done.**
+- [x] RF2: Remove the "VIN" chip with its `"—"` placeholder (`VehicleInfoCard.tsx:77`). It is not replaced by a real reading in this SPEC. **Done.**
+- [x] RF3: Keep the "Plataforma" chip (real value via prop) and the rest of the hero (silhouette, link badge, name) intact. **Done** (only the 2 VIN/Matrícula lines were removed; Plataforma with `valueTestID="vehicle-platform"` intact).
+- [x] RF4: Record in the SPEC's own text (notes section) that the real VIN (Mode 09 PID 02 / UDS F190) is a future feature, so the idea is not lost. **Done** ("Future feature note" section at the bottom).
 
-## Requisitos No-Funcionales
-- Presentación pura: `VehicleInfoCard` sigue siendo props-in/JSX-out, sin lógica nueva ni lecturas. Sistema de diseño Revlink intacto (solo se quitan dos chips).
-- Cero dependencias nuevas. Sin cambios de datos ni de navegación.
+## Non-Functional Requirements
+- Pure presentation: `VehicleInfoCard` remains props-in/JSX-out, with no new logic or reads. Revlink design system intact (only two chips are removed).
+- Zero new dependencies. No data or navigation changes.
 
-## Criterios de Aceptación
-- [x] CA1: `VehicleInfoCard` ya no renderiza ningún chip "Matrícula" ni "VIN" (ni su `"—"`); sí renderiza "Plataforma" con su valor. **Verificado** (grep: cero `VIN`/`Matrícula`/`"—"` en el componente; `vehicle-platform` conservado).
-- [x] CA2: no queda ningún `"—"` hardcodeado como valor de meta-chip en el componente. **Verificado** (grep limpio).
-- [x] CA3: toda la suite mobile sigue verde; `VehicleInfoCard.test.tsx` se actualiza quitando/ajustando las aserciones que dependan de los chips VIN/Matrícula, y no queda ningún test huérfano referenciándolos. **Verificado**: 60 suites / 557 tests verdes, `tsc` EXIT 0. El test NO aseveraba nada sobre VIN/Matrícula (ni sobre el valor de Plataforma), así que no había aserciones huérfanas que quitar — se confirmó con grep antes de editar.
-- [x] CA4 (manual, verificación del usuario): en el hero de Home ya no aparecen VIN ni Matrícula vacíos. **VERIFICADO por el usuario (dispositivo real, 2026-07-30): el hero ya no muestra VIN ni Matrícula. CA cerrada.**
+## Acceptance Criteria
+- [x] CA1: `VehicleInfoCard` no longer renders any "Matrícula" or "VIN" chip (nor its `"—"`); it does render "Plataforma" with its value. **Verified** (grep: zero `VIN`/`Matrícula`/`"—"` in the component; `vehicle-platform` kept).
+- [x] CA2: no hardcoded `"—"` remains as a meta-chip value in the component. **Verified** (clean grep).
+- [x] CA3: the whole mobile suite stays green; `VehicleInfoCard.test.tsx` is updated removing/adjusting the assertions that depend on the VIN/Matrícula chips, and no orphan test referencing them remains. **Verified**: 60 suites / 557 tests green, `tsc` EXIT 0. The test did NOT assert anything about VIN/Matrícula (nor about the Plataforma value), so there were no orphan assertions to remove — confirmed with grep before editing.
+- [x] CA4 (manual, user verification): in the Home hero, empty VIN and Matrícula no longer appear. **VERIFIED by the user (real device, 2026-07-30): the hero no longer shows VIN or Matrícula. CA closed.**
 
-## Restricciones Arquitectónicas
-- Componente de presentación pura (mismo patrón que el resto de `packages/mobile/src/components`).
-- Cambio puramente de UI: cero lógica de dominio, cero servicios/hooks nuevos.
+## Architectural Constraints
+- Pure presentation component (same pattern as the rest of `packages/mobile/src/components`).
+- Purely UI change: zero domain logic, zero new services/hooks.
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/components/VehicleInfoCard.tsx` (MODIFICADO — quitar 2 chips)
-- `packages/mobile/src/components/VehicleInfoCard.test.tsx` (MODIFICADO — aserciones)
+## Affected Files (planned)
+- `packages/mobile/src/components/VehicleInfoCard.tsx` (MODIFIED — remove 2 chips)
+- `packages/mobile/src/components/VehicleInfoCard.test.tsx` (MODIFIED — assertions)
 
-## Dependencias / orden
-- Independiente de 0036 y 0037. Trivial y sin riesgo; puede orquestarse en cualquier momento.
+## Dependencies / order
+- Independent of 0036 and 0037. Trivial and risk-free; can be orchestrated at any time.
 
-## Esfuerzo Estimado
-- [X] S — quitar dos chips de un componente de presentación + actualizar sus tests; rango wall-clock de agentes esperado 15-30 min (`docs/LESSONS.md §2`).
+## Estimated Effort
+- [X] S — remove two chips from a presentation component + update its tests; expected agent wall-clock range 15-30 min (`docs/LESSONS.md §2`).
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 9 (qué se quita y por qué, en una frase) · Especificidad 9 (fichero:línea exactas de los tres chips) · Contexto 9 (decisión del usuario registrada; por qué matrícula no existe y VIN sí pero futuro) · Accionabilidad 9 (cambio mecánico sin decisiones pendientes) · Alcance 9 (S mínimo). **Score ≈ 9.0/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 9 (what is removed and why, in one sentence) · Specificity 9 (exact file:line of the three chips) · Context 9 (user decision recorded; why license plate does not exist and VIN does but is future) · Actionability 9 (mechanical change with no pending decisions) · Scope 9 (minimal S). **Score ≈ 9.0/10 -> PASSES.**
 
-## Nota de feature futura (no implementar en este bugfix)
-Leer el **VIN real** del vehículo y mostrarlo en el hero: OBD-II **Mode 09 PID 02** (VIN, respuesta multi-frame ISO-TP) o **UDS DID `F190`**. Requiere reensamblado multi-frame ISO-TP (hoy fuera de alcance en el codec) — candidata a SPEC propia cuando se aborde el multi-frame.
+## Future feature note (do not implement in this bugfix)
+Read the **real VIN** of the vehicle and show it in the hero: OBD-II **Mode 09 PID 02** (VIN, multi-frame ISO-TP response) or **UDS DID `F190`**. Requires multi-frame ISO-TP reassembly (today out of scope in the codec) — a candidate for its own SPEC when multi-frame is tackled.
 
 ## Retrospective
 
-**Resultado**: verde a la primera. Cambio de presentación puro (quitar 2 líneas de JSX), suite 557/60 verde sin cambios, typecheck EXIT 0, cobertura 92.33% (sin cambio material).
+**Result**: green first time. Pure presentation change (remove 2 lines of JSX), suite 557/60 green unchanged, typecheck EXIT 0, coverage 92.33% (no material change).
 
-**Decisión de proceso — right-sizing (Orchestration Efficiency Policy, GLOBAL v1.2)**: por ser una feature **S** genuina, cero decisiones de diseño y mecánica, se orquestó **inline** (el orquestador Opus 4.8 hace el cambio directamente) en vez de lanzar la flota de 5 agentes + contrato persistido + Tests/Dev en paralelo. Lanzar sub-agentes de arranque en frío para quitar 2 líneas es exactamente el sobrecoste de "meta" que la política previene (la retrospectiva de SPEC 0011 midió ~58% de tokens en meta para una feature S). Se conservó la disciplina de calidad: grep de call-sites antes de editar, verificación de suite+typecheck+cobertura, y el mismo pipeline de Docs/marcado de RF-CA. Datapoint que respalda la política de escalar agentes al tamaño.
+**Process decision — right-sizing (Orchestration Efficiency Policy, GLOBAL v1.2)**: being a genuine **S** feature, zero design decisions and mechanical, it was orchestrated **inline** (the Opus 4.8 orchestrator makes the change directly) instead of launching the 5-agent fleet + persisted contract + Tests/Dev in parallel. Launching cold-start sub-agents to remove 2 lines is exactly the "meta" overhead the policy prevents (the SPEC 0011 retrospective measured ~58% of tokens in meta for an S feature). Quality discipline was kept: call-site grep before editing, verification of suite+typecheck+coverage, and the same Docs/RF-CA marking pipeline. A datapoint supporting the policy of scaling agents to size.
 
-**Nota de saneamiento**: el test `VehicleInfoCard.test.tsx` no aseveraba nada sobre los chips VIN/Matrícula (ni sobre el valor del chip Plataforma) — se confirmó con grep antes de editar, así que CA3 ("quitar aserciones huérfanas") se cumplió sin tocar el test. Buen recordatorio de verificar la dependencia real test→código antes de asumir que "hay que actualizar el test".
+**Sanitation note**: the `VehicleInfoCard.test.tsx` test did not assert anything about the VIN/Matrícula chips (nor about the Plataforma chip value) — confirmed with grep before editing, so CA3 ("remove orphan assertions") was met without touching the test. A good reminder to verify the real test->code dependency before assuming "the test has to be updated".
 
-**Reglas vivas**: ninguna nueva a CLAUDE.md ni a `docs/LESSONS.md`. Confirma la Orchestration Efficiency Policy (escalar al tamaño) y el hábito de grep-antes-de-asumir.
+**Live rules**: none new to CLAUDE.md or `docs/LESSONS.md`. Confirms the Orchestration Efficiency Policy (scale to size) and the grep-before-assuming habit.
 
-## Estado del backlog
-Con esta SPEC, `specs/backlog/` queda **VACÍO**. Pendiente global: las verificaciones manuales de hardware (CA5/CA4) de 0024/0011/0017/0035/0036/0037/0038 y las SPECs de hardware 0011/0017/0024 que esperan sesión con el coche.
+## Backlog status
+With this SPEC, `specs/backlog/` is **EMPTY**. Global pending: the manual hardware verifications (CA5/CA4) of 0024/0011/0017/0035/0036/0037/0038 and the hardware SPECs 0011/0017/0024 that await a session with the car.

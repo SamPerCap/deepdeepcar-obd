@@ -33,8 +33,8 @@ function buildConnector(send: jest.Mock): IDeviceConnector {
 }
 
 describe('UdsDidScanner (SPEC 0036)', () => {
-  describe('CA1 — recorre el rango sin abortar', () => {
-    it('devuelve 6 DiscoveredCode para 0x0000-0x0005 sin lanzar (bug pre-0036: UnknownDidError abortaba todo)', async () => {
+  describe('CA1 - walks the range without aborting', () => {
+    it('returns 6 DiscoveredCode for 0x0000-0x0005 without throwing (pre-0036 bug: UnknownDidError aborted everything)', async () => {
       const send = jest.fn().mockImplementation(echoSupported);
       const scanner = new UdsDidScanner(buildConnector(send));
 
@@ -46,8 +46,8 @@ describe('UdsDidScanner (SPEC 0036)', () => {
     });
   });
 
-  describe('CA3 — bytes de petición exactos', () => {
-    it('llama a send con Buffer.from([0x22, 0x00, 0x93]) para el DID 0093', async () => {
+  describe('CA3 - exact request bytes', () => {
+    it('calls send with Buffer.from([0x22, 0x00, 0x93]) for DID 0093', async () => {
       const send = jest.fn().mockImplementation(echoSupported);
       const scanner = new UdsDidScanner(buildConnector(send));
 
@@ -58,8 +58,8 @@ describe('UdsDidScanner (SPEC 0036)', () => {
     });
   });
 
-  describe('CA2 — clasificación de estado', () => {
-    it('SUPPORTED: payloadLength y sampleBytes desde el payload crudo (0x62 00 93 18)', async () => {
+  describe('CA2 - status classification', () => {
+    it('SUPPORTED: payloadLength and sampleBytes from the raw payload (0x62 00 93 18)', async () => {
       const send = jest.fn().mockResolvedValue(Buffer.from([0x62, 0x00, 0x93, 0x18]));
       const scanner = new UdsDidScanner(buildConnector(send));
 
@@ -80,7 +80,7 @@ describe('UdsDidScanner (SPEC 0036)', () => {
       expect(code.status).toBe('NOT_SUPPORTED');
     });
 
-    it('LOCKED: 7F 22 33 (Security Access Denied), conserva el NRC', async () => {
+    it('LOCKED: 7F 22 33 (Security Access Denied), keeps the NRC', async () => {
       const send = jest.fn().mockResolvedValue(Buffer.from([0x7f, 0x22, 0x33]));
       const scanner = new UdsDidScanner(buildConnector(send));
 
@@ -90,7 +90,7 @@ describe('UdsDidScanner (SPEC 0036)', () => {
       expect(code.nrc).toBe(0x33);
     });
 
-    it('NEGATIVE: 7F 22 78 (cualquier otro NRC), conserva el NRC', async () => {
+    it('NEGATIVE: 7F 22 78 (any other NRC), keeps the NRC', async () => {
       const send = jest.fn().mockResolvedValue(Buffer.from([0x7f, 0x22, 0x78]));
       const scanner = new UdsDidScanner(buildConnector(send));
 
@@ -110,8 +110,8 @@ describe('UdsDidScanner (SPEC 0036)', () => {
     });
   });
 
-  describe('§1 — Elm327Error (NO DATA) clasifica INCONCLUSIVE y el barrido continúa', () => {
-    it('un DID que responde NO DATA no aborta; los siguientes DIDs del rango se siguen sondeando', async () => {
+  describe('§1 - Elm327Error (NO DATA) classifies INCONCLUSIVE and the sweep continues', () => {
+    it('a DID answering NO DATA does not abort; the following DIDs in the range are still probed', async () => {
       const send = jest
         .fn()
         .mockRejectedValueOnce(new Elm327Error('ELM327: NO DATA (no response from ECU)'))
@@ -129,7 +129,7 @@ describe('UdsDidScanner (SPEC 0036)', () => {
   });
 
   describe('abort cooperativo', () => {
-    it('con signal.aborted a mitad del rango, devuelve los codes hasta ese punto y no lanza', async () => {
+    it('with signal.aborted mid-range, returns the codes up to that point and does not throw', async () => {
       const controller = new AbortController();
       const send = jest.fn().mockImplementation((req: Buffer) => {
         if (req[2] === 0x01) controller.abort();

@@ -10,23 +10,23 @@ import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
 /**
- * Puerto mínimo hacia el ELM327 (lo cumple `Elm327DeviceConnector`). El
- * llamante es responsable de ejecutarlo dentro del mutex (`withTransport`).
- * SOLO LECTURA: este servicio nunca envía modo 04 (borrado).
+ * Minimal port towards the ELM327 (fulfilled by `Elm327DeviceConnector`). The
+ * caller is responsible for running it inside the mutex (`withTransport`).
+ * READ ONLY: this service never sends mode 04 (clear).
  */
 export interface ObdRequester {
   sendAll(request: Buffer): Promise<Buffer[]>;
-  /** P1-1: respuestas con el CAN-ID de la ECU (null sin cabeceras). Opcional: los dobles de test pueden omitirlo. */
+  /** Audit P1-1: responses with the ECU CAN-ID (null without headers). Optional: test doubles may omit it. */
   sendAllEcu?(request: Buffer): Promise<{ ecu: string | null; data: Buffer }[]>;
 }
 
 export interface ReportedDtc extends DtcInfo {
   readonly status: DtcStatus;
-  /** P1-1: CAN-ID de la ECU que lo reporta ('7E8'); null si el adaptador no da cabeceras. */
+  /** Audit P1-1: CAN-ID of the ECU reporting it ('7E8'); null if the adapter gives no headers. */
   readonly ecu?: string | null;
 }
 
-/** P1-1: nombre habitual de la ECU según su CAN-ID de respuesta (asignación típica J1979, no garantizada). */
+/** Audit P1-1: usual ECU name by its response CAN-ID (typical J1979 assignment, not guaranteed). */
 export function ecuLabel(ecu: string | null | undefined): string | null {
   if (!ecu) return null;
   const names: Record<string, string> = { '7E8': 'Motor', '7E9': 'Cambio' };
@@ -48,11 +48,11 @@ export interface FreezeFrame {
 export interface DtcReport {
   readonly dtcs: readonly ReportedDtc[];
   readonly freezeFrame: FreezeFrame | null;
-  /** Modos que fallaron (p. ej. ECU que no implementa 07), para mostrarlo en vez de ocultarlo. */
+  /** Modes that failed (e.g. ECU not implementing 07), to show it instead of hiding it. */
   readonly errors: readonly { mode: string; error: string }[];
 }
 
-/** PIDs del freeze frame que se piden si la ECU los guarda (los que sirven para entender la avería). */
+/** Freeze frame PIDs requested if the ECU stores them (those useful to understand the fault). */
 export const FREEZE_FRAME_PIDS: readonly number[] = [0x04, 0x05, 0x06, 0x07, 0x0b, 0x0c, 0x0d, 0x0f, 0x11];
 
 const READ_ONLY_MODES = new Set([0x01, 0x02, 0x03, 0x07, 0x09, 0x0a]);
@@ -73,14 +73,14 @@ async function readMode(requester: ObdRequester, mode: 0x03 | 0x07, errors: DtcR
     }
     return parseDtcResponses(await requester.sendAll(request(mode)), mode + 0x40).map((d) => ({ ...d, ecu: null }));
   } catch (error) {
-    if (isNoData(error)) return []; // algunas ECU responden NO DATA cuando no hay códigos
+    if (isNoData(error)) return []; // some ECUs answer NO DATA when there are no codes
     logWarn('dtc_service', 'DTC mode read failed', { mode: `0${mode}`, ...errorMeta(error) });
     errors.push({ mode: `0${mode}`, error: errorMeta(error).errorMessage });
     return [];
   }
 }
 
-/** Freeze frame 0: DTC que lo disparó + PIDs disponibles. null si no hay freeze frame guardado. */
+/** Freeze frame 0: the DTC that triggered it + available PIDs. null if there is no stored freeze frame. */
 export async function readFreezeFrame(requester: ObdRequester): Promise<FreezeFrame | null> {
   let dtc: Dtc | null;
   try {
@@ -104,9 +104,9 @@ export async function readFreezeFrame(requester: ObdRequester): Promise<FreezeFr
 }
 
 /**
- * SPEC 0046 — lee DTC confirmados (03) y pendientes (07), los describe con el
- * catálogo propio y, si hay alguno, el freeze frame (02). Un DTC que aparece en
- * ambos modos se reporta como `stored`.
+ * SPEC 0046 — reads confirmed (03) and pending (07) DTCs, describes them with the
+ * own catalog and, if there are any, the freeze frame (02). A DTC that appears in
+ * both modes is reported as `stored`.
  */
 export async function readDtcReport(requester: ObdRequester): Promise<DtcReport> {
   const errors: DtcReport['errors'][number][] = [];

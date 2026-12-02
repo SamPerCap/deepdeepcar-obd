@@ -1,36 +1,36 @@
-# SPEC 0045 — Parser ELM327 robusto: multi-frame, ruido BLE, reintentos y property tests
+# SPEC 0045 — Robust ELM327 parser: multi-frame, BLE noise, retries and property tests
 
-Estado: active (parcial: CA8 pendiente de verificación manual) · Esfuerzo estimado: M (1 día) · Depende de: 0044 (trazas como semillas), 0054 (logging)
+Status: active (partial: AC8 pending manual verification) · Estimated effort: M (1 day) · Depends on: 0044 (traces as seeds), 0054 (logging)
 
-## Contexto
+## Context
 
-`infrastructure/ble/elm327_codec.ts:decodeElm327ToUds` trata toda respuesta como **un solo frame**: quita espacios/CR y concatena. Una respuesta ISO-TP multi-línea (`014\r0:490201...\r1:...`) tiene `:` y falla con "unparseable hex"; dos ECU respondiendo se concatenan en un payload falso; bytes de control que mete un clon BLE rompen el parseo. No hay reintentos: un timeout aislado del Vgate se convierte en error para la UI. Lo necesitan 0046 (DTC en varias líneas, modo 09 VIN) y la prueba en caliente.
+`infrastructure/ble/elm327_codec.ts:decodeElm327ToUds` treats every response as **a single frame**: it strips spaces/CR and concatenates. A multi-line ISO-TP response (`014\r0:490201...\r1:...`) contains `:` and fails with "unparseable hex"; two ECUs responding get concatenated into a false payload; control bytes injected by a BLE clone break parsing. There are no retries: an isolated Vgate timeout becomes an error for the UI. 0046 (multi-line DTCs, mode 09 VIN) and the hot test need this.
 
-## Requisitos
+## Requirements
 
-- **RF1 Ruido**: se descartan bytes de control (salvo CR/LF), `SEARCHING...`, `BUS INIT...` y líneas vacías.
-- **RF2 Multi-frame ISO-TP**: si la primera línea es una longitud de 3 hex (`014`) y las siguientes llevan índice `N:`, se concatenan los datos en orden y se recortan a la longitud. Faltan bytes → `Elm327Error('incomplete multi-frame …')`.
-- **RF3 Varias ECU**: `splitElm327Responses(text): Buffer[]` devuelve una respuesta por línea/mensaje; `decodeElm327ToUds` devuelve la primera (con `ATSH 7E0` solo responde el motor). Los consumidores que necesiten todas (0046) usan `splitElm327Responses`.
-- **RF4 Errores**: tokens ELM327 (`NO DATA`, `CAN ERROR`, `?`, …) → `Elm327Error` como hoy. Cualquier entrada arbitraria produce Buffer o `Elm327Error`, nunca otro tipo de excepción.
-- **RF5 Reintentos**: `Elm327DeviceConnector.send` reintenta `maxRetries` veces (defecto 1) tras `TimeoutError` o respuesta no parseable (no tras `NO DATA` ni NRC `7F`), con `drain` previo. Cada reintento se loguea (`warn`, intento, motivo). Sigue dentro del mismo `enqueueTransportOp` del llamante (el reintento no libera el mutex).
+- **RF1 Noise**: control bytes (except CR/LF), `SEARCHING...`, `BUS INIT...` and empty lines are discarded.
+- **RF2 ISO-TP multi-frame**: if the first line is a 3-hex length (`014`) and the following ones carry an `N:` index, the data are concatenated in order and trimmed to the length. Missing bytes → `Elm327Error('incomplete multi-frame …')`.
+- **RF3 Multiple ECUs**: `splitElm327Responses(text): Buffer[]` returns one response per line/message; `decodeElm327ToUds` returns the first (with `ATSH 7E0` only the engine responds). Consumers that need all of them (0046) use `splitElm327Responses`.
+- **RF4 Errors**: ELM327 tokens (`NO DATA`, `CAN ERROR`, `?`, …) → `Elm327Error` as today. Any arbitrary input produces a Buffer or `Elm327Error`, never another type of exception.
+- **RF5 Retries**: `Elm327DeviceConnector.send` retries `maxRetries` times (default 1) after `TimeoutError` or an unparseable response (not after `NO DATA` nor NRC `7F`), with a prior `drain`. Each retry is logged (`warn`, attempt, reason). It stays inside the caller's same `enqueueTransportOp` (the retry does not release the mutex).
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- [x] CA1 (fast-check) Cualquier payload 1-7 bytes, formateado con espacios/CR/`SEARCHING...`/control aleatorios, se decodifica igual.
-- [x] CA2 (fast-check) Cualquier payload 7-80 bytes formateado como multi-frame ELM327 (con/sin espacios) se reensambla igual.
-- [x] CA3 (fast-check) Cualquier string arbitrario → Buffer o `Elm327Error`.
-- [x] CA4 Multi-frame truncado → `Elm327Error`.
-- [x] CA5 Dos ECU (`4100BE3EB813\r4100983B8011\r>`) → `splitElm327Responses` devuelve 2; `decode` la primera.
-- [x] CA6 Todos los rx de la traza demo 0044 se decodifican o lanzan `Elm327Error` (semillas).
-- [x] CA7 Timeout + respuesta buena → `send` devuelve la buena tras 1 reintento y loguea; `NO DATA` no se reintenta; agotados los reintentos se relanza el último error.
-- [ ] CA8 Prueba con el Vgate real y un clon — **verificación manual del usuario**.
+- [x] AC1 (fast-check) Any 1-7 byte payload, formatted with random spaces/CR/`SEARCHING...`/control characters, decodes the same.
+- [x] AC2 (fast-check) Any 7-80 byte payload formatted as ELM327 multi-frame (with/without spaces) is reassembled the same.
+- [x] AC3 (fast-check) Any arbitrary string → Buffer or `Elm327Error`.
+- [x] AC4 Truncated multi-frame → `Elm327Error`.
+- [x] AC5 Two ECUs (`4100BE3EB813\r4100983B8011\r>`) → `splitElm327Responses` returns 2; `decode` the first.
+- [x] AC6 All the rx of the 0044 demo trace decode or throw `Elm327Error` (seeds).
+- [x] AC7 Timeout + good response → `send` returns the good one after 1 retry and logs; `NO DATA` is not retried; once retries are exhausted the last error is rethrown.
+- [ ] AC8 Test with the real Vgate and a clone — **manual user verification**.
 
-## Archivos afectados
+## Affected files
 
-`infrastructure/ble/elm327_codec.ts`, `infrastructure/ble/elm327_device_connector.ts`, tests `elm327_codec.property.test.ts`, `elm327_device_connector.retry.test.ts`. Dependencia dev `fast-check`.
+`infrastructure/ble/elm327_codec.ts`, `infrastructure/ble/elm327_device_connector.ts`, tests `elm327_codec.property.test.ts`, `elm327_device_connector.retry.test.ts`. Dev dependency `fast-check`.
 
-Prompt-score: Claridad 9 · Especificidad 9 · Contexto 9 · Accionabilidad 9 · Alcance 8 → **8.8/10 PASA**
+Prompt-score: Clarity 9 · Specificity 9 · Context 9 · Actionability 9 · Scope 8 → **8.8/10 PASS**
 
-## Notas de cierre (2026-11-28)
+## Closing notes (2026-11-28)
 
-`splitElm327Responses` sustituye al strip+concatenar; el eco `OK` persistente tras el resync de 0037 pasa a ser error definitivo (no reintentable) para no multiplicar escrituras. El reintento ocurre dentro de `connector.send`, así que queda bajo el mismo `enqueueTransportOp` del llamante; peor caso de latencia: 2 × `writeTimeoutMs` (6 s). Sin verificar: comportamiento con clones ELM327 reales (CA8).
+`splitElm327Responses` replaces the strip+concatenate; the persistent `OK` echo after the 0037 resync becomes a final (non-retryable) error so as not to multiply writes. The retry happens inside `connector.send`, so it stays under the caller's same `enqueueTransportOp`; worst-case latency: 2 × `writeTimeoutMs` (6 s). Unverified: behavior with real ELM327 clones (AC8).

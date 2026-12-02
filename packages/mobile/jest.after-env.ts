@@ -1,8 +1,8 @@
 /**
- * El logger vuelca su cola con un temporizador (`log_repository`, LOG_FLUSH_MS). Si un fichero de
- * test termina con logs encolados, ese temporizador dispararía SQLite después del teardown del
- * entorno ("import after the Jest environment has been torn down") o dentro de otro test. Al
- * cerrar cada fichero se cancela la cola: ningún efecto asíncrono sobrevive al fichero que lo creó.
+ * The logger flushes its queue with a timer (`log_repository`, LOG_FLUSH_MS). If a test
+ * file ends with queued logs, that timer would fire SQLite after the environment teardown
+ * ("import after the Jest environment has been torn down") or inside another test. When
+ * each file closes the queue is cancelled: no async effect outlives the file that created it.
  */
 afterAll(() => {
   // eslint-disable-next-line @typescript-eslint/no-var-requires

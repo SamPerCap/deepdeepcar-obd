@@ -10,12 +10,12 @@ export type ConnectionStatus = 'connected' | 'disconnected' | 'connecting';
 export interface ScannedDevice {
   id: string;
   address: string;
-  /** Nombre anunciado; null cuando el dispositivo no anuncia ninguno (se muestra por dirección). */
+  /** Advertised name; null when the device advertises none (shown by address). */
   name: string | null;
   rssi: number;
-  /** UUIDs de servicio anunciados (si el escaneo los expone): pista para detectar adaptadores OBD. */
+  /** Advertised service UUIDs (if the scan exposes them): hint to detect OBD adapters. */
   serviceUUIDs?: string[] | null;
-  /** epoch ms de la última vez que se vio en el escaneo en curso (para descartar los que desaparecen). */
+  /** epoch ms of the last time it was seen in the current scan (to discard those that disappear). */
   lastSeenAt?: number;
 }
 
@@ -25,11 +25,11 @@ export interface DeviceStoreState {
   devices: ScannedDevice[];
   selectedDevice: ScannedDevice | null;
   isConnecting: boolean;
-  /** Sesión UDS viva (connector+handler) tras conectar. null = desconectado / sin sesión. */
+  /** Live UDS session (connector+handler) after connecting. null = disconnected / no session. */
   activeSession: VgateStack | null;
-  /** true si la sesión activa es la demo (replay) o el simulador, no un coche real (bloque C, U3). */
+  /** true if the active session is the demo (replay) or the simulator, not a real car (block C, U3). */
   offlineDemo: boolean;
-  /** UI paso 5a: etapa de la última conexión (en curso, terminada o fallida). null = ninguna intentada. */
+  /** UI step 5a: stage of the last connection (in progress, finished or failed). null = none attempted. */
   connectionProgress: ConnectionProgress | null;
   setConnectionProgress: (progress: ConnectionProgress | null) => void;
   setOfflineDemo: (offline: boolean) => void;
@@ -40,17 +40,17 @@ export interface DeviceStoreState {
   setConnecting: (isConnecting: boolean) => void;
   setActiveSession: (session: VgateStack | null) => void;
   clearDevices: () => void;
-  /** Quita las entradas cuyo id no está en `keepIds` (poda de no vistos durante el escaneo). */
+  /** Removes the entries whose id is not in `keepIds` (pruning of unseen ones during the scan). */
   retainDevices: (keepIds: readonly string[]) => void;
 }
 
 /**
  * Global device connection state, shared across screens (DevicesScreen,
- * useConnection). Scan results accumulate in `devices` (upsert por id: un
- * nuevo anuncio refresca RSSI/lastSeenAt) as BLEScanner emits them;
- * `selectedDevice` tracks the user's current pick. Es memoria de proceso: la
- * pantalla de Dispositivos llama a `clearDevices` al iniciar cada escaneo, si
- * no los resultados de un escaneo anterior (otro sitio) seguirían en la lista.
+ * useConnection). Scan results accumulate in `devices` (upsert by id: a
+ * new advertisement refreshes RSSI/lastSeenAt) as BLEScanner emits them;
+ * `selectedDevice` tracks the user's current pick. In-process memory: the
+ * Devices screen calls `clearDevices` when starting each scan, otherwise
+ * the results of an earlier scan (another place) would remain in the list.
  */
 export const useDeviceStore = create<DeviceStoreState>((set) => ({
   connectionStatus: 'disconnected',
@@ -79,7 +79,7 @@ export const useDeviceStore = create<DeviceStoreState>((set) => ({
       const merged: ScannedDevice = {
         ...existing,
         ...device,
-        // un anuncio sin nombre/UUIDs (p. ej. scan response perdida) no borra lo ya visto
+        // an advertisement without name/UUIDs (e.g. lost scan response) does not erase what was already seen
         name: device.name ?? existing.name,
         serviceUUIDs: device.serviceUUIDs ?? existing.serviceUUIDs
       };

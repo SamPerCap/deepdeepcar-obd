@@ -2,7 +2,7 @@ import type { Traffic } from '@/core/value_objects/traffic';
 import { colors } from '@/theme/tokens';
 import type { DtcSeverity } from '@/infrastructure/dtc_catalog_loader';
 
-/** SPEC 0046 — textos de la UI de salud (lógica de presentación pura). */
+/** SPEC 0046 — health UI texts (pure presentation logic). */
 export const DTC_DISCLAIMER =
   'La gravedad es una orientación de DeepDeepCar, no un diagnóstico profesional. Ante cualquier duda, consulta a un taller. ' +
   'Esta app solo lee: no borra averías.';
@@ -21,7 +21,7 @@ export const SEVERITY_COLOR: Readonly<Record<DtcSeverity, string>> = {
   unknown: colors.muted
 };
 
-/** Semáforo genérico usado por 0047-0049; el tipo vive en el dominio (P1-10), se reexporta para la UI. */
+/** Generic traffic light used by 0047-0049; the type lives in the domain (P1-10), re-exported for the UI. */
 export type { Traffic };
 export const TRAFFIC_COLOR: Readonly<Record<Traffic, string>> = {
   green: colors.success,
@@ -37,7 +37,7 @@ export const VERDICT_LABEL: Readonly<Record<Traffic, string>> = {
   grey: 'No disponible: faltan datos para confirmarlo'
 };
 
-/** Formatea un valor numérico con unidad para listas (máx 2 decimales). */
+/** Formats a numeric value with unit for lists (max 2 decimals). */
 export function formatValue(value: number, unit: string): string {
   const rounded = Math.round(value * 100) / 100;
   return unit ? `${rounded} ${unit}` : String(rounded);

@@ -3,7 +3,7 @@ import { loadIdentifiedCatalog, fallbackCatalog } from '@/services/identified_ca
 import type { CatalogSource } from '@/services/identified_catalog';
 import type { IdentifiedSensor } from '@/lib/identify_codes';
 
-/** Estado expuesto por useIdentifiedCatalog (RF1). */
+/** State exposed by useIdentifiedCatalog (RF1). */
 export interface UseIdentifiedCatalog {
   sensors: readonly IdentifiedSensor[];
   source: CatalogSource;
@@ -11,17 +11,17 @@ export interface UseIdentifiedCatalog {
 }
 
 /**
- * RF1: fuente de datos unificada de las pantallas de telemetría. Hidrata UNA
- * vez al montar (patrón usePinnedWidgets); estado inicial = fallback VAG
- * síncrono, así ninguna pantalla queda vacía ni antes de ready (CA2).
- * Resiliente: un fallo de carga conserva el fallback y marca ready.
+ * RF1: unified data source for the telemetry screens. Hydrates ONCE
+ * on mount (usePinnedWidgets pattern); initial state = synchronous VAG
+ * fallback, so no screen is empty even before ready (CA2).
+ * Resilient: a load failure keeps the fallback and marks ready.
  */
 export function useIdentifiedCatalog(): UseIdentifiedCatalog {
   const [state, setState] = useState<UseIdentifiedCatalog>(() => ({ ...fallbackCatalog(), ready: false }));
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return; // hidratar exactamente una vez
+    if (startedRef.current) return; // hydrate exactly once
     startedRef.current = true;
     let cancelled = false;
     loadIdentifiedCatalog()

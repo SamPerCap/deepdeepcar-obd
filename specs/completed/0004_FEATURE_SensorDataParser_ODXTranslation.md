@@ -1,51 +1,51 @@
 # SPEC: Sensor Data Parser — ODX Formula Translation
 
-## Objetivo
-Implementar parser que convierte bytes crudos del bus CAN (obtenidos vía UDS en SPEC 0003) en valores legibles (presión en bar, corriente en mA, temperatura en °C) utilizando fórmulas ODX para el Seat Ibiza MQB A0.
+## Objective
+Implement a parser that converts raw CAN bus bytes (obtained via UDS in SPEC 0003) into readable values (pressure in bar, current in mA, temperature in °C) using ODX formulas for the Seat Ibiza MQB A0.
 
-## Problema/Contexto
-UDS retorna bytes puros (ej: `[0x18]`), pero el usuario ve "18" en pantalla, no "12.0 bar". Los vehículos VAG usan archivos ODX que contienen fórmulas de conversión (ej: `presión = byte × 0.5`). Sin este parser:
-- Datos crudos sin significado
-- Imposible comparar con especificaciones (rango normal: 5-16 bar)
-- No entender si hay falla (presión baja, alta, o normal)
+## Problem/Context
+UDS returns raw bytes (e.g. `[0x18]`), but the user sees "18" on screen, not "12.0 bar". VAG vehicles use ODX files that contain conversion formulas (e.g. `pressure = byte × 0.5`). Without this parser:
+- Raw data without meaning
+- Impossible to compare against specifications (normal range: 5-16 bar)
+- Cannot tell whether there is a fault (low, high, or normal pressure)
 
-Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
+This is the bridge between technical data (UDS/CAN) and functional diagnostics.
 
-## Requisitos Funcionales
+## Functional Requirements
 
-- [x] RF1: Traducir IDE00193 (bytes → presión en bar)
-- [x] RF2: Traducir IDE00201 (bytes → corriente en mA)
-- [x] RF3: Traducir IDE00202 (bytes → estado ON/OFF booleano)
-- [x] RF4: Soportar múltiples tipos de fórmula (linear, lookup table, bits)
-- [x] RF5: Validar rango: si valor fuera de spec, marcar como "Out of Range"
-- [x] RF6: Retornar objeto estructurado: { value, unit, range, isInRange }
-- [x] RF7: Manejar errores: bytes inválidos, fórmula no encontrada
-- [x] RF8: Escalable: agregar nuevos DIDs sin recompilar
+- [x] FR1: Translate IDE00193 (bytes → pressure in bar)
+- [x] FR2: Translate IDE00201 (bytes → current in mA)
+- [x] FR3: Translate IDE00202 (bytes → ON/OFF boolean state)
+- [x] FR4: Support multiple formula types (linear, lookup table, bits)
+- [x] FR5: Validate range: if the value is outside spec, mark as "Out of Range"
+- [x] FR6: Return a structured object: { value, unit, range, isInRange }
+- [x] FR7: Handle errors: invalid bytes, formula not found
+- [x] FR8: Scalable: add new DIDs without recompiling
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- Performance: Traducción < 10ms por sensor
-- Precisión: Exactitud ±0.1 unidades (bar, mA, etc.)
-- Escalabilidad: Soportar 100+ fórmulas ODX
-- Mantenibilidad: Fórmulas en JSON/BD, no hardcodeadas
+- Performance: Translation < 10ms per sensor
+- Precision: Accuracy ±0.1 units (bar, mA, etc.)
+- Scalability: Support 100+ ODX formulas
+- Maintainability: Formulas in JSON/DB, not hardcoded
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: translate('IDE00193', Buffer([0x18])) → { value: 12.0, unit: 'bar' } (vía parse() ISensorParser)
-- [x] CA2: translate('IDE00201', Buffer([0x32])) → { value: 50, unit: 'mA' }
-- [x] CA3: translate('IDE00202', Buffer([0x01])) → { value: 1, unit: 'boolean' } (0|1, no true)
-- [x] CA4: Sensor fuera de rango (presión 1.0 bar) → { ..., isInRange: false } (isWithinRange())
-- [x] CA5: DID no existente → throw FormulaNotFoundError (extends ODXError)
-- [x] CA6: Byte inválido (buffer vacío) → throw InvalidSensorDataError (extends ParseError)
-- [x] CA7: Multiplicidad de fórmulas probadas (LINEAR, BITFIELD, estrategias compile-time safe)
-- [x] CA8: Tests cubren: éxito, error, rango, tipos (191 backend tests, 100% statements/90% branch nuevos)
+- [x] AC1: translate('IDE00193', Buffer([0x18])) → { value: 12.0, unit: 'bar' } (via ISensorParser parse())
+- [x] AC2: translate('IDE00201', Buffer([0x32])) → { value: 50, unit: 'mA' }
+- [x] AC3: translate('IDE00202', Buffer([0x01])) → { value: 1, unit: 'boolean' } (0|1, not true)
+- [x] AC4: Out-of-range sensor (pressure 1.0 bar) → { ..., isInRange: false } (isWithinRange())
+- [x] AC5: Non-existent DID → throw FormulaNotFoundError (extends ODXError)
+- [x] AC6: Invalid byte (empty buffer) → throw InvalidSensorDataError (extends ParseError)
+- [x] AC7: Multiple formula types tested (LINEAR, BITFIELD, compile-time safe strategies)
+- [x] AC8: Tests cover: success, error, range, types (191 backend tests, 100% statements/90% branch new)
 
-## Restricciones Arquitectónicas
+## Architectural Constraints
 
-- **SOLID**: ISensorParser interface (Core) + ODXTranslator implementación (Infrastructure)
-- **Clean Arch**: Services inyectan ISensorParser
-- **Escalabilidad**: Fórmulas en JSON config o DB, no switch/if gigante
-- **DDD**: SensorValue VO valida rango, not ParseResult
+- **SOLID**: ISensorParser interface (Core) + ODXTranslator implementation (Infrastructure)
+- **Clean Arch**: Services inject ISensorParser
+- **Scalability**: Formulas in JSON config or DB, not a giant switch/if
+- **DDD**: SensorValue VO validates range, not ParseResult
 
 ## Domain Entities & Value Objects
 
@@ -65,8 +65,8 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
   - normalRange ({ min: 5, max: 16 })
 
 ### Exceptions (Core)
-- `ODXError` (fórmula no encontrada)
-- `ParseError` (datos inválidos)
+- `ODXError` (formula not found)
+- `ParseError` (invalid data)
 
 ## Services Involved
 
@@ -78,15 +78,15 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
 ### Application
 - `SensorReadingService` (update SPEC 0003)
   - readSensor(did): Promise<SensorValue>
-  - (Ahora: openSession → read UDS → translate bytes → retorna SensorValue)
+  - (Now: openSession → read UDS → translate bytes → returns SensorValue)
 
 ## Business Rules
 
-- BR1: Presión normal HVAC: 5-16 bar (alarma si <2 o >25)
-- BR2: Corriente válida: 0-300 mA
-- BR3: Estado ON/OFF es booleano, no numérico
-- BR4: Si byte es 0xFF o 0x00 (valores especiales), puede significar error ECU
-- BR5: Precisión mínima: 0.1 unidades (no retornar 12.0000001 bar)
+- BR1: Normal HVAC pressure: 5-16 bar (alarm if <2 or >25)
+- BR2: Valid current: 0-300 mA
+- BR3: ON/OFF state is boolean, not numeric
+- BR4: If the byte is 0xFF or 0x00 (special values), it may mean an ECU error
+- BR5: Minimum precision: 0.1 units (do not return 12.0000001 bar)
 
 ## Data Flow
 
@@ -103,16 +103,16 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
 │            ↓ Raw bytes                          │
 │ ┌───────────────────────────────────────────┐   │
 │ │ ODXTranslator.translate('IDE00193', [0x18]) │
-│ │ ├─ Buscar fórmula IDE00193              │   │
+│ │ ├─ Look up formula IDE00193             │   │
 │ │ │  { type: LINEAR, scale: 0.5, offset: 0 } │
-│ │ ├─ Calcular: 0x18 × 0.5 + 0 = 12.0    │   │
-│ │ ├─ Validar rango: 12.0 in [5, 16] ✓   │   │
-│ │ └─ Retornar SensorValue                 │   │
+│ │ ├─ Compute: 0x18 × 0.5 + 0 = 12.0     │   │
+│ │ ├─ Validate range: 12.0 in [5, 16] ✓   │   │
+│ │ └─ Return SensorValue                   │   │
 │ │  { value: 12.0, unit: 'bar',           │   │
 │ │    normalRange: [5, 16],                │   │
 │ │    isInRange: true }                    │   │
 │ └───────────────────────────────────────────┘   │
-│            ↓ Valor legible                     │
+│            ↓ Human-readable value               │
 │ ┌───────────────────────────────────────────┐   │
 │ │ HTTP Response:                            │   │
 │ │ { value: 12.0, unit: 'bar', isInRange: true }│
@@ -120,7 +120,7 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
 └─────────────────────────────────────────────────┘
 ```
 
-## Archivos Afectados
+## Affected Files
 
 ### Core
 - ✅ `packages/backend/src/core/exceptions/odx_error.ts` (new: ODXError, FormulaNotFoundError, InvalidFormulaConfigError)
@@ -143,41 +143,41 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
 ### Shared (No changes needed)
 - ✅ `packages/shared/src/dto.ts` (verified: SensorReadingDTO already has required fields)
 
-## Deviaciones vs Plan Original
+## Deviations vs Original Plan
 
-1. **Estructura del adaptador ODX**: diseño en capas (schema → strategies → loader → translator) en lugar de un único archivo `odx_translator.ts`. Ventaja: exhaustividad compile-time (OCP), mantenibilidad.
-2. **Método `parse()` vs `translate()`**: la SPEC usaba `translate()`, pero `ISensorParser` ya define `parse()` → mapeado directamente.
-3. **`SensorValue` VO vs `sensor_reading.ts`**: VO vive en `sensor_reading.ts`, no en `sensor_value.ts`. Propiedades: `value`, `unit`, `normalRange: [min, max]` (tupla), método `isWithinRange()` (no propiedad `isInRange`).
-4. **Booleanos**: representados como `1|0` (number) con `unit: 'boolean'`, no como `boolean` primitivo (decisión D3 del Arquitecto para uniformidad).
-5. **SPEC 0003 (SensorReadingService)**: descopada. ODXTranslator es autocontenido; 0003 lo consumirá vía `ISensorParser` cuando se implemente.
+1. **ODX adapter structure**: layered design (schema → strategies → loader → translator) instead of a single `odx_translator.ts` file. Advantage: compile-time exhaustiveness (OCP), maintainability.
+2. **Method `parse()` vs `translate()`**: the SPEC used `translate()`, but `ISensorParser` already defines `parse()` → mapped directly.
+3. **`SensorValue` VO vs `sensor_reading.ts`**: the VO lives in `sensor_reading.ts`, not in `sensor_value.ts`. Properties: `value`, `unit`, `normalRange: [min, max]` (tuple), method `isWithinRange()` (not an `isInRange` property).
+4. **Booleans**: represented as `1|0` (number) with `unit: 'boolean'`, not as a primitive `boolean` (Architect's decision D3 for uniformity).
+5. **SPEC 0003 (SensorReadingService)**: descoped. ODXTranslator is self-contained; 0003 will consume it via `ISensorParser` when implemented.
 
-## Tests Requeridos
+## Required Tests
 
 ### Unit Tests
-- [ ] ODXTranslator.translate() LINEAR → valor correcto
-- [ ] Fórmula: value = 0x18 × 0.5 = 12.0 ✓
-- [ ] Fórmula: value = 0x32 (hex 50) = 50 mA ✓
-- [ ] Booleano: 0x01 = true, 0x00 = false
-- [ ] Rango validation: 12.0 in [5, 16] = true
-- [ ] Rango validation: 1.0 in [5, 16] = false (isInRange: false)
-- [ ] DID no encontrado → throw ODXError
-- [ ] Buffer vacío → throw ParseError
-- [ ] Precision: retorna 12.0, no 12.000000001
+- [ ] ODXTranslator.translate() LINEAR → correct value
+- [ ] Formula: value = 0x18 × 0.5 = 12.0 ✓
+- [ ] Formula: value = 0x32 (hex 50) = 50 mA ✓
+- [ ] Boolean: 0x01 = true, 0x00 = false
+- [ ] Range validation: 12.0 in [5, 16] = true
+- [ ] Range validation: 1.0 in [5, 16] = false (isInRange: false)
+- [ ] DID not found → throw ODXError
+- [ ] Empty buffer → throw ParseError
+- [ ] Precision: returns 12.0, not 12.000000001
 
 ### Integration Tests
-- [ ] ODXTranslator con múltiples DIDs
-- [ ] Lectura completa: UDS → ODX → SensorValue
+- [ ] ODXTranslator with multiple DIDs
+- [ ] Full read: UDS → ODX → SensorValue
 - [ ] Mock: [IDE00193: 0x18] → 12.0 bar
 
-## Esfuerzo Estimado
-- [X] M (1-2 días)
-- [ ] L (3-5 días)
+## Estimated Effort
+- [X] M (1-2 days)
+- [ ] L (3-5 days)
 
-**Wall-clock agentes esperado**: ~100-120 minutos
+**Expected agent wall-clock**: ~100-120 minutes
 
 ---
 
-## Notas Técnicas
+## Technical Notes
 
 ### ODX Formula Types
 
@@ -191,16 +191,16 @@ Este es el puente entre datos técnicos (UDS/CAN) y diagnóstico funcional.
   // 0x18 × 0.5 + 0 = 12.0 bar
 }
 
-// BITFIELD: extrae bits específicos
+// BITFIELD: extracts specific bits
 {
   did: 'IDE00202',
   type: 'BITFIELD',
   bitPosition: 0,
-  // Bit 0 = estado ON/OFF
+  // Bit 0 = ON/OFF state
   // 0x01 → bit 0 = 1 → true
 }
 
-// LOOKUP TABLE: mapeo valor → significado
+// LOOKUP TABLE: value → meaning mapping
 {
   did: 'IDE00301',
   type: 'LOOKUP',
@@ -266,10 +266,10 @@ export class ODXTranslator implements ISensorParser {
       case 'BITFIELD':
         value = (rawBytes[0] >> formula.bitPosition) & 1
         break
-      // ... otros tipos
+      // ... other types
     }
 
-    // Redondear a precision
+    // Round to precision
     value = Math.round(value * 10) / 10
 
     const isInRange = formula.normalRange
@@ -286,63 +286,63 @@ export class ODXTranslator implements ISensorParser {
 }
 ```
 
-## Decisiones de Diseño
+## Design Decisions
 
-- **JSON config**: Fácil de actualizar sin recompilar
-- **Multiple formula types**: Future-proof para Bosch ODX loader
-- **SensorValue VO**: Encapsula lógica de rango, no ParseResult genérico
-- **Precision rounding**: Evita 12.000000001 en pantalla
-- **Exceptions específicas**: ODXError vs ParseError vs TimeoutError
+- **JSON config**: Easy to update without recompiling
+- **Multiple formula types**: Future-proof for the Bosch ODX loader
+- **SensorValue VO**: Encapsulates range logic, not a generic ParseResult
+- **Precision rounding**: Avoids 12.000000001 on screen
+- **Specific exceptions**: ODXError vs ParseError vs TimeoutError
 
-## Roadmap Futuro
+## Future Roadmap
 
-- **Fase 2**: Cargar formulas de archivo ODX real (Bosch format)
-- **Fase 3**: DB-backed formula storage (agregar DIDs sin code change)
-- **Fase 4**: Predictive analytics (curvas de presión vs tiempo)
-- **BR4 (descopada)**: Plausibility flags para 0xFF/0x00 como error ECU (decisión D10 del Arquitecto — depende de análisis DID específico)
+- **Phase 2**: Load formulas from a real ODX file (Bosch format)
+- **Phase 3**: DB-backed formula storage (add DIDs without a code change)
+- **Phase 4**: Predictive analytics (pressure vs time curves)
+- **BR4 (descoped)**: Plausibility flags for 0xFF/0x00 as an ECU error (Architect's decision D10 — depends on DID-specific analysis)
 
-## Reconciliación con el dominio actual (Paso 1 — 2026-07-03)
+## Reconciliation with the current domain (Step 1 — 2026-07-03)
 
-Verificado contra `packages/backend/src` real antes de orquestar. Discrepancias encontradas y decisiones de alcance:
+Verified against the real `packages/backend/src` before orchestrating. Discrepancies found and scope decisions:
 
-1. **SPEC 0003 (UDS Handler) NO está implementada** — está en `specs/active/` pero no existen `uds_handler.ts`, `UDSResponse` ni `SensorReadingService` en el código. Por tanto:
-   - Se **descopa** de esta SPEC el "update" a `application/services/sensor_reading_service.ts` (no existe nada que actualizar) y el test de integración "Lectura completa: UDS → ODX → SensorValue".
-   - `ODXTranslator` es autocontenido (`did + Buffer → SensorValue`) y se implementa standalone; SPEC 0003 lo consumirá vía `ISensorParser` cuando se implemente.
-2. **`ISensorParser` ya existe** (`core/interfaces/sensor_parser.ts`) con firma `parse(did: string, rawBytes: Buffer): SensorValueLike` — el método de la SPEC (`translate`) se mapea al existente `parse`. No se renombra la interfaz.
-3. **`SensorValue` ya existe** en `core/value_objects/sensor_reading.ts` (no en `sensor_value.ts` como dice la SPEC): el rango es tupla `[min, max]` (no `{min, max}`), y out-of-range se expone vía método `isWithinRange()` (no propiedad `isInRange`). Los CAs se interpretan contra la API real. `value` es `number`: el estado ON/OFF (CA3) se representa como `1/0` con `unit: 'boolean'` (decisión final del Arquitecto).
-4. **`ParseError` ya existe** como clase base abstracta en `core/exceptions/parse_error.ts` — los nuevos errores (`ODXError`, buffer inválido) deben integrarse con esa jerarquía, no crear un `parse_error.ts` nuevo.
-5. **`SensorReadingDTO` ya existe** en `packages/shared/src/dto.ts` con `status: 'OK' | 'OUT_OF_RANGE'` — verificar si realmente necesita cambios en vez de asumir el "update".
-6. **`di_container.ts` ya reserva `TYPES.SensorParser`** — el binding de `ODXTranslator` va ahí.
-7. `infrastructure/odx_translator.ts` figura como "update" en la SPEC pero **no existe** → es archivo nuevo.
+1. **SPEC 0003 (UDS Handler) is NOT implemented** — it is in `specs/active/` but `uds_handler.ts`, `UDSResponse` and `SensorReadingService` do not exist in the code. Therefore:
+   - The "update" to `application/services/sensor_reading_service.ts` (there is nothing to update) and the integration test "Full read: UDS → ODX → SensorValue" are **descoped** from this SPEC.
+   - `ODXTranslator` is self-contained (`did + Buffer → SensorValue`) and is implemented standalone; SPEC 0003 will consume it via `ISensorParser` when it is implemented.
+2. **`ISensorParser` already exists** (`core/interfaces/sensor_parser.ts`) with signature `parse(did: string, rawBytes: Buffer): SensorValueLike` — the SPEC's method (`translate`) maps to the existing `parse`. The interface is not renamed.
+3. **`SensorValue` already exists** in `core/value_objects/sensor_reading.ts` (not in `sensor_value.ts` as the SPEC says): the range is a tuple `[min, max]` (not `{min, max}`), and out-of-range is exposed via the method `isWithinRange()` (not an `isInRange` property). The ACs are interpreted against the real API. `value` is `number`: the ON/OFF state (AC3) is represented as `1/0` with `unit: 'boolean'` (final decision of the Architect).
+4. **`ParseError` already exists** as an abstract base class in `core/exceptions/parse_error.ts` — the new errors (`ODXError`, invalid buffer) must integrate with that hierarchy, not create a new `parse_error.ts`.
+5. **`SensorReadingDTO` already exists** in `packages/shared/src/dto.ts` with `status: 'OK' | 'OUT_OF_RANGE'` — verify whether it really needs changes instead of assuming the "update".
+6. **`di_container.ts` already reserves `TYPES.SensorParser`** — the `ODXTranslator` binding goes there.
+7. `infrastructure/odx_translator.ts` is listed as "update" in the SPEC but **does not exist** → it is a new file.
 
 ## Retrospective
 
-_(Completada por Agente Retrospective post-implementación)_
+_(Completed by the Retrospective Agent after implementation)_
 
-### Qué salió mal
-- **Tests + Dev golpearon el límite de sesión de la cuenta a mitad de ejecución paralela**: ambos informes finales se perdieron ("You've hit your session limit"), sin señal explícita de si el trabajo había terminado o quedado a medias. No fue un fallo de proceso de la SPEC ni del diseño — fue un límite de infraestructura de la cuenta, pero sí generó un momento de incertidumbre real para el orquestador (¿relanzar a ciegas o verificar primero?).
-- **Docs escribió la entrada de SPEC 0004 en `docs/RETROSPECTIVE.md`** (overstep de alcance): el prompt del orquestador le pidió "consolidar documentación" y Docs interpretó que el log de retrospectiva entraba en ese alcance, cuando esa sección es competencia exclusiva del Agente Retrospective. La entrada que dejó no conocía el incidente del límite de sesión, ni el paralelo Tests/Dev verde a la primera, ni el cambio de modelo fable→opus del Arquitecto — información que solo el orquestador tenía porque vivió la cronología completa.
-- **Docs reportó un conflicto de esquema en `PROJECT_METADATA.json`** ("file was modified by a linter to a different schema structure... my edits were overwritten") sin dejar claro qué quedó realmente persistido. Verificado en esta pasada: el archivo seguía con los datos de SPEC 0002 (`completed: 2`, `total: 8`) sin ninguna entrada de 0004 en `completed_list`, ni actualización de `active_list`/`backlog_list` reflejando 0003 activa y solo 3 items en backlog — el conflicto de Docs efectivamente se tradujo en datos obsoletos, no solo en una advertencia cosmética.
+### What went wrong
+- **Tests + Dev hit the account session limit midway through the parallel run**: both final reports were lost ("You've hit your session limit"), with no explicit signal of whether the work had finished or been left half-done. It was not a failure of the SPEC process or the design — it was an account infrastructure limit, but it did create a moment of real uncertainty for the orchestrator (relaunch blindly or verify first?).
+- **Docs wrote the SPEC 0004 entry in `docs/RETROSPECTIVE.md`** (scope overstep): the orchestrator's prompt asked it to "consolidate documentation" and Docs interpreted that the retrospective log was within that scope, when that section is the exclusive responsibility of the Retrospective Agent. The entry it left did not know about the session limit incident, nor the Tests/Dev parallel run going green on the first try, nor the Architect's fable→opus model change — information only the orchestrator had because it lived the full chronology.
+- **Docs reported a schema conflict in `PROJECT_METADATA.json`** ("file was modified by a linter to a different schema structure... my edits were overwritten") without making clear what was actually persisted. Verified in this pass: the file still had SPEC 0002's data (`completed: 2`, `total: 8`) with no 0004 entry in `completed_list`, nor an update of `active_list`/`backlog_list` reflecting 0003 active and only 3 items in the backlog — Docs' conflict did translate into stale data, not just a cosmetic warning.
 
-### Qué se puede mejorar/optimizar
-- **Recuperación ante cortes de agente sin relanzar a ciegas**: cuando Tests y Dev perdieron su informe final por límite de sesión, el orquestador inspeccionó el disco (6 archivos de producción + binding DI + copy:assets + 3 archivos de test + extensión de `di_container.test.ts`) y corrió él mismo typecheck + suite en vez de re-ejecutar ambos agentes desde cero. Resultado: ahorro de una re-ejecución completa de 2 agentes, y confirmación de que el trabajo en disco ya estaba completo y correcto (191/191 tests, typecheck limpio). Este patrón merece quedar documentado como procedimiento estándar, no como improvisación puntual (ver acción sobre CLAUDE.md abajo).
-- **Contratos exactos del Arquitecto como habilitador del paralelo verde-a-la-primera**: Tests y Dev trabajaron en archivos disjuntos (`tests/unit/*` vs `src/*`) sin verse entre sí, y aun así 191/191 tests pasaron a la primera sin ninguna iteración rojo→verde. La causa raíz identificable es que el diseño del Arquitecto (12 decisiones D1-D12) especificó firmas, nombres de excepciones y contratos con precisión suficiente para que ambos agentes, sin coordinación directa, produjeran código y tests compatibles. Esto no fue suerte — es un patrón replicable que vale la pena nombrar explícitamente en el workflow.
-- **Delimitar el alcance de Docs vs Retrospective**: la instrucción "consolida documentación" es ambigua respecto a si incluye el log de proceso. Debe excluirse explícitamente.
-- **Verificación de PROJECT_METADATA.json tras conflictos reportados por un agente**: cuando un agente (cualquiera, no solo Docs) reporta que su escritura fue sobreescrita o entró en conflicto, la siguiente pasada (en este caso, Retrospective) debe verificar el contenido real del archivo, no asumir que el conflicto se resolvió correctamente solo porque el agente lo mencionó. Confirmado aquí: el archivo había quedado desactualizado.
+### What can be improved/optimized
+- **Recovery from agent cutoffs without relaunching blindly**: when Tests and Dev lost their final report due to the session limit, the orchestrator inspected the disk (6 production files + DI binding + copy:assets + 3 test files + extension of `di_container.test.ts`) and ran typecheck + the suite itself instead of re-running both agents from scratch. Result: saved a full re-run of 2 agents, and confirmation that the work on disk was already complete and correct (191/191 tests, clean typecheck). This pattern deserves to be documented as a standard procedure, not as a one-off improvisation (see action on CLAUDE.md below).
+- **Exact Architect contracts as the enabler of the green-on-first-try parallel run**: Tests and Dev worked on disjoint files (`tests/unit/*` vs `src/*`) without seeing each other, and still 191/191 tests passed on the first try with no red→green iteration. The identifiable root cause is that the Architect's design (12 decisions D1-D12) specified signatures, exception names and contracts precisely enough for both agents, without direct coordination, to produce compatible code and tests. This was not luck — it is a replicable pattern worth naming explicitly in the workflow.
+- **Delimit the scope of Docs vs Retrospective**: the instruction "consolidate documentation" is ambiguous about whether it includes the process log. It must be explicitly excluded.
+- **Verify PROJECT_METADATA.json after conflicts reported by an agent**: when an agent (any, not just Docs) reports that its write was overwritten or conflicted, the next pass (in this case, Retrospective) must verify the real content of the file, not assume the conflict was resolved correctly just because the agent mentioned it. Confirmed here: the file had been left outdated.
 
-### Precisión de estimación
-- Estimado SPEC: M (1-2 días persona) / ~100-120 min wall-clock de agentes.
-- Real: **~28 minutos de wall-clock de agentes activos sumados** (Arquitecto ~8 + Tests ~5-6 + Dev ~5-6 en paralelo con Tests + Review ~2.5 + Docs ~6.5), más el tiempo de orquestación/verificación del propio orquestador (no medido con precisión, pero menor que el trabajo de agentes).
-- Desviación: **significativa** — el real activo de agentes está ~4x por debajo del estimado de 100-120 min. Nota de interpretación: Tests y Dev corrieron en paralelo (no se suman linealmente al wall-clock percibido por el usuario), y la estimación original probablemente asumía ejecución más secuencial o con más iteraciones de ida y vuelta que las que realmente ocurrieron (aquí: cero iteraciones rojo→verde). No hay evidencia suficiente todavía (solo 2 datos: SPEC 0001 ~100 min real vs ~90-120 estimado, alineado; SPEC 0004 ~28 min activos vs 100-120 estimado, muy por debajo) para saber si el patrón se repetirá — podría ser específico de esta feature (diseño del Arquitecto inusualmente preciso + paralelismo efectivo) en vez de una sobreestimación sistemática del proceso. Se añade nota de calibración en CLAUDE.md §4.1 con ambos datos, sin convertirla todavía en ajuste automático del estimado.
+### Estimation accuracy
+- SPEC estimate: M (1-2 person-days) / ~100-120 min agent wall-clock.
+- Actual: **~28 minutes of summed active agent wall-clock** (Architect ~8 + Tests ~5-6 + Dev ~5-6 in parallel with Tests + Review ~2.5 + Docs ~6.5), plus the orchestrator's own orchestration/verification time (not measured precisely, but less than the agent work).
+- Deviation: **significant** — actual active agent time is ~4x below the 100-120 min estimate. Interpretation note: Tests and Dev ran in parallel (they do not add linearly to the wall-clock perceived by the user), and the original estimate probably assumed more sequential execution or more back-and-forth iterations than actually occurred (here: zero red→green iterations). There is not yet enough evidence (only 2 datapoints: SPEC 0001 ~100 min actual vs ~90-120 estimated, aligned; SPEC 0004 ~28 min active vs 100-120 estimated, far below) to know whether the pattern will repeat — it could be specific to this feature (unusually precise Architect design + effective parallelism) rather than a systematic overestimation by the process. A calibration note is added to CLAUDE.md §4.1 with both datapoints, without yet turning it into an automatic estimate adjustment.
 
-### Patrones para skill reutilizable
-1. `zod-discriminated-union-strategy`: Zod + mapa tipado para exhaustividad compile-time — ya documentado por Docs, confirmado aquí como patrón de proceso válido (permitió que Review no encontrara violaciones OCP).
-2. `fail-fast-config-loader`: loader con validación Zod + singleton DI, candidato directo para cualquier feature futura que cargue config JSON en runtime (0005, 0007).
-3. **Nuevo — `disk-state-recovery-on-agent-cutoff`**: procedimiento de recuperación cuando un agente pierde su informe final por corte de sesión (inspeccionar archivos + timestamps en disco, correr verificación propia antes de decidir relanzar). No es un patrón de código, sino un patrón de proceso de orquestación — candidato a convertirse en pasos explícitos reutilizables en `/orchestrate-feature` de cualquier proyecto, no solo Coche.
+### Patterns for a reusable skill
+1. `zod-discriminated-union-strategy`: Zod + typed map for compile-time exhaustiveness — already documented by Docs, confirmed here as a valid process pattern (it allowed Review to find no OCP violations).
+2. `fail-fast-config-loader`: loader with Zod validation + DI singleton, a direct candidate for any future feature that loads JSON config at runtime (0005, 0007).
+3. **New — `disk-state-recovery-on-agent-cutoff`**: recovery procedure when an agent loses its final report due to a session cutoff (inspect files + timestamps on disk, run own verification before deciding to relaunch). It is not a code pattern but an orchestration process pattern — candidate to become explicit reusable steps in `/orchestrate-feature` of any project, not just Coche.
 
-### Acción sobre CLAUDE.md / templates
-- ✅ **Aplicado** — §4.2: añadida nota de recuperación ante cortes de agente (inspeccionar disco + verificar antes de relanzar).
-- ✅ **Aplicado** — §4.2: documentado el patrón de contratos exactos + archivos disjuntos que permitió que el paralelo Tests+Dev saliera verde a la primera.
-- ✅ **Aplicado** — §4.2 (nota bajo el Agente Docs): excluido explícitamente `docs/RETROSPECTIVE.md` del alcance de Docs — pertenece a Retrospective.
-- ✅ **Aplicado** — §4.1: nota de calibración de wall-clock con los dos datos disponibles (0001 alineado, 0004 muy por debajo), sin convertirla en regla automática — insuficiente evidencia todavía.
-- ⚠️ **Señalado, NO aplicado** — la práctica de diffear "Archivos Afectados"/"Services Involved" contra el árbol real antes de mover una SPEC a `completed/` (propuesta en retrospectiva de SPEC 0002, marcada como pendiente de confirmación del usuario en §4.2 de CLAUDE.md) **sí se ejecutó en esta orquestación** vía instrucción explícita del orquestador, y funcionó bien (ver sección "Deviaciones vs Plan Original" arriba, con 5 desviaciones documentadas con precisión). Se recomienda al usuario confirmarla como paso permanente del Agente Docs — pero esa confirmación sigue pendiente y no se aplica aquí unilateralmente, tal como pedía la nota original.
+### Action on CLAUDE.md / templates
+- ✅ **Applied** — §4.2: added a note on recovery from agent cutoffs (inspect disk + verify before relaunching).
+- ✅ **Applied** — §4.2: documented the exact-contracts + disjoint-files pattern that allowed the Tests+Dev parallel run to come out green on the first try.
+- ✅ **Applied** — §4.2 (note under the Docs Agent): explicitly excluded `docs/RETROSPECTIVE.md` from Docs' scope — it belongs to Retrospective.
+- ✅ **Applied** — §4.1: wall-clock calibration note with the two available datapoints (0001 aligned, 0004 far below), without turning it into an automatic rule — insufficient evidence so far.
+- ⚠️ **Flagged, NOT applied** — the practice of diffing "Affected Files"/"Services Involved" against the real tree before moving a SPEC to `completed/` (proposed in the SPEC 0002 retrospective, marked as pending user confirmation in CLAUDE.md §4.2) **was** executed in this orchestration via explicit instruction from the orchestrator, and worked well (see the "Deviations vs Original Plan" section above, with 5 precisely documented deviations). The user is recommended to confirm it as a permanent Docs Agent step — but that confirmation is still pending and is not applied unilaterally here, as the original note requested.

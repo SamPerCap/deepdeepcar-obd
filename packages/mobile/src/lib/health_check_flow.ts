@@ -1,7 +1,7 @@
 /**
- * Auditoría U5 — chequeo de salud guiado. Lógica pura: a partir de cuántas
- * muestras van y de si ya se ha visto el motor en marcha, qué paso mostrar.
- * contacto (batería en reposo) -> ARRANCA AHORA -> ralentí -> fin.
+ * Audit U5 — guided health check. Pure logic: from how many
+ * samples have been taken and whether the engine has already been seen running, which step to show.
+ * ignition (resting battery) -> ARRANCA AHORA -> idle -> end.
  */
 export const IGNITION_SAMPLES = 10;
 export const ENGINE_RUNNING_RPM = 300;

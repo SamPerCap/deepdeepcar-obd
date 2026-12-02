@@ -1,12 +1,12 @@
 /**
- * SPEC 0033 (§6.3) — useLiveReadings.ts: sondeo de refs mixtas (PID
- * canónico + DID legado), fallo por ref mapea a null (CA3), tick
- * SECUENCIAL (transporte ELM327 request/response, §2), guard `inFlight`
- * que salta ticks nuevos mientras uno sigue en vuelo, y default
- * `readCodeByRef` (RF5) cuando no se inyecta `read`.
+ * SPEC 0033 (§6.3) — useLiveReadings.ts: polling of mixed refs (canonical
+ * PID + legacy DID), per-ref failure maps to null (CA3), SEQUENTIAL
+ * tick (ELM327 request/response transport, §2), `inFlight` guard
+ * that skips new ticks while one is still in flight, and default
+ * `readCodeByRef` (RF5) when `read` is not injected.
  *
- * `sensor_reader.test.ts`/`useLiveReadings.test.ts` existentes NO se tocan
- * (siempre inyectan `read`, contrato §7).
+ * The existing `sensor_reader.test.ts`/`useLiveReadings.test.ts` are NOT touched
+ * (they always inject `read`, contract §7).
  */
 import { renderHook, act } from '@testing-library/react-native';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
@@ -25,7 +25,7 @@ const base: Omit<SensorReadingResponseDTO, 'did'> = {
   range: [0, 1]
 };
 
-describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
+describe('useLiveReadings — mixed refs and concurrency (SPEC 0033)', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     mockReadCodeByRef.mockReset();
@@ -35,7 +35,7 @@ describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
     jest.useRealTimers();
   });
 
-  it('sondea refs mixtas (PID canónico + DID legado) y clava el estado por el string de entrada', async () => {
+  it('polls mixed refs (canonical PID + legacy DID) and keys the state by the input string', async () => {
     const read = jest.fn((ref: string) => Promise.resolve({ ...base, did: ref }));
 
     const { result } = renderHook(() => useLiveReadings(['PID:0C', 'IDE00193'], 1000, read));
@@ -50,7 +50,7 @@ describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
     expect(read).toHaveBeenCalledWith('IDE00193');
   });
 
-  it('CA3: el fallo de una ref mapea a null sin tumbar las demás', async () => {
+  it('CA3: one ref failing maps to null without taking down the others', async () => {
     const read = jest.fn((ref: string) =>
       ref === 'PID:0C' ? Promise.reject(new Error('ProtocolError')) : Promise.resolve({ ...base, did: ref })
     );
@@ -65,7 +65,7 @@ describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
     expect(result.current.IDE00193).toEqual({ ...base, did: 'IDE00193' });
   });
 
-  it('las lecturas de un tick son secuenciales (no solapadas)', async () => {
+  it('the reads of a tick are sequential (not overlapped)', async () => {
     const order: string[] = [];
     const read = jest.fn(async (ref: string) => {
       order.push(`start:${ref}`);
@@ -83,7 +83,7 @@ describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
     expect(order).toEqual(['start:A', 'end:A', 'start:B', 'end:B']);
   });
 
-  it('si un tick sigue en vuelo, los siguientes se saltan (guard inFlight)', async () => {
+  it('if a tick is still in flight, the following ones are skipped (inFlight guard)', async () => {
     const read = jest.fn(() => new Promise<never>(() => {}));
 
     renderHook(() => useLiveReadings(['A', 'B'], 1000, read));
@@ -95,7 +95,7 @@ describe('useLiveReadings — refs mixtas y concurrencia (SPEC 0033)', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('sin read inyectado usa readCodeByRef como default (RF5)', async () => {
+  it('without an injected read, uses readCodeByRef as default (RF5)', async () => {
     mockReadCodeByRef.mockResolvedValue({ did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] });
 
     renderHook(() => useLiveReadings(['PID:0C']));

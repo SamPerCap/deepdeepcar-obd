@@ -33,7 +33,7 @@ const props = (kind: string, id: number) => {
 beforeEach(() => jest.clearAllMocks());
 
 describe('HistoryDetailScreen', () => {
-  it('grabación: replay con series y exportación anonimizada', async () => {
+  it('recording: replay with series and anonymized export', async () => {
     mockLoadTrace.mockResolvedValue({
       header: { format: 'ddc-trace', version: 1, startedAt: null, appVersion: 't', adapter: {}, note: '' },
       frames: [
@@ -52,7 +52,7 @@ describe('HistoryDetailScreen', () => {
     await waitFor(() => expect(mockExportRec).toHaveBeenCalledWith(4));
   });
 
-  it('averías: códigos con freeze frame; exporta PDF solo con esa lectura; borrar vuelve atrás', async () => {
+  it('faults: codes with freeze frame; exports PDF with only that reading; delete goes back', async () => {
     const report = {
       dtcs: [{ code: 'P0301', system: 'P', generic: true, status: 'stored', description: 'Fallo de encendido cilindro 1', severity: 'high', known: true, ecu: '7E8' }],
       freezeFrame: { dtc: { code: 'P0301', system: 'P', generic: true }, values: [{ pid: 0x0d, data: Buffer.from([50]) }] },
@@ -73,7 +73,7 @@ describe('HistoryDetailScreen', () => {
     expect(mockDeleteEvent).toHaveBeenCalledWith(2);
   });
 
-  it('chequeo: resultados con palabra, y error visible si la exportación falla', async () => {
+  it('check: results with word, and visible error if the export fails', async () => {
     mockLoadEvent.mockResolvedValue({
       kind: 'health_check',
       createdAt: 1,
@@ -88,7 +88,7 @@ describe('HistoryDetailScreen', () => {
     await waitFor(() => expect(mockExportPdf).toHaveBeenCalled());
   });
 
-  it('informe: secciones, sin botón de exportar', async () => {
+  it('report: sections, no export button', async () => {
     mockLoadEvent.mockResolvedValue({ kind: 'report', createdAt: 1, sections: ['dtc', 'health'] });
     const { el } = props('report', 5);
     render(el);

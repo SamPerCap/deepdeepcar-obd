@@ -1,34 +1,34 @@
 # DeepDeepCar
 
-App Android de telemetría y diagnóstico de solo lectura para coches, vía OBD-II/UDS y un adaptador ELM327 Bluetooth LE (probado con Vgate iCar Pro). Descubre en el propio móvil qué PIDs/DIDs soporta la centralita, los identifica contra un catálogo offline empaquetado (SAE J1979 + entradas curadas por fabricante; el primero es VAG / Seat Ibiza 6F) y muestra los valores en vivo. Sin backend, sin cuenta, sin envío de datos a ningún servidor.
+Read-only Android telemetry and diagnostics app for cars, over OBD-II/UDS through an ELM327 Bluetooth LE adapter (tested with a Vgate iCar Pro). It discovers on the phone which PIDs/DIDs the ECU supports, identifies them against a bundled offline catalog (SAE J1979 plus manufacturer-curated entries; the first one is VAG / Seat Ibiza 6F) and shows live values. No backend, no account, no data sent to any server. The app UI is in Spanish.
 
-> **Aviso.** Proyecto personal sin garantía (ver [LICENSE](LICENSE)). La app es de **solo lectura**: no borra códigos de avería (modo 04) ni escribe en la centralita. Aun así, conectar cualquier dispositivo al puerto OBD es responsabilidad tuya. No manipules el móvil mientras conduces. No está afiliada a ningún fabricante; las marcas citadas pertenecen a sus titulares.
+> **Disclaimer.** Personal project provided without warranty (see [LICENSE](LICENSE)). The app is **read-only**: it does not clear trouble codes (mode 04) or write to the ECU. Plugging any device into the OBD port is still your own responsibility. Do not handle the phone while driving. Not affiliated with any manufacturer; brand names belong to their owners.
 
-## Requisitos
+## Requirements
 
-- Node.js >= 20 y npm >= 10
-- Para compilar el APK: JDK 17 y Android SDK (Windows: los scripts de `scripts/` lo configuran)
-- Un adaptador ELM327 BLE. Sin hardware se puede usar el simulador integrado (Ajustes)
+- Node.js >= 20 and npm >= 10
+- To build the APK: JDK 17 and the Android SDK (on Windows the scripts in `scripts/` set them up)
+- An ELM327 BLE adapter. Without hardware you can use the built-in simulator (Settings)
 
-## Uso rápido
+## Quick start
 
 ```bash
 npm install
-npm run test:mobile     # tests de la app
+npm run test:mobile     # app tests
 npm run type-check
 npm run lint
-npm run android --workspace @deepdeepcar/mobile   # expo run:android (no funciona con Expo Go: módulo BLE nativo)
+npm run android --workspace @deepdeepcar/mobile   # expo run:android (Expo Go is not supported: native BLE module)
 ```
 
-En Windows (PowerShell): `.\scripts\check.ps1` (type-check + lint + tests) y `.\scripts\build-apk.ps1 -Prebuild` (genera el APK en `dist\`).
+On Windows (PowerShell): `.\scripts\check.ps1` (type-check + lint + tests) and `.\scripts\build-apk.ps1 -Prebuild` (builds the APK into `dist\`).
 
-## Estructura
+## Layout
 
-- `packages/mobile` — la app (Expo / React Native, TypeScript). Clean Architecture en `src/`: `core/` (dominio), `application/` (casos de uso), `infrastructure/` (BLE, ELM327, UDS, catálogo), `screens/` y `components/` (UI).
-- `packages/shared` — tipos compartidos.
-- `packages/backend` — versión anterior con servidor; congelada, solo como referencia de lógica de protocolo. No se despliega.
-- `specs/` — especificaciones de cada funcionalidad. `docs/` — arquitectura, lecciones aprendidas y capturas.
+- `packages/mobile` - the app (Expo / React Native, TypeScript). Clean Architecture under `src/`: `core/` (domain), `application/` (use cases), `infrastructure/` (BLE, ELM327, UDS, catalog), `screens/` and `components/` (UI).
+- `packages/shared` - shared types.
+- `packages/backend` - earlier server-based version; frozen, kept only as a reference for protocol logic. Not deployed.
+- `specs/` - one specification per feature. `docs/` - architecture, lessons learned and screenshots.
 
-## Licencia
+## License
 
 [MIT](LICENSE).

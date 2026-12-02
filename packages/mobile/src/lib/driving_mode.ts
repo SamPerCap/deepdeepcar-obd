@@ -1,4 +1,4 @@
-/** Auditoría P1-17 — modo conducción por velocidad (PID 0D), con histéresis para no parpadear en atascos. */
+/** Audit P1-17 — driving mode by speed (PID 0D), with hysteresis so it does not flicker in traffic jams. */
 export const DRIVING_ENTER_KMH = 5;
 export const DRIVING_EXIT_KMH = 1;
 

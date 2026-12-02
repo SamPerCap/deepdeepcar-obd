@@ -47,8 +47,8 @@ module.exports = {
     '!src/infrastructure/obd_pid_scanner.ts',
     '!src/infrastructure/uds_did_scanner.ts',
     '!src/services/clipboard.ts',
-    // Shim de entorno: registra global.Buffer para Hermes. La rama de asignación
-    // no se ejerce en Jest (Node ya trae Buffer), y no hay lógica que testear.
+    // Environment shim: registers global.Buffer for Hermes. The assignment branch
+    // is not exercised in Jest (Node already ships Buffer), and there is no logic to test.
     '!src/polyfills.ts'
   ],
   coverageThreshold: {

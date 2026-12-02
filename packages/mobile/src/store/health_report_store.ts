@@ -5,7 +5,7 @@ import type { UsedCarResult } from '@/application/services/used_car_service';
 import type { HealthCheckResult } from '@/application/services/health_check_service';
 import type { DriftResult } from '@/application/services/drift_detection';
 
-/** SPEC 0053 — últimos resultados de la pantalla de salud (en memoria) para el informe exportable. */
+/** SPEC 0053 — latest results of the health screen (in memory) for the exportable report. */
 export interface HealthReportData {
   dtc: DtcReport | null;
   preItv: PreItvResult | null;
@@ -14,11 +14,11 @@ export interface HealthReportData {
   drift: DriftResult[] | null;
 }
 
-/** Bloque C (U1): lo último leído para el resumen de Home (no entra en el informe). */
+/** Block C (U1): the last thing read for the Home summary (not part of the report). */
 export interface QuickReadData {
-  /** Testigo de motor (PID 01 01, bit 7 de A); null = no leído. */
+  /** Engine light (PID 01 01, bit 7 of A); null = not read. */
   milOn: boolean | null;
-  /** VIN (modo 09 02); solo se muestra en pantalla, nunca se loguea. */
+  /** VIN (mode 09 02); only shown on screen, never logged. */
   vin: string | null;
 }
 

@@ -5,16 +5,16 @@ import { useVehicleProfileStore } from '@/store/vehicle_profile_store';
 let installed = false;
 
 /**
- * Housekeeping de arranque (auditoría 2026-11-29, R2; §36: call-site de producción fijo en
- * `App.tsx`). Purga los logs al arrancar (además de cada LOG_PURGE_EVERY filas en
- * `flushLogs`) y vuelca la cola de logs cuando la app pasa a segundo plano, para no perder
- * el último lote si Android mata el proceso. Idempotente; nunca lanza.
+ * Startup housekeeping (audit 2026-11-29, R2; §36: production call-site fixed in
+ * `App.tsx`). Purges the logs on startup (besides every LOG_PURGE_EVERY rows in
+ * `flushLogs`) and flushes the log queue when the app goes to the background, so the
+ * last batch is not lost if Android kills the process. Idempotent; never throws.
  */
 export function runStartupHousekeeping(): void {
   if (installed) return;
   installed = true;
   void purgeOld();
-  void useVehicleProfileStore.getState().hydrate(); // P1-5: perfil de tensión elegido
+  void useVehicleProfileStore.getState().hydrate(); // P1-5: chosen voltage profile
   AppState.addEventListener('change', (state: AppStateStatus) => {
     if (state !== 'active') void flushLogs();
   });

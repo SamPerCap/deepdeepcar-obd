@@ -7,7 +7,7 @@ import { saveReportEvent } from '@/services/history_repository';
 
 const REPORT_KEYS = ['dtc', 'preItv', 'usedCar', 'health', 'drift'] as const;
 
-/** SPEC 0053 — genera el PDF con expo-print y abre la hoja de compartir. */
+/** SPEC 0053 — generates the PDF with expo-print and opens the share sheet. */
 export async function exportHealthReport(data: HealthReportData): Promise<void> {
   if (!hasReportContent(data)) throw new Error('Nada que exportar: ejecuta antes alguna comprobación.');
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing not available on this device');

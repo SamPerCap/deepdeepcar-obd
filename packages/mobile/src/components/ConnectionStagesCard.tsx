@@ -13,8 +13,8 @@ const STEP_COLOR: Readonly<Record<StepState, string>> = {
 };
 
 /**
- * UI paso 5a — secuencia real de la conexión (icono + texto por paso, no solo color). En fallo:
- * último paso correcto, causa en lenguaje claro (`humanizeError`) y botón Reintentar.
+ * UI step 5a — real connection sequence (icon + text per step, not color alone). On failure:
+ * last successful step, cause in plain language (`humanizeError`) and a Retry button.
  */
 export function ConnectionStagesCard({ progress, onRetry }: { progress: ConnectionProgress; onRetry?: () => void }): React.JSX.Element {
   const view = connectionStepsView(progress);

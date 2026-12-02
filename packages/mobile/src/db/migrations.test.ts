@@ -33,8 +33,8 @@ describe('MIGRATIONS (real list)', () => {
   });
 });
 
-describe('v2 (UI paso 3): history_events', () => {
-  it('crea la tabla y su índice de forma idempotente', () => {
+describe('v2 (UI step 3): history_events', () => {
+  it('creates the table and its index idempotently', () => {
     const v2 = MIGRATIONS.find((x) => x.version === 2)!;
     expect(v2.statements.join('\n')).toMatch(/CREATE TABLE IF NOT EXISTS history_events/);
     expect(v2.statements.join('\n')).toMatch(/CREATE INDEX IF NOT EXISTS idx_history_events_created/);

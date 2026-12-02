@@ -2,16 +2,16 @@ import { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import type { TraceFrame } from '@/core/value_objects/session_trace';
 import { logWarn } from '@/lib/logger';
 
-/** Destino de los frames. `append` puede ser síncrono o asíncrono; `flush` se llama al cerrar el pipe. */
+/** Destination of the frames. `append` may be sync or async; `flush` is called when the pipe closes. */
 export interface TraceSink {
   append(frame: TraceFrame): void | Promise<void>;
   flush?(): void | Promise<void>;
 }
 
 /**
- * SPEC 0044 — decorador de BleBytePipe que graba tx/rx/eventos con `seq`
- * creciente y `tMs` relativo al open. Nunca altera los bytes ni deja que un
- * fallo del sink rompa la lectura (CA1, CA2).
+ * SPEC 0044 - BleBytePipe decorator that records tx/rx/events with an increasing
+ * `seq` and `tMs` relative to open. Never alters the bytes nor lets a
+ * sink failure break the read (CA1, CA2).
  */
 export class RecordingBleBytePipe implements BleBytePipe {
   private seq = 0;

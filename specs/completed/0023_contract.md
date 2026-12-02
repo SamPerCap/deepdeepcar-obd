@@ -1,26 +1,26 @@
-# SPEC 0023 — Contrato (Silueta del hero → wireframe real del Seat Ibiza 6F)
+# SPEC 0023: Contract (Hero silhouette → real Seat Ibiza 6F wireframe)
 
-Tier S. Front puro, un solo componente decorativo. Contrato escrito directamente por el orquestador (sin ronda de Architect completa) porque la investigación de código ya se hizo al redactar la SPEC — ubicaciones y valores verificados contra el repo real, no supuestos.
+Tier S. Pure frontend, a single decorative component. Contract written directly by the orchestrator (without a full Architect round) because the code investigation was already done when drafting the SPEC; locations and values verified against the real repo, not assumed.
 
-## 1. Estado real verificado
+## 1. Verified real state
 
-- `packages/backend/public/js/views/home.js` líneas 32-38: constante `HERO_SILHOUETTE_SVG`, un `<svg class="hero-silhouette">` dibujado a mano.
-- Línea 216: `widget.appendChild(staticMarkup(HERO_SILHOUETTE_SVG));` — primer hijo de `.hero-widget` dentro de `renderHero(info)`.
-- `packages/backend/public/css/app.css` línea 163: `.hero-silhouette { position: absolute; top: 14px; right: -10px; width: 82%; height: auto; opacity: 0.85; }`.
-- Línea 884: `.hero-silhouette { display: none; }` dentro de `@media (max-width: 760px)`.
-- `docs/design/Modelos/SeatIbiza6F.png`: 1536×1024, PNG RGBA (con transparencia).
-- `packages/backend/public/` no tiene hoy ningún subdirectorio de imágenes — Express ya sirve `public/` entero vía `express.static`, así que basta con crear `public/img/vehicles/` y colocar el archivo ahí, sin tocar configuración.
+- `packages/backend/public/js/views/home.js` lines 32-38: constant `HERO_SILHOUETTE_SVG`, a hand-drawn `<svg class="hero-silhouette">`.
+- Line 216: `widget.appendChild(staticMarkup(HERO_SILHOUETTE_SVG));` is the first child of `.hero-widget` inside `renderHero(info)`.
+- `packages/backend/public/css/app.css` line 163: `.hero-silhouette { position: absolute; top: 14px; right: -10px; width: 82%; height: auto; opacity: 0.85; }`.
+- Line 884: `.hero-silhouette { display: none; }` inside `@media (max-width: 760px)`.
+- `docs/design/Modelos/SeatIbiza6F.png`: 1536×1024, PNG RGBA (with transparency).
+- `packages/backend/public/` currently has no image subdirectory; Express already serves all of `public/` via `express.static`, so it is enough to create `public/img/vehicles/` and place the file there, without touching configuration.
 
 ## 2. Asset (Dev)
 
-Copiar (no mover) `docs/design/Modelos/SeatIbiza6F.png` → `packages/backend/public/img/vehicles/seat-ibiza-6f-wireframe.png`, byte-idéntico (sin recomprimir).
+Copy (not move) `docs/design/Modelos/SeatIbiza6F.png` → `packages/backend/public/img/vehicles/seat-ibiza-6f-wireframe.png`, byte-identical (no recompression).
 
-## 3. `renderHero()` — cambio exacto (Dev)
+## 3. `renderHero()`: exact change (Dev)
 
-Eliminar la constante `HERO_SILHOUETTE_SVG` y su uso. Sustituir por una función pura nueva:
+Remove the constant `HERO_SILHOUETTE_SVG` and its use. Replace with a new pure function:
 
 ```js
-/** Silueta decorativa del hero: wireframe real del vehículo, imagen estática sin datos. */
+/** Decorative hero silhouette: real wireframe of the vehicle, static image with no data. */
 function renderHeroSilhouette() {
   const img = /** @type {HTMLImageElement} */ (el('img', 'hero-silhouette'));
   img.src = '/img/vehicles/seat-ibiza-6f-wireframe.png';
@@ -30,22 +30,22 @@ function renderHeroSilhouette() {
 }
 ```
 
-En `renderHero(info)`, reemplazar:
+In `renderHero(info)`, replace:
 ```js
 widget.appendChild(staticMarkup(HERO_SILHOUETTE_SVG));
 ```
-por:
+with:
 ```js
 widget.appendChild(renderHeroSilhouette());
 ```
 
-Mismo punto de inserción (primer hijo de `.hero-widget`, antes de `.hero-content`), sin cambiar el resto de `renderHero`.
+Same insertion point (first child of `.hero-widget`, before `.hero-content`), without changing the rest of `renderHero`.
 
-**Oráculo exacto para Tests (CA2)**: `renderHero(VEHICLE_INFO).firstElementChild` es un `<img class="hero-silhouette">` con `src="/img/vehicles/seat-ibiza-6f-wireframe.png"`, `alt=""`, `getAttribute('aria-hidden')==='true'`.
+**Exact oracle for Tests (AC2)**: `renderHero(VEHICLE_INFO).firstElementChild` is an `<img class="hero-silhouette">` with `src="/img/vehicles/seat-ibiza-6f-wireframe.png"`, `alt=""`, `getAttribute('aria-hidden')==='true'`.
 
-## 4. `app.css` — ajuste de `.hero-silhouette` para `<img>` (Dev)
+## 4. `app.css`: `.hero-silhouette` adjustment for `<img>` (Dev)
 
-El PNG real es ~3:2 (1536×1024), a diferencia del `viewBox="0 0 480 160"` (3:1) del SVG anterior — mantener `width:82%` deformaría la proporción si se fuerza una `height` fija. Contrato exacto:
+The real PNG is ~3:2 (1536×1024), unlike the `viewBox="0 0 480 160"` (3:1) of the previous SVG; keeping `width:82%` would distort the proportion if a fixed `height` is forced. Exact contract:
 
 ```css
 .hero-silhouette {
@@ -61,21 +61,21 @@ El PNG real es ~3:2 (1536×1024), a diferencia del `viewBox="0 0 480 160"` (3:1)
 }
 ```
 
-Cambios respecto al bloque actual: `opacity` baja de `0.85` a `0.45` (RF4 — con una foto real de mayor densidad visual que el trazado fino del SVG, 0.85 competiría con el texto; 0.45 mantiene el elemento como fondo discreto) — **valor de partida a ajustar en CA4 (verificación manual)**, no es un número final cerrado por diseño. `max-height`/`object-fit:contain` son nuevos, evitan que la imagen se recorte de forma agresiva verticalmente. `pointer-events:none` es nuevo (buena práctica para un elemento puramente decorativo, evita que capture clicks/hover sin ninguna funcionalidad).
+Changes with respect to the current block: `opacity` drops from `0.85` to `0.45` (FR4: with a real photo of higher visual density than the SVG's thin stroke, 0.85 would compete with the text; 0.45 keeps the element as a discreet background); **starting value to be adjusted in AC4 (manual verification)**, not a final number closed by design. `max-height`/`object-fit:contain` are new, they prevent the image from being cropped aggressively vertically. `pointer-events:none` is new (good practice for a purely decorative element, it prevents it from capturing clicks/hover with no functionality).
 
-La regla `@media (max-width:760px) { .hero-silhouette { display:none; } }` (línea 884) **no cambia** — sigue aplicando igual a un `<img>` que a un `<svg>`.
+The rule `@media (max-width:760px) { .hero-silhouette { display:none; } }` (line 884) **does not change**; it applies the same to an `<img>` as to an `<svg>`.
 
-## 5. Archivos y responsables
+## 5. Files and owners
 
-| Archivo | Acción | Responsable |
+| File | Action | Owner |
 |---|---|---|
-| `packages/backend/public/img/vehicles/seat-ibiza-6f-wireframe.png` | NUEVO (copia) | Dev |
-| `packages/backend/public/js/views/home.js` | MODIFICADO (`renderHero`, retira `HERO_SILHOUETTE_SVG`) | Dev |
-| `packages/backend/public/css/app.css` | MODIFICADO (`.hero-silhouette`) | Dev |
-| `packages/backend/tests/unit/web_home_render.test.ts` | MODIFICADO (actualiza el test de silueta dentro del describe de `renderHero`, CA3 existente de SPEC 0018) | Tests |
-| `packages/backend/tests/integration/web_shell_static.test.ts` (o test de integración equivalente nuevo) | MODIFICADO/NUEVO (CA1: `GET /img/vehicles/seat-ibiza-6f-wireframe.png` → 200, `Content-Type: image/png`) | Tests |
+| `packages/backend/public/img/vehicles/seat-ibiza-6f-wireframe.png` | NEW (copy) | Dev |
+| `packages/backend/public/js/views/home.js` | MODIFIED (`renderHero`, removes `HERO_SILHOUETTE_SVG`) | Dev |
+| `packages/backend/public/css/app.css` | MODIFIED (`.hero-silhouette`) | Dev |
+| `packages/backend/tests/unit/web_home_render.test.ts` | MODIFIED (updates the silhouette test inside the `renderHero` describe, existing AC3 of SPEC 0018) | Tests |
+| `packages/backend/tests/integration/web_shell_static.test.ts` (or a new equivalent integration test) | MODIFIED/NEW (AC1: `GET /img/vehicles/seat-ibiza-6f-wireframe.png` → 200, `Content-Type: image/png`) | Tests |
 
-## 6. Riesgos (coste trivial)
+## 6. Risks (trivial cost)
 
-- **Test existente de `renderHero` puede asertar sobre `.hero-silhouette` como `<svg>`** (SPEC 0018 CA3): Tests debe localizar y actualizar esa aserción si existe (buscar `hero-silhouette` en `web_home_render.test.ts`), no solo añadir tests nuevos. Si no existe ninguna aserción previa sobre ese nodo, no hay riesgo.
-- **`el()` helper con tag `img`**: confirmar que el helper `el(tag, cls)` ya usado en `home.js` soporta crear un `<img>` sin problema (es un `document.createElement` genérico, debería funcionar igual que con cualquier otro tag).
+- **The existing `renderHero` test may assert on `.hero-silhouette` as an `<svg>`** (SPEC 0018 AC3): Tests must locate and update that assertion if it exists (search for `hero-silhouette` in `web_home_render.test.ts`), not just add new tests. If there is no previous assertion on that node, there is no risk.
+- **`el()` helper with tag `img`**: confirm that the `el(tag, cls)` helper already used in `home.js` supports creating an `<img>` without problems (it is a generic `document.createElement`, it should work the same as with any other tag).

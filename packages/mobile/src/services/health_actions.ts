@@ -8,8 +8,8 @@ import { useHealthReportStore } from '@/store/health_report_store';
 import { saveDtcReadEvent } from '@/services/history_repository';
 
 /**
- * Casos de uso de la pantalla Salud ya cableados al transporte (P1-10): cada
- * uno toma el mutex una vez (prioridad `interactive`) y la pantalla solo pinta.
+ * Use cases of the Health screen already wired to the transport (P1-10): each
+ * one takes the mutex once (`interactive` priority) and the screen only paints.
  */
 export const readDtcs = (): Promise<DtcReport> => withTransport((s) => readDtcReport(s.connector));
 export const checkPreItv = (): Promise<PreItvResult> => withTransport((s) => runPreItv(s.connector));
@@ -21,7 +21,7 @@ export async function loadDrift(): Promise<DriftResult[]> {
   return DRIFT_METRICS.map((m) => analyzeDrift(m, series[m] ?? []));
 }
 
-/** Setters estables del store del informe (0053): no cambian entre renders. */
+/** Stable setters of the report store (0053): they do not change between renders. */
 export const saveToReport = {
   dtc: (r: DtcReport) => {
     useHealthReportStore.getState().set('dtc', r);

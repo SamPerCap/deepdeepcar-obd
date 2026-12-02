@@ -31,7 +31,7 @@ describe('anonymizeTrace (SPEC 0044 CA5)', () => {
       .join('');
     expect(decoded).not.toContain(VIN);
     expect(decoded.toUpperCase()).not.toContain(vinHex);
-    expect(decoded).not.toContain(vinHex.slice(6)); // ni el trozo multi-frame
+    expect(decoded).not.toContain(vinHex.slice(6)); // nor the multi-frame chunk
     expect(decoded).not.toContain(DATE);
     expect(decoded).not.toContain('2026-11-28');
     expect(decoded).not.toContain(MAC);
@@ -47,7 +47,7 @@ describe('anonymizeTrace (SPEC 0044 CA5)', () => {
     expect(input.header.startedAt).toBe(DATE);
   });
 
-  it('SPEC 0054 CA6: una respuesta VIN negativa sigue negativa y F18C se enmascara', () => {
+  it('SPEC 0054 CA6: a negative VIN response stays negative and F18C is masked', () => {
     const serial = 'SN0123456789ABCD';
     const trace: SessionTrace = {
       header: traceWithPii().header,

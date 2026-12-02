@@ -1,8 +1,8 @@
 /**
- * Simulador de ECU — modelo de vehículo (puro, determinista).
- * Gasolina 1.0 TSI tipo EA211 (speed-density, sin MAF). El estado depende solo
- * del tiempo transcurrido y del escenario: así una prueba es reproducible.
- * Valores físicos plausibles, NO calibrados contra un coche real.
+ * ECU simulator - vehicle model (pure, deterministic).
+ * Petrol 1.0 TSI, EA211 type (speed-density, no MAF). The state depends only
+ * on elapsed time and the scenario, so a test is reproducible.
+ * Plausible physical values, NOT calibrated against a real car.
  */
 
 export type ScenarioId = 'healthy' | 'vacuum_leak' | 'weak_battery' | 'overheating' | 'cleared_dtcs' | 'mil_on' | 'multi_ecu' | 'ignition_off';
@@ -10,7 +10,7 @@ export type ScenarioId = 'healthy' | 'vacuum_leak' | 'weak_battery' | 'overheati
 export interface Scenario {
   readonly id: ScenarioId;
   readonly label: string;
-  /** Qué debería detectar la app con este escenario (para probar a mano). */
+  /** What the app should detect with this scenario (for manual testing). */
   readonly expect: string;
   readonly ltftPct: number;
   readonly stftBiasPct: number;
@@ -27,11 +27,11 @@ export interface Scenario {
   readonly minutesSinceClear: number;
   readonly kmWithMil: number;
   readonly minutesWithMil: number;
-  /** P1-1: hay una segunda ECU (cambio, 7E9) que responde a las peticiones en broadcast (7DF). */
+  /** P1-1: there is a second ECU (gearbox, 7E9) that answers broadcast requests (7DF). */
   readonly tcm: boolean;
-  /** DTC confirmados de la ECU del cambio (solo si `tcm`). */
+  /** Confirmed DTCs of the gearbox ECU (only if `tcm`). */
   readonly tcmStoredDtcs: readonly string[];
-  /** UI paso 5a: contacto quitado. El adaptador contesta a los AT, la ECU no responde a nada (UNABLE TO CONNECT). */
+  /** UI step 5a: ignition off. The adapter answers the AT commands, the ECU answers nothing (UNABLE TO CONNECT). */
   readonly ecuOff: boolean;
 }
 
@@ -138,23 +138,23 @@ export interface VehicleState {
   readonly ltftPct: number;
   readonly fuelLevelPct: number;
   readonly runTimeS: number;
-  /** P1-6: PID 03 byte A (1 lazo abierto en frío, 2 lazo cerrado, 4 lazo abierto por carga o corte en deceleración). */
+  /** P1-6: PID 03 byte A (1 open loop when cold, 2 closed loop, 4 open loop due to load or deceleration cut). */
   readonly fuelSystemStatus: number;
-  /** P1-6: corte de inyección en deceleración (retención): la ECU no inyecta. */
+  /** P1-6: fuel cut on deceleration (overrun): the ECU does not inject. */
   readonly fuelCut: boolean;
-  /** P1-6: lambda comandada (PID 44). < 1 enriquecida a plena carga; en corte la ECU informa el máximo. */
+  /** P1-6: commanded lambda (PID 44). < 1 enriched at full load; during cut the ECU reports the maximum. */
   readonly commandedLambda: number;
 }
 
-/** Contacto puesto sin arrancar durante los primeros segundos, para probar la tensión en reposo y la caída al arrancar. */
+/** Ignition on without starting during the first seconds, to test resting voltage and the crank drop. */
 export const CRANK_START_S = 4;
 export const CRANK_END_S = 5;
 /**
- * Tras arrancar, el coche se queda parado al ralentí este tiempo antes de empezar a conducir:
- * así hay margen para leer averías y hacer el chequeo (bloqueados en marcha) antes del modo conducción.
+ * After starting, the car stays stopped idling for this long before it begins driving:
+ * this leaves room to read faults and run the check (blocked while moving) before driving mode.
  */
 export const PARKED_IDLE_S = 180;
-/** Ciclo de conducción en bucle: [segundo, rpm, km/h, MAP kPa]. Picos de MAP > 100 kPa = soplado del turbo. */
+/** Looping driving cycle: [second, rpm, km/h, MAP kPa]. MAP peaks > 100 kPa = turbo boost. */
 const CYCLE: ReadonlyArray<readonly [number, number, number, number]> = [
   [0, 800, 0, 32],
   [30, 800, 0, 32],
@@ -188,13 +188,13 @@ function cycleAt(t: number): { rpm: number; speed: number; map: number } {
   return { rpm: 800, speed: 0, map: 32 };
 }
 
-/** P1-6: retención = mariposa casi cerrada (MAP bajo) a rpm por encima del ralentí y en movimiento. */
+/** P1-6: overrun = throttle almost closed (low MAP) at rpm above idle and moving. */
 export const FUEL_CUT = { maxMapKPa: 35, minRpm: 1100, minSpeedKmh: 10 } as const;
-/** Lambda que informa la ECU simulada en corte (máximo representable ≈ 2). */
+/** Lambda reported by the simulated ECU during cut (maximum representable ≈ 2). */
 export const FUEL_CUT_LAMBDA = 1.999;
 export const FULL_LOAD_LAMBDA = 0.88;
 
-/** Ruido pequeño y determinista (no Math.random): mismas lecturas para el mismo t. */
+/** Small deterministic noise (no Math.random): same readings for the same t. */
 function jitter(t: number, amp: number, phase: number): number {
   return amp * Math.sin(t * 1.7 + phase) * Math.cos(t * 0.31 + phase * 2);
 }
@@ -206,7 +206,7 @@ export function vehicleStateAt(elapsedMs: number, sc: Scenario): VehicleState {
   const c = engineRunning ? (runT < PARKED_IDLE_S ? { rpm: 800, speed: 0, map: 32 } : cycleAt(runT - PARKED_IDLE_S)) : { rpm: t >= CRANK_START_S ? 220 : 0, speed: 0, map: 101 };
   const rpm = Math.max(0, c.rpm + (engineRunning ? jitter(t, 25, 1) : 0));
   const mapKPa = Math.max(20, c.map + (engineRunning ? jitter(t, 1.5, 2) : 0));
-  // Calentamiento exponencial (~4 min a temperatura de trabajo); el escenario fija el objetivo.
+  // Exponential warm-up (~4 min to operating temperature); the scenario sets the target.
   const coolantC = AMBIENT_C + (sc.coolantTargetC - AMBIENT_C) * (1 - Math.exp(-runT / 80));
   let voltage = sc.restingVoltage;
   if (t >= CRANK_START_S && t < CRANK_END_S) voltage = sc.crankDipVoltage;

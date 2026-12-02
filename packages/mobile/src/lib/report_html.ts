@@ -6,19 +6,19 @@ import { HEALTH_CHECK_DISCLAIMER } from '@/application/services/health_check_ser
 import { DTC_DISCLAIMER, SEVERITY_LABEL, VERDICT_LABEL, type Traffic } from '@/lib/health_view';
 import { trafficBadge } from '@/lib/status_badge';
 
-/** SPEC 0053 — HTML del informe (puro). Todo texto variable se escapa. */
+/** SPEC 0053 — report HTML (pure). All variable text is escaped. */
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 }
 
-/** VIN parcial: fabricante (3) + últimos 4. El completo identifica el coche; el informe se comparte. */
+/** Partial VIN: manufacturer (3) + last 4. The full one identifies the car; the report is shared. */
 export function maskVin(vin: string | null): string {
   if (!vin || vin.length !== 17) return 'no disponible';
   return `${vin.slice(0, 3)}${'*'.repeat(10)}${vin.slice(13)}`;
 }
 
 const COLOR: Readonly<Record<Traffic, string>> = { green: '#2e9e4f', amber: '#c98a00', red: '#c62828', grey: '#777' };
-/** UI paso 5b: color + icono + palabra (Correcto / Revisar / Problema / No disponible); el PDF puede imprimirse en B/N. */
+/** UI step 5b: color + icon + word (Correcto / Revisar / Problema / No disponible); the PDF may be printed in B/W. */
 const dot = (t: Traffic): string => {
   const b = trafficBadge(t);
   return `<span class="dot" style="background:${COLOR[t]}"></span> <span class="st" style="color:${COLOR[t]}">${escapeHtml(`${b.icon} ${b.word}`)}</span>`;

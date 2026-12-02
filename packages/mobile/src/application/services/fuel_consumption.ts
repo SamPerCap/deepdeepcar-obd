@@ -1,39 +1,39 @@
 /**
- * SPEC 0051 — consumo instantáneo y coste del trayecto (puro).
- * Dos rutas, elegidas en tiempo de ejecución según los PIDs que la ECU declara:
- *  - MAF: PID 10 (g/s) → combustible = aire / AFR.
- *  - speed-density (EA211 sin caudalímetro): aire = MAP·Vd·VE·(rpm/120) / (R·T).
+ * SPEC 0051 — instantaneous consumption and trip cost (pure).
+ * Two routes, chosen at runtime according to the PIDs the ECU declares:
+ *  - MAF: PID 10 (g/s) → fuel = air / AFR.
+ *  - speed-density (EA211 without mass air flow meter): air = MAP·Vd·VE·(rpm/120) / (R·T).
  */
 
 export type FuelRoute = 'maf' | 'speedDensity';
 
 export interface EngineProfile {
-  /** Cilindrada en litros. Por defecto 0.999 (Ibiza 6F 1.0 TSI EA211, confirmado por el usuario 2026-11-28). */
+  /** Displacement in litres. Default 0.999 (Ibiza 6F 1.0 TSI EA211, confirmed by the user 2026-11-28). */
   readonly displacementL: number;
-  /** Rendimiento volumétrico medio. Con MAP absoluto la sobrepresión del turbo ya entra en la fórmula; la VE de un TSI ronda 0.85-0.95 (sin calibrar contra repostajes). */
+  /** Mean volumetric efficiency. With absolute MAP the turbo overpressure already enters the formula; a TSI's VE is around 0.85-0.95 (not calibrated against refuelings). */
   readonly volumetricEfficiency: number;
 }
 
 export const DEFAULT_ENGINE: EngineProfile = { displacementL: 0.999, volumetricEfficiency: 0.9 };
 
 export const FUEL_CONSTANTS = {
-  stoichiometricAfr: 14.7, // gasolina E5-E10 aprox.
+  stoichiometricAfr: 14.7, // petrol E5-E10 approx.
   gasolineDensityGPerL: 745,
   airGasConstant: 287.05, // J/(kg·K)
   minSpeedForPer100Kmh: 3,
-  maxGapMs: 10_000 // huecos mayores (pérdida de conexión) no se integran
+  maxGapMs: 10_000 // larger gaps (connection loss) are not integrated
 } as const;
 
 const F = FUEL_CONSTANTS;
 
-/** Ruta disponible según los PIDs soportados (bitmaps 01 00/20/40). null si no hay datos para estimar. */
+/** Route available according to the supported PIDs (bitmaps 01 00/20/40). null if there is no data to estimate. */
 export function chooseFuelRoute(supported: ReadonlySet<number>): FuelRoute | null {
   if (supported.has(0x10)) return 'maf';
   if (supported.has(0x0b) && supported.has(0x0c) && supported.has(0x0f)) return 'speedDensity';
   return null;
 }
 
-/** Bitmap de soporte de modo 01 (`41 PP A B C D`): bit 7 de A = PID PP+1. */
+/** Mode 01 support bitmap (`41 PP A B C D`): bit 7 of A = PID PP+1. */
 export function decodeSupportedPids(base: number, data: Buffer): number[] {
   const out: number[] = [];
   for (let i = 0; i < 32; i++) {
@@ -42,22 +42,22 @@ export function decodeSupportedPids(base: number, data: Buffer): number[] {
   return out;
 }
 
-/** Aire (g/s) por speed-density. mapKPa absoluta, iatC del aire de admisión. */
+/** Air (g/s) by speed-density. mapKPa absolute, iatC of the intake air. */
 export function airMassSpeedDensity(mapKPa: number, rpm: number, iatC: number, engine: EngineProfile = DEFAULT_ENGINE): number {
   const kgPerS = (mapKPa * 1000 * (engine.displacementL / 1000) * engine.volumetricEfficiency * (rpm / 120)) / (F.airGasConstant * (iatC + 273.15));
   return kgPerS * 1000;
 }
 
 /**
- * Combustible en L/h a partir del aire en g/s. Con fuel trims (opcional) corrige la mezcla real;
- * con lambda comandada (PID 44, opcional) el AFR objetivo es 14,7·λ (λ < 1 = enriquecido a plena carga).
+ * Fuel in L/h from air in g/s. With fuel trims (optional) it corrects the real mixture;
+ * with commanded lambda (PID 44, optional) the target AFR is 14.7·λ (λ < 1 = enriched at full load).
  */
 export function fuelLitersPerHour(airGPerS: number, trimPct = 0, lambda = 1): number {
   const fuelGPerS = (airGPerS / (F.stoichiometricAfr * lambda)) * (1 + trimPct / 100);
   return (Math.max(0, fuelGPerS) * 3600) / F.gasolineDensityGPerL;
 }
 
-/** L/100 km si hay velocidad suficiente; null parado (se muestra L/h). */
+/** L/100 km if there is enough speed; null when stopped (L/h is shown). */
 export function litersPer100Km(lPerH: number, speedKmh: number): number | null {
   return speedKmh >= F.minSpeedForPer100Kmh ? (lPerH / speedKmh) * 100 : null;
 }
@@ -70,20 +70,20 @@ export interface FuelSample {
   readonly mapKPa: number | null; // 0B
   readonly iatC: number | null; // 0F
   readonly trimPct: number | null; // 06 + 07
-  /** P1-6: PID 03 byte A (estado del sistema de combustible, banco 1). */
+  /** Audit P1-6: PID 03 byte A (fuel system status, bank 1). */
   readonly fuelStatus: number | null;
-  /** P1-6: PID 44, lambda comandada. */
+  /** Audit P1-6: PID 44, commanded lambda. */
   readonly lambda: number | null;
 }
 
 /**
- * P1-6 — detección del corte de inyección en retención. PID 03 = 0x04 significa «lazo abierto
- * por carga O corte en deceleración»: se distingue por la lambda comandada (≥ lambdaCut: la ECU
- * no inyecta) o, sin PID 44, por admisión casi cerrada con rpm por encima del ralentí. Sin PID 03
- * no se adivina. Umbrales orientativos, sin verificar en el TSI.
+ * Audit P1-6 — fuel cut-off detection on overrun. PID 03 = 0x04 means «open loop
+ * by load OR deceleration cut-off»: they are told apart by the commanded lambda (≥ lambdaCut: the ECU
+ * does not inject) or, without PID 44, by an almost closed intake with rpm above idle. Without PID 03
+ * nothing is guessed. Indicative thresholds, not verified on the TSI.
  */
 export const FUEL_CUT_DETECTION = { status: 0x04, lambdaCut: 1.5, maxMapKPa: 40, minRpm: 1100 } as const;
-/** λ comandada plausible para aplicar al consumo (fuera de rango = dato raro, se ignora). */
+/** Plausible commanded λ to apply to consumption (out of range = odd data, ignored). */
 const LAMBDA_RANGE = { min: 0.6, max: 1.3 } as const;
 
 export function isDecelFuelCut(s: FuelSample): boolean {
@@ -93,19 +93,19 @@ export function isDecelFuelCut(s: FuelSample): boolean {
   return s.mapKPa !== null && s.rpm !== null && s.mapKPa < D.maxMapKPa && s.rpm > D.minRpm;
 }
 
-/** P1-6 — límites físicos de la VE calibrada. */
+/** Audit P1-6 — physical limits of the calibrated VE. */
 export const VE_LIMITS = { min: 0.6, max: 1.2 } as const;
 
 /**
- * P1-6 — calibra la VE con un repostaje: la estimación escala linealmente con la VE en speed-density,
- * así que VE' = VE · reales / estimados, acotada. Datos no positivos → VE sin cambios.
+ * Audit P1-6 — calibrates VE with a refueling: the estimate scales linearly with VE in speed-density,
+ * so VE' = VE · real / estimated, bounded. Non-positive data → VE unchanged.
  */
 export function calibrateVolumetricEfficiency(currentVe: number, estimatedLiters: number, refueledLiters: number): number {
   if (!(estimatedLiters > 0) || !(refueledLiters > 0)) return currentVe;
   return Math.min(VE_LIMITS.max, Math.max(VE_LIMITS.min, currentVe * (refueledLiters / estimatedLiters)));
 }
 
-/** L/h de una muestra por la ruta indicada; null si faltan datos. rpm 0 → 0 (motor parado). */
+/** L/h of a sample via the given route; null if data is missing. rpm 0 → 0 (engine stopped). */
 export function sampleLitersPerHour(s: FuelSample, route: FuelRoute, engine: EngineProfile = DEFAULT_ENGINE): number | null {
   if (s.rpm === 0) return 0;
   if (isDecelFuelCut(s)) return 0;
@@ -124,7 +124,7 @@ export interface TripTotals {
   readonly cost: number;
 }
 
-/** Integra por trapecios combustible y distancia; ignora huecos > maxGapMs. */
+/** Integrates fuel and distance by trapezoids; ignores gaps > maxGapMs. */
 export class TripAccumulator {
   private liters = 0;
   private km = 0;

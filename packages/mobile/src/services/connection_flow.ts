@@ -5,17 +5,17 @@ import type { ConnectionProgress, ConnectionStage } from '@/lib/connection_stage
 import { errorMeta } from '@/lib/error_meta';
 import { logError, logInfo } from '@/lib/logger';
 
-/** Protocolo según la cabecera de la respuesta (ATH1): 7E8-7EF = CAN 11 bit, 18DAF1xx = CAN 29 bit. */
+/** Protocol from the response header (ATH1): 7E8-7EF = CAN 11 bit, 18DAF1xx = CAN 29 bit. */
 export function protocolFromEcu(ecu: string | null): string {
   if (!ecu) return 'Automático (sin cabeceras)';
   return ecu.length === 3 ? 'CAN 11 bit' : ecu.length === 8 ? 'CAN 29 bit' : 'Automático';
 }
 
 /**
- * UI paso 5a — conexión completa con etapas visibles: `establishSession` (adaptador) + primera
- * petición OBD 01 00 (ECU y protocolo) + barrido de PIDs soportados (descubrimiento). Cada cambio
- * de etapa se notifica a `report`; si algo falla, se notifica la etapa en curso con el error, se
- * libera el adaptador y se relanza (el llamador limpia el estado de conexión).
+ * UI step 5a — full connection with visible stages: `establishSession` (adapter) + first
+ * OBD request 01 00 (ECU and protocol) + supported-PID sweep (discovery). Each stage
+ * change is notified to `report`; if something fails, the current stage is reported with the error, the
+ * adapter is released and the error is rethrown (the caller clears the connection state).
  */
 export async function connectWithStages(
   address: string,

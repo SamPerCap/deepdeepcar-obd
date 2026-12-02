@@ -1,8 +1,8 @@
 /**
- * SPEC 0034 (contract §8.2) — useIdentifiedCatalog.ts: hidratación única con
- * fallback VAG síncrono como estado inicial (CA2). `loadIdentifiedCatalog` se
- * mockea; `fallbackCatalog` se conserva real vía requireActual (es pura, no
- * toca SQLite) porque el hook la usa para el estado inicial.
+ * SPEC 0034 (contract §8.2) — useIdentifiedCatalog.ts: single hydration with
+ * synchronous VAG fallback as the initial state (CA2). `loadIdentifiedCatalog` is
+ * mocked; `fallbackCatalog` is kept real via requireActual (it is pure, it does not
+ * touch SQLite) because the hook uses it for the initial state.
  */
 const mockLoadCatalog = jest.fn();
 jest.mock('@/services/identified_catalog', () => {
@@ -18,7 +18,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
-  if (!definition) throw new Error(`fixture: ${kind}:${code} no está en el catálogo 0032`);
+  if (!definition) throw new Error(`fixture: ${kind}:${code} is not in catalog 0032`);
   return {
     kind,
     code,
@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
-  it('expone el fallback VAG síncronamente antes de hidratar (CA2)', () => {
+  it('exposes the VAG fallback synchronously before hydrating (CA2)', () => {
     mockLoadCatalog.mockReturnValue(new Promise(() => {}));
 
     const { result } = renderHook(() => useIdentifiedCatalog());
@@ -46,7 +46,7 @@ describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.current.sensors).toHaveLength(3);
   });
 
-  it('hidrata con el resultado del servicio y marca ready', async () => {
+  it('hydrates with the service result and marks ready', async () => {
     mockLoadCatalog.mockResolvedValue({ sensors: [identifiedFixture('PID', '0C')], source: 'discovery' });
 
     const { result } = renderHook(() => useIdentifiedCatalog());
@@ -56,7 +56,7 @@ describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.current.sensors[0].code).toBe('0C');
   });
 
-  it('conserva el fallback y marca ready si la carga falla', async () => {
+  it('keeps the fallback and marks ready if loading fails', async () => {
     mockLoadCatalog.mockRejectedValue(new Error('boom'));
 
     const { result } = renderHook(() => useIdentifiedCatalog());
@@ -66,7 +66,7 @@ describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.current.sensors).toHaveLength(3);
   });
 
-  it('hidrata exactamente una vez aunque re-renderice', async () => {
+  it('hydrates exactly once even when re-rendering', async () => {
     mockLoadCatalog.mockResolvedValue({ sensors: [], source: 'discovery' });
 
     const { result, rerender } = renderHook(() => useIdentifiedCatalog());

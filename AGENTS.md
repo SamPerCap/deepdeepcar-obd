@@ -1,257 +1,257 @@
-# AGENTS — Comandos para Orquestación de Features
+# AGENTS — Commands for Feature Orchestration
 
-Referencia rápida de agentes para ejecutar SPECs con `/orchestrate-feature`.
+Quick reference of agents for executing SPECs with `/orchestrate-feature`.
 
-## Flujo General
+## General Flow
 
 ```
 /orchestrate-feature Coche [NNNN]
   ↓
-5 agentes en paralelo:
-  ├─ Arquitecto (Opus) — Diseño TypeScript/SOLID
+5 agents in parallel:
+  ├─ Architect (Opus) — TypeScript/SOLID design
   ├─ Tests (Sonnet) — Jest/Detox specs
-  ├─ Dev (Sonnet) — Implementación
-  ├─ Review (Sonnet) — Validación SOLID/types
-  └─ Docs (Haiku) — Documentación
+  ├─ Dev (Sonnet) — Implementation
+  ├─ Review (Sonnet) — SOLID/types validation
+  └─ Docs (Haiku) — Documentation
   ↓
-Retrospective (Sonnet) — Análisis proceso [OBLIGATORIO]
+Retrospective (Sonnet) — Process analysis [MANDATORY]
   ↓
-Feature completada ✓
+Feature completed ✓
 ```
 
-## Agentes Individuales
+## Individual Agents
 
-### Arquitecto (claude-opus-4-8)
+### Architect (claude-opus-4-8)
 
-**Responsabilidades**:
-- Diseño de entidades/servicios respetando SOLID
-- Propuesta de interfaces (`IDeviceConnector`, etc.)
-- Arquitectura de carpetas
-- Justificación de decisiones
+**Responsibilities**:
+- Design of entities/services respecting SOLID
+- Proposal of interfaces (`IDeviceConnector`, etc.)
+- Folder architecture
+- Justification of decisions
 
-**Input**: SPEC + contexto de dominio
+**Input**: SPEC + domain context
 
-**Output**: Documento de diseño con ejemplos TypeScript
+**Output**: Design document with TypeScript examples
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Arquitecto de Coche. Lee SPEC 0002 (BLE Connection Manager).
+You are the Architect of Coche. Read SPEC 0002 (BLE Connection Manager).
 
-Tu tarea:
-1. Propón estructura de carpetas y archivos
+Your task:
+1. Propose folder and file structure
 2. Define interfaces (@deepdeepcar/backend/src/core/interfaces)
-3. Propón clases en infrastructure/ (BLEConnection)
-4. Valida SOLID: SRP (una clase = una responsabilidad)
-5. Valida DI: inyecta IDeviceConnector, no new BLEConnection()
-6. Decide: ¿casting de tipos, error handling, timeouts?
-7. Documenta trade-offs
+3. Propose classes in infrastructure/ (BLEConnection)
+4. Validate SOLID: SRP (one class = one responsibility)
+5. Validate DI: inject IDeviceConnector, not new BLEConnection()
+6. Decide: type casting, error handling, timeouts?
+7. Document trade-offs
 
-Referencia: CLAUDE.md §3 (estructura), §6 (convenciones)
+Reference: CLAUDE.md §3 (structure), §6 (conventions)
 ```
 
 ### Tests (claude-sonnet-4-6)
 
-**Responsabilidades**:
+**Responsibilities**:
 - Jest test cases (backend)
 - Detox E2E (mobile)
-- Mocking de adapters (Sinon, Jest mocks)
+- Adapter mocking (Sinon, Jest mocks)
 - Coverage target > 80%
 
-**Input**: SPEC + diseño del Arquitecto
+**Input**: SPEC + Architect's design
 
-**Output**: Archivos *.test.ts con casos completos
+**Output**: *.test.ts files with complete cases
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Agente Tests de Coche. Lee SPEC 0002.
+You are the Tests Agent of Coche. Read SPEC 0002.
 
-Tu tarea:
-1. Escribe Jest tests para BLEConnection
-2. Mock IDeviceConnector (no conectes real)
-3. Casos: conexión exitosa, timeout, error, desconexión
-4. Escribe tests de integración: Express GET /health
-5. Si aplica: Detox E2E para mobile
+Your task:
+1. Write Jest tests for BLEConnection
+2. Mock IDeviceConnector (do not connect for real)
+3. Cases: successful connection, timeout, error, disconnection
+4. Write integration tests: Express GET /health
+5. If applicable: Detox E2E for mobile
 
-Convenciones: see CLAUDE.md §6 (naming, folders)
-Objetivo: > 80% coverage
+Conventions: see CLAUDE.md §6 (naming, folders)
+Goal: > 80% coverage
 ```
 
 ### Dev (claude-sonnet-4-6)
 
-**Responsabilidades**:
-- Implementación limpia (código)
+**Responsibilities**:
+- Clean implementation (code)
 - TypeScript strict mode
-- Error handling explícito
-- Logging con winston/console
+- Explicit error handling
+- Logging with winston/console
 
-**Input**: SPEC + diseño + tests (rojo → verde)
+**Input**: SPEC + design + tests (red → green)
 
-**Output**: Código funcional en src/
+**Output**: Working code in src/
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Agente Dev de Coche. Lee SPEC 0002.
+You are the Dev Agent of Coche. Read SPEC 0002.
 
-Tu tarea:
-1. Implementa BLEConnection según diseño del Arquitecto
-2. Sigue tests (rojo → verde)
+Your task:
+1. Implement BLEConnection according to the Architect's design
+2. Follow the tests (red → green)
 3. TypeScript strict: noImplicitAny, strictNullChecks
-4. Nombres significativos: methodName() no fn()
-5. Funciones pequeñas: máx 20 líneas
-6. Error handling: no silenciar excepciones
+4. Meaningful names: methodName() not fn()
+5. Small functions: max 20 lines
+6. Error handling: do not swallow exceptions
 7. Logging: winston.logger.info()
 
-Referencia: CLAUDE.md §6 (convenciones), PROJECT_DEFINITION.md §3 (arch)
+Reference: CLAUDE.md §6 (conventions), PROJECT_DEFINITION.md §3 (arch)
 ```
 
 ### Review (claude-sonnet-4-6)
 
-**Responsabilidades**:
-- Valida SOLID principles (SRP, DIP, etc.)
-- TypeScript types correctos
-- Clean Code (naming, DRY, funciones pequeñas)
-- Compatibilidad con Clean Architecture
+**Responsibilities**:
+- Validates SOLID principles (SRP, DIP, etc.)
+- Correct TypeScript types
+- Clean Code (naming, DRY, small functions)
+- Compatibility with Clean Architecture
 
-**Input**: SPEC + código de Dev
+**Input**: SPEC + Dev's code
 
-**Output**: Lista de findings (si hay) o aprobación
+**Output**: List of findings (if any) or approval
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Agente Review de Coche.
+You are the Review Agent of Coche.
 
-Valida código de Dev contra:
+Validate Dev's code against:
 
 1. SOLID:
-   - SRP: ¿BLEConnection solo maneja BLE?
-   - DIP: ¿inyecta IDeviceConnector?
-   - OCP: ¿extensible sin modificar existente?
+   - SRP: does BLEConnection only handle BLE?
+   - DIP: does it inject IDeviceConnector?
+   - OCP: extensible without modifying existing code?
 
 2. TypeScript:
-   - ¿tipos estrictos (no any)?
-   - ¿null checks?
+   - strict types (no any)?
+   - null checks?
 
 3. Clean Code:
-   - ¿nombres claros?
-   - ¿funciones < 20 líneas?
-   - ¿DRY (no repetición)?
+   - clear names?
+   - functions < 20 lines?
+   - DRY (no repetition)?
 
 4. Clean Architecture:
-   - ¿dependencias hacia adentro?
-   - ¿domain logic en core/?
-   - ¿infrastructure desacoplada?
+   - dependencies pointing inward?
+   - domain logic in core/?
+   - infrastructure decoupled?
 
-Si hay issues: documenta y devuelve. Si ok: aprueba.
+If there are issues: document them and send back. If ok: approve.
 ```
 
 ### Docs (claude-haiku-4-5)
 
-**Responsabilidades**:
-- Actualiza SPEC → `specs/completed/`
-- Documenta en `docs/ARCHITECTURE.md`
-- Actualiza web `docs/index.html`
+**Responsibilities**:
+- Updates SPEC → `specs/completed/`
+- Documents in `docs/ARCHITECTURE.md`
+- Updates the web docs `docs/index.html`
 - Knowledge System (`docs/PROJECT_METADATA.json`, `docs/KNOWLEDGE_MAP.md`)
 
-**Input**: SPEC completada + código finalizado
+**Input**: Completed SPEC + finished code
 
-**Output**: Documentación completa
+**Output**: Complete documentation
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Agente Docs de Coche.
+You are the Docs Agent of Coche.
 
-Tu tarea:
-1. Mueve SPEC 0002 → specs/completed/
-2. Actualiza docs/ARCHITECTURE.md: agrega BLEConnection
-3. Crea/actualiza docs/index.html: sección BLE
-4. Actualiza docs/PROJECT_METADATA.json: specs_completed++, test_count
-5. Actualiza docs/QUICK_REFERENCE.md: patrón DI container
+Your task:
+1. Move SPEC 0002 → specs/completed/
+2. Update docs/ARCHITECTURE.md: add BLEConnection
+3. Create/update docs/index.html: BLE section
+4. Update docs/PROJECT_METADATA.json: specs_completed++, test_count
+5. Update docs/QUICK_REFERENCE.md: DI container pattern
 
-Referencia: CLAUDE.md §4.4.1 (web estándares), §4.4 (agente docs)
+Reference: CLAUDE.md §4.4.1 (web standards), §4.4 (docs agent)
 ```
 
-### Retrospective (claude-sonnet-4-6) [OBLIGATORIO]
+### Retrospective (claude-sonnet-4-6) [MANDATORY]
 
-**Responsabilidades**:
-- Analiza EL PROCESO (no el código)
-- ¿Cuántas iteraciones tuvo Dev antes de Review aprobar?
-- ¿Qué ambigüedad en la SPEC causó retrabajo?
-- ¿Qué patrones se repiten en múltiples features?
-- **¿El workflow en sí (CLAUDE.md, template de SPEC) necesita cambios?**
-- EDITA CLAUDE.md directamente si detecta mejoras
+**Responsibilities**:
+- Analyzes THE PROCESS (not the code)
+- How many iterations did Dev need before Review approved?
+- What ambiguity in the SPEC caused rework?
+- Which patterns repeat across multiple features?
+- **Does the workflow itself (CLAUDE.md, SPEC template) need changes?**
+- EDITS CLAUDE.md directly if it detects improvements
 
-**Input**: SPEC + código + tests + docs + iteraciones de Dev/Review
+**Input**: SPEC + code + tests + docs + Dev/Review iterations
 
-**Output**: Sección retrospectiva en SPEC + entrada en docs/RETROSPECTIVE.md + cambios a CLAUDE.md (si aplica)
+**Output**: Retrospective section in the SPEC + entry in docs/RETROSPECTIVE.md + changes to CLAUDE.md (if applicable)
 
-**Ejemplo Prompt**:
+**Example Prompt**:
 ```
-Eres el Agente Retrospective de Coche. Corre OBLIGATORIAMENTE.
+You are the Retrospective Agent of Coche. Runs MANDATORILY.
 
-Tu tarea (SIN EXCEPCIONES):
-1. ¿Qué salió mal en el proceso?
-   - ¿Cuántas rondas Review rechazó Dev? ¿Por qué?
-   - ¿La SPEC fue ambigua? ¿Qué faltó?
-   - ¿Los tests eran insuficientes?
+Your task (NO EXCEPTIONS):
+1. What went wrong in the process?
+   - How many rounds did Review reject Dev? Why?
+   - Was the SPEC ambiguous? What was missing?
+   - Were the tests insufficient?
 
-2. ¿Qué optimizar?
-   - ¿Patrones repetidos (extraer a helper)?
-   - ¿Agentes necesitan más/menos capacidad?
-   - ¿El template de SPEC necesita nueva sección?
-   - ¿El orden de agents (paralelo vs secuencial) fue óptimo?
+2. What to optimize?
+   - Repeated patterns (extract to helper)?
+   - Do agents need more/less capacity?
+   - Does the SPEC template need a new section?
+   - Was the agent order (parallel vs sequential) optimal?
 
-3. ¿El workflow en sí (CLAUDE.md, §4.3, §4.4) necesita cambio?
-   - ¿Paso 1b (reconciliación código borrable) fue útil?
-   - ¿SPEC 0001 de architectura debería ser MÁS detallada?
-   - ¿Falta un paso de "alineación de decisiones críticas"?
-   - **Si sí: EDITA directamente CLAUDE.md, no solo sugiere**
+3. Does the workflow itself (CLAUDE.md, §4.3, §4.4) need a change?
+   - Was step 1b (deletable-code reconciliation) useful?
+   - Should architecture SPEC 0001 be MORE detailed?
+   - Is a "critical decisions alignment" step missing?
+   - **If so: EDIT CLAUDE.md directly, do not just suggest**
 
-4. Precisión estimación:
-   - SPEC dijo "M (1-2 días)" ¿fue acertado?
-   - Wall-clock real vs estimado
+4. Estimation accuracy:
+   - SPEC said "M (1-2 days)" was it accurate?
+   - Actual vs estimated wall-clock
 
-Referencia: CLAUDE.md §4.4.2 (estándar retrospective)
+Reference: CLAUDE.md §4.4.2 (retrospective standard)
 
 OUTPUT: 
-- Sección Retrospectiva en SPEC completada
-- Entrada en docs/RETROSPECTIVE.md
-- (Si aplica) cambios a CLAUDE.md → usuario revisa + commitea
+- Retrospective section in the completed SPEC
+- Entry in docs/RETROSPECTIVE.md
+- (If applicable) changes to CLAUDE.md → user reviews + commits
 ```
 
 ---
 
-## Ejemplos de Orquestación
+## Orchestration Examples
 
 ### SPEC 0001: Architecture Foundation
 
 ```
 /orchestrate-feature Coche 0001
 
-Arquitecto:
-  - Propone estructura monorepo
-  - Diseña DI container (Inversify)
-  - Define IDeviceConnector, IProtocolHandler
+Architect:
+  - Proposes monorepo structure
+  - Designs DI container (Inversify)
+  - Defines IDeviceConnector, IProtocolHandler
 
 Tests:
-  - Tests unitarios para DI container
-  - Mock de adapters
+  - Unit tests for DI container
+  - Adapter mocks
 
 Dev:
-  - Implementa Express app factory
-  - Crea structure de carpetas
-  - Ruta GET /health
+  - Implements Express app factory
+  - Creates folder structure
+  - Route GET /health
 
 Review:
-  - Valida SOLID en DI setup
-  - Valida TypeScript types
+  - Validates SOLID in DI setup
+  - Validates TypeScript types
 
 Docs:
-  - ARCHITECTURE.md completa
-  - index.html initial
+  - Complete ARCHITECTURE.md
+  - Initial index.html
 
 Retrospective:
-  - Documenta si DI container fue complejo
-  - ¿Necesita docs adicionales de Inversify?
+  - Documents whether the DI container was complex
+  - Does it need additional Inversify docs?
 ```
 
 ### SPEC 0002: BLE Connection Manager
@@ -259,57 +259,57 @@ Retrospective:
 ```
 /orchestrate-feature Coche 0002
 
-Arquitecto:
-  - Propone BLEConnection implements IDeviceConnector
-  - Diseña flujo: scan → connect → disconnect
-  - Error handling para BLE timeouts
+Architect:
+  - Proposes BLEConnection implements IDeviceConnector
+  - Designs flow: scan → connect → disconnect
+  - Error handling for BLE timeouts
 
 Tests:
-  - Mock de react-native-ble-plx
-  - Casos: conexión exitosa, timeout, device not found
+  - Mock of react-native-ble-plx
+  - Cases: successful connection, timeout, device not found
 
 Dev:
-  - Implementa BLEConnection clase
+  - Implements BLEConnection class
   - Scan, connect, disconnect, send methods
-  - Logging con winston
+  - Logging with winston
 
 Review:
-  - Valida que IDeviceConnector está bien inyectada
-  - Valida error handling (no silent catches)
+  - Validates that IDeviceConnector is properly injected
+  - Validates error handling (no silent catches)
 
 Docs:
-  - Documenta flujo BLE en ARCHITECTURE.md
-  - Añade a docs/QUICK_REFERENCE.md: "Cómo agregar nuevo adapter"
+  - Documents BLE flow in ARCHITECTURE.md
+  - Adds to docs/QUICK_REFERENCE.md: "How to add a new adapter"
 
 Retrospective:
-  - ¿La SPEC especificó UUIDs de Vgate correctamente?
-  - ¿Hay código duplicable para otros adapters (Serial)?
+  - Did the SPEC specify the Vgate UUIDs correctly?
+  - Is there duplicable code for other adapters (Serial)?
 ```
 
 ---
 
-## Checklist Post-Orquestación
+## Post-Orchestration Checklist
 
-- [ ] Todos los tests pasan (`npm test`)
+- [ ] All tests pass (`npm test`)
 - [ ] TypeScript strict (`npm run type-check`)
-- [ ] SPEC movida a `specs/completed/`
-- [ ] Documentación web actualizada (`docs/index.html`)
-- [ ] Knowledge system actualizado (`docs/PROJECT_METADATA.json`)
-- [ ] Retrospectiva documentada
-- [ ] Listo para siguiente SPEC
+- [ ] SPEC moved to `specs/completed/`
+- [ ] Web documentation updated (`docs/index.html`)
+- [ ] Knowledge system updated (`docs/PROJECT_METADATA.json`)
+- [ ] Retrospective documented
+- [ ] Ready for next SPEC
 
 ---
 
-## Stack de Agentes Recomendado
+## Recommended Agent Stack
 
-| SPEC Type | Arquitecto | Tests | Dev | Review | Docs | Retrospective |
+| SPEC Type | Architect | Tests | Dev | Review | Docs | Retrospective |
 |-----------|-----------|-------|-----|--------|------|----------------|
-| Feature grande | ✅ Opus | ✅ Sonnet | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
-| Feature pequeña | ✅ Opus | ⚠️ Haiku (si muy simple) | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
-| Config-only SPEC | Fusionar A+D | Reemplazar por verify manual | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
-| Documentación pura | Combinar A+Dev (lectura profunda) | Verificación manual | - | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
+| Large feature | ✅ Opus | ✅ Sonnet | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
+| Small feature | ✅ Opus | ⚠️ Haiku (if very simple) | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
+| Config-only SPEC | Merge A+D | Replace with manual verify | ✅ Sonnet | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
+| Pure documentation | Combine A+Dev (deep reading) | Manual verification | - | ✅ Sonnet | ✅ Haiku | ✅ Sonnet |
 
 ---
 
-**Última actualización**: 2026-07-02  
-**Referencia**: CLAUDE.md §4.4, §9
+**Last updated**: 2026-07-02  
+**Reference**: CLAUDE.md §4.4, §9

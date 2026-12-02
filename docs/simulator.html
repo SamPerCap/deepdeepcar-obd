@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -40,7 +40,7 @@
       margin: 0 auto;
     }
 
-    /* LADO IZQUIERDO: SIMULADOR MÓVIL */
+    /* LEFT SIDE: MOBILE SIMULATOR */
     .mobile-simulator {
       background: var(--gray-800);
       border-radius: 20px;
@@ -297,7 +297,7 @@
       background: #e53e3e;
     }
 
-    /* LADO DERECHO: CONTROL PANEL */
+    /* RIGHT SIDE: CONTROL PANEL */
     .control-panel {
       background: var(--gray-800);
       border-radius: 10px;
@@ -426,7 +426,7 @@
 </head>
 <body>
   <div class="container">
-    <!-- LADO IZQUIERDO: SIMULADOR MÓVIL -->
+    <!-- LEFT SIDE: MOBILE SIMULATOR -->
     <div class="mobile-simulator">
       <div class="phone-header">
         <h2>Coche</h2>
@@ -435,8 +435,8 @@
       <div class="phone-screen">
         <!-- SCREEN 1: BLE DISCOVERY -->
         <div class="screen active ble-discovery">
-          <h3>📡 Dispositivos Disponibles</h3>
-          <p style="font-size: 0.9rem; color: #999; margin-bottom: 1rem;">Buscando dispositivos BLE...</p>
+          <h3>📡 Available Devices</h3>
+          <p style="font-size: 0.9rem; color: #999; margin-bottom: 1rem;">Searching for BLE devices...</p>
           <div class="device-list" id="device-list">
             <!-- Devices populated by JavaScript -->
           </div>
@@ -452,7 +452,7 @@
           <div id="alert-banner"></div>
 
           <div class="gauge-container">
-            <h4 style="margin-bottom: 1rem; color: #999;">Presión HVAC</h4>
+            <h4 style="margin-bottom: 1rem; color: #999;">HVAC Pressure</h4>
             <div class="gauge">
               <svg class="gauge-svg" viewBox="0 0 200 200">
                 <!-- Gauge background -->
@@ -475,12 +475,12 @@
 
           <div style="background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 8px; margin: 1rem 0;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-              <span style="color: #999;">Estado</span>
+              <span style="color: #999;">Status</span>
               <span style="color: var(--success);">✓ Normal (5-16 bar)</span>
             </div>
             <div style="display: flex; justify-content: space-between;">
-              <span style="color: #999;">Última actualización</span>
-              <span id="last-update" style="color: var(--primary);">hace 2s</span>
+              <span style="color: #999;">Last update</span>
+              <span id="last-update" style="color: var(--primary);">2s ago</span>
             </div>
           </div>
 
@@ -489,108 +489,108 @@
           </div>
 
           <div class="controls-section">
-            <button class="btn btn-secondary" onclick="app.switchScreen('discovery')">← Volver</button>
-            <button class="btn btn-danger" onclick="app.disconnect()">Desconectar</button>
+            <button class="btn btn-secondary" onclick="app.switchScreen('discovery')">← Back</button>
+            <button class="btn btn-danger" onclick="app.disconnect()">Disconnect</button>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- LADO DERECHO: CONTROL PANEL -->
+    <!-- RIGHT SIDE: CONTROL PANEL -->
     <div class="control-panel">
       <h2>🎮 Control Panel</h2>
 
       <div class="control-group">
-        <h3>Estado General</h3>
+        <h3>General Status</h3>
         <div class="status-indicator online" id="connection-status">
-          <span class="label">Conexión:</span>
-          <span class="value">Desconectado</span>
+          <span class="label">Connection:</span>
+          <span class="value">Disconnected</span>
         </div>
         <div class="status-indicator" id="ble-status">
           <span class="label">BLE Scan:</span>
-          <span class="value">Inactivo</span>
+          <span class="value">Idle</span>
         </div>
         <div class="status-indicator" id="data-status">
-          <span class="label">Datos:</span>
-          <span class="value">Parado</span>
+          <span class="label">Data:</span>
+          <span class="value">Stopped</span>
         </div>
       </div>
 
       <div class="control-group">
         <h3>1️⃣ BLE Discovery Simulator</h3>
-        <button class="control-btn" onclick="app.startScan()">▶ Iniciar Escaneo BLE</button>
-        <button class="control-btn" onclick="app.addDevice('Vgate iCar Pro', 'D2:34:5F:12:AB:CD', -55)">➕ Añadir Dispositivo (Vgate)</button>
-        <button class="control-btn" onclick="app.addDevice('Generic OBD', 'A1:B2:C3:D4:E5:F6', -75)">➕ Añadir Dispositivo 2 (Generic)</button>
-        <button class="control-btn" onclick="app.stopScan()">⏹ Detener Escaneo</button>
+        <button class="control-btn" onclick="app.startScan()">▶ Start BLE Scan</button>
+        <button class="control-btn" onclick="app.addDevice('Vgate iCar Pro', 'D2:34:5F:12:AB:CD', -55)">➕ Add Device (Vgate)</button>
+        <button class="control-btn" onclick="app.addDevice('Generic OBD', 'A1:B2:C3:D4:E5:F6', -75)">➕ Add Device 2 (Generic)</button>
+        <button class="control-btn" onclick="app.stopScan()">⏹ Stop Scan</button>
       </div>
 
       <div class="control-group">
         <h3>2️⃣ Pairing & Connection</h3>
-        <button class="control-btn" onclick="app.connect('Vgate iCar Pro', 'D2:34:5F:12:AB:CD')">🔗 Conectar a Vgate</button>
-        <button class="control-btn active" id="connection-toggle" onclick="app.toggleConnection()">✓ Conectado</button>
-        <button class="control-btn" onclick="app.simulateConnectionError()">❌ Simular Error de Conexión</button>
+        <button class="control-btn" onclick="app.connect('Vgate iCar Pro', 'D2:34:5F:12:AB:CD')">🔗 Connect to Vgate</button>
+        <button class="control-btn active" id="connection-toggle" onclick="app.toggleConnection()">✓ Connected</button>
+        <button class="control-btn" onclick="app.simulateConnectionError()">❌ Simulate Connection Error</button>
       </div>
 
       <div class="control-group">
         <h3>3️⃣ Sensor Data Simulator</h3>
         <div style="margin: 1rem 0;">
           <label style="display: block; margin-bottom: 0.5rem; color: #999; font-size: 0.85rem;">
-            Presión HVAC (bar): <span id="pressure-value" style="color: var(--primary); font-weight: 600;">12.0</span>
+            HVAC Pressure (bar): <span id="pressure-value" style="color: var(--primary); font-weight: 600;">12.0</span>
           </label>
           <input type="range" id="pressure-slider" min="0" max="25" step="0.1" value="12.0"
                  oninput="app.setPressure(this.value)">
           <div style="font-size: 0.75rem; color: #666; margin-top: 0.5rem;">
-            Normal: 5-16 bar | Alarma: &lt;2 ó &gt;25
+            Normal: 5-16 bar | Alarm: &lt;2 or &gt;25
           </div>
         </div>
 
         <div style="margin: 1rem 0;">
           <label style="display: block; margin-bottom: 0.5rem; color: #999; font-size: 0.85rem;">
-            Auto-actualización (cada Xs):
+            Auto-update (every Xs):
           </label>
           <input type="range" id="update-interval" min="100" max="5000" step="100" value="1000">
           <span id="update-interval-display" style="color: var(--primary); font-size: 0.85rem;">1000ms</span>
         </div>
 
-        <button class="control-btn" onclick="app.toggleAutoUpdate()">▶ Activar Auto-Update</button>
-        <button class="control-btn" onclick="app.simulatePressureDrop()">📉 Caída de Presión</button>
-        <button class="control-btn" onclick="app.simulatePressureSpike()">📈 Pico de Presión</button>
+        <button class="control-btn" onclick="app.toggleAutoUpdate()">▶ Enable Auto-Update</button>
+        <button class="control-btn" onclick="app.simulatePressureDrop()">📉 Pressure Drop</button>
+        <button class="control-btn" onclick="app.simulatePressureSpike()">📈 Pressure Spike</button>
       </div>
 
       <div class="control-group">
-        <h3>4️⃣ Historial & Almacenamiento</h3>
+        <h3>4️⃣ History & Storage</h3>
         <div class="sensor-value-display">
-          <div class="label">Registros en Historial</div>
+          <div class="label">History Records</div>
           <div class="value" id="history-count">0</div>
         </div>
-        <button class="control-btn" onclick="app.clearHistory()">🗑 Limpiar Historial</button>
-        <button class="control-btn" onclick="app.downloadData()">⬇ Descargar Datos (JSON)</button>
+        <button class="control-btn" onclick="app.clearHistory()">🗑 Clear History</button>
+        <button class="control-btn" onclick="app.downloadData()">⬇ Download Data (JSON)</button>
       </div>
 
       <div class="control-group">
-        <h3>📊 Estadísticas</h3>
+        <h3>📊 Statistics</h3>
         <div class="status-indicator">
-          <span class="label">Lecturas:</span>
+          <span class="label">Readings:</span>
           <span class="value" id="reading-count">0</span>
         </div>
         <div class="status-indicator">
-          <span class="label">Mín Presión:</span>
+          <span class="label">Min Pressure:</span>
           <span class="value" id="min-pressure">-</span>
         </div>
         <div class="status-indicator">
-          <span class="label">Máx Presión:</span>
+          <span class="label">Max Pressure:</span>
           <span class="value" id="max-pressure">-</span>
         </div>
         <div class="status-indicator">
-          <span class="label">Promedio:</span>
+          <span class="label">Average:</span>
           <span class="value" id="avg-pressure">-</span>
         </div>
       </div>
 
       <div class="control-group">
-        <h3>🔧 Herramientas</h3>
-        <button class="control-btn" onclick="app.reset()">↻ Resetear Simulador</button>
-        <button class="control-btn" onclick="app.exportConfig()">💾 Exportar Configuración</button>
+        <h3>🔧 Tools</h3>
+        <button class="control-btn" onclick="app.reset()">↻ Reset Simulator</button>
+        <button class="control-btn" onclick="app.exportConfig()">💾 Export Configuration</button>
       </div>
     </div>
   </div>
@@ -629,7 +629,7 @@
           data: {
             labels: [],
             datasets: [{
-              label: 'Presión (bar)',
+              label: 'Pressure (bar)',
               data: [],
               borderColor: '#667eea',
               backgroundColor: 'rgba(102, 126, 234, 0.1)',
@@ -668,8 +668,8 @@
       startScan() {
         this.scanning = true;
         this.devices = [];
-        document.getElementById('device-list').innerHTML = '<p style="color: #999; text-align: center;" class="loading">Escaneando 📡...</p>';
-        document.getElementById('ble-status').querySelector('.value').textContent = 'Escaneando...';
+        document.getElementById('device-list').innerHTML = '<p style="color: #999; text-align: center;" class="loading">Scanning 📡...</p>';
+        document.getElementById('ble-status').querySelector('.value').textContent = 'Scanning...';
         document.getElementById('ble-status').classList.add('loading');
       },
 
@@ -682,7 +682,7 @@
       updateDeviceList() {
         const list = document.getElementById('device-list');
         if (this.devices.length === 0) {
-          list.innerHTML = '<p style="color: #999; text-align: center;">No se encontraron dispositivos</p>';
+          list.innerHTML = '<p style="color: #999; text-align: center;">No devices found</p>';
           return;
         }
         list.innerHTML = this.devices.map((d, i) => `
@@ -692,19 +692,19 @@
               <span>${d.mac}</span>
               <span class="rssi">📶 ${d.rssi} dBm</span>
             </div>
-            ${d.connected ? '<div class="status-badge">✓ Conectado</div>' : ''}
+            ${d.connected ? '<div class="status-badge">✓ Connected</div>' : ''}
           </div>
         `).join('');
       },
 
       stopScan() {
         this.scanning = false;
-        document.getElementById('ble-status').querySelector('.value').textContent = 'Completado';
+        document.getElementById('ble-status').querySelector('.value').textContent = 'Completed';
         document.getElementById('ble-status').classList.remove('loading');
       },
 
       connect(name, mac) {
-        if (!this.scanning) return; // Solo si estamos escaneando
+        if (!this.scanning) return; // Only while scanning
         this.connected = true;
         this.devices.forEach(d => {
           d.connected = (d.mac === mac);
@@ -721,11 +721,11 @@
         this.connected = !this.connected;
         const btn = document.getElementById('connection-toggle');
         if (this.connected) {
-          btn.textContent = '✓ Conectado';
+          btn.textContent = '✓ Connected';
           btn.classList.add('active');
           this.updateConnectionStatus();
         } else {
-          btn.textContent = '✗ Desconectado';
+          btn.textContent = '✗ Disconnected';
           btn.classList.remove('active');
           this.autoUpdate = false;
           this.updateConnectionStatus();
@@ -735,7 +735,7 @@
       disconnect() {
         this.connected = false;
         this.autoUpdate = false;
-        document.getElementById('connection-toggle').textContent = '✗ Desconectado';
+        document.getElementById('connection-toggle').textContent = '✗ Disconnected';
         document.getElementById('connection-toggle').classList.remove('active');
         this.switchScreen('discovery');
         this.devices.forEach(d => d.connected = false);
@@ -745,7 +745,7 @@
 
       simulateConnectionError() {
         const banner = document.getElementById('alert-banner');
-        banner.innerHTML = '<div class="alert-banner" style="animation: slideIn 0.3s;">❌ Error de conexión. Intenta de nuevo.</div>';
+        banner.innerHTML = '<div class="alert-banner" style="animation: slideIn 0.3s;">❌ Connection error. Try again.</div>';
         setTimeout(() => { banner.innerHTML = ''; }, 3000);
       },
 
@@ -769,15 +769,15 @@
           `<line x1="100" y1="100" x2="${needleX}" y2="${needleY}" stroke="white" stroke-width="4" stroke-linecap="round"/>
            <circle cx="100" cy="100" r="6" fill="white"/>`;
 
-        // Color de la aguja y valor según rango
+        // Needle and value color by range
         document.getElementById('gauge-value').textContent = value.toFixed(1);
         const gaugeValue = document.getElementById('gauge-value');
         if (value < 2 || value > 25) {
           gaugeValue.style.color = '#f56565'; // Error
-          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner">🔴 ALERTA: Presión fuera de rango</div>';
+          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner">🔴 ALERT: Pressure out of range</div>';
         } else if (value < 5 || value > 16) {
           gaugeValue.style.color = '#ed8936'; // Warning
-          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner warning">⚠️ ADVERTENCIA: Presión en zona de precaución</div>';
+          document.getElementById('alert-banner').innerHTML = '<div class="alert-banner warning">⚠️ WARNING: Pressure in caution zone</div>';
         } else {
           gaugeValue.style.color = '#667eea'; // Normal
           document.getElementById('alert-banner').innerHTML = '<div class="alert-banner success">✓ Normal</div>';
@@ -786,7 +786,7 @@
 
       toggleAutoUpdate() {
         if (!this.connected) {
-          alert('Conecta a un dispositivo primero');
+          alert('Connect to a device first');
           return;
         }
         this.autoUpdate = !this.autoUpdate;
@@ -797,12 +797,12 @@
 
       simulateAutoUpdate() {
         if (!this.autoUpdate || !this.connected) return;
-        // Simular cambios pequeños en la presión
+        // Simulate small pressure changes
         const change = (Math.random() - 0.5) * 0.5; // ±0.25 bar
         let newValue = this.currentPressure + change;
         newValue = Math.max(0, Math.min(25, newValue));
         this.setPressure(newValue.toFixed(1));
-        document.getElementById('last-update').textContent = 'ahora';
+        document.getElementById('last-update').textContent = 'now';
         setTimeout(() => this.simulateAutoUpdate(), this.updateInterval);
       },
 
@@ -822,17 +822,17 @@
           pressure: this.currentPressure
         });
 
-        // Mantener últimas 60 lecturas para el gráfico
+        // Keep the last 60 readings for the chart
         if (this.history.length > 60) {
           this.history.shift();
         }
 
-        // Actualizar gráfico
+        // Update chart
         this.chart.data.labels = this.history.map((_, i) => i);
         this.chart.data.datasets[0].data = this.history.map(h => h.pressure);
         this.chart.update('none');
 
-        // Actualizar estadísticas
+        // Update statistics
         document.getElementById('history-count').textContent = this.history.length;
         document.getElementById('reading-count').textContent = this.history.length;
 
@@ -847,7 +847,7 @@
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         if (screen === 'discovery') {
           document.querySelector('.ble-discovery').classList.add('active');
-          document.getElementById('screen-title').textContent = 'Escanear Dispositivos';
+          document.getElementById('screen-title').textContent = 'Scan Devices';
         } else if (screen === 'dashboard') {
           document.querySelector('.dashboard').classList.add('active');
           document.getElementById('screen-title').textContent = 'Dashboard';
@@ -871,17 +871,17 @@
         if (this.connected) {
           status.classList.add('online');
           status.classList.remove('offline');
-          status.querySelector('.value').textContent = 'Conectado ✓';
+          status.querySelector('.value').textContent = 'Connected ✓';
         } else {
           status.classList.remove('online');
           status.classList.add('offline');
-          status.querySelector('.value').textContent = 'Desconectado ✗';
+          status.querySelector('.value').textContent = 'Disconnected ✗';
         }
       },
 
       downloadData() {
         if (this.history.length === 0) {
-          alert('No hay datos para descargar');
+          alert('No data to download');
           return;
         }
         const data = JSON.stringify(this.history, null, 2);
@@ -900,12 +900,12 @@
           devices: this.devices,
           historySize: this.history.length
         };
-        console.log('Configuración:', config);
-        alert('Config exportada a console.log');
+        console.log('Configuration:', config);
+        alert('Config exported to console.log');
       },
 
       reset() {
-        if (confirm('¿Resetear todo el simulador?')) {
+        if (confirm('Reset the whole simulator?')) {
           this.connected = false;
           this.scanning = false;
           this.autoUpdate = false;
@@ -913,7 +913,7 @@
           this.devices = [];
           this.history = [];
           document.getElementById('pressure-slider').value = 12.0;
-          document.getElementById('connection-toggle').textContent = '✗ Desconectado';
+          document.getElementById('connection-toggle').textContent = '✗ Disconnected';
           document.getElementById('connection-toggle').classList.remove('active');
           this.updateConnectionStatus();
           this.switchScreen('discovery');
@@ -923,7 +923,7 @@
       }
     };
 
-    // Inicializar app
+    // Initialize app
     document.addEventListener('DOMContentLoaded', () => app.init());
   </script>
 </body>

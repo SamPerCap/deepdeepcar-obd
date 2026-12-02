@@ -41,9 +41,9 @@ const lookupFormulaSchema = z.object({
   normalRange: normalRangeSchema
 });
 
-// SPEC 0032: lineal por bytes estilo SAE J1979 (raw big-endian de `bytes` bytes
-// → raw * mul / div + offset). mul/div racional para coeficientes no exactos
-// en binario (p. ej. 100/255).
+// SPEC 0032: byte-wise linear, SAE J1979 style (big-endian raw of `bytes` bytes
+// → raw * mul / div + offset). Rational mul/div for coefficients that are not exact
+// in binary (e.g. 100/255).
 const bytesLinearFormulaSchema = z.object({
   name: z.string().min(1),
   type: z.literal('BYTES_LINEAR'),

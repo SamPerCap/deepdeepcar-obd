@@ -1,4 +1,4 @@
-/** SPEC 0046+ — pantalla de salud: estado desconectado, lectura de DTC y descargo de responsabilidad. */
+/** SPEC 0046+ — health screen: disconnected state, DTC read and liability disclaimer. */
 jest.mock('@/services/history_repository', () => ({ saveDtcReadEvent: jest.fn(async () => null), saveHealthCheckEvent: jest.fn(async () => null), saveReportEvent: jest.fn(async () => null) }));
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logZodError: jest.fn(), logDecision: jest.fn() }));
 const mockWithTransport = jest.fn();
@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe('HealthScreen — DTC (SPEC 0046)', () => {
-  it('desconectado: aviso y botón deshabilitado', () => {
+  it('disconnected: notice and disabled button', () => {
     mockStatus = 'disconnected';
     const { getByTestId } = render(<HealthScreen />);
     expect(getByTestId('health-disconnected')).toBeTruthy();
@@ -48,7 +48,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
     expect(mockWithTransport).not.toHaveBeenCalled();
   });
 
-  it('lee y muestra DTC con gravedad, freeze frame y descargo', async () => {
+  it('reads and shows DTC with severity, freeze frame and disclaimer', async () => {
     mockWithTransport.mockResolvedValue({
       dtcs: [{ code: 'P0301', status: 'stored', description: 'Fallos de encendido en el cilindro 1.', severity: 'high', known: true, system: 'P', generic: true }],
       freezeFrame: { dtc: { code: 'P0301' }, values: [{ pid: 0x0c, data: Buffer.from([0x1a, 0xf8]) }] },
@@ -62,7 +62,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
     expect(getByTestId('health-dtc-disclaimer')).toBeTruthy();
   });
 
-  it('P1-19/U6: resumen, qué hago ahora, orden por gravedad, palabra de estado y glosario', async () => {
+  it('P1-19/U6: summary, what to do now, severity order, state word and glossary', async () => {
     mockWithTransport.mockResolvedValue({
       dtcs: [
         { code: 'P0456', status: 'stored', description: 'Fuga pequeña EVAP.', severity: 'low', known: true, system: 'P', generic: true },
@@ -83,7 +83,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
     expect(getByTestId('health-dtc-glossary')).toBeTruthy();
   });
 
-  it('sin averías muestra el mensaje vacío', async () => {
+  it('without faults shows the empty message', async () => {
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
     const { getByTestId } = render(<HealthScreen />);
     fireEvent.press(getByTestId('health-dtc-action'));
@@ -92,14 +92,14 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
 });
 
 describe('HealthScreen — pre-ITV (SPEC 0047)', () => {
-  it('no se muestra mientras FEATURES.preItv está desactivado', () => {
+  it('is not shown while FEATURES.preItv is disabled', () => {
     const { queryByTestId } = render(<HealthScreen />);
     expect(queryByTestId('health-preitv-action')).toBeNull();
   });
 });
 
 describe('HealthScreen — segunda mano (SPEC 0048)', () => {
-  it('muestra comprobaciones con etiqueta y el VIN', async () => {
+  it('shows checks with label and the VIN', async () => {
     mockWithTransport.mockResolvedValue({
       verdict: 'red',
       vin: 'WVWZZZ1KZAM700000',
@@ -114,7 +114,7 @@ describe('HealthScreen — segunda mano (SPEC 0048)', () => {
 });
 
 describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
-  it('muestrea por el mutex y muestra el resultado', async () => {
+  it('samples through the mutex and shows the result', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
       fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
@@ -129,7 +129,7 @@ describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
     expect(mockWithTransport.mock.calls.length).toBeGreaterThanOrEqual(60);
   });
 
-  it('al desmontar a mitad no sigue muestreando', async () => {
+  it('when unmounted midway it stops sampling', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
       fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
@@ -148,7 +148,7 @@ describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
   });
 });
 
-describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
+describe('HealthScreen — guided check (Audit U5)', () => {
   let engineOn = false;
   const ecu = async (fn: (s: unknown) => Promise<unknown>) =>
     fn({
@@ -163,7 +163,7 @@ describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
   });
   afterEach(() => jest.useRealTimers());
 
-  it('pasos contacto -> ARRANCA AHORA -> ralentí, con cuenta atrás y pantalla encendida', async () => {
+  it('steps ignition -> START NOW -> idle, with countdown and screen on', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
     const { getByTestId } = render(<HealthScreen />);
@@ -190,7 +190,7 @@ describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
     expect(mockDeactivate).toHaveBeenCalledWith('health-check');
   });
 
-  it('Cancelar para el muestreo y no da resultado', async () => {
+  it('Cancel stops sampling and gives no result', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
     const { getByTestId, queryByTestId } = render(<HealthScreen />);
@@ -209,7 +209,7 @@ describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
     expect(mockDeactivate).toHaveBeenCalled();
   });
 
-  it('si se pierde la conexión a mitad, aborta y lo explica', async () => {
+  it('if the connection is lost midway, aborts and explains', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
     const { getByTestId, queryByTestId, rerender } = render(<HealthScreen />);
@@ -227,8 +227,8 @@ describe('HealthScreen — chequeo guiado (auditoría U5)', () => {
   });
 });
 
-describe('HealthScreen — modo conducción (auditoría P1-17)', () => {
-  it('en marcha avisa, bloquea lecturas nuevas y oculta el campo de texto', () => {
+describe('HealthScreen — driving mode (Audit P1-17)', () => {
+  it('while driving warns, blocks new reads and hides the text field', () => {
     act(() => useDrivingStore.getState().updateSpeed(60));
     const { getByTestId, queryByTestId } = render(<HealthScreen />);
     expect(getByTestId('health-driving')).toBeTruthy();
@@ -240,9 +240,9 @@ describe('HealthScreen — modo conducción (auditoría P1-17)', () => {
 });
 
 describe('HealthScreen — trayecto (SPEC 0051)', () => {
-  it('detecta la ruta, muestra consumo y coste y para al pulsar Parar', async () => {
+  it('detects the route, shows consumption and cost and stops on Parar', async () => {
     jest.useFakeTimers();
-    // ECU sin PID 10 pero con 0B/0C/0F → speed-density
+    // ECU without PID 10 but with 0B/0C/0F -> speed-density
     const responses: Record<string, number[]> = {
       '0100': [0x41, 0x00, 0x00, 0x3e, 0x00, 0x00], // 0B..0F soportados (bits 11-15)
       '010d': [0x41, 0x0d, 60],
@@ -272,7 +272,7 @@ describe('HealthScreen — trayecto (SPEC 0051)', () => {
 });
 
 describe('HealthScreen — deriva (SPEC 0052)', () => {
-  it('analiza las series guardadas sin necesitar conexión', async () => {
+  it('analyzes the saved series without needing a connection', async () => {
     mockStatus = 'disconnected';
     mockLoadSeries.mockResolvedValueOnce({ restVoltage: [12.6, 12.6, 12.61, 12.59, 12.6, 12.6, 11.9] } as never);
     const { getByTestId, getByText } = render(<HealthScreen />);
@@ -284,7 +284,7 @@ describe('HealthScreen — deriva (SPEC 0052)', () => {
 });
 
 describe('HealthScreen — informe (SPEC 0053)', () => {
-  it('el resultado de una sección llega al informe exportado', async () => {
+  it('a section result reaches the exported report', async () => {
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
     const { getByTestId } = render(<HealthScreen />);
     fireEvent.press(getByTestId('health-dtc-action'));

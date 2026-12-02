@@ -3,7 +3,7 @@
     "name": "Coche",
     "description": "OBD II Scanner Platform — TypeScript full-stack, BLE + UDS/CAN diagnostics",
     "version": "0.4.1",
-    "status": "Fase 2 — App Android standalone. 41/42 SPECs completadas (Fases 1-4 Catálogo OBD-II completadas 2026-08-17: 70 PIDs SAE J1979, 95% cobertura), 1 activa (0017 discovery: RF-HW2 multiframe + RF-HW3 mapeo semántico pendientes), backlog vacío. Sesión de hardware del usuario 2026-07-30: conexión/reconexión/discovery/lectura en vivo confirmados (cerró 0024, 0036 CA5, 0037 CA5, 0038 CA4). Catálogo final: 70 PIDs OBD-II estándar (Fases 1-4 completadas 2026-08-17), 3 DIDs HVAC VAG.",
+    "status": "Phase 2 — Standalone Android app. 41/42 SPECs completed (Phases 1-4 of the OBD-II Catalog completed 2026-08-17: 70 SAE J1979 PIDs, 95% coverage), 1 active (0017 discovery: RF-HW2 multiframe + RF-HW3 semantic mapping pending), empty backlog. User hardware session 2026-07-30: connection/reconnection/discovery/live reading confirmed (closed 0024, 0036 AC5, 0037 AC5, 0038 AC4). Final catalog: 70 standard OBD-II PIDs (Phases 1-4 completed 2026-08-17), 3 VAG HVAC DIDs.",
     "initialized": "2026-07-02",
     "updated": "2026-08-17",
     "phase_1_optimization": "COMPLETED"
@@ -62,7 +62,7 @@
         "tests_total": 191,
         "coverage_percent_new_files_statements": 100,
         "coverage_percent_new_files_branch": 90,
-        "description": "ODXTranslator (schema→strategies→loader→translator), LINEAR/BITFIELD/LOOKUP formulas, done before SPEC 0003 by design (autocontenido vía ISensorParser)"
+        "description": "ODXTranslator (schema→strategies→loader→translator), LINEAR/BITFIELD/LOOKUP formulas, done before SPEC 0003 by design (self-contained via ISensorParser)"
       },
       {
         "number": "0005",
@@ -92,7 +92,7 @@
       },
       {
         "number": "0007",
-        "title": "Local Data Persistence (SQLite) — persistencia offline de lecturas",
+        "title": "Local Data Persistence (SQLite) — offline persistence of readings",
         "type": "FEATURE",
         "completed_date": "2026-07-05",
         "effort": "S",
@@ -126,7 +126,7 @@
         "tests_mobile": 98,
         "tests_backend": 267,
         "coverage_percent": 82,
-        "description": "expo-gl + expo-three rendering, Seat Ibiza FR 3D model (CC BY-NC, meshopt-compressed 6.35MB), Vehicle3D component with fallback, auto-rotation, proper cleanup, atribución visible"
+        "description": "expo-gl + expo-three rendering, Seat Ibiza FR 3D model (CC BY-NC, meshopt-compressed 6.35MB), Vehicle3D component with fallback, auto-rotation, proper cleanup, visible attribution"
       },
       {
         "number": "0010",
@@ -139,7 +139,7 @@
         "tests_mobile": 98,
         "tests_backend": 276,
         "coverage_percent": 82,
-        "description": "IDeviceConnector con respuestas UDS guionizadas (DEVICE_CONNECTOR=replay) para iterar el pipeline HTTP->UDS->ODX sin hardware; bind condicional en DI; implementada inline por el orquestador (agente cortado por límite de sesión)"
+        "description": "IDeviceConnector with scripted UDS responses (DEVICE_CONNECTOR=replay) to iterate on the HTTP->UDS->ODX pipeline without hardware; conditional DI binding; implemented inline by the orchestrator (agent cut off by session limit)"
       },
       {
         "number": "0012",
@@ -191,42 +191,42 @@
       },
       {
         "number": "0018",
-        "title": "Sistema de diseño REVLINK — tokens + topnav + shell de la Home",
+        "title": "REVLINK design system — tokens + topnav + Home shell",
         "type": "FEATURE",
         "file": "0018_FEATURE_RevlinkDesignSystem_TopnavHomeShell.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
       },
       {
         "number": "0019",
-        "title": "Widgets de telemetría anclables en la Home (grid de hasta 3)",
+        "title": "Pinnable telemetry widgets on the Home (grid of up to 3)",
         "type": "FEATURE",
         "file": "0019_FEATURE_RevlinkTelemetryWidgets_PinnableHomeGrid.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
       },
       {
         "number": "0020",
-        "title": "Pantalla de Telemetría avanzada (lista completa + gráfica ampliada)",
+        "title": "Advanced Telemetry screen (full list + enlarged chart)",
         "type": "FEATURE",
         "file": "0020_FEATURE_RevlinkAdvancedTelemetry_SensorListView.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
       },
       {
         "number": "0021",
-        "title": "Pantalla de Ajustes — descubrimiento de PIDs/DIDs real (endpoint + UI)",
+        "title": "Settings screen — real PID/DID discovery (endpoint + UI)",
         "type": "FEATURE",
         "file": "0021_FEATURE_RevlinkPidDiscoverySettings_ScanUI.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
       },
       {
         "number": "0022",
-        "title": "Despliegue para uso en el coche — lanzador de un clic + acceso por red local",
+        "title": "Deployment for in-car use — one-click launcher + local network access",
         "type": "FEATURE",
         "file": "0022_FEATURE_CarDeployment_LanLauncherAndAccess.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
       },
       {
         "number": "0023",
-        "title": "Silueta del hero — sustituir el placeholder SVG por el wireframe real del Seat Ibiza 6F",
+        "title": "Hero silhouette — replace the SVG placeholder with the real Seat Ibiza 6F wireframe",
         "type": "FEATURE",
         "file": "0023_FEATURE_HeroSilhouette_RealWireframeImage.md",
         "status": "completed (backfilled entry 2026-07-22 during SPEC 0031 verification — completed_list had never been updated for the 0018-0023 web-track SPECs)"
@@ -242,11 +242,11 @@
         "tests_mobile": 164,
         "tests_mobile_suites": 24,
         "coverage_percent": 76.72,
-        "description": "Puerto a packages/mobile del sistema de diseño REVLINK de SPEC 0018 (web): tokens oklch→RGB exactos, AppHeader custom + pill de conexión + menú, VehicleInfoCard rediseñada con badge, HealthCard (nodata), quick actions reales, panel alertas vacío. Presentación pura; cero lógica de dominio nueva. RF1-RF7 + CA1-CA8 completados; RF8 (scanlines) diferido a SPEC de pulido posterior. Tokens/AppHeader/HealthCard/HomeScreen/VehicleInfoCard + modificaciones a useConnection/App.tsx para carga de fuentes expo-google-fonts."
+        "description": "Port to packages/mobile of the REVLINK design system from SPEC 0018 (web): exact oklch→RGB tokens, custom AppHeader + connection pill + menu, redesigned VehicleInfoCard with badge, HealthCard (nodata), real quick actions, empty alerts panel. Pure presentation; zero new domain logic. RF1-RF7 + AC1-AC8 completed; RF8 (scanlines) deferred to a later polish SPEC. Tokens/AppHeader/HealthCard/HomeScreen/VehicleInfoCard + changes to useConnection/App.tsx for loading expo-google-fonts fonts."
       },
       {
         "number": "0026",
-        "title": "Telemetría en vivo on-device — Unificación de conexión + Grid ancable + Vista avanzada (Fase 3)",
+        "title": "On-device live telemetry — Connection unification + Pinnable grid + Advanced view (Phase 3)",
         "type": "FEATURE",
         "completed_date": "2026-07-21",
         "effort": "M/L",
@@ -258,7 +258,7 @@
         "source_files_new": 20,
         "source_files_modified": 14,
         "source_files_deleted": 2,
-        "description": "Capa de conexión (RF0-RF2): reemplaza device_api.ts por persistencia local SQLite (device_repository.ts), unifica BLE+UDS sesión (connection_session.ts), completa did_codec con IDE00202, porta cadena ODX. Capa de telemetría (RF3-RF7): sensor_reader.ts reemplaza sensor_api.ts (sin HTTP), extiende sensor_catalog con vizKind, grid ancable de 3 widgets en HomeScreen (TelemetryWidgetGrid con pinned_widgets SQLite), nueva TelemetryAdvancedScreen con filtro+modal, retheme Gauge/LineChart/BooleanIndicator con theme/tokens. RF0-RF7 + CA0-CA10 automatizados (89.98% statements); CA11 (overflow visual) y CA12 (hardware real Vgate) son verificación manual del usuario, no bloquean. Fase 3 completa: home con telemetría viva + vista avanzada con lista+filtro+modal. Durante la verificación el orquestador encontró y corrigió 5 bugs no reportados por los agentes: 4 de test-authoring (regex de testID, aserciones de color SVG, hoisting de jest.mock) y 1 real de producción (fuga de conexión BLE en connection_session.ts si openSession() falla tras un connect() exitoso)."
+        "description": "Connection layer (RF0-RF2): replaces device_api.ts with local SQLite persistence (device_repository.ts), unifies the BLE+UDS session (connection_session.ts), completes did_codec with IDE00202, ports the ODX chain. Telemetry layer (RF3-RF7): sensor_reader.ts replaces sensor_api.ts (no HTTP), extends sensor_catalog with vizKind, pinnable grid of 3 widgets on HomeScreen (TelemetryWidgetGrid with SQLite pinned_widgets), new TelemetryAdvancedScreen with filter+modal, retheme of Gauge/LineChart/BooleanIndicator with theme/tokens. RF0-RF7 + AC0-AC10 automated (89.98% statements); AC11 (visual overflow) and AC12 (real Vgate hardware) are manual user verification, non-blocking. Phase 3 complete: home with live telemetry + advanced view with list+filter+modal. During verification the orchestrator found and fixed 5 bugs not reported by the agents: 4 test-authoring bugs (testID regex, SVG color assertions, jest.mock hoisting) and 1 real production bug (BLE connection leak in connection_session.ts if openSession() fails after a successful connect())."
       },
       {
         "number": "0027",
@@ -273,11 +273,11 @@
         "coverage_percent": 90.45,
         "source_files_new": 2,
         "source_files_modified": 5,
-        "description": "Cierra la brecha visual de SPEC 0025: aplica theme/tokens a todas las pantallas secundarias (DevicesScreen, DashboardScreen, DiagnosticProbeScreen, AlertBanner, RootNavigator header). RF1-RF5 + CA1-CA6 automatizados (90.45% statements, 279 tests/38 suites, 0 fallos). CA7 (overflow visual + contraste) es verificación manual del usuario, no bloquea. Cambios puramente visuales: cero lógica de dominio, cero valores hex nuevos — solo reemplazo de colores hardcodeados antiguos por tokens Revlink. AlertBanner.test.tsx y RootNavigator.test.tsx son nuevos; DevicesScreen.test.tsx, DashboardScreen.test.tsx, DiagnosticProbeScreen.test.tsx modificados con +18 tests de verificación de colores."
+        "description": "Closes the visual gap of SPEC 0025: applies theme/tokens to all secondary screens (DevicesScreen, DashboardScreen, DiagnosticProbeScreen, AlertBanner, RootNavigator header). RF1-RF5 + AC1-AC6 automated (90.45% statements, 279 tests/38 suites, 0 failures). AC7 (visual overflow + contrast) is manual user verification, non-blocking. Purely visual changes: zero domain logic, zero new hex values — only replacement of old hardcoded colors with Revlink tokens. AlertBanner.test.tsx and RootNavigator.test.tsx are new; DevicesScreen.test.tsx, DashboardScreen.test.tsx, DiagnosticProbeScreen.test.tsx modified with +18 color verification tests."
       },
       {
         "number": "0028",
-        "title": "Ajustes on-device — Descubrimiento de PIDs/DIDs (Fase 4)",
+        "title": "On-device Settings — PID/DID Discovery (Phase 4)",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "M",
@@ -287,11 +287,11 @@
         "tests_mobile_suites": 43,
         "source_files_new": 16,
         "source_files_modified": 8,
-        "description": "Cierra el alcance funcional del roadmap original implementando pantalla de Ajustes con descubrimiento on-device de PIDs/DIDs. Portar CodeDiscoveryService (de-decorado de backend), scanners OBD PID/UDS DID, y persistencia SQLite (discovered_codes table). SettingsScreen orquesta discovery sobre sesión BLE+UDS unificada de SPEC 0026, con progreso en vivo, lista de resultados con estado + nombre (cruce con SENSOR_CATALOG), y botón 'Copiar JSON' vía expo-clipboard. RF1-RF7 + CA1-CA8 automatizados (310 tests/43 suites, 0 fallos, +31 tests delta desde SPEC 0027). CA9 (verificación manual con hardware real Vgate) diferida. Cero HTTP, cero lógica de dominio nueva — ports + orquestación pura."
+        "description": "Closes the functional scope of the original roadmap by implementing a Settings screen with on-device PID/DID discovery. Port CodeDiscoveryService (de-decorated from backend), OBD PID/UDS DID scanners, and SQLite persistence (discovered_codes table). SettingsScreen orchestrates discovery over the unified BLE+UDS session of SPEC 0026, with live progress, a results list with status + name (cross-referenced with SENSOR_CATALOG), and a 'Copiar JSON' (Copy JSON) button via expo-clipboard. RF1-RF7 + AC1-AC8 automated (310 tests/43 suites, 0 failures, +31 tests delta since SPEC 0027). AC9 (manual verification with real Vgate hardware) deferred. Zero HTTP, zero new domain logic — ports + pure orchestration."
       },
       {
         "number": "0029",
-        "title": "Logging estructurado on-device + visor/exportador de registros",
+        "title": "On-device structured logging + log viewer/exporter",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "M",
@@ -302,20 +302,20 @@
         "coverage_percent": 90.6,
         "source_files_new": 4,
         "source_files_modified": 12,
-        "description": "Logger estructurado fire-and-forget (logDebug/logInfo/logWarn/logError) + persistencia SQLite (app_logs table, purga 3d + tope 5000 filas) + pantalla Registros con filtro por nivel y botón Compartir vía Share.share(). Instrumenta 3 subsistemas de evento discreto (connection_session, useConnection, ble_scanner); polling de alta frecuencia excluido por riesgo de desalojo. RF1-RF6 + CA1-CA8 automatizados (353 tests/47 suites, 90.6% cobertura, +43 tests delta desde SPEC 0028). CA9 (verificación manual con hardware real) diferida pero no bloquea. Cero dependencias nuevas (reutiliza expo-sqlite + Share núcleo)."
+        "description": "Fire-and-forget structured logger (logDebug/logInfo/logWarn/logError) + SQLite persistence (app_logs table, 3d purge + 5000-row cap) + Registros (Logs) screen with level filter and a Compartir (Share) button via Share.share(). Instruments 3 discrete-event subsystems (connection_session, useConnection, ble_scanner); high-frequency polling excluded due to eviction risk. RF1-RF6 + AC1-AC8 automated (353 tests/47 suites, 90.6% coverage, +43 tests delta since SPEC 0028). AC9 (manual verification with real hardware) deferred but non-blocking. Zero new dependencies (reuses expo-sqlite + core Share)."
       },
       {
         "number": "0030",
-        "title": "Pulido de lanzamiento — icono con transparencia real + firma de producción (Fase 5)",
+        "title": "Launch polish — icon with real transparency + production signing (Phase 5)",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "S",
         "tests_added": 0,
-        "description": "Cierra Fase 5 del roadmap por decisión del usuario, sin cambio de código: icono verificado visualmente sin defecto perceptible (se mantiene el asset actual, sin PNG con alfa real disponible); firma de producción se queda en debug-signing indefinidamente (sideload personal). RF1-RF3 + CA1-CA4 resueltos por decisión documentada, ninguno bloqueado. Ver Retrospective en la SPEC: ciclo resuelto sin orquestación de los 5 agentes (no había superficie de código que tocar tras las decisiones D1/D2)."
+        "description": "Closes Phase 5 of the roadmap by user decision, with no code change: icon visually verified with no perceptible defect (the current asset is kept, no PNG with a real alpha channel available); production signing stays on debug-signing indefinitely (personal sideload). RF1-RF3 + AC1-AC4 resolved by documented decision, none blocked. See Retrospective in the SPEC: cycle resolved without orchestrating the 5 agents (there was no code surface to touch after decisions D1/D2)."
       },
       {
         "number": "0031",
-        "title": "Rotación desbloqueada + Silueta hero con paridad web (Android APK)",
+        "title": "Unlocked rotation + Hero silhouette with web parity (Android APK)",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "S",
@@ -326,11 +326,11 @@
         "coverage_percent": 90.6,
         "source_files_new": 0,
         "source_files_modified": 2,
-        "description": "Revierte NFR portrait-only de SPEC 0025: app rota con dispositivo (orientación 'default' en Expo). Rehace hero wireframe como capa de fondo absoluta con paridad web (cover, opacity 0.65, transform scaleX -1.6/scaleY 1.6, pointerEvents none) en lugar de caja separada de 140px. RF1-RF5 + CA1, CA4, CA5 automatizados (362 mobile tests/47 suites, 90.6% statements); CA2-CA3 verificación manual del usuario en dispositivo; APK release BUILD SUCCESSFUL (29MB)."
+        "description": "Reverts the portrait-only NFR of SPEC 0025: the app rotates with the device ('default' orientation in Expo). Rebuilds the hero wireframe as an absolute background layer with web parity (cover, opacity 0.65, transform scaleX -1.6/scaleY 1.6, pointerEvents none) instead of a separate 140px box. RF1-RF5 + AC1, AC4, AC5 automated (362 mobile tests/47 suites, 90.6% statements); AC2-AC3 manual user verification on device; release APK BUILD SUCCESSFUL (29MB)."
       },
       {
         "number": "0032",
-        "title": "Catálogo de Identificación Empaquetado (OBD-II estándar + VAG curado) + identifyCodes()",
+        "title": "Bundled Identification Catalog (standard OBD-II + curated VAG) + identifyCodes()",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "M",
@@ -342,11 +342,11 @@
         "source_files_new": 6,
         "source_files_modified": 6,
         "source_files_deleted": 1,
-        "description": "Redefinición de producto: identificación offline de cualquier vehículo mediante catálogo empaquetado. 18 PIDs SAE J1979 (BYTES_LINEAR, oráculos verificados programáticamente) + 3 DIDs VAG (migrados desde odx_formulas.json borrado). Función pura identifyCodes() cruza códigos descubiertos contra catálogo. RF1-RF5 + CA1-CA5 automatizados (414 mobile tests/51 suites, 90.95% coverage, CERO hallazgos Review). Retro-compat RF5: sensor_catalog.ts y sensor_display_catalog.ts derivan del catálogo VAG, 310 tests anteriores verdes sin cambios."
+        "description": "Product redefinition: offline identification of any vehicle through a bundled catalog. 18 SAE J1979 PIDs (BYTES_LINEAR, oracles verified programmatically) + 3 VAG DIDs (migrated from the deleted odx_formulas.json). Pure function identifyCodes() matches discovered codes against the catalog. RF1-RF5 + AC1-AC5 automated (414 mobile tests/51 suites, 90.95% coverage, ZERO Review findings). RF5 backward compat: sensor_catalog.ts and sensor_display_catalog.ts derive from the VAG catalog, 310 previous tests green without changes."
       },
       {
         "number": "0033",
-        "title": "Lectura Viva Generalizada — PIDs OBD-II Mode 01 + DIDs UDS por catálogo",
+        "title": "Generalized Live Reading — OBD-II Mode 01 PIDs + UDS DIDs via catalog",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "M",
@@ -357,14 +357,14 @@
         "coverage_percent": 91.56,
         "source_files_new": 1,
         "source_files_modified": 4,
-        "description": "Lectura unificada PID (Mode 01 crudo) y DID (UDS 0x22) sobre catálogo empaquetado (SPEC 0032). Nuevo módulo raw_read_codec.ts + reescrito sensor_reader.ts (mutex de transporte para evitar corrupción BLE, enqueueTransportOp serializa todas las ops) + useLiveReadings.ts (tick secuencial con guard inFlight). RF1-RF5 + CA1-CA5 automatizados (447 mobile tests/54 suites, 91.56% coverage). CA6 (hardware real Vgate + velocidad/RPM en vivo) queda [ ] para sesión futura del usuario con coche. Hallazgo Review: discovery_runner accedía al transporte sin mutex → corregido con wrappers Proxy, Review cerró APPROVED.",
-        "source_files_new_note": "raw_read_codec.ts (codec puro de lecturas crudas Mode 01 + UDS 0x22)",
+        "description": "Unified PID (raw Mode 01) and DID (UDS 0x22) reading over the bundled catalog (SPEC 0032). New raw_read_codec.ts module + rewritten sensor_reader.ts (transport mutex to avoid BLE corruption, enqueueTransportOp serializes all ops) + useLiveReadings.ts (sequential tick with inFlight guard). RF1-RF5 + AC1-AC5 automated (447 mobile tests/54 suites, 91.56% coverage). AC6 (real Vgate hardware + live speed/RPM) stays [ ] for a future user session with the car. Review finding: discovery_runner accessed the transport without the mutex → fixed with Proxy wrappers, Review closed APPROVED.",
+        "source_files_new_note": "raw_read_codec.ts (pure codec for raw Mode 01 + UDS 0x22 reads)",
         "source_files_modified_note": "packages/shared/src/dto.ts (+rawHex? opcional), sensor_reader.ts (REESCRITO: readCode/readCodeByRef + mutex), useLiveReadings.ts (REESCRITO: tick secuencial + guard), discovery_runner.ts (wrappers serializados)",
-        "notes_review": "Hallazgo medio ciclo (mutex de transporte): discovery_runner llamadores sin mutex → corregido inyectando wrappers Proxy a través de enqueueTransportOp (exportado). Test en discovery_runner.test.ts verifica orden. Re-verificación de Review: APPROVED. CA6 queda [ ] (verificación manual del usuario con hardware real, no bloquea)."
+        "notes_review": "Mid-cycle finding (transport mutex): discovery_runner callers without the mutex → fixed by injecting Proxy wrappers through enqueueTransportOp (exported). Test in discovery_runner.test.ts verifies ordering. Review re-verification: APPROVED. AC6 stays [ ] (manual user verification with real hardware, non-blocking)."
       },
       {
         "number": "0034",
-        "title": "UI Catálogo-Dirigida + Redefinición de Identidad de Producto",
+        "title": "Catalog-Driven UI + Product Identity Redefinition",
         "type": "FEATURE",
         "completed_date": "2026-07-22",
         "effort": "M",
@@ -376,15 +376,15 @@
         "source_files_new": 2,
         "source_files_modified": 8,
         "source_files_deleted": 1,
-        "description": "Recomposición de Home, TelemetryAdvancedScreen, sistema de pins: hook useIdentifiedCatalog() que cruza descubrimiento persistido × catálogo 0032 con fallback VAG; Home generalizada con panel de catálogo; vista avanzada catálogo-dirigida con categorías + sección sin-identificar + modal; anclaje generalizado (DEFAULT_PINNED canónico, migración retro-compat). RF1-RF4, RF6 + CA1-CA5 automatizados (476 mobile tests/55 suites, 91.91% coverage). RF5 (Dashboard genérico) diferido a SPEC 0035 por veredicto de tamaño M-alto. CA6-CA7 quedan [ ] para verificación manual del usuario con hardware. Redefinición de identidad: CLAUDE.md + README.md + docs/index.html reflejan objetivo genérico OBD-II, VAG como primer curado. Hallazgos Review cerrados: intención en test usePinnedWidgets (pasaba por razón equivocada tras DEFAULT_PINNED) + confirmación backlog 0035.",
+        "description": "Recomposition of Home, TelemetryAdvancedScreen, pins system: useIdentifiedCatalog() hook that crosses persisted discovery × catalog 0032 with a VAG fallback; Home generalized with a catalog panel; catalog-driven advanced view with categories + unidentified section + modal; generalized pinning (canonical DEFAULT_PINNED, backward-compat migration). RF1-RF4, RF6 + AC1-AC5 automated (476 mobile tests/55 suites, 91.91% coverage). RF5 (generic Dashboard) deferred to SPEC 0035 by a medium-high size verdict. AC6-AC7 stay [ ] for manual user verification with hardware. Identity redefinition: CLAUDE.md + README.md + docs/index.html reflect the generic OBD-II goal, with VAG as the first curated vehicle. Review findings closed: intent in the usePinnedWidgets test (it passed for the wrong reason after DEFAULT_PINNED) + confirmation of backlog 0035.",
         "source_files_new_note": "services/identified_catalog.ts, hooks/useIdentifiedCatalog.ts",
-        "source_files_modified_note": "core/value_objects/sensor_definition.ts (+parseSensorKey), lib/identify_codes.ts (+isIdentified, fallbackVagSensors), lib/discovered_code_view.ts (+sampleBytesHex), lib/sensor_display_catalog.ts (REESCRITO: getDisplayMeta generalizado, DEFAULT_PINNED→refs canónicas, migración), services/discovery_runner.ts (+DEFAULT_ECU_ADDRESS), services/widget_repository.ts (loadPinnedWidgets con migración), screens/HomeScreen.tsx (SensorMenu→panel catálogo), screens/TelemetryAdvancedScreen.tsx (REESCRITO: catálogo-dirigido)",
+        "source_files_modified_note": "core/value_objects/sensor_definition.ts (+parseSensorKey), lib/identify_codes.ts (+isIdentified, fallbackVagSensors), lib/discovered_code_view.ts (+sampleBytesHex), lib/sensor_display_catalog.ts (REWRITTEN: generalized getDisplayMeta, DEFAULT_PINNED→canonical refs, migration), services/discovery_runner.ts (+DEFAULT_ECU_ADDRESS), services/widget_repository.ts (loadPinnedWidgets with migration), screens/HomeScreen.tsx (SensorMenu→catalog panel), screens/TelemetryAdvancedScreen.tsx (REWRITTEN: catalog-driven)",
         "source_files_deleted_note": "components/SensorMenu.tsx",
-        "notes_review": "Hallazgo 1: test usePinnedWidgets.test.tsx pasaba por razón equivocada tras cambio de DEFAULT_PINNED a refs canónicas — assertion de conteo exacto de llamadas sin verificar condición. Corregido en test: añadir check de ref específica. Hallazgo 2: SPEC 0035 (RF5 Dashboard genérico) creada en backlog pero no listada en tabla finales de completadas en CLAUDE.md. Confirmado con orquestador: fila añadida a docs/index.html row 0035. Re-verificación de Review: CONFIRMED_CLOSED → APPROVED."
+        "notes_review": "Finding 1: test usePinnedWidgets.test.tsx passed for the wrong reason after DEFAULT_PINNED changed to canonical refs — exact call-count assertion without verifying the condition. Fixed in the test: added a check for the specific ref. Finding 2: SPEC 0035 (RF5 generic Dashboard) created in backlog but not listed in the final completed table in CLAUDE.md. Confirmed with the orchestrator: row added to docs/index.html row 0035. Review re-verification: CONFIRMED_CLOSED → APPROVED."
       },
       {
         "number": "0035",
-        "title": "Generic Sensor Dashboard (RF5 de SPEC 0034)",
+        "title": "Generic Sensor Dashboard (RF5 of SPEC 0034)",
         "type": "FEATURE",
         "completed_date": "2026-07-29",
         "effort": "S/M",
@@ -392,12 +392,12 @@
         "tests_mobile": 534,
         "tests_mobile_suites": 59,
         "coverage_percent": 92.23,
-        "description": "DashboardScreen generalizado a cualquier ref canónica (PID/DID/raw) del catálogo 0032 vía getDisplayMeta + readCodeByRef (mutex 0033). Param de ruta migrado a { ref: string } (migración completa, sin call-site runtime legado); resolución retro-compat (sensor legado→sensor.did, sensorRef override, DEFAULT_SENSOR). Render ramifica boolean→BitfieldView / numérico(gauge|line)→LinearView (superconjunto gauge+chart, preserva CA2 exacto: IDE00201 line-vizKind sigue con gauge) / sin-identificar→RawView (payload hex, RF3). RF4: tap de widget del grid (Home) y de fila identificada (Telemetría avanzada) navegan al detalle vía onOpen aditivo. RF1-RF5 + CA1-CA4 automatizados (5 tests nuevos: 2 DashboardScreen sensorRef PID:0C/raw + Card/Grid onOpen + HomeScreen nav). CA5 (visual en dispositivo) queda [ ] para verificación manual del usuario. Contrato exacto → verde a la primera, 0 deltas.",
-        "notes_metadata": "Baseline mobile pre-0035 medida esta sesión = 529 tests/59 suites; la cifra registrada 476/55 (SPEC 0034, 2026-07-22) estaba stale — los commits de la sesión de hardware real que originaron el backlog 0036-0038 (ELM327 'SEARCHING' strip, Buffer polyfill Hermes, auto-discover BLE chars) añadieron ~53 mobile tests sin actualizar este JSON. 0035 añade 5 → 534/59 suites, 92.23% stmts (medido 2026-07-29). backend (431) y web (284) no re-medidos esta sesión (última medida fiable 2026-07-22)."
+        "description": "DashboardScreen generalized to any canonical ref (PID/DID/raw) of catalog 0032 via getDisplayMeta + readCodeByRef (mutex 0033). Route param migrated to { ref: string } (full migration, no legacy runtime call-site); backward-compat resolution (legacy sensor→sensor.did, sensorRef override, DEFAULT_SENSOR). Render branches boolean→BitfieldView / numeric(gauge|line)→LinearView (gauge+chart superset, preserves AC2 exactly: IDE00201 line-vizKind still has a gauge) / unidentified→RawView (hex payload, RF3). RF4: tapping a grid widget (Home) and an identified row (Advanced Telemetry) navigate to the detail via an additive onOpen. RF1-RF5 + AC1-AC4 automated (5 new tests: 2 DashboardScreen sensorRef PID:0C/raw + Card/Grid onOpen + HomeScreen nav). AC5 (visual on device) stays [ ] for manual user verification. Exact contract → green on the first run, 0 deltas.",
+        "notes_metadata": "Mobile baseline pre-0035 measured this session = 529 tests/59 suites; the recorded figure 476/55 (SPEC 0034, 2026-07-22) was stale — the commits of the real hardware session that originated backlog 0036-0038 (ELM327 'SEARCHING' strip, Hermes Buffer polyfill, BLE auto-discover chars) added ~53 mobile tests without updating this JSON. 0035 adds 5 → 534/59 suites, 92.23% stmts (measured 2026-07-29). backend (431) and web (284) not re-measured this session (last reliable measurement 2026-07-22)."
       },
       {
         "number": "0036",
-        "title": "Discovery lee DIDs en crudo (UDS 0x22), sin el codec semántico",
+        "title": "Discovery reads DIDs raw (UDS 0x22), without the semantic codec",
         "type": "FEATURE",
         "completed_date": "2026-07-29",
         "effort": "S/M",
@@ -405,12 +405,12 @@
         "tests_mobile": 543,
         "tests_mobile_suites": 60,
         "coverage_percent": 92.23,
-        "description": "Bugfix de hardware real (2026-07-26: discovery abortaba con UnknownDidError en el DID 0x0000). UdsDidScanner deja de leer vía handler.readDataByIdentifier('IDE####')→MapDidCodec (solo 3 DIDs) y lee cada DID en crudo con buildUdsReadRequest(hi,lo)+connector.send()+parseUdsReadResponse (raw_read_codec de 0033), igual que ObdPidScanner. Constructor migrado a IDeviceConnector; discovery_runner construye ambos scanners desde session.connector con el mismo mutex withQueuedTransport (§44). Extensión de Arquitecto (contrato §1): Elm327Error (NO DATA / sin respuesta del ECU) → INCONCLUSIVE, porque un DID no soportado en hardware suele devolver NO DATA y el catch original abortaría — necesario para CA5. RF1-RF5 + CA1-CA4 automatizados; CA5 (coche real) manual del usuario. Se CREÓ uds_did_scanner.test.ts (9 tests; no existía — scanner portado en 0028 sin test unitario, §6) → cobertura neta del scanner.",
-        "notes_metadata": "Baseline pre-0036 = 534/59 (tras 0035). 0036 añade 9 (nuevo uds_did_scanner.test.ts) → 543/60 suites, 92.23% stmts (medido 2026-07-29). Solo cambia mobile; MapDidCodec/readDataByIdentifier intactos (siguen sirviendo lecturas semánticas VAG)."
+        "description": "Real-hardware bugfix (2026-07-26: discovery aborted with UnknownDidError on DID 0x0000). UdsDidScanner stops reading via handler.readDataByIdentifier('IDE####')→MapDidCodec (only 3 DIDs) and reads each DID raw with buildUdsReadRequest(hi,lo)+connector.send()+parseUdsReadResponse (raw_read_codec from 0033), same as ObdPidScanner. Constructor migrated to IDeviceConnector; discovery_runner builds both scanners from session.connector with the same withQueuedTransport mutex (§44). Architect extension (contract §1): Elm327Error (NO DATA / no response from the ECU) → INCONCLUSIVE, because a DID unsupported on hardware usually returns NO DATA and the original catch would abort — necessary for AC5. RF1-RF5 + AC1-AC4 automated; AC5 (real car) manual by the user. uds_did_scanner.test.ts was CREATED (9 tests; it did not exist — scanner ported in 0028 without a unit test, §6) → net scanner coverage.",
+        "notes_metadata": "Baseline pre-0036 = 534/59 (after 0035). 0036 adds 9 (new uds_did_scanner.test.ts) → 543/60 suites, 92.23% stmts (measured 2026-07-29). Only mobile changes; MapDidCodec/readDataByIdentifier untouched (they still serve semantic VAG readings)."
       },
       {
         "number": "0037",
-        "title": "Reconexión ELM327 robusta — resync/drenar",
+        "title": "Robust ELM327 reconnection — resync/drain",
         "type": "FEATURE",
         "completed_date": "2026-07-29",
         "effort": "S/M",
@@ -418,12 +418,12 @@
         "tests_mobile": 557,
         "tests_mobile_suites": 60,
         "coverage_percent": 92.33,
-        "description": "Bugfix de hardware real (2026-07-26: al reconectar, 'ELM327: unparseable hex response OK >'). Salida sobrante del ELM327 de la sesión previa desalinea el writeAndRead (write+read acoplados) hasta que el 10 03 de openSession lee un 'OK'. Fix de dos frentes: (A raíz) método pipe.drain(quietMs,maxMs) nuevo descarta el sobrante tras open y antes de la secuencia AT en connect(); (B backstop) isStatusEcho('OK') en send() → drain + re-emite UNA vez (if, no while → acotado, CA3). Análisis de Arquitecto: un mero re-send perpetuaría el shift, por eso se drena el frame extra. RF1-RF4 + CA1-CA4 automatizados (14 tests: isStatusEcho unit, drain() del pipe real con fake timers, y CA1/CA2/CA3/RF3 sobre el connector+mock pipe); CA5 (coche real) manual del usuario. El desync de reconexión es ortogonal a 0036 (discovery raw).",
-        "notes_metadata": "Baseline pre-0037 = 543/60 (tras 0036). 0037 añade 14 tests → 557/60 suites, 92.33% stmts (medido 2026-07-29). Solo cambia mobile (capa de transporte BLE/ELM327)."
+        "description": "Real-hardware bugfix (2026-07-26: on reconnect, 'ELM327: unparseable hex response OK >'). Leftover ELM327 output from the previous session misaligns writeAndRead (coupled write+read) until the 10 03 of openSession reads an 'OK'. Two-pronged fix: (A root cause) new pipe.drain(quietMs,maxMs) method discards the leftover after open and before the AT sequence in connect(); (B backstop) isStatusEcho('OK') in send() → drain + re-emit ONCE (if, not while → bounded, AC3). Architect analysis: a mere re-send would perpetuate the shift, which is why the extra frame is drained. RF1-RF4 + AC1-AC4 automated (14 tests: isStatusEcho unit, drain() of the real pipe with fake timers, and AC1/AC2/AC3/RF3 on the connector+mock pipe); AC5 (real car) manual by the user. The reconnection desync is orthogonal to 0036 (raw discovery).",
+        "notes_metadata": "Baseline pre-0037 = 543/60 (after 0036). 0037 adds 14 tests → 557/60 suites, 92.33% stmts (measured 2026-07-29). Only mobile changes (BLE/ELM327 transport layer)."
       },
       {
         "number": "0038",
-        "title": "Limpiar VIN y Matrícula del hero (placeholders muertos)",
+        "title": "Clean up the hero's VIN and License Plate (dead placeholders)",
         "type": "FEATURE",
         "completed_date": "2026-07-29",
         "effort": "S",
@@ -431,8 +431,8 @@
         "tests_mobile": 557,
         "tests_mobile_suites": 60,
         "coverage_percent": 92.33,
-        "description": "Bugfix de UI (2026-07-26: con enlace activo, VIN y Matrícula salían siempre '—'). Se eliminan los 2 meta-chips de VehicleInfoCard cuyo value estaba hardcodeado a '—' sin cablear a ninguna lectura (coherente con la regla de no mostrar datos falsos, misma línea que los gauges no-data). Matrícula: eliminada (dato administrativo, el ECU no lo conoce). VIN: quitado el placeholder muerto (el VIN real es obtenible via Mode 09 PID 02 / UDS F190 pero requiere reensamblado multi-frame ISO-TP → feature futura, anotada en la SPEC). Se conserva el chip Plataforma y el resto del hero. RF1-RF4 + CA1-CA3 automatizados; CA4 (visual) manual. Cambio de presentación puro: 0 tests añadidos (el test no aseveraba sobre esos chips → sin aserciones huérfanas). Orquestado inline (feature S; Orchestration Efficiency Policy GLOBAL v1.2: no lanzar la flota de 5 agentes para quitar 2 líneas).",
-        "notes_metadata": "Solo mobile; 2 líneas de JSX menos, 0 tests añadidos → 557/60 suites, 92.33% stmts (sin cambio material de cobertura). VIN real = feature futura (multi-frame ISO-TP)."
+        "description": "UI bugfix (2026-07-26: with an active link, VIN and License Plate always showed '—'). The 2 meta-chips of VehicleInfoCard whose value was hardcoded to '—' without being wired to any reading are removed (consistent with the rule of not showing fake data, same line as the no-data gauges). License plate: removed (administrative data, the ECU does not know it). VIN: dead placeholder removed (the real VIN is obtainable via Mode 09 PID 02 / UDS F190 but requires ISO-TP multi-frame reassembly → future feature, noted in the SPEC). The Platform chip and the rest of the hero are kept. RF1-RF4 + AC1-AC3 automated; AC4 (visual) manual. Pure presentation change: 0 tests added (the test did not assert on those chips → no orphaned assertions). Orchestrated inline (S feature; Orchestration Efficiency Policy GLOBAL v1.2: do not launch the fleet of 5 agents to remove 2 lines).",
+        "notes_metadata": "Mobile only; 2 fewer lines of JSX, 0 tests added → 557/60 suites, 92.33% stmts (no material coverage change). Real VIN = future feature (multi-frame ISO-TP)."
       },
       {
         "number": "0024",
@@ -445,12 +445,12 @@
         "tests_mobile": 115,
         "tests_mobile_suites": 20,
         "coverage_percent_new_files": 100,
-        "description": "ReactNativeBleBytePipe (implements BleBytePipe, ble-plx backend), 19 new/copied files to packages/mobile (interfaces, exceptions, value objects, elm327_codec, elm327_device_connector, uds_handler without DI), 2 new test suites. RF1–RF6 + CA1–CA5 automated headless (2026-07-20). RF7 + CA6 (real hardware Vgate iCar Pro + Seat Ibiza) VERIFICADOS por el usuario 2026-07-30: la app (APK release) conectó, reconectó y leyó telemetría en vivo con valores+unidad. Transporte standalone móvil confirmado end-to-end. Concern abierto aparte (no bloquea, es de otra capa): precisión de valores vs. pantalla del coche → 0017 RF-HW3 / observación 2026-07-30.",
-        "notes_metadata": "Cerrada tras la sesión de hardware del usuario 2026-07-30 (no re-medida esta sesión; cifras headless de 2026-07-20: 115 mobile tests/20 suites). Movida active→completed junto con el marcado de CA de hardware de 0036/0037/0038."
+        "description": "ReactNativeBleBytePipe (implements BleBytePipe, ble-plx backend), 19 new/copied files to packages/mobile (interfaces, exceptions, value objects, elm327_codec, elm327_device_connector, uds_handler without DI), 2 new test suites. RF1–RF6 + AC1–AC5 automated headless (2026-07-20). RF7 + AC6 (real hardware Vgate iCar Pro + Seat Ibiza) VERIFIED by the user 2026-07-30: the app (release APK) connected, reconnected and read live telemetry with values+unit. Standalone mobile transport confirmed end-to-end. Separate open concern (non-blocking, belongs to another layer): value accuracy vs. the car's display → 0017 RF-HW3 / observation 2026-07-30.",
+        "notes_metadata": "Closed after the user's hardware session 2026-07-30 (not re-measured this session; headless figures from 2026-07-20: 115 mobile tests/20 suites). Moved active→completed together with the marking of the hardware ACs of 0036/0037/0038."
       },
       {
         "number": "0039",
-        "title": "La aguja del Gauge no se sale del lienzo en los extremos del rango",
+        "title": "The Gauge needle does not leave the canvas at the range extremes",
         "type": "FEATURE",
         "completed_date": "2026-07-30",
         "effort": "S",
@@ -458,41 +458,41 @@
         "tests_mobile": 583,
         "tests_mobile_suites": 60,
         "coverage_percent": 92.37,
-        "description": "Bugfix visual (hardware 2026-07-30, cierra el bug de 0035 CA5): en el Gauge circular 270°, la aguja se salía del lienzo. Causa: barrido de la aguja (centro 100,100, largo 70) con punta a y≈149.5 en los extremos ±135°, pero viewBox de solo 120px de alto. Fix: geometría extraída a funciones puras exportadas (needleAngleDeg, needleTip, GAUGE_GEOMETRY, GAUGE_VIEWBOX) reutilizadas por el componente; viewBox redimensionado a '0 20 200 140' para contener el barrido completo. RF1-RF3 + CA1-CA3 automatizados (26 tests: 20 de posición de la punta dentro del viewBox × 4 rangos, 6 de ángulo/clamp); CA4 (visual en dispositivo) manual del usuario — al confirmarla cierra también 0035 CA5. Convierte un fix visual en un invariante puro testeable (patrón §12).",
-        "notes_metadata": "Baseline pre-0039 = 557/60. 0039 añade 26 tests → 583/60 suites, 92.37% stmts (medido 2026-07-30). Solo Gauge.tsx (+ su test); GaugeProps sin cambios; TelemetryWidgetCard/DashboardScreen (consumidores) sin tocar."
+        "description": "Visual bugfix (hardware 2026-07-30, closes the bug of 0035 AC5): in the 270° circular Gauge, the needle left the canvas. Cause: needle sweep (center 100,100, length 70) with the tip at y≈149.5 at the ±135° extremes, but a viewBox only 120px high. Fix: geometry extracted to exported pure functions (needleAngleDeg, needleTip, GAUGE_GEOMETRY, GAUGE_VIEWBOX) reused by the component; viewBox resized to '0 20 200 140' to contain the full sweep. RF1-RF3 + AC1-AC3 automated (26 tests: 20 for tip position inside the viewBox × 4 ranges, 6 for angle/clamp); AC4 (visual on device) manual by the user — confirming it also closes 0035 AC5. Turns a visual fix into a testable pure invariant (pattern §12).",
+        "notes_metadata": "Baseline pre-0039 = 557/60. 0039 adds 26 tests → 583/60 suites, 92.37% stmts (measured 2026-07-30). Only Gauge.tsx (+ its test); GaugeProps unchanged; TelemetryWidgetCard/DashboardScreen (consumers) untouched."
       },
       {
         "number": "0040",
-        "title": "Ampliar Catálogo OBD-II Fase 1 — Diagnóstico de Combustible",
+        "title": "Extend OBD-II Catalog Phase 1 — Fuel Diagnostics",
         "type": "FEATURE",
         "completed_date": "2026-08-17",
         "effort": "M",
-        "description": "Expandir catálogo OBD estándar de 18 a 25 PIDs: agregar 7 PIDs críticos para diagnóstico de combustible (0x06-09 Fuel Trim Bank 1/2, 0x20 Distancia con MIL, 0x22-23 Presión Rail relativa/absoluta). Fórmulas BYTES_LINEAR verificadas contra SAE J1979. Capacita detección de vacuum leaks (STFT >±15%), MAF sucio, bomba combustible débil. RF1-RF9 + CA1-CA8 completados; Fase 2 (O2 Sensors, 16 PIDs) propuesta para futuro."
+        "description": "Expand the standard OBD catalog from 18 to 25 PIDs: add 7 critical PIDs for fuel diagnostics (0x06-09 Fuel Trim Bank 1/2, 0x20 Distance with MIL, 0x22-23 relative/absolute Rail Pressure). BYTES_LINEAR formulas verified against SAE J1979. Enables detection of vacuum leaks (STFT >±15%), dirty MAF, weak fuel pump. RF1-RF9 + AC1-AC8 completed; Phase 2 (O2 Sensors, 16 PIDs) proposed for the future."
       },
       {
         "number": "0041",
-        "title": "Ampliar Catálogo OBD-II Fase 2 — Diagnóstico de Emisiones & Sensores O2",
+        "title": "Extend OBD-II Catalog Phase 2 — Emissions & O2 Sensor Diagnostics",
         "type": "FEATURE",
         "completed_date": "2026-08-17",
         "effort": "M",
-        "description": "Expandir catálogo OBD de 25 a 41 PIDs (56% a 75% cobertura SAE J1979): agregar 16 PIDs críticos para diagnóstico de emisiones (0x13 O2 Sensor Status bitmap, 0x14-0x1B O2 Voltaje 4 bancos × 2 sensores, 0x24-0x2B AFR 4 bancos × 2 sensores). Fórmulas BYTES_LINEAR verificadas contra SAE J1979. Capacita detección de sensor O2 muerto, balance banco 1 vs 2, catalizador degradado, fuga escape, emisiones fuera rango. RF1-RF17 + CA1-CA9 completados; Fase 3 (Catalizador + Monitoreo, 12 PIDs) propuesta para futuro."
+        "description": "Expand the OBD catalog from 25 to 41 PIDs (56% to 75% SAE J1979 coverage): add 16 critical PIDs for emissions diagnostics (0x13 O2 Sensor Status bitmap, 0x14-0x1B O2 Voltage 4 banks × 2 sensors, 0x24-0x2B AFR 4 banks × 2 sensors). BYTES_LINEAR formulas verified against SAE J1979. Enables detection of dead O2 sensor, bank 1 vs 2 balance, degraded catalyst, exhaust leak, out-of-range emissions. RF1-RF17 + AC1-AC9 completed; Phase 3 (Catalyst + Monitoring, 12 PIDs) proposed for the future."
       },
       {
         "number": "0042",
-        "title": "Ampliar Catálogo OBD-II Fase 3 — Catalizador & Monitoreo OBD",
+        "title": "Extend OBD-II Catalog Phase 3 — Catalyst & OBD Monitoring",
         "type": "FEATURE",
         "completed_date": "2026-08-17",
         "effort": "M",
-        "description": "Expandir catálogo OBD de 41 a 53 PIDs (75% a 90% cobertura SAE J1979): agregar 12 PIDs críticos para validación de catalizador y monitoreo de estado OBD (0x3C-0x3F Temperatura catalizador, 0x1C OBD Compliance, 0x2C-0x2E Sistema evaporativo + inyectores, 0x41/0x4F/0x50/0x55 Monitores OBD). Fórmulas BYTES_LINEAR verificadas contra SAE J1979. Capacita diagnóstico de catalizador sobrecalentado/subenfriado, verificación de monitores listos para ITV/inspección. RF1-RF12 + CA1-CA9 completados; Fase 4 (Auxiliares/especialistas, 20+ PIDs) diferida a backlog."
+        "description": "Expand the OBD catalog from 41 to 53 PIDs (75% to 90% SAE J1979 coverage): add 12 critical PIDs for catalyst validation and OBD status monitoring (0x3C-0x3F Catalyst temperature, 0x1C OBD Compliance, 0x2C-0x2E Evaporative system + injectors, 0x41/0x4F/0x50/0x55 OBD Monitors). BYTES_LINEAR formulas verified against SAE J1979. Enables diagnostics of overheated/undercooled catalyst, verification of ready monitors for ITV/inspection. RF1-RF12 + AC1-AC9 completed; Phase 4 (Auxiliary/specialist, 20+ PIDs) deferred to backlog."
       },
       {
         "number": "0043",
-        "title": "Ampliar Catálogo OBD-II Fase 4 — Auxiliares & Especialistas",
+        "title": "Extend OBD-II Catalog Phase 4 — Auxiliary & Specialist",
         "type": "FEATURE",
         "completed_date": "2026-08-17",
         "effort": "M",
         "tests_added": 16,
-        "description": "Expandir catálogo OBD de 53 a 70 PIDs (90% a 95% cobertura SAE J1979): agregar 16 PIDs auxiliares y especializados (combustible especialista 0x47/0x51, control avanzado 0x12/0x1D-0x1E, ciclos tiempo 0x4D-0x4E/0x57-0x58, vapor distancia 0x31-0x32/0x45, comandos avanzados 0x43-0x44/0x48/0x4A). Fórmulas BYTES_LINEAR verificadas contra SAE J1979. Capacita diagnóstico especialista (inyección directa, ciclos motor, habilitación monitores, presión evaporativa). RF1-RF18 + CA1-CA9 automatizados; cobertura SAE ~95% completa."
+        "description": "Expand the OBD catalog from 53 to 70 PIDs (90% to 95% SAE J1979 coverage): add 16 auxiliary and specialist PIDs (fuel specialist 0x47/0x51, advanced control 0x12/0x1D-0x1E, time cycles 0x4D-0x4E/0x57-0x58, vapor distance 0x31-0x32/0x45, advanced commands 0x43-0x44/0x48/0x4A). BYTES_LINEAR formulas verified against SAE J1979. Enables specialist diagnostics (direct injection, engine cycles, monitor enablement, evaporative pressure). RF1-RF18 + AC1-AC9 automated; ~95% SAE coverage complete."
       }
     ],
     "active_list": [
@@ -507,7 +507,7 @@
         "tests_total": 312,
         "tests_backend": 312,
         "coverage_percent_new_files": 100,
-        "description": "Elm327DeviceConnector (UDS↔ELM327 translation), elm327_codec (pure protocol logic), elm327_errors (Elm327Error), BleBytePipe interface (mockable transport abstraction). All unit-tested with mocked BleBytePipe; concrete noble impl + DEVICE_CONNECTOR=ble binding + CA1/CA2 (hardware validation) deferred to hardware session. NOTA 2026-07-30: el usuario validó el transporte en la app Android (camino react-native-ble-plx, SPEC 0024). Esta 0011 es el transporte del BACKEND (noble + npm run probe:ble), no ejercitado; con el backend congelado (Android-only) podría no validarse por esa vía. Disposición pendiente del usuario (cerrar como superada por 0024 o dejar abierta)."
+        "description": "Elm327DeviceConnector (UDS↔ELM327 translation), elm327_codec (pure protocol logic), elm327_errors (Elm327Error), BleBytePipe interface (mockable transport abstraction). All unit-tested with mocked BleBytePipe; concrete noble impl + DEVICE_CONNECTOR=ble binding + AC1/AC2 (hardware validation) deferred to hardware session. NOTE 2026-07-30: the user validated the transport in the Android app (react-native-ble-plx path, SPEC 0024). This 0011 is the BACKEND transport (noble + npm run probe:ble), not exercised; with the backend frozen (Android-only) it may not be validated that way. Disposition pending from the user (close as superseded by 0024 or leave open)."
       },
       {
         "number": "0017",
@@ -527,7 +527,7 @@
         "coverage_percent_new_files_functions": 100,
         "source_files_new": 11,
         "source_files_modified": 4,
-        "description": "ObdPidScanner (Mode 01 support bitmask via IDeviceConnector, 11 tests), UdsDidScanner (0x22 ReadDataByIdentifier range sweep with NRC classification + pacing + AbortSignal, 15 tests), DiscoveredCode + DiscoveryReport value objects (7+2 tests), FileCodeCatalogRepository (JSON persistence, 6 tests), CodeDiscoveryService orchestrator (2 e2e integration tests), DI bindings (4 new types). RF1-RF10 + CA1-CA10 automated (99% coverage statements, 100% branches/functions). RF-HW1-RF-HW3 (real hardware + semantic mapping) deferred to hardware session with Vgate iCar Pro + Seat Ibiza 6F. NOTA 2026-07-30: discovery en mobile detectó muchos sensores (RF-HW1 validado por proxy vía puerto móvil 0028/0036), pero RF-HW2 (multiframe ISO-TP) no ejercitado y RF-HW3 (mapeo semántico/precisión de valores) sin validar (valores difieren de la pantalla del coche) — sigue activa."
+        "description": "ObdPidScanner (Mode 01 support bitmask via IDeviceConnector, 11 tests), UdsDidScanner (0x22 ReadDataByIdentifier range sweep with NRC classification + pacing + AbortSignal, 15 tests), DiscoveredCode + DiscoveryReport value objects (7+2 tests), FileCodeCatalogRepository (JSON persistence, 6 tests), CodeDiscoveryService orchestrator (2 e2e integration tests), DI bindings (4 new types). RF1-RF10 + AC1-AC10 automated (99% coverage statements, 100% branches/functions). RF-HW1-RF-HW3 (real hardware + semantic mapping) deferred to hardware session with Vgate iCar Pro + Seat Ibiza 6F. NOTE 2026-07-30: discovery on mobile detected many sensors (RF-HW1 validated by proxy via the mobile port 0028/0036), but RF-HW2 (ISO-TP multiframe) not exercised and RF-HW3 (semantic mapping/value accuracy) unvalidated (values differ from the car's display) — remains active."
       }
     ],
     "backlog_list": []
@@ -544,7 +544,7 @@
       "tests_total": 431,
       "jest_suites": 43,
       "status": "passing",
-      "note": "431/431 node backend passing (43 suites, verified via jest --selectProjects backend, 2026-07-22). Combined backend package (node + jsdom web) = 715 across 62 suites. Figures re-measured during SPEC 0031 verification; they had been stale since SPEC 0017 (400/39). Re-medido 2026-11-29 (bloque F): el paquete backend ejecuta 718 tests en verde en 62 suites; otras 19 suites (jsdom web) no arrancan por TS7016 en public/js (preexistente, track congelado)."
+      "note": "431/431 node backend passing (43 suites, verified via jest --selectProjects backend, 2026-07-22). Combined backend package (node + jsdom web) = 715 across 62 suites. Figures re-measured during SPEC 0031 verification; they had been stale since SPEC 0017 (400/39). Re-measured 2026-11-29 (block F): the backend package runs 718 passing tests in 62 suites; another 19 suites (jsdom web) do not start because of TS7016 in public/js (pre-existing, frozen track)."
     },
     "web": {
       "tests_unit": 284,
@@ -561,12 +561,12 @@
       "jest_suites": 108,
       "coverage_percent": 88.28,
       "status": "passing",
-      "note_latest": "Bloque F auditoria (2026-11-29): mobile = 1206 tests / 108 suites, jest --coverage real: 88.28% stmts, 83.59% branches, 86.01% funcs, 89.88% lines (umbral 80% pasa). tests_unit/tests_integration no re-particionados. ANTERIOR: SPEC 0043 (2026-08-17): mobile = 599 tests / 61 suites / 92.37% stmts. 0043 añade 16 tests (16 PIDs auxiliares SAE J1979: combustible especialista, control avanzado, ciclos, vapor/distancia, comandos OEM). ANTERIOR — SPEC 0039 (2026-07-30): mobile = 583 tests / 60 suites / 92.37% stmts. 0039 añade 26 tests (geometría del Gauge: 20 posición punta + 6 ángulo/clamp). ANTERIOR — SPEC 0037 (2026-07-29): mobile = 557 tests / 60 suites / 92.33% stmts. 0037 añade 14 tests (isStatusEcho unit, drain() del pipe, CA1/CA2/CA3/RF3 del connector). ANTERIOR — SPEC 0036 (2026-07-29): mobile = 543 tests / 60 suites / 92.23% stmts. 0036 añade 9 tests (nuevo uds_did_scanner.test.ts). ANTERIOR — SPEC 0035 (2026-07-29): mobile re-medido = 534 tests / 59 suites / 92.23% stmts (83.3% branch, 93.94% lines); 0035 añadió 5 tests. ATENCIÓN drift (§36): la cifra 476/55 (SPEC 0034) estaba stale — el baseline real pre-0035 ya era 529/59; los ~53 tests intermedios vienen de los commits de la sesión de hardware real (bugfixes que originaron backlog 0036-0038), no de 0035. tests_unit/tests_integration de abajo no re-particionados (siguen reflejando el desglose de 0034).",
+      "note_latest": "Audit block F (2026-11-29): mobile = 1206 tests / 108 suites, real jest --coverage: 88.28% stmts, 83.59% branches, 86.01% funcs, 89.88% lines (80% threshold passes). tests_unit/tests_integration not re-partitioned. PREVIOUS: SPEC 0043 (2026-08-17): mobile = 599 tests / 61 suites / 92.37% stmts. 0043 adds 16 tests (16 auxiliary SAE J1979 PIDs: fuel specialist, advanced control, cycles, vapor/distance, OEM commands). PREVIOUS — SPEC 0039 (2026-07-30): mobile = 583 tests / 60 suites / 92.37% stmts. 0039 adds 26 tests (Gauge geometry: 20 tip position + 6 angle/clamp). PREVIOUS — SPEC 0037 (2026-07-29): mobile = 557 tests / 60 suites / 92.33% stmts. 0037 adds 14 tests (isStatusEcho unit, pipe drain(), AC1/AC2/AC3/RF3 of the connector). PREVIOUS — SPEC 0036 (2026-07-29): mobile = 543 tests / 60 suites / 92.23% stmts. 0036 adds 9 tests (new uds_did_scanner.test.ts). PREVIOUS — SPEC 0035 (2026-07-29): mobile re-measured = 534 tests / 59 suites / 92.23% stmts (83.3% branch, 93.94% lines); 0035 added 5 tests. WARNING drift (§36): the figure 476/55 (SPEC 0034) was stale — the real pre-0035 baseline was already 529/59; the ~53 intermediate tests come from the commits of the real hardware session (bugfixes that originated backlog 0036-0038), not from 0035. tests_unit/tests_integration below not re-partitioned (they still reflect the 0034 breakdown).",
       "note": "SPEC 0028 adds 31 new tests (total mobile: 310, 43 suites). SPEC 0029 adds 43 new tests in 4 new suites + 7 modified (logger, log_repository, log_view, LogsScreen, connection_session, useConnection, ble_scanner, database, AppHeader, HomeScreen, DevicesScreen), mobile total: 47 suites, 90.6% coverage. SPEC 0031 adds 9 new tests in VehicleInfoCard.test.tsx (15 bloques it, 19 ejecuciones) for hero wireframe parity (absolute background layer with opacity/transform/cover/pointerEvents-none), mobile total: 47 suites, 362 tests, 90.6% coverage. SPEC 0032 adds 52 new tests in 4 new suites (sensor_catalog_loader, identify_codes, standard_pid_decode, odx_formula_strategies), mobile total: 51 suites, 414 tests, 90.95% coverage. SPEC 0033 adds 33 new tests in 3 new suites (raw_read_codec, read_code, useLiveReadings.refs) + modified discovery_runner.test.ts for mutex serialization, mobile total: 54 suites, 447 tests, 91.56% coverage. SPEC 0034 adds 29 new tests in 2 new suites (identified_catalog, useIdentifiedCatalog) + 5 modified suites (sensor_display_catalog, widget_repository, HomeScreen, TelemetryAdvancedScreen, identify_codes), mobile total: 55 suites, 476 tests, 91.91% coverage (verified 2026-07-22).",
       "coverage_branches_percent": 83.59
     },
     "total_tests": 1921,
-    "total_tests_note": "1921 = 431 node backend + 284 jsdom web (medidos 2026-07-22; el 2026-11-29 el paquete backend da 718 en verde y 19 suites jsdom sin arrancar) + 1206 mobile (medido 2026-11-29, bloque F). jest_suites = 62 backend + 108 mobile = 170.",
+    "total_tests_note": "1921 = 431 node backend + 284 jsdom web (measured 2026-07-22; on 2026-11-29 the backend package gives 718 passing and 19 jsdom suites not starting) + 1206 mobile (measured 2026-11-29, block F). jest_suites = 62 backend + 108 mobile = 170.",
     "jest_projects": 2,
     "jest_suites": 170,
     "coverage_percent": 88.28,
@@ -596,7 +596,7 @@
     "spec_0001_completed": "2026-07-02",
     "spec_0002_completed": "2026-07-03",
     "spec_0004_completed": "2026-07-03",
-    "spec_0004_note": "Completed before 0003 by deliberate scope decision — see Reconciliación con el dominio actual in the SPEC",
+    "spec_0004_note": "Completed before 0003 by deliberate scope decision — see Reconciliation with the current domain in the SPEC",
     "spec_0003_completed": "2026-07-03",
     "spec_0003_note": "235 backend tests, 42 mobile tests, all passing; endpoint GET /api/sensors/:id/readings production-ready with stub BLE (503 until real transport lands)",
     "spec_0005_completed": "2026-07-04",
@@ -608,7 +608,7 @@
     "spec_0008_completed": "2026-07-06",
     "spec_0008_note": "95 mobile tests (22 new), 267 backend tests (intacto); React Navigation native stack, sensor_catalog constant (3 sensores), Home + VehicleInfoCard + SensorMenu + BooleanIndicator + DashboardScreen parametrizado, 3D placeholder diferido a SPEC 0009",
     "spec_0009_completed": "2026-07-06",
-    "spec_0009_note": "98 mobile tests (3 new), 267 backend tests (regression OK); Vehicle3D component (expo-gl + expo-three), Seat Ibiza FR 3D rendering, auto-rotate, fallback fallback en placeholder, meshopt-compressed GLB (6.35MB), atribución CC-BY-NC visible, proper GL cleanup",
+    "spec_0009_note": "98 mobile tests (3 new), 267 backend tests (regression OK); Vehicle3D component (expo-gl + expo-three), Seat Ibiza FR 3D rendering, auto-rotate, fallback to placeholder, meshopt-compressed GLB (6.35MB), visible CC-BY-NC attribution, proper GL cleanup",
     "spec_0012_completed": "2026-07-07",
     "spec_0012_note": "320 backend tests (8 new: 4 supertest for static mount + 4 jsdom for health.js pingHealth), dual-project jest setup (node + jsdom), express.static shell with hash routing (D1), health polling every 5s, tsconfig.jest-web.json for allowJs transform. Prerequisite for 0013/0014/0015. RF1-RF5 + CA1-CA3 automated; CA4-CA5 require manual user verification (visual navigation).",
     "spec_0013_completed": "2026-07-07",
@@ -616,15 +616,15 @@
     "spec_0014_completed": "2026-07-07",
     "spec_0014_note": "365 backend tests (27 new web tests: 14 in web_dashboard_viewmodel.test.ts + 7 in web_polling.test.ts + 6 in web_chart_window.test.ts), jsdom project. sensor_catalog.js (20 LOC, 3 DIDs), polling.js (50 LOC, generic loop + pause/resume), chart.js wrapper (57 LOC, uPlot abstraction with sliding window), views/dashboard.js (240 LOC, gauge + chart render + viewmodel). First vendored front dependency: uPlot v1.6.31 (40KB minified, self-hosted in public/js/vendor/). RF1-RF6 + CA1-CA5 automated. CA6-CA7 manual user verification (performance <16ms/frame, live values + gauge shows range). **Known gap CA7:** uPlot range-band visual overlay NOT yet drawn (only gauge shows in/out range).",
     "spec_0015_completed": "2026-07-07",
-    "spec_0015_note": "385 backend tests (20 new web tests in +1 new suite: web_home_render.test.ts), jsdom project. vehicle_info.js (static: Seat Ibiza 6F, MQB A0, fuente única para home + 0016 3D viewer), views/home.js (bienvenida + vehicle card + connection status + sensor menu + #vehicle-3d-slot fallback + #vehicle-name chip wiring). Contrato para SPEC 0016: #vehicle-3d-slot (id/class frozen), vehicle_info.js datos. RF1,RF2,RF4,RF6,RF8 + CA2,CA2b,CA2c,CA4 automated (100% coverage on new files). CA1,CA3,CA5,CA6 + RF3,RF5,RF7 manual user verification. **Web-data series 0012→0013→0014→0015 COMPLETADA.**",
+    "spec_0015_note": "385 backend tests (20 new web tests in +1 new suite: web_home_render.test.ts), jsdom project. vehicle_info.js (static: Seat Ibiza 6F, MQB A0, single source for home + 0016 3D viewer), views/home.js (welcome + vehicle card + connection status + sensor menu + #vehicle-3d-slot fallback + #vehicle-name chip wiring). Contract for SPEC 0016: #vehicle-3d-slot (id/class frozen), vehicle_info.js data. RF1,RF2,RF4,RF6,RF8 + AC2,AC2b,AC2c,AC4 automated (100% coverage on new files). AC1,AC3,AC5,AC6 + RF3,RF5,RF7 manual user verification. **Web-data series 0012→0013→0014→0015 COMPLETED.**",
     "spec_0016_completed": "2026-07-08",
     "spec_0016_note": "408 total tests (23 new web tests: 6 webgl_support + 7 vehicle_3d_config + 10 vehicle_3d_lifecycle), 100% coverage on new files (webgl_support.js, vehicle_3d_config.js, vehicle_3d.js, vehicle_3d_bootstrap.js). Same DI-for-IO pattern as SPEC 0014 (uPlot). RF1-RF7 + CA1-CA3 automated (jsdom, no WebGL real needed). CA4-CA6 manual user verification (browser real-time, navigation, asset GLB integration deferred).",
     "spec_0017_completed_core": "2026-07-08",
     "spec_0017_note": "492 total backend tests (84 new, 49 suites). Deterministic core: ObdPidScanner (11 tests, Mode 01 bitmask parsing via IDeviceConnector), UdsDidScanner (15 tests, 0x22 ReadDataByIdentifier range sweep with NRC classification), DiscoveredCode/DiscoveryReport VOs (9 tests), FileCodeCatalogRepository (6 tests, JSON persistence with (vehicleId,ecuAddress) key), merge idempotent (4 tests, SUPPORTED never downgraded), pacing (5 tests, fake timers), abort/cancel (3 tests, AbortSignal), progress emission (4 tests), CodeDiscoveryService orchestrator e2e (2 tests), DI binding (2 tests). Coverage: 99% statements, 100% branches/functions on 6 new classes. RF1-RF10 + CA1-CA10 automated. RF-HW1-RF-HW3 (real hardware + semantic mapping) deferred to hardware session.",
     "spec_0028_completed": "2026-07-22",
-    "spec_0028_note": "310 total mobile tests (31 new, 43 suites). Completa el alcance funcional del roadmap Fase 4: SettingsScreen con discovery on-device de PIDs/DIDs, CodeDiscoveryService portado (de-decorado de backend), scanners OBD/UDS, discovery_repository SQLite, progreso en vivo, resultados con estado+nombre, Copiar JSON. RF1-RF7 + CA1-CA8 automatizados (310 tests, 0 fallos). CA9 (hardware real) diferida. New suites: code_discovery_service.test.ts (CA1 fusión de estados), discovery_repository.test.ts (CA2 round-trip SQLite), discovery_runner.test.ts (wiring), discovered_code_view.test.ts (CA5 label/status), SettingsScreen.test.tsx (CA3/CA4/CA5/CA6 flujo UI). Modificados: AppHeader.test.tsx, HomeScreen.test.tsx (CA7 navegación). SPEC 0028 diferida a completada (sin hardware real, CA9 queda abierta pero no bloquea).",
+    "spec_0028_note": "310 total mobile tests (31 new, 43 suites). Completes the functional scope of roadmap Phase 4: SettingsScreen with on-device PID/DID discovery, ported CodeDiscoveryService (de-decorated from backend), OBD/UDS scanners, SQLite discovery_repository, live progress, results with status+name, Copy JSON. RF1-RF7 + AC1-AC8 automated (310 tests, 0 failures). AC9 (real hardware) deferred. New suites: code_discovery_service.test.ts (AC1 state merge), discovery_repository.test.ts (AC2 SQLite round-trip), discovery_runner.test.ts (wiring), discovered_code_view.test.ts (AC5 label/status), SettingsScreen.test.tsx (AC3/AC4/AC5/AC6 UI flow). Modified: AppHeader.test.tsx, HomeScreen.test.tsx (AC7 navigation). SPEC 0028 moved to completed (without real hardware, AC9 stays open but non-blocking).",
     "spec_0030_completed": "2026-07-22",
-    "spec_0030_note": "Cierra Fase 5 del roadmap (ANDROID_MOBILE_ROADMAP.md) por decisión de usuario, sin cambio de código en packages/mobile: icono actual verificado sin defecto visual perceptible (sin PNG fuente con alfa real disponible, se mantiene el asset); firma de producción se queda en debug-signing indefinidamente. Único ciclo de SPEC que no pasó por los 5 agentes de /orchestrate-feature — la propia SPEC se auto-marcaba como bloqueada por decisiones D1/D2 del usuario, y ambas resolvieron a no-op de código.",
+    "spec_0030_note": "Closes Phase 5 of the roadmap (ANDROID_MOBILE_ROADMAP.md) by user decision, with no code change in packages/mobile: current icon verified with no perceptible visual defect (no source PNG with a real alpha channel available, the asset is kept); production signing stays on debug-signing indefinitely. Only SPEC cycle that did not go through the 5 agents of /orchestrate-feature — the SPEC itself was self-marked as blocked by user decisions D1/D2, and both resolved to a code no-op.",
     "phase_1_optimization_date": "2026-07-03"
   },
   "architecture": {

@@ -1,2 +1,2 @@
-/** Interruptores de producto. Pre-ITV queda fuera de alcance por decisión del usuario (2026-11-28); el código (SPEC 0047) se conserva. */
+/** Product switches. Pre-ITV is out of scope by user decision (2026-11-28); the code (SPEC 0047) is kept. */
 export const FEATURES = { preItv: false } as const;

@@ -6,7 +6,7 @@ import { errorMeta } from '@/lib/error_meta';
 import { logDecision, logWarn } from '@/lib/logger';
 import { worstTraffic, type Traffic } from '@/core/value_objects/traffic';
 
-/** SPEC 0048 — contadores desde el último borrado de averías (null = la ECU no lo soporta). */
+/** SPEC 0048 — counters since the last fault clear (null = the ECU does not support it). */
 export interface ClearCounters {
   readonly warmUpsSinceClear: number | null; // PID 30
   readonly kmSinceClear: number | null; // PID 31
@@ -15,7 +15,7 @@ export interface ClearCounters {
   readonly minutesSinceClear: number | null; // PID 4E
 }
 
-/** Umbrales (criterio propio, documentado en la SPEC). */
+/** Thresholds (own criterion, documented in the SPEC). */
 export const USED_CAR_THRESHOLDS = {
   recentClearKmRed: 100,
   recentClearWarmUpsRed: 5,
@@ -38,7 +38,7 @@ export interface UsedCarResult {
   readonly vin: string | null;
 }
 
-const worst = worstTraffic; // UI paso 5b: no disponible manda sobre correcto
+const worst = worstTraffic; // UI step 5b: unavailable outranks correct
 
 function recentClear(c: ClearCounters, incomplete: number): { traffic: Traffic; message: string } {
   const T = USED_CAR_THRESHOLDS;
@@ -57,7 +57,7 @@ function recentClear(c: ClearCounters, incomplete: number): { traffic: Traffic; 
   return { traffic: 'green', message: `Último borrado de averías hace ${desc}.` };
 }
 
-/** SPEC 0048 — regla pura de la revisión de segunda mano; una decisión registrada por comprobación. */
+/** SPEC 0048 — pure rule of the used-car check; one decision recorded per check. */
 export function evaluateUsedCar(readiness: ReadinessStatus, dtc: DtcReport, counters: ClearCounters, vin: string | null = null): UsedCarResult {
   const T = USED_CAR_THRESHOLDS;
   const incomplete = readiness.monitors.filter((m) => !m.complete);
@@ -115,7 +115,7 @@ export function evaluateUsedCar(readiness: ReadinessStatus, dtc: DtcReport, coun
   return { verdict: worst(checks.map((c) => c.traffic)), checks, counters, vin };
 }
 
-/** Decodificadores de los contadores (J1979). */
+/** Counter decoders (J1979). */
 export const COUNTER_PIDS = {
   warmUpsSinceClear: { pid: 0x30, decode: (d: Buffer) => d[0] },
   kmSinceClear: { pid: 0x31, decode: (d: Buffer) => d.readUInt16BE(0) },
@@ -136,12 +136,12 @@ async function readCounter(requester: ObdRequester, pid: number, decode: (d: Buf
   }
 }
 
-/** VIN por modo 09 PID 02 (multi-frame). null si no lo da. Solo se muestra en pantalla; los logs lo enmascaran. */
+/** VIN via mode 09 PID 02 (multi-frame). null if not provided. Only shown on screen; logs mask it. */
 export async function readVin(requester: ObdRequester): Promise<string | null> {
   try {
     const responses = (await requester.sendAll(Buffer.from([0x09, 0x02]))).filter((r) => r[0] === 0x49 && r[1] === 0x02);
     if (responses.length === 0) return null;
-    // CAN: un mensaje multi-frame. No CAN: varias líneas `49 02 0N` + 4 bytes, en orden de N.
+    // CAN: one multi-frame message. Non-CAN: several `49 02 0N` lines + 4 bytes, in N order.
     const data =
       responses.length === 1
         ? responses[0].slice(3)
@@ -153,7 +153,7 @@ export async function readVin(requester: ObdRequester): Promise<string | null> {
   }
 }
 
-/** SPEC 0048 — revisión completa. Llamar dentro de `withTransport`. */
+/** SPEC 0048 — full check. Call inside `withTransport`. */
 export async function runUsedCarCheck(requester: ObdRequester): Promise<UsedCarResult> {
   const readiness = await readReadiness(requester);
   const counters = {} as Record<keyof ClearCounters, number | null>;

@@ -2,15 +2,15 @@ import { ProtocolError } from '@/core/exceptions/protocol_error';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 
 /**
- * Codec puro de lecturas crudas sobre IDeviceConnector.send (SPEC 0033):
- * OBD-II Mode 01 (mismo camino que ObdPidScanner) y UDS 0x22 sin codec de
- * DIDs (para DIDs fuera del MapDidCodec, gap documentado en
- * uds_did_scanner.ts). Sin estado, sin IO: los servicios componen
+ * Pure codec for raw reads over IDeviceConnector.send (SPEC 0033):
+ * OBD-II Mode 01 (same path as ObdPidScanner) and UDS 0x22 without a DID
+ * codec (for DIDs outside the MapDidCodec, gap documented in
+ * uds_did_scanner.ts). Stateless, no IO: the services compose
  * build* -> connector.send -> parse*.
  *
- * NOTA DRY (decisión de diseño 0033): ObdPidScanner conserva su propia
- * validación (exige >=4 data bytes de máscara de soporte; aquí basta 1) y
- * es copia verbatim del backend excluida de cobertura — no se toca.
+ * DRY NOTE (design decision 0033): ObdPidScanner keeps its own
+ * validation (requires >=4 data bytes of support mask; here 1 is enough) and
+ * is a verbatim backend copy excluded from coverage - not touched.
  */
 
 export const MODE_01_REQUEST = 0x01;
@@ -25,9 +25,9 @@ export function buildMode01Request(pid: number): Buffer {
 }
 
 /**
- * Valida eco Mode 01 (0x41 + pid, >=1 data byte) y devuelve los data bytes.
- * connector.send ya entrega bytes UDS decodificados (decodeElm327ToUds);
- * NO DATA y demás tokens del adaptador rechazan antes como Elm327Error.
+ * Validates the Mode 01 echo (0x41 + pid, >=1 data byte) and returns the data bytes.
+ * connector.send already delivers decoded UDS bytes (decodeElm327ToUds);
+ * NO DATA and other adapter tokens reject earlier as Elm327Error.
  */
 export function parseMode01Response(resp: Buffer, pid: number): Buffer {
   if (resp.length < 3 || resp[0] !== MODE_01_RESPONSE || resp[1] !== pid) {
@@ -38,7 +38,7 @@ export function parseMode01Response(resp: Buffer, pid: number): Buffer {
   return resp.slice(2);
 }
 
-/** 'ABCD' -> [0xAB, 0xCD]. El llamador valida antes el formato 4-hex. */
+/** 'ABCD' -> [0xAB, 0xCD]. The caller validates the 4-hex format beforehand. */
 export function didToBytes(code: string): readonly [number, number] {
   const value = parseInt(code, 16);
   return [(value >> 8) & 0xff, value & 0xff];
@@ -50,8 +50,8 @@ export function buildUdsReadRequest(hi: number, lo: number): Buffer {
 }
 
 /**
- * Valida una respuesta UDS 0x22 cruda: 0x7F -> UDSNegativeResponseError
- * (passthrough de negativas del codec ELM327); eco 0x62+DID y >=1 byte de
+ * Validates a raw UDS 0x22 response: 0x7F -> UDSNegativeResponseError
+ * (passthrough of negatives from the ELM327 codec); echo 0x62+DID and >=1 byte of
  * payload -> payload; resto -> ProtocolError.
  */
 export function parseUdsReadResponse(resp: Buffer, hi: number, lo: number): Buffer {

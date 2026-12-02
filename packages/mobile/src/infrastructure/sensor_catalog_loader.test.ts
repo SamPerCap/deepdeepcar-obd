@@ -1,10 +1,10 @@
 import { loadStandardCatalog, loadVagCatalog, catalogIndex, toOdxFormula as toOdxFormulaStrict } from './sensor_catalog_loader';
-// Los tests leen campos de la variante concreta; la union discriminada no los expone.
+// The tests read fields of the concrete variant; the discriminated union does not expose them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
 
 describe('loadStandardCatalog (RF2)', () => {
-  it('carga 70 PIDs Mode 01 (incluyendo SPEC 0043), todos kind PID / source obd_standard con code 2-hex', () => {
+  it('loads 70 Mode 01 PIDs (including SPEC 0043), all kind PID / source obd_standard with 2-hex code', () => {
     const catalog = loadStandardCatalog();
     expect(catalog).toHaveLength(70);
     for (const def of catalog) {
@@ -14,7 +14,7 @@ describe('loadStandardCatalog (RF2)', () => {
     }
   });
 
-  it('incluye 0C (Régimen motor, rpm, BYTES_LINEAR de 2 bytes div 4)', () => {
+  it('includes 0C (Régimen motor, rpm, 2-byte BYTES_LINEAR div 4)', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
     expect(rpm?.name).toBe('Régimen motor');
     expect(rpm?.unit).toBe('rpm');
@@ -23,7 +23,7 @@ describe('loadStandardCatalog (RF2)', () => {
 });
 
 describe('loadVagCatalog (RF3)', () => {
-  it('carga los 3 DIDs HVAC en orden, con odxId y source vag_curated', () => {
+  it('loads the 3 HVAC DIDs in order, with odxId and source vag_curated', () => {
     const catalog = loadVagCatalog();
     expect(catalog.map((d) => d.odxId)).toEqual(['IDE00193', 'IDE00201', 'IDE00202']);
     expect(catalog.map((d) => d.code)).toEqual(['0093', '0001', '0002']);
@@ -33,7 +33,7 @@ describe('loadVagCatalog (RF3)', () => {
 });
 
 describe('catalogIndex (RF4)', () => {
-  it('indexa los 73 sensores por kind:code (70 PIDs + 3 DIDs VAG)', () => {
+  it('indexes the 73 sensors by kind:code (70 PIDs + 3 VAG DIDs)', () => {
     const index = catalogIndex();
     expect(index.size).toBe(73);
     expect(index.get('PID:0C')?.name).toBe('Régimen motor');
@@ -42,8 +42,8 @@ describe('catalogIndex (RF4)', () => {
   });
 });
 
-describe('toOdxFormula (puente al patrón ODX)', () => {
-  it('reproduce EXACTAMENTE la antigua fórmula LINEAR de IDE00193', () => {
+describe('toOdxFormula (bridge to the ODX pattern)', () => {
+  it('reproduces EXACTLY the old LINEAR formula of IDE00193', () => {
     const def = loadVagCatalog()[0];
     expect(toOdxFormula(def)).toEqual({
       name: 'Presión Refrigerante HVAC',
@@ -55,7 +55,7 @@ describe('toOdxFormula (puente al patrón ODX)', () => {
     });
   });
 
-  it('reproduce EXACTAMENTE la antigua fórmula BITFIELD de IDE00202', () => {
+  it('reproduces EXACTLY the old BITFIELD formula of IDE00202', () => {
     const def = loadVagCatalog()[2];
     expect(toOdxFormula(def)).toEqual({
       name: 'Estado Activación Compresor',
@@ -65,7 +65,7 @@ describe('toOdxFormula (puente al patrón ODX)', () => {
     });
   });
 
-  it('mapea un PID estándar a BYTES_LINEAR con su rango completo', () => {
+  it('maps a standard PID to BYTES_LINEAR with its full range', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
     expect(rpm).toBeDefined();
     expect(toOdxFormula(rpm as NonNullable<typeof rpm>)).toEqual({

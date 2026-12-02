@@ -4,7 +4,7 @@ import { parseMode01Response } from '@/infrastructure/raw_read_codec';
 import { errorMeta } from '@/lib/error_meta';
 import { logDecision, logWarn } from '@/lib/logger';
 
-/** Lee los bitmaps 01 00 → 20 → 40 (cada uno solo si el anterior declara el siguiente). */
+/** Reads the bitmaps 01 00 → 20 → 40 (each one only if the previous declares the next). */
 export async function readSupportedPids(requester: ObdRequester): Promise<Set<number>> {
   const supported = new Set<number>();
   for (const base of [0x00, 0x20, 0x40]) {
@@ -20,7 +20,7 @@ export async function readSupportedPids(requester: ObdRequester): Promise<Set<nu
   return supported;
 }
 
-/** SPEC 0051 — decide la ruta de consumo con lo que la ECU declara y lo registra. */
+/** SPEC 0051 — decides the consumption route from what the ECU declares and records it. */
 export async function detectFuelRoute(requester: ObdRequester): Promise<{ route: FuelRoute | null; supported: Set<number> }> {
   const supported = await readSupportedPids(requester);
   const route = chooseFuelRoute(supported);
@@ -46,7 +46,7 @@ async function read(requester: ObdRequester, pid: number, decode: (d: Buffer) =>
   }
 }
 
-/** Una muestra con solo los PIDs que pide la ruta (y los soportados). */
+/** A sample with only the PIDs the route asks for (and the supported ones). */
 export async function readFuelSample(requester: ObdRequester, route: FuelRoute, supported: ReadonlySet<number>, tMs: number): Promise<FuelSample> {
   const has = (p: number): boolean => supported.has(p);
   const speedKmh = await read(requester, 0x0d, (d) => d[0]);
@@ -57,14 +57,14 @@ export async function readFuelSample(requester: ObdRequester, route: FuelRoute, 
   const stft = has(0x06) ? await read(requester, 0x06, trim) : null;
   const ltft = has(0x07) ? await read(requester, 0x07, trim) : null;
   const trimPct = stft === null && ltft === null ? null : (stft ?? 0) + (ltft ?? 0);
-  // P1-6: estado de combustible (corte en retención) y lambda comandada (enriquecimiento), si la ECU los declara.
+  // Audit P1-6: fuel system status (overrun cut-off) and commanded lambda (enrichment), if the ECU declares them.
   const fuelStatus = has(0x03) ? await read(requester, 0x03, (d) => d[0]) : null;
   const lambda = has(0x44) ? await read(requester, 0x44, (d) => (u16(d) * 2) / 65536) : null;
   return { tMs, speedKmh, rpm, mafGPerS, mapKPa, iatC, trimPct, fuelStatus, lambda };
 }
 
 export const TRIP_SAMPLE_MS = 2000;
-export const DEFAULT_FUEL_PRICE = 1.6; // €/L, editable en pantalla
+export const DEFAULT_FUEL_PRICE = 1.6; // €/L, editable on screen
 
 export const TRIP_DISCLAIMER =
   'Estimación. Con caudalímetro (PID 10) suele quedar a ±10 % de la realidad; sin él se calcula por presión de admisión ' +

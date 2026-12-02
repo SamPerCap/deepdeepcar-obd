@@ -23,7 +23,7 @@ describe('BooleanIndicator (CA5)', () => {
     expect(screen.getByTestId('boolean-indicator-state').props.children).toBe('OFF');
   });
 
-  it('shows "—" (sin dato) when value is null — no afirma OFF desconectado', () => {
+  it('shows "—" (no data) when value is null — does not assert OFF when disconnected', () => {
     render(<BooleanIndicator value={null} />);
     expect(screen.getByTestId('boolean-indicator-state').props.children).toBe('—');
   });

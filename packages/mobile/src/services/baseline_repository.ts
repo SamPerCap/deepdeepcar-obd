@@ -5,7 +5,7 @@ import type { HealthCheckResult } from '@/application/services/health_check_serv
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
-/** Puntos que se conservan por métrica (la purga se llama solo desde saveBaselinePoints, §36). */
+/** Points kept per metric (the purge is only called from saveBaselinePoints, §36). */
 export const MAX_POINTS_PER_METRIC = 200;
 
 const CHECK_TO_METRIC: Readonly<Record<string, DriftMetric>> = {
@@ -15,7 +15,7 @@ const CHECK_TO_METRIC: Readonly<Record<string, DriftMetric>> = {
   thermostat: 'warmCoolantMax'
 };
 
-/** SPEC 0052 — puntos de línea base a partir de un chequeo: solo comprobaciones con valor medido y no grises. */
+/** SPEC 0052 — baseline points from a check: only checks with a measured value and not grey. */
 export function baselinePointsFrom(result: HealthCheckResult): Partial<Record<DriftMetric, number>> {
   const out: Partial<Record<DriftMetric, number>> = {};
   for (const c of result.checks) {
@@ -41,7 +41,7 @@ export async function saveBaselinePoints(points: Partial<Record<DriftMetric, num
   }
 }
 
-/** Series cronológicas por métrica. Resiliente: {} ante fallo SQL. */
+/** Chronological series per metric. Resilient: {} on SQL failure. */
 export async function loadBaselineSeries(): Promise<Partial<Record<DriftMetric, number[]>>> {
   try {
     await initConnectionTables();
@@ -58,8 +58,8 @@ export async function loadBaselineSeries(): Promise<Partial<Record<DriftMetric, 
 }
 
 /**
- * P1-7 — reancla la línea base: borra los puntos guardados (todas las métricas o una) para
- * empezar de cero tras una reparación o un cambio de batería. Devuelve false si falla.
+ * P1-7 — re-anchors the baseline: deletes the saved points (all metrics or one) to
+ * start from scratch after a repair or a battery change. Returns false on failure.
  */
 export async function resetBaseline(metric?: DriftMetric): Promise<boolean> {
   try {

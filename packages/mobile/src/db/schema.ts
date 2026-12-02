@@ -1,11 +1,11 @@
 /**
  * SQLite schema for local sensor-reading persistence (SPEC 0007).
- * Los cambios de forma van como migración nueva en db/migrations.ts (no editar estos DDL
- * para tablas ya publicadas).
+ * Shape changes go in as a new migration in db/migrations.ts (do not edit these DDL
+ * for tables already published).
  */
 
-/** Versión del esquema de conexión = última migración de `db/migrations.ts` (PRAGMA user_version). Test lo ata. */
-export const SCHEMA_VERSION = 2; // v1 = línea base (P1-8, 2026-11-29); v2 = history_events (UI paso 3)
+/** Connection schema version = last migration of `db/migrations.ts` (PRAGMA user_version). A test ties it. */
+export const SCHEMA_VERSION = 2; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3)
 
 /** Name of the on-device SQLite database file. */
 export const DB_NAME = 'coche.db';
@@ -34,7 +34,7 @@ export const CREATE_TIMESTAMP_INDEX_SQL = `
   ON ${READINGS_TABLE} (timestamp);
 `;
 
-/** SPEC 0026: dispositivos emparejados (RF0). address = clave natural; id numérico para orden estable. */
+/** SPEC 0026: paired devices (RF0). address = natural key; numeric id for stable ordering. */
 export const PAIRED_DEVICES_TABLE = 'paired_devices';
 export const CREATE_PAIRED_DEVICES_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${PAIRED_DEVICES_TABLE} (
@@ -50,7 +50,7 @@ export const CREATE_PAIRED_DEVICES_INDEX_SQL = `
   ON ${PAIRED_DEVICES_TABLE} (last_connected_at);
 `;
 
-/** SPEC 0026: widgets anclados al grid de Home (RF5). `position` preserva el orden de anclaje. */
+/** SPEC 0026: widgets pinned to the Home grid (RF5). `position` preserves pinning order. */
 export const PINNED_WIDGETS_TABLE = 'pinned_widgets';
 export const CREATE_PINNED_WIDGETS_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${PINNED_WIDGETS_TABLE} (
@@ -60,9 +60,9 @@ export const CREATE_PINNED_WIDGETS_TABLE_SQL = `
 `;
 
 /**
- * Meta clave-valor de la app (flags de configuración). Introducida para
- * distinguir "recién instalado" (sin pins → mostrar defaults) de "el usuario
- * desancló todo a propósito" (sin pins → dejar vacío). Genérica para futuros flags.
+ * Key-value app meta (configuration flags). Introduced to
+ * tell "freshly installed" (no pins → show defaults) apart from "the user
+ * unpinned everything on purpose" (no pins → leave empty). Generic for future flags.
  */
 export const APP_META_TABLE = 'app_meta';
 export const CREATE_APP_META_TABLE_SQL = `
@@ -72,7 +72,7 @@ export const CREATE_APP_META_TABLE_SQL = `
   );
 `;
 
-/** SPEC 0028: catálogo de códigos descubiertos por vehículo/ECU. Clave natural (vehicle_id, ecu_address, kind, id) = identityKey. */
+/** SPEC 0028: catalog of discovered codes per vehicle/ECU. Natural key (vehicle_id, ecu_address, kind, id) = identityKey. */
 export const DISCOVERED_CODES_TABLE = 'discovered_codes';
 export const CREATE_DISCOVERED_CODES_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${DISCOVERED_CODES_TABLE} (
@@ -93,7 +93,7 @@ export const CREATE_DISCOVERED_CODES_INDEX_SQL = `
   ON ${DISCOVERED_CODES_TABLE} (vehicle_id, ecu_address);
 `;
 
-/** SPEC 0029: registro estructurado on-device. id autoincremental = orden cronológico de inserción. */
+/** SPEC 0029: structured on-device log. Autoincrement id = chronological insertion order. */
 export const APP_LOGS_TABLE = 'app_logs';
 export const CREATE_APP_LOGS_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${APP_LOGS_TABLE} (
@@ -110,7 +110,7 @@ export const CREATE_APP_LOGS_INDEX_SQL = `
   ON ${APP_LOGS_TABLE} (timestamp);
 `;
 
-/** SPEC 0044: sesiones grabadas (cabecera de traza) y sus frames. ON DELETE en código (purga/borrado borran ambos). */
+/** SPEC 0044: recorded sessions (trace header) and their frames. ON DELETE in code (purge/delete remove both). */
 export const RECORDING_SESSIONS_TABLE = 'recording_sessions';
 export const CREATE_RECORDING_SESSIONS_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${RECORDING_SESSIONS_TABLE} (
@@ -133,7 +133,7 @@ export const CREATE_RECORDING_FRAMES_TABLE_SQL = `
   );
 `;
 
-/** SPEC 0052: un punto por chequeo de salud y métrica (línea base por arranque para detectar deriva). */
+/** SPEC 0052: one point per health check and metric (per-start baseline to detect drift). */
 export const HEALTH_BASELINES_TABLE = 'health_baselines';
 export const CREATE_HEALTH_BASELINES_TABLE_SQL = `
   CREATE TABLE IF NOT EXISTS ${HEALTH_BASELINES_TABLE} (
@@ -145,9 +145,9 @@ export const CREATE_HEALTH_BASELINES_TABLE_SQL = `
 `;
 
 /**
- * Evolución de UI, paso 3 (migración v2): eventos de la pestaña Historial que antes solo vivían en
- * memoria. kind = 'health_check' | 'dtc_read' | 'report'; summary_json = resumen de la fila;
- * payload_json = resultado completo para el detalle (null en 'report': el PDF no se guarda).
+ * UI evolution, step 3 (migration v2): History tab events that used to live only in
+ * memory. kind = 'health_check' | 'dtc_read' | 'report'; summary_json = row summary;
+ * payload_json = full result for the detail view (null in 'report': the PDF is not stored).
  */
 export const HISTORY_EVENTS_TABLE = 'history_events';
 export const CREATE_HISTORY_EVENTS_TABLE_SQL = `

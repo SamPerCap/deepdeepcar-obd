@@ -5,9 +5,9 @@ import { logError } from '@/lib/logger';
 import { hapticError, hapticSuccess } from '@/lib/haptics';
 
 /**
- * Acción asíncrona de pantalla: estado busy/result/error y protección contra
- * setState tras desmontar (fugas, §12). `onResult` se llama aunque la pantalla
- * se haya cerrado (el informe 0053 guarda el resultado igualmente).
+ * Screen async action: busy/result/error state and protection against
+ * setState after unmount (leaks, §12). `onResult` is called even if the screen
+ * was closed (report 0053 still saves the result).
  */
 export function useAsyncAction<T>(tag: string, run: () => Promise<T>, onResult?: (r: T) => void): {
   busy: boolean;

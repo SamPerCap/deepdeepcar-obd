@@ -1,20 +1,20 @@
 import { loadStandardCatalog, toOdxFormula as toOdxFormulaStrict } from './sensor_catalog_loader';
-// Los tests leen campos de la variante concreta; la union discriminada no los expone.
+// The tests read fields of the concrete variant; the discriminated union does not expose them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
 
 /**
- * SPEC 0043: Ampliar Catálogo OBD-II Fase 4 — 16 PIDs Auxiliares & Especialistas
- * Tests de decodificación de fórmulas SAE J1979 para:
- * - Combustible Especialista (0x47, 0x51)
- * - Control Avanzado (0x12, 0x1D, 0x1E)
- * - Ciclos & Tiempo (0x4D, 0x4E, 0x57, 0x58)
- * - Vapor & Distancia (0x31, 0x32, 0x45)
- * - Comandos Avanzados (0x43, 0x44, 0x4A, 0x48)
+ * SPEC 0043: Extend OBD-II Catalog Phase 4 - 16 Auxiliary & Specialist PIDs
+ * SAE J1979 formula decoding tests for:
+ * - Specialist Fuel (0x47, 0x51)
+ * - Advanced Control (0x12, 0x1D, 0x1E)
+ * - Cycles & Time (0x4D, 0x4E, 0x57, 0x58)
+ * - Vapor & Distance (0x31, 0x32, 0x45)
+ * - Advanced Commands (0x43, 0x44, 0x4A, 0x48)
  */
 
-describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (SPEC 0043)', () => {
-  describe('Combustible Especialista', () => {
+describe('OBD Standard Catalog - Phase 4: 16 Auxiliary & Specialist PIDs (SPEC 0043)', () => {
+  describe('Specialist Fuel', () => {
     describe('PID 0x47: Injection Pressure', () => {
       it('0x47 exists in standard catalog with correct metadata', () => {
         const pid = loadStandardCatalog().find((d) => d.code === '47');
@@ -108,7 +108,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
     });
   });
 
-  describe('Control Avanzado', () => {
+  describe('Advanced Control', () => {
     describe('PID 0x12: Freezeframe Data', () => {
       it('0x12 exists in standard catalog with correct metadata', () => {
         const pid = loadStandardCatalog().find((d) => d.code === '12');
@@ -220,7 +220,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
     });
   });
 
-  describe('Ciclos & Tiempo', () => {
+  describe('Cycles & Time', () => {
     describe('PID 0x4D: Engine Run Time', () => {
       it('0x4D exists in standard catalog with correct metadata', () => {
         const pid = loadStandardCatalog().find((d) => d.code === '4D');
@@ -367,7 +367,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
     });
   });
 
-  describe('Vapor & Distancia', () => {
+  describe('Vapor & Distance', () => {
     describe('PID 0x31: Distance Since DTCs Cleared', () => {
       it('0x31 exists in standard catalog with correct metadata', () => {
         const pid = loadStandardCatalog().find((d) => d.code === '31');
@@ -493,7 +493,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
     });
   });
 
-  describe('Comandos Avanzados', () => {
+  describe('Advanced Commands', () => {
     describe('PID 0x43: Abs Pressure Intake', () => {
       it('0x43 exists in standard catalog with correct metadata', () => {
         const pid = loadStandardCatalog().find((d) => d.code === '43');
@@ -639,8 +639,8 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
     });
   });
 
-  describe('Catálogo Completo - Verificación de Cobertura SPEC 0043', () => {
-    it('catálogo estándar contiene todos los 16 PIDs de SPEC 0043', () => {
+  describe('Complete Catalog - SPEC 0043 Coverage Verification', () => {
+    it('standard catalog contains all 16 PIDs of SPEC 0043', () => {
       const catalog = loadStandardCatalog();
       const spec0043PIDs = ['12', '1D', '1E', '31', '32', '43', '44', '45', '47', '48', '4A', '4D', '4E', '51', '57', '58'];
 
@@ -652,13 +652,13 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
       }
     });
 
-    it('catálogo contiene exactamente 70 PIDs (54 fases anteriores + 16 SPEC 0043)', () => {
+    it('catalog contains exactly 70 PIDs (54 from earlier phases + 16 SPEC 0043)', () => {
       const catalog = loadStandardCatalog();
       const pidCount = catalog.filter((d) => d.kind === 'PID' && d.source === 'obd_standard').length;
       expect(pidCount).toBe(70);
     });
 
-    it('todos los PIDs de SPEC 0043 tienen decodificación BYTES_LINEAR válida', () => {
+    it('all SPEC 0043 PIDs have valid BYTES_LINEAR decoding', () => {
       const catalog = loadStandardCatalog();
       const spec0043PIDs = ['12', '1D', '1E', '31', '32', '43', '44', '45', '47', '48', '4A', '4D', '4E', '51', '57', '58'];
 
@@ -671,7 +671,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
       }
     });
 
-    it('todos los PIDs de SPEC 0043 tienen rango min/max definido', () => {
+    it('all SPEC 0043 PIDs have a defined min/max range', () => {
       const catalog = loadStandardCatalog();
       const spec0043PIDs = ['12', '1D', '1E', '31', '32', '43', '44', '45', '47', '48', '4A', '4D', '4E', '51', '57', '58'];
 
@@ -683,7 +683,7 @@ describe('OBD Standard Catalog — Fase 4: 16 PIDs Auxiliares & Especialistas (S
       }
     });
 
-    it('no hay duplicados en los 16 PIDs de SPEC 0043', () => {
+    it('there are no duplicates among the 16 SPEC 0043 PIDs', () => {
       const catalog = loadStandardCatalog();
       const spec0043PIDs = ['12', '1D', '1E', '31', '32', '43', '44', '45', '47', '48', '4A', '4D', '4E', '51', '57', '58'];
       const found = catalog.filter((d) => spec0043PIDs.includes(d.code));

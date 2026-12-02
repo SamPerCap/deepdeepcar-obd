@@ -1,65 +1,65 @@
-# SPEC: El descubrimiento de DIDs lee en crudo (UDS 0x22 directo), sin el codec semántico
+# SPEC: DID discovery reads raw (direct UDS 0x22), without the semantic codec
 
-## Objetivo
-Que el barrido de DIDs del descubrimiento (`UdsDidScanner`) lea cada DID numérico enviando `22 XX XX` en crudo con los 2 bytes del propio DID, en vez de pasar por el `MapDidCodec` semántico (que solo conoce 3 DIDs), para que el auto-descubrimiento funcione contra hardware real sin abortar.
+## Objective
+Make the discovery DID sweep (`UdsDidScanner`) read each numeric DID by sending `22 XX XX` raw with the 2 bytes of the DID itself, instead of going through the semantic `MapDidCodec` (which only knows 3 DIDs), so that auto-discovery works against real hardware without aborting.
 
-## Problema/Contexto
-Bug encontrado probando el APK contra hardware real (Vgate iCar Pro BLE + coche, 2026-07-26): al iniciar el descubrimiento, aborta con **`No UDS byte mapping registered for DID "IDE0000"`**.
+## Problem/Context
+Bug found testing the APK against real hardware (Vgate iCar Pro BLE + car, 2026-07-26): when starting discovery, it aborts with **`No UDS byte mapping registered for DID "IDE0000"`**.
 
-Causa raíz verificada en código:
-- `UdsDidScanner.probe()` (`packages/mobile/src/infrastructure/uds_did_scanner.ts:50-52`) formatea cada DID numérico `n` como `IDE${hex4}` (`IDE0000`, `IDE0001`…) y lo lee con `this.protocol.readDataByIdentifier('IDE0000')`.
-- Ese camino pasa por `UDSHandler.readDataByIdentifier` → `MapDidCodec.encode()` (`packages/mobile/src/infrastructure/did_codec.ts:5-11, 20-27`), que **solo mapea 3 DIDs** (`IDE00193/201/202`) y lanza `UnknownDidError` para cualquier otro.
-- El `catch` de `probe()` (`uds_did_scanner.ts:61-67`) solo captura `UDSNegativeResponseError` y `TimeoutError`, así que `UnknownDidError` **propaga y tumba TODO el descubrimiento en el primer DID (0x0000)**.
+Root cause verified in code:
+- `UdsDidScanner.probe()` (`packages/mobile/src/infrastructure/uds_did_scanner.ts:50-52`) formats each numeric DID `n` as `IDE${hex4}` (`IDE0000`, `IDE0001`...) and reads it with `this.protocol.readDataByIdentifier('IDE0000')`.
+- That path goes through `UDSHandler.readDataByIdentifier` -> `MapDidCodec.encode()` (`packages/mobile/src/infrastructure/did_codec.ts:5-11, 20-27`), which **only maps 3 DIDs** (`IDE00193/201/202`) and throws `UnknownDidError` for any other.
+- The `catch` of `probe()` (`uds_did_scanner.ts:61-67`) only catches `UDSNegativeResponseError` and `TimeoutError`, so `UnknownDidError` **propagates and brings down THE WHOLE discovery on the first DID (0x0000)**.
 
-El propio comentario del fichero (`uds_did_scanner.ts:22-28`) ya documentaba esto como "real-hardware gap deferido a RF-HW": barrer DIDs numéricos arbitrarios necesita un "numeric-passthrough codec / raw-read capability". Esa capacidad **ya existe** desde SPEC 0033: `raw_read_codec.ts` expone `buildUdsReadRequest(hi, lo)` y `parseUdsReadResponse(resp, hi, lo)`, y `sensor_reader.readCode` ya lee DIDs raw vía `session.connector.send(buildUdsReadRequest(hi, lo))` (`sensor_reader.ts:116`). El PID scanner (`obd_pid_scanner.ts`, Mode 01) ya opera en crudo sobre el connector y NO está afectado.
+The file's own comment (`uds_did_scanner.ts:22-28`) already documented this as a "real-hardware gap deferred to RF-HW": sweeping arbitrary numeric DIDs needs a "numeric-passthrough codec / raw-read capability". That capability **already exists** since SPEC 0033: `raw_read_codec.ts` exposes `buildUdsReadRequest(hi, lo)` and `parseUdsReadResponse(resp, hi, lo)`, and `sensor_reader.readCode` already reads raw DIDs via `session.connector.send(buildUdsReadRequest(hi, lo))` (`sensor_reader.ts:116`). The PID scanner (`obd_pid_scanner.ts`, Mode 01) already operates raw over the connector and is NOT affected.
 
-## Requisitos Funcionales
-- [x] RF1: `UdsDidScanner` lee cada DID numérico en crudo: construye la petición con `buildUdsReadRequest(hi, lo)` (los 2 bytes del DID = `hi = n >> 8`, `lo = n & 0xFF`) y la envía por el connector (`IDeviceConnector.send`), reutilizando `raw_read_codec` (0033). Ya NO llama a `readDataByIdentifier('IDE####')` ni pasa por `MapDidCodec`. **Hecho.**
-- [x] RF2: El scanner pasa a depender del **connector** (raw `send`) en lugar de (o además de) `IProtocolHandler`, igual que `ObdPidScanner` ya recibe `session.connector`. El Arquitecto decide la firma exacta (inyectar el connector, o una función de lectura raw), manteniéndolo testeable con un doble. **Hecho**: constructor `UdsDidScanner(connector: IDeviceConnector)`; interfaz `IUdsDidScanner` (solo `scanRange`) sin cambios.
-- [x] RF3: La respuesta se interpreta con `parseUdsReadResponse(resp, hi, lo)`: eco de servicio `0x62` + DID correcto → `SUPPORTED` con `payloadLength`/`sampleBytes` de los datos; respuesta negativa `7F 22 <NRC>` → se sigue clasificando por NRC exactamente igual que hoy (`0x31`→`NOT_SUPPORTED`, `0x33`→`LOCKED`, resto→`NEGATIVE`); timeout → `INCONCLUSIVE`. El Arquitecto verifica que el camino raw **surfacea la respuesta negativa como `UDSNegativeResponseError`** (o el error que `classifyNrc` espera) para que la clasificación no se rompa. **Hecho** (`parseUdsReadResponse` lanza `UDSNegativeResponseError(service, nrc)` con `errorCode`=NRC, justo lo que espera `classifyNrc`). **Extensión de Arquitecto (contrato §1)**: `Elm327Error` (NO DATA / sin respuesta del ECU) → `INCONCLUSIVE`, porque en hardware un DID no soportado suele devolver NO DATA (no `7F` ni timeout) y con el catch original abortaría — necesario para CA5.
-- [x] RF4: `discovery_runner.ts` construye el `UdsDidScanner` con el recurso que RF2 fije, manteniendo la serialización por el mutex de transporte (SPEC 0033, `withQueuedTransport`) — el scanner NO debe bypasear la cola (lección `docs/LESSONS.md §44`). **Hecho**: `new UdsDidScanner(withQueuedTransport(session.connector, 'send'))` — ambos scanners enrutan `send` por el mismo `enqueueTransportOp`.
-- [x] RF5: `IDE${hex4}` deja de usarse como identidad interna del barrido; el `id` del `DiscoveredCode` sigue siendo el `hex4` de 4 dígitos sin prefijo (`'0000'`, `'0093'`…), sin cambios de contrato de persistencia ni de UI. **Hecho.**
+## Functional Requirements
+- [x] RF1: `UdsDidScanner` reads each numeric DID raw: it builds the request with `buildUdsReadRequest(hi, lo)` (the 2 bytes of the DID = `hi = n >> 8`, `lo = n & 0xFF`) and sends it through the connector (`IDeviceConnector.send`), reusing `raw_read_codec` (0033). It NO LONGER calls `readDataByIdentifier('IDE####')` nor goes through `MapDidCodec`. **Done.**
+- [x] RF2: The scanner now depends on the **connector** (raw `send`) instead of (or in addition to) `IProtocolHandler`, just as `ObdPidScanner` already receives `session.connector`. The Architect decides the exact signature (inject the connector, or a raw read function), keeping it testable with a double. **Done**: constructor `UdsDidScanner(connector: IDeviceConnector)`; interface `IUdsDidScanner` (only `scanRange`) unchanged.
+- [x] RF3: The response is interpreted with `parseUdsReadResponse(resp, hi, lo)`: service echo `0x62` + correct DID -> `SUPPORTED` with `payloadLength`/`sampleBytes` of the data; negative response `7F 22 <NRC>` -> still classified by NRC exactly as today (`0x31`->`NOT_SUPPORTED`, `0x33`->`LOCKED`, rest->`NEGATIVE`); timeout -> `INCONCLUSIVE`. The Architect verifies that the raw path **surfaces the negative response as `UDSNegativeResponseError`** (or the error `classifyNrc` expects) so the classification does not break. **Done** (`parseUdsReadResponse` throws `UDSNegativeResponseError(service, nrc)` with `errorCode`=NRC, exactly what `classifyNrc` expects). **Architect extension (contract §1)**: `Elm327Error` (NO DATA / no response from the ECU) -> `INCONCLUSIVE`, because on hardware an unsupported DID usually returns NO DATA (neither `7F` nor timeout) and with the original catch it would abort — necessary for CA5.
+- [x] RF4: `discovery_runner.ts` builds the `UdsDidScanner` with the resource RF2 fixes, keeping serialization through the transport mutex (SPEC 0033, `withQueuedTransport`) — the scanner must NOT bypass the queue (lesson `docs/LESSONS.md §44`). **Done**: `new UdsDidScanner(withQueuedTransport(session.connector, 'send'))` — both scanners route `send` through the same `enqueueTransportOp`.
+- [x] RF5: `IDE${hex4}` is no longer used as the internal identity of the sweep; the `id` of `DiscoveredCode` remains the 4-digit `hex4` without a prefix (`'0000'`, `'0093'`...), with no changes to the persistence or UI contract. **Done.**
 
-## Requisitos No-Funcionales
-- Núcleo 100% headless-testeable con connector/handler mockeados (sin hardware), mismo patrón que `obd_pid_scanner.test.ts`.
-- Cero dependencias nuevas. Cero cambios de esquema SQLite ni de formato de `DiscoveredCode`.
-- No se toca `MapDidCodec` ni `readDataByIdentifier` (siguen sirviendo a las lecturas semánticas VAG); esta SPEC solo cambia el camino del **barrido de descubrimiento**.
+## Non-Functional Requirements
+- Core 100% headless-testable with mocked connector/handler (no hardware), same pattern as `obd_pid_scanner.test.ts`.
+- Zero new dependencies. Zero SQLite schema changes or `DiscoveredCode` format changes.
+- `MapDidCodec` and `readDataByIdentifier` are not touched (they keep serving the VAG semantic reads); this SPEC only changes the path of the **discovery sweep**.
 
-## Criterios de Aceptación
-- [x] CA1: con un connector mockeado que responde a `22 00 00`, barrer un rango de DIDs (p. ej. 0x0000–0x0005) **no lanza `UnknownDidError`** y devuelve un `DiscoveredCode` por DID. **Verificado por test** (`uds_did_scanner.test.ts`, barrido 0x0000-0x0005 → 6 codes, sin throw).
-- [x] CA2: un DID que responde `62 00 93 <datos>` se clasifica `SUPPORTED` con `payloadLength`/`sampleBytes` correctos; uno que responde `7F 22 31` → `NOT_SUPPORTED`; `7F 22 33` → `LOCKED`; `7F 22 <otro>` → `NEGATIVE`; timeout → `INCONCLUSIVE`. **Verificado por test** (5 casos + el caso NO DATA→INCONCLUSIVE).
-- [x] CA3: la petición enviada para el DID `n` son exactamente los bytes `22 hi lo` (verificado sobre el mock del connector). **Verificado por test** (`send.mock.calls` = `[0x22,0x00,0x93]`).
-- [x] CA4: toda la suite mobile sigue verde; los tests preexistentes de `uds_did_scanner.test.ts` y de `discovery_runner` se actualizan al nuevo contrato en el mismo ciclo (grep de llamadores obligatorio, `docs/LESSONS.md §35/§36`). **Verificado por el orquestador**: 60 suites / 543 tests verdes, `tsc --noEmit` EXIT 0. Nota (regla §6): `uds_did_scanner.test.ts` NO existía (scanner portado en 0028 sin test unitario) → se CREÓ (cobertura neta), no se actualizó; el único test preexistente tocado fue `discovery_runner.test.ts`.
-- [x] CA5 (manual, verificación del usuario, con hardware): en el coche real, "Iniciar descubrimiento" recorre el rango de DIDs sin abortar y lista códigos con sus estados. **VERIFICADO por el usuario (sesión de hardware Vgate + Ibiza, 2026-07-30): el descubrimiento "detectó muchos" sensores sin abortar. CA cerrada. (El bug original era el aborto con `UnknownDidError` en el primer DID; ahora recorre y lista.)**
+## Acceptance Criteria
+- [x] CA1: with a mocked connector that responds to `22 00 00`, sweeping a range of DIDs (e.g. 0x0000–0x0005) **does not throw `UnknownDidError`** and returns one `DiscoveredCode` per DID. **Verified by test** (`uds_did_scanner.test.ts`, sweep 0x0000-0x0005 -> 6 codes, no throw).
+- [x] CA2: a DID that responds `62 00 93 <data>` is classified `SUPPORTED` with correct `payloadLength`/`sampleBytes`; one that responds `7F 22 31` -> `NOT_SUPPORTED`; `7F 22 33` -> `LOCKED`; `7F 22 <other>` -> `NEGATIVE`; timeout -> `INCONCLUSIVE`. **Verified by test** (5 cases + the NO DATA->INCONCLUSIVE case).
+- [x] CA3: the request sent for DID `n` is exactly the bytes `22 hi lo` (verified on the connector mock). **Verified by test** (`send.mock.calls` = `[0x22,0x00,0x93]`).
+- [x] CA4: the whole mobile suite stays green; the pre-existing tests of `uds_did_scanner.test.ts` and `discovery_runner` are updated to the new contract in the same cycle (caller grep mandatory, `docs/LESSONS.md §35/§36`). **Verified by the orchestrator**: 60 suites / 543 tests green, `tsc --noEmit` EXIT 0. Note (rule §6): `uds_did_scanner.test.ts` did NOT exist (scanner ported in 0028 without a unit test) -> it was CREATED (net coverage), not updated; the only pre-existing test touched was `discovery_runner.test.ts`.
+- [x] CA5 (manual, user verification, with hardware): in the real car, "Iniciar descubrimiento" (Start discovery) sweeps the DID range without aborting and lists codes with their states. **VERIFIED by the user (hardware session Vgate + Ibiza, 2026-07-30): discovery "detected many" sensors without aborting. CA closed. (The original bug was the abort with `UnknownDidError` on the first DID; it now sweeps and lists.)**
 
-## Restricciones Arquitectónicas
-- Clean Architecture: el scanner es infraestructura; consume el connector (raw) igual que `ObdPidScanner`. `raw_read_codec` es la fuente de construcción/parseo de tramas (reutilización, no duplicar lógica UDS).
-- SOLID/DI: el recurso de lectura llega por inyección (testeable con doble). Cero dependencias nuevas.
+## Architectural Constraints
+- Clean Architecture: the scanner is infrastructure; it consumes the (raw) connector just like `ObdPidScanner`. `raw_read_codec` is the source of frame building/parsing (reuse, do not duplicate UDS logic).
+- SOLID/DI: the read resource arrives by injection (testable with a double). Zero new dependencies.
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/infrastructure/uds_did_scanner.ts` (MODIFICADO — lectura raw)
-- `packages/mobile/src/core/interfaces/uds_did_scanner.ts` (posible ajuste de firma/DI)
-- `packages/mobile/src/services/discovery_runner.ts` (MODIFICADO — construcción del scanner)
-- `packages/mobile/src/infrastructure/uds_did_scanner.test.ts` y tests de `discovery_runner` (ACTUALIZADOS)
+## Affected Files (planned)
+- `packages/mobile/src/infrastructure/uds_did_scanner.ts` (MODIFIED — raw read)
+- `packages/mobile/src/core/interfaces/uds_did_scanner.ts` (possible signature/DI adjustment)
+- `packages/mobile/src/services/discovery_runner.ts` (MODIFIED — scanner construction)
+- `packages/mobile/src/infrastructure/uds_did_scanner.test.ts` and `discovery_runner` tests (UPDATED)
 
-## Dependencias / orden
-- Depende de la capa raw de SPEC 0033 (`raw_read_codec`), ya completada.
-- Desbloquea el descubrimiento real; comparte sesión de hardware (CA5) con las validaciones pendientes 0024 RF7 / 0033 CA6 / 0034 CA6.
+## Dependencies / order
+- Depends on the raw layer of SPEC 0033 (`raw_read_codec`), already completed.
+- Unblocks real discovery; shares the hardware session (CA5) with the pending validations 0024 RF7 / 0033 CA6 / 0034 CA6.
 
-## Esfuerzo Estimado
-- [X] S/M — cambia el camino de lectura de un scanner + su cableado, reutilizando código existente; rango wall-clock de agentes esperado 25-50 min (`docs/LESSONS.md §2`). La parte de hardware (CA5) es sesión aparte del usuario.
+## Estimated Effort
+- [X] S/M — changes the read path of a scanner + its wiring, reusing existing code; expected agent wall-clock range 25-50 min (`docs/LESSONS.md §2`). The hardware part (CA5) is a separate user session.
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 9 (bug real con síntoma exacto y una frase de objetivo) · Especificidad 9 (fichero:línea de causa raíz y de la solución ya existente; símbolos reales `buildUdsReadRequest`/`parseUdsReadResponse`) · Contexto 9 (el propio código documentaba el gap; capacidad raw ya construida en 0033) · Accionabilidad 8 (una decisión acotada al Arquitecto: firma de inyección del connector) · Alcance 8 (S/M contenido a un scanner). **Score ≈ 8.6/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 9 (real bug with the exact symptom and a one-sentence objective) · Specificity 9 (file:line of the root cause and of the already-existing solution; real symbols `buildUdsReadRequest`/`parseUdsReadResponse`) · Context 9 (the code itself documented the gap; raw capability already built in 0033) · Actionability 8 (one bounded decision for the Architect: connector injection signature) · Scope 8 (S/M contained to one scanner). **Score ≈ 8.6/10 -> PASSES.**
 
 ## Retrospective
 
-**Resultado**: verde a la primera, 0 deltas. Tests (Sonnet) + Dev (Opus) en paralelo sobre ficheros disjuntos; ambos aterrizaron con la forma exacta del contrato. Suite 534→543 (+9), 60 suites, typecheck EXIT 0, cobertura 92.23%. Verificación independiente del orquestador (diff de producción + suite + typecheck) confirmó los autoinformes.
+**Result**: green first time, 0 deltas. Tests (Sonnet) + Dev (Opus) in parallel on disjoint files; both landed with the exact shape of the contract. Suite 534->543 (+9), 60 suites, typecheck EXIT 0, coverage 92.23%. The orchestrator's independent verification (production diff + suite + typecheck) confirmed the self-reports.
 
-**Wall-clock**: Dev ~89s, Tests ~180s (paralelos). Muy por debajo del rango 25-50 min estimado — coherente con la calibración §2 (contar en minutos de agente en paralelo, no en horas-persona).
+**Wall-clock**: Dev ~89s, Tests ~180s (parallel). Well below the estimated 25-50 min range — consistent with calibration §2 (count in parallel agent minutes, not person-hours).
 
-**Dos observaciones de proceso**:
-1. **El fix literal no bastaba para la CA5** — la SPEC enumeraba `7F`/timeout, pero en hardware un DID no soportado devuelve NO DATA (`Elm327Error`), que el `catch` original re-lanzaría → abortaría igual. El Arquitecto lo detectó al trazar la taxonomía de errores del camino raw (`decodeElm327ToUds`) contra el objetivo declarado ("recorrer sin abortar"), y extendió el `catch` a `Elm327Error`→INCONCLUSIVE. Fundamentar la decisión en la CA (no solo en los RF enumerados) fue lo que la habilitó. Confirma "aplica de entrada la mitigación que el diseño ya prescribió" (§4) y el patrón de decisión-de-Arquitecto-documentada de SPEC 0035 §1.
-2. **Test-fantasma en "Archivos Afectados"** — la SPEC listaba `uds_did_scanner.test.ts` "a actualizar"; el grep del contrato §0 reveló que NO existía (el scanner se portó en SPEC 0028 sin su test unitario, solo cubierto indirectamente por el mock de interfaz de `code_discovery_service.test.ts`). Se creó nuevo → cobertura neta. Evidencia directa para el §6 (diffear "Archivos Afectados" vs. árbol real antes de orquestar) → ver `docs/LESSONS.md §48`.
+**Two process observations**:
+1. **The literal fix was not enough for CA5** — the SPEC enumerated `7F`/timeout, but on hardware an unsupported DID returns NO DATA (`Elm327Error`), which the original `catch` would re-throw -> it would abort all the same. The Architect detected it by tracing the error taxonomy of the raw path (`decodeElm327ToUds`) against the declared goal ("sweep without aborting"), and extended the `catch` to `Elm327Error`->INCONCLUSIVE. Grounding the decision in the CA (not only in the enumerated RFs) is what enabled it. Confirms "apply up front the mitigation the design already prescribed" (§4) and the documented-Architect-decision pattern of SPEC 0035 §1.
+2. **Phantom test in "Affected Files"** — the SPEC listed `uds_did_scanner.test.ts` "to update"; the contract §0 grep revealed that it did NOT exist (the scanner was ported in SPEC 0028 without its unit test, only covered indirectly by the interface mock of `code_discovery_service.test.ts`). It was created new -> net coverage. Direct evidence for §6 (diff "Affected Files" vs. the real tree before orchestrating) -> see `docs/LESSONS.md §48`.
 
-**Reglas vivas**: ninguna nueva a CLAUDE.md. Confirma reglas existentes (contratos exactos = verde a la primera; grep de todos los call-sites §35/§36; mutex §44; cobertura medida §26; verificación programática del metadata §36). §48 es evidencia que refuerza el §6 ya propuesto.
+**Live rules**: none new to CLAUDE.md. Confirms existing rules (exact contracts = green first time; grep of all call-sites §35/§36; mutex §44; measured coverage §26; programmatic metadata verification §36). §48 is evidence reinforcing the §6 already proposed.

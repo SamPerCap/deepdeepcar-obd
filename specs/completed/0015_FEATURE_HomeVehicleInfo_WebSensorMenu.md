@@ -1,83 +1,83 @@
-# SPEC: Home / Vehicle Info + Sensor Menu (web desktop)
+# SPEC: Home / Vehicle Info + Sensor Menu (desktop web)
 
-> **Ampliada 2026-07-07** (petición del usuario tras verificar el shell 0012): se añade (a) el cableado del **chip de modelo `#vehicle-name`** que el shell 0012 ya renderiza en la cabecera con placeholder `<Modelo>`, y (b) la definición del **slot de montaje 3D** (`#vehicle-3d-slot`) como contrato que consumirá la nueva SPEC **0016** (visor 3D three.js). Cambios marcados con **[AMPLIACIÓN 0015]**.
+> **Extended 2026-07-07** (user request after verifying the 0012 shell): adds (a) the wiring of the **`#vehicle-name` model chip** that the 0012 shell already renders in the header with a `<Modelo>` placeholder, and (b) the definition of the **3D mount slot** (`#vehicle-3d-slot`) as a contract that the new SPEC **0016** (three.js 3D viewer) will consume. Changes marked **[EXTENSION 0015]**.
 
-## Objetivo
-Página de inicio de **bienvenida** y hub de navegación de la web de escritorio (SPEC 0012): bienvenida + tarjeta de información del vehículo (Seat Ibiza 6F, plataforma MQB A0) + estado de conexión actual + **accesos a las secciones** de la web (Dispositivos, Telemetría) + menú de sensores que, al pulsar uno, navega a la vista Telemetría (SPEC 0014) enfocada en ese sensor ("escanear información → recibir telemetría"). Espejo web de la `HomeScreen` de la app RN (SPEC 0008). Además, es la vista que **provee la fuente única de datos del vehículo** (`vehicle_info.js`) y el **hueco de montaje** donde la SPEC 0016 dibuja el modelo 3D.
+## Objective
+**Welcome** landing page and navigation hub of the desktop web (SPEC 0012): welcome + vehicle information card (Seat Ibiza 6F, MQB A0 platform) + current connection state + **links to the web's sections** (Dispositivos, Telemetría) + a sensor menu that, when one is tapped, navigates to the Telemetría view (SPEC 0014) focused on that sensor ("scan information → receive telemetry"). Web mirror of the RN app's `HomeScreen` (SPEC 0008). It is also the view that **provides the single source of vehicle data** (`vehicle_info.js`) and the **mount slot** where SPEC 0016 draws the 3D model.
 
-## Problema/Contexto
-El shell (0012) abre en una vista Home vacía. Igual que en móvil (0008), el usuario quiere una home "completa": bienvenida, info del vehículo y poder **elegir qué sensor escanear**, no aterrizar directo en un dashboard. Es la vista que da coherencia a la navegación entre 0012/0013/0014.
+## Problem/Context
+The shell (0012) opens on an empty Home view. As on mobile (0008), the user wants a "complete" home: welcome, vehicle info and the ability to **choose which sensor to scan**, not land directly on a dashboard. It is the view that gives coherence to the navigation between 0012/0013/0014.
 
-## Reconciliación con el dominio actual (Paso 1 — verificado contra el código real)
-- **NO existe endpoint de vehículo**: las rutas reales son `/health`, `/api/devices*`, `/api/sensors/:id/readings`. La info del vehículo (marca/modelo/plataforma) es **estática** hoy — no hay entidad `Vehicle` configurable ni endpoint que la sirva. En móvil (0008 RF1) se resolvió con datos estáticos en la propia pantalla.
-- **Estado de conexión**: derivable de `GET /api/devices` (¿hay algún `DeviceDTO` con `status:'connected'`?) o del ping `/health` de 0012. Reutilizar, no inventar endpoint.
-- **Catálogo de sensores**: reutilizar `public/js/sensor_catalog.js` de **0014** (los 3 sensores). No duplicar.
-- **Sin 3D aquí; slot definido para 0016**: el modelo 3D real en web es la SPEC **0016** (equivalente a cómo 0008 dejó placeholder y 0009 hizo el 3D en móvil). Esta SPEC define el **contenedor de montaje** `<div id="vehicle-3d-slot">` con un **placeholder visual** (imagen/ilustración del coche + etiqueta "Modelo 3D — próximamente") como **contenido de reserva/fallback**. La 0016 monta su canvas dentro de ese slot y oculta el fallback cuando WebGL está disponible; si la 0016 no está presente o WebGL falla, el placeholder permanece visible. El slot es el **único punto de acoplamiento** entre 0015 y 0016.
-- **[AMPLIACIÓN 0015] Chip de modelo en la cabecera (0012)**: el shell 0012 ya renderiza `<span id="vehicle-name">&lt;Modelo&gt;</span>` en `index.html` con el placeholder literal `<Modelo>`. Esta SPEC lo cablea: `home.js` (o el arranque) escribe `document.getElementById('vehicle-name').textContent = vehicleInfo.model` desde `vehicle_info.js`. Es una asignación de texto sobre un elemento ya existente — **sin refactor del shell**.
+## Reconciliation with the current domain (Step 1 — verified against the real code)
+- **There is NO vehicle endpoint**: the real routes are `/health`, `/api/devices*`, `/api/sensors/:id/readings`. The vehicle info (make/model/platform) is **static** today — there is no configurable `Vehicle` entity nor an endpoint serving it. On mobile (0008 FR1) it was resolved with static data on the screen itself.
+- **Connection state**: derivable from `GET /api/devices` (is there any `DeviceDTO` with `status:'connected'`?) or from the 0012 `/health` ping. Reuse, do not invent an endpoint.
+- **Sensor catalog**: reuse `public/js/sensor_catalog.js` from **0014** (the 3 sensors). Do not duplicate.
+- **No 3D here; slot defined for 0016**: the real 3D model on the web is SPEC **0016** (equivalent to how 0008 left a placeholder and 0009 did the 3D on mobile). This SPEC defines the **mount container** `<div id="vehicle-3d-slot">` with a **visual placeholder** (car image/illustration + label "Modelo 3D — próximamente" (3D model — coming soon)) as **reserve/fallback content**. 0016 mounts its canvas inside that slot and hides the fallback when WebGL is available; if 0016 is not present or WebGL fails, the placeholder stays visible. The slot is the **only coupling point** between 0015 and 0016.
+- **[EXTENSION 0015] Model chip in the header (0012)**: the 0012 shell already renders `<span id="vehicle-name">&lt;Modelo&gt;</span>` in `index.html` with the literal placeholder `<Modelo>`. This SPEC wires it: `home.js` (or the startup) writes `document.getElementById('vehicle-name').textContent = vehicleInfo.model` from `vehicle_info.js`. It is a text assignment on an already-existing element — **no shell refactor**.
 
-## Decisiones necesarias antes de orquestar (recomendación del redactor; confirmar)
-- **D1 — Origen de la info del vehículo**: (recomendado) constante estática en el front (`public/js/vehicle_info.js`) con marca/modelo/plataforma (Seat Ibiza 6F, MQB A0). Alternativa a futuro: endpoint mínimo `GET /api/vehicle` (fuente única) — **diferido**, anotado como dependencia futura. Confirmar.
-- **D2 — Origen del estado de conexión**: (recomendado) reutilizar `GET /api/devices` (hay ≥1 `connected` → "Conectado"). Alternativa: el ping `/health` de 0012 (solo dice si el backend vive, no si el dongle está conectado). Recomendado el primero por semántica correcta.
+## Decisions needed before orchestrating (writer's recommendation; confirm)
+- **D1 — Source of the vehicle info**: (recommended) a static constant in the front (`public/js/vehicle_info.js`) with make/model/platform (Seat Ibiza 6F, MQB A0). Future alternative: a minimal endpoint `GET /api/vehicle` (single source) — **deferred**, noted as a future dependency. Confirm.
+- **D2 — Source of the connection state**: (recommended) reuse `GET /api/devices` (≥1 `connected` → "Conectado"). Alternative: the 0012 `/health` ping (only says whether the backend is alive, not whether the dongle is connected). The first is recommended for correct semantics.
 
-## Requisitos Funcionales
-- [x] RF1: La Home muestra bienvenida + tarjeta "Información del vehículo" (marca/modelo Seat Ibiza 6F, plataforma MQB A0) con datos estáticos (D1). *(test: renderVehicleCard, verifica estructura HTML + textos)*
-- [x] RF2: La Home muestra el estado de conexión actual derivado de `GET /api/devices` (D2): "Conectado" si hay algún dispositivo `connected`, "Desconectado" en caso contrario. *(tests: isAnyConnected, renderConnectionStatus mock — 6 tests)*
-- [ ] RF3: La Home muestra **accesos de navegación a las secciones** de la web (tarjetas/botones a Dispositivos y Telemetría) que llevan a la sección correspondiente vía la navegación del shell (0012). **(verificación manual del usuario)**
-- [x] RF4: La Home muestra un menú/lista de los sensores escaneables (los 3 del `sensor_catalog.js` de 0014) con nombre y unidad. *(test: renderSensorMenu, 4 tests para estructura + data-did + name + unit)*
-- [ ] RF5: Al pulsar un sensor del menú, navega a la vista Telemetría (0014) enfocada en ese DID (usando la navegación del shell de 0012). **(verificación manual del usuario)** — intención testeable (click + delegated events), pero navegación dentro del shell requiere manual verify
-- [x] RF6: Slot de montaje central `<div id="vehicle-3d-slot">` para el modelo del vehículo, con **contenido de reserva** (imagen/ilustración + etiqueta "Modelo 3D — próximamente") visible cuando la 0016 no ha montado nada. El slot y su id son el contrato para la SPEC 0016 (no renombrar sin actualizar 0016). *(test: renderVehicle3dSlot, verifica id/class + fallback label exacta)*
-- [ ] RF7: La Home es la vista por defecto al cargar la web (integrada con la navegación de 0012). **(verificación manual del usuario)** — integración con routing del shell
-- [x] RF8: **[AMPLIACIÓN 0015]** Al cargar la Home, el chip `#vehicle-name` de la cabecera (shell 0012) se rellena con el modelo real desde `vehicle_info.js` (sustituye el placeholder `<Modelo>`). Si `vehicle_info.js` no aporta modelo, el chip queda oculto (no muestra `<Modelo>` en producción). *(tests: wireVehicleName, 5 tests para texto + ocultamiento + XSS + null-safety)*
+## Functional Requirements
+- [x] FR1: The Home shows welcome + "Información del vehículo" (Vehicle information) card (make/model Seat Ibiza 6F, platform MQB A0) with static data (D1). *(test: renderVehicleCard, verifies HTML structure + texts)*
+- [x] FR2: The Home shows the current connection state derived from `GET /api/devices` (D2): "Conectado" if any device is `connected`, "Desconectado" otherwise. *(tests: isAnyConnected, renderConnectionStatus mock — 6 tests)*
+- [ ] FR3: The Home shows **navigation links to the web's sections** (cards/buttons to Dispositivos and Telemetría) that lead to the corresponding section via the shell's navigation (0012). **(manual user verification)**
+- [x] FR4: The Home shows a menu/list of the scannable sensors (the 3 from 0014's `sensor_catalog.js`) with name and unit. *(test: renderSensorMenu, 4 tests for structure + data-did + name + unit)*
+- [ ] FR5: When a sensor in the menu is tapped, it navigates to the Telemetría view (0014) focused on that DID (using the shell navigation from 0012). **(manual user verification)** — the intent is testable (click + delegated events), but navigation within the shell requires manual verification
+- [x] FR6: Central mount slot `<div id="vehicle-3d-slot">` for the vehicle model, with **reserve content** (image/illustration + label "Modelo 3D — próximamente") visible when 0016 has not mounted anything. The slot and its id are the contract for SPEC 0016 (do not rename without updating 0016). *(test: renderVehicle3dSlot, verifies id/class + exact fallback label)*
+- [ ] FR7: The Home is the default view when loading the web (integrated with the 0012 navigation). **(manual user verification)** — integration with the shell routing
+- [x] FR8: **[EXTENSION 0015]** On loading the Home, the header's `#vehicle-name` chip (0012 shell) is filled with the real model from `vehicle_info.js` (replaces the `<Modelo>` placeholder). If `vehicle_info.js` provides no model, the chip stays hidden (it does not show `<Modelo>` in production). *(tests: wireVehicleName, 5 tests for text + hiding + XSS + null-safety)*
 
-## Requisitos No-Funcionales
-- Cero dependencias nuevas; JS vanilla. JSDoc. Degradación con gracia: si `GET /api/devices` falla, el estado de conexión muestra "desconocido"/"desconectado" sin romper la home.
-- Reutilizar `api_client.js` (0013) y `sensor_catalog.js` (0014); no duplicar.
+## Non-Functional Requirements
+- Zero new dependencies; vanilla JS. JSDoc. Graceful degradation: if `GET /api/devices` fails, the connection state shows "desconocido" (unknown)/"desconectado" without breaking the home.
+- Reuse `api_client.js` (0013) and `sensor_catalog.js` (0014); do not duplicate.
 
-## Criterios de Aceptación
-- [ ] CA1: **(verificación manual del usuario)** La Home renderiza bienvenida + tarjeta de info del vehículo + estado de conexión + placeholder con su etiqueta. *(visual/layout — navegador real)*
-- [x] CA2: El menú lista exactamente los 3 sensores del catálogo con su nombre y unidad. *(test con jsdom sobre la función pura de render del menú — 4 tests, 100% coverage)*
-- [x] CA2b: **[AMPLIACIÓN 0015]** Dado un `#vehicle-name` en el DOM y un `vehicle_info.js` con `model`, la función de arranque escribe el modelo en el chip; con `model` vacío/ausente, oculta el chip. *(test jsdom sobre wireVehicleName — 5 tests, incluye XSS guard + null safety, 100% coverage)*
-- [x] CA2c: **[AMPLIACIÓN 0015]** El render de la Home incluye un `#vehicle-3d-slot` con el contenido de reserva y su etiqueta. *(test jsdom sobre renderVehicle3dSlot — 1 test verifica id/class + fallback label exacta)*
-- [ ] CA3: **(verificación manual del usuario)** Pulsar un sensor navega al Dashboard enfocado en ese DID (título/valor corresponden al sensor elegido). *(click + navegación shell)*
-- [x] CA4: El estado de conexión refleja "Conectado" cuando `GET /api/devices` incluye ≥1 `connected`, y "Desconectado" cuando no; un fallo del fetch no rompe la home. *(test con fetch mock — 6 tests renderConnectionStatus, null-safety, 100% coverage)*
-- [ ] CA5: **(verificación manual del usuario)** Los accesos de navegación (Dispositivos, Telemetría) llevan a la sección correspondiente del shell. *(navegación shell, clicks)*
-- [ ] CA6: **(verificación manual del usuario)** Aspecto de la home y visibilidad del placeholder. *(visual/layout — navegador real)*
+## Acceptance Criteria
+- [ ] AC1: **(manual user verification)** The Home renders welcome + vehicle info card + connection state + placeholder with its label. *(visual/layout — real browser)*
+- [x] AC2: The menu lists exactly the 3 catalog sensors with their name and unit. *(jsdom test on the pure menu render function — 4 tests, 100% coverage)*
+- [x] AC2b: **[EXTENSION 0015]** Given a `#vehicle-name` in the DOM and a `vehicle_info.js` with `model`, the startup function writes the model into the chip; with an empty/absent `model`, it hides the chip. *(jsdom test on wireVehicleName — 5 tests, includes XSS guard + null safety, 100% coverage)*
+- [x] AC2c: **[EXTENSION 0015]** The Home render includes a `#vehicle-3d-slot` with the reserve content and its label. *(jsdom test on renderVehicle3dSlot — 1 test verifies id/class + exact fallback label)*
+- [ ] AC3: **(manual user verification)** Tapping a sensor navigates to the Dashboard focused on that DID (title/value correspond to the chosen sensor). *(click + shell navigation)*
+- [x] AC4: The connection state reflects "Conectado" when `GET /api/devices` includes ≥1 `connected`, and "Desconectado" when not; a fetch failure does not break the home. *(test with fetch mock — 6 renderConnectionStatus tests, null-safety, 100% coverage)*
+- [ ] AC5: **(manual user verification)** The navigation links (Dispositivos, Telemetría) lead to the corresponding shell section. *(shell navigation, clicks)*
+- [ ] AC6: **(manual user verification)** Appearance of the home and visibility of the placeholder. *(visual/layout — real browser)*
 
-## Restricciones Arquitectónicas
-- **Clean Arch**: consumidor del API; CERO lógica de dominio. Info del vehículo como **dato** (constante), no lógica.
-- SRP: `vehicle_info.js` (dato), `views/home.js` (render + navegación), reutiliza `api_client.js` (0013) y `sensor_catalog.js` (0014). Funciones de render puras y ≤20 líneas.
-- No duplicar el catálogo de sensores ni el wrapper HTTP; importarlos de sus módulos.
+## Architectural Constraints
+- **Clean Arch**: API consumer; ZERO domain logic. Vehicle info as **data** (constant), not logic.
+- SRP: `vehicle_info.js` (data), `views/home.js` (render + navigation), reuses `api_client.js` (0013) and `sensor_catalog.js` (0014). Pure render functions ≤20 lines.
+- Do not duplicate the sensor catalog nor the HTTP wrapper; import them from their modules.
 
-## Archivos Afectados (previsto)
-- `packages/backend/public/js/vehicle_info.js` (new) — datos estáticos del vehículo (D1); expone al menos `{ make, model, platform }` (fuente única, consumida por la home, el chip `#vehicle-name` y, a futuro, la 0016)
-- `packages/backend/public/js/views/home.js` (new) — render home + estado conexión + menú + navegación + **[AMPLIACIÓN 0015]** cableado del chip `#vehicle-name` + render del `#vehicle-3d-slot` con su fallback
-- `packages/backend/public/index.html` (modificar) — sección Home (por defecto) con el `#vehicle-3d-slot`
-- `packages/backend/public/css/app.css` (modificar) — estilos de home/card/menú/slot 3D
-- `packages/backend/public/assets/` (new, opcional) — imagen/ilustración placeholder del coche (contenido de reserva del slot)
-- `packages/backend/tests/unit/web_home_render.test.ts` (new) — menú (3 sensores) + estado conexión (fetch mock) + **[AMPLIACIÓN 0015]** cableado de `#vehicle-name` + presencia del `#vehicle-3d-slot`
+## Affected Files (planned)
+- `packages/backend/public/js/vehicle_info.js` (new) — static vehicle data (D1); exposes at least `{ make, model, platform }` (single source, consumed by the home, the `#vehicle-name` chip and, in the future, 0016)
+- `packages/backend/public/js/views/home.js` (new) — home render + connection state + menu + navigation + **[EXTENSION 0015]** `#vehicle-name` chip wiring + render of the `#vehicle-3d-slot` with its fallback
+- `packages/backend/public/index.html` (modify) — Home section (default) with the `#vehicle-3d-slot`
+- `packages/backend/public/css/app.css` (modify) — home/card/menu/3D slot styles
+- `packages/backend/public/assets/` (new, optional) — placeholder car image/illustration (slot's reserve content)
+- `packages/backend/tests/unit/web_home_render.test.ts` (new) — menu (3 sensors) + connection state (fetch mock) + **[EXTENSION 0015]** `#vehicle-name` wiring + presence of the `#vehicle-3d-slot`
 
-## Dependencias / orden
-- **Depende de 0012** (shell/nav + chip `#vehicle-name`), **0013** (`api_client.js`) y **0014** (`sensor_catalog.js` + vista Dashboard destino de la navegación). Hacer **última** de la serie web-datos.
-- **Provee a 0016**: el `#vehicle-3d-slot` (contrato de montaje) y `vehicle_info.js` (datos del vehículo). La 0016 puede orquestarse en paralelo/después una vez este slot exista; si se hace 0016 antes que 0015, 0016 crea un slot mínimo temporal (documentar en 0016).
-- Dependencia futura anotada (no bloqueante): endpoint `GET /api/vehicle` si se quiere info de vehículo dinámica (D1).
+## Dependencies / order
+- **Depends on 0012** (shell/nav + `#vehicle-name` chip), **0013** (`api_client.js`) and **0014** (`sensor_catalog.js` + Dashboard view as the navigation target). Do **last** in the web-data series.
+- **Provides to 0016**: the `#vehicle-3d-slot` (mount contract) and `vehicle_info.js` (vehicle data). 0016 can be orchestrated in parallel/afterwards once this slot exists; if 0016 is done before 0015, 0016 creates a minimal temporary slot (document in 0016).
+- Future dependency noted (non-blocking): `GET /api/vehicle` endpoint if dynamic vehicle info is wanted (D1).
 
-## Esfuerzo Estimado
-- [ ] **M** (home presentacional + estado conexión + menú + navegación + cableado chip/slot; reutiliza mucho de 0013/0014). Subió de S/M a M por la ampliación (chip `#vehicle-name` + contrato del slot 3D), aunque ambos añadidos son pequeños.
-- Wall-clock agentes esperado: ~45-60 min nominal; real probable ~10-15 min (§4.1: ~4-5x menos).
+## Estimated Effort
+- [ ] **M** (presentational home + connection state + menu + navigation + chip/slot wiring; reuses a lot from 0013/0014). It went up from S/M to M due to the extension (`#vehicle-name` chip + 3D slot contract), although both additions are small.
+- Expected agent wall-clock: ~45-60 min nominal; probable actual ~10-15 min (§4.1: ~4-5x less).
 
-## Notas de calibración prompt-score (autoevaluación del redactor)
-- Claridad 8 · Especificidad 9 (endpoints reutilizados verificados; info vehículo estática justificada; contrato `#vehicle-name`/`#vehicle-3d-slot` explícito) · Contexto 8 · Accionabilidad 9 · Alcance 8. **Score ≈ 8.3/10 → PASA.**
+## prompt-score calibration notes (writer's self-assessment)
+- Clarity 8 · Specificity 9 (reused endpoints verified; static vehicle info justified; `#vehicle-name`/`#vehicle-3d-slot` contract explicit) · Context 8 · Actionability 9 · Scope 8. **Score ≈ 8.3/10 → PASSES.**
 
 ## Retrospective
 
-**Status**: Completada (2026-07-07) — verde a la primera, 0 findings. 13º datapoint. **Cierra la serie web-datos 0012→0013→0014→0015.**
+**Status**: Completed (2026-07-07) — green on the first try, 0 findings. 13th datapoint. **Closes the web-data series 0012→0013→0014→0015.**
 
-**Resumen**: Orquestación M completa (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → Retrospective inline). Contrato exacto persistido; Tests∥Dev encajaron sobre archivos disjuntos **sin desajustes** (20/20 home, 385/385 total). Review, dirigido explícitamente al wiring (LESSONS §12), APROBÓ con 0 findings tras verificar punto por punto el `.catch`→null, el `replaceWith` guardado, el click handler guardado y la ausencia de clobbering del header.
+**Summary**: Full M orchestration (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → inline Retrospective). Exact contract persisted; Tests∥Dev fit together on disjoint files **without mismatches** (20/20 home, 385/385 total). Review, explicitly directed at the wiring (LESSONS §12), APPROVED with 0 findings after verifying point by point the `.catch`→null, the guarded `replaceWith`, the guarded click handler and the absence of header clobbering.
 
-**Reutilización sin duplicar**: consume `api_client.js` (0013, `listDevices` para estado de conexión) y `SENSOR_CATALOG` (0014, menú de sensores) importándolos — ambos FROZEN en el contrato. Fruto de la decisión inicial de orquestar 0013→0014→0015 en orden en vez de fabricar stubs.
+**Reuse without duplicating**: it consumes `api_client.js` (0013, `listDevices` for connection state) and `SENSOR_CATALOG` (0014, sensor menu) by importing them — both FROZEN in the contract. A result of the initial decision to orchestrate 0013→0014→0015 in order instead of fabricating stubs.
 
-**Contrato para 0016**: `#vehicle-3d-slot` (id/clase congelados) + `vehicle_info.js` (fuente única del vehículo) son el único punto de acople para la SPEC 0016 (visor 3D three.js). El fallback del slot ("Modelo 3D — próximamente") permanece visible hasta que 0016 monte su canvas.
+**Contract for 0016**: `#vehicle-3d-slot` (frozen id/class) + `vehicle_info.js` (single vehicle source) are the only coupling point for SPEC 0016 (three.js 3D viewer). The slot's fallback ("Modelo 3D — próximamente") stays visible until 0016 mounts its canvas.
 
-**Estimación**: M / ~45-60 min nominal, ~10-15 min real → dentro del rango. Detalle en `docs/RETROSPECTIVE.md` (Feature 0015).
+**Estimate**: M / ~45-60 min nominal, ~10-15 min actual → within range. Detail in `docs/RETROSPECTIVE.md` (Feature 0015).
 
-**RF/CA**: RF1/RF2/RF4/RF6/RF8 y CA2/CA2b/CA2c/CA4 verificados por test (`[x]`); RF3/RF5/RF7 y CA1/CA3/CA5/CA6 verificación manual del usuario (`[ ]`; RF5 focus = best-effort, garantía unit sólo el `data-did`).
+**FR/AC**: FR1/FR2/FR4/FR6/FR8 and AC2/AC2b/AC2c/AC4 verified by test (`[x]`); FR3/FR5/FR7 and AC1/AC3/AC5/AC6 manual user verification (`[ ]`; FR5 focus = best-effort, unit guarantee only the `data-did`).

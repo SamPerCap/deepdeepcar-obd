@@ -4,15 +4,15 @@ import { logDebug, logInfo } from '@/lib/logger';
 import { SCENARIOS, vehicleStateAt, type Scenario, type ScenarioId, type VehicleState } from './vehicle_model';
 
 /**
- * Simulador de ECU — implementa el puerto `BleBytePipe` como un ELM327 v1.5
- * sobre CAN 11 bit (ATH0, ATS0) conectado a un motor gasolina simulado. Así la
- * pila real (connector, parser, UDS, discovery, diagnóstico) se prueba entera
- * sin coche ni adaptador. Solo lectura: modo 04 responde NO DATA como cualquier
- * otro modo no soportado (la app nunca lo envía).
+ * ECU simulator - implements the `BleBytePipe` port as an ELM327 v1.5
+ * over 11-bit CAN (ATH0, ATS0) connected to a simulated petrol engine. This way the
+ * real stack (connector, parser, UDS, discovery, diagnostics) is tested end to end
+ * without a car or adapter. Read-only: mode 04 answers NO DATA like any
+ * other unsupported mode (the app never sends it).
  */
 
-/** VIN sintético (WMI ficticio "ZZZ"); nunca un VIN real. */
-export const SIM_VIN = 'ZZZSYNTHETC000001'; // 17 caracteres, sin I/O/Q (inválidas en un VIN)
+/** Synthetic VIN (fictitious WMI "ZZZ"); never a real VIN. */
+export const SIM_VIN = 'ZZZSYNTHETC000001'; // 17 characters, no I/O/Q (invalid in a VIN)
 
 type PidEncoder = (s: VehicleState, sc: Scenario) => number[];
 
@@ -23,17 +23,17 @@ const u16 = (v: number): number[] => {
 };
 const trim = (pct: number): number => u8((pct * 128) / 100 + 128);
 
-/** Monitores (PID 01): misfire/fuel/componentes + catalizador, EVAP, sonda O2 y su calefactor. */
+/** Monitors (PID 01): misfire/fuel/components + catalyst, EVAP, O2 sensor and its heater. */
 const NON_CONTINUOUS = 0x01 | 0x04 | 0x20 | 0x40;
 
 const PIDS: Readonly<Record<number, PidEncoder>> = {
   0x01: (_s, sc) => [
     (sc.milOn ? 0x80 : 0) | sc.storedDtcs.length,
-    0x07, // spark, continuos soportados y completos
+    0x07, // spark, continuous supported and complete
     NON_CONTINUOUS,
     sc.monitorsIncomplete ? NON_CONTINUOUS : 0
   ],
-  0x03: (s) => [s.fuelSystemStatus, 0x00], // P1-6: estado del sistema de combustible (banco 1)
+  0x03: (s) => [s.fuelSystemStatus, 0x00], // P1-6: fuel system status (bank 1)
   0x04: (s) => [u8((s.loadPct * 255) / 100)],
   0x05: (s) => [u8(s.coolantC + 40)],
   0x06: (s) => [trim(s.stftPct)],
@@ -50,21 +50,21 @@ const PIDS: Readonly<Record<number, PidEncoder>> = {
   0x31: (_s, sc) => u16(sc.kmSinceClear),
   0x33: (s) => [u8(s.baroKPa)],
   0x42: (s) => u16(s.voltage * 1000),
-  0x44: (s) => u16(s.commandedLambda * 32768), // P1-6: lambda comandada, 2/65536 por bit
+  0x44: (s) => u16(s.commandedLambda * 32768), // P1-6: commanded lambda, 2/65536 per bit
   0x46: (s) => [u8(s.ambientC + 40)],
   0x4d: (_s, sc) => u16(sc.minutesWithMil),
   0x4e: (_s, sc) => u16(sc.minutesSinceClear),
   0x5c: (s) => [u8(s.oilC + 40)]
 };
 
-/** Bitmap de PIDs soportados para el bloque que empieza en `base` (0x00, 0x20, 0x40…), con el bit "siguiente bloque". */
+/** Supported-PID bitmap for the block starting at `base` (0x00, 0x20, 0x40...), with the "next block" bit. */
 function supportBitmap(base: number): number[] | null {
   const pids = Object.keys(PIDS).map(Number);
   const maxPid = Math.max(...pids);
   if (base > maxPid) return null;
   let bits = 0;
   for (const pid of pids) if (pid > base && pid <= base + 0x20) bits |= 1 << (32 - (pid - base));
-  if (maxPid > base + 0x20) bits |= 1; // soporta el siguiente bloque
+  if (maxPid > base + 0x20) bits |= 1; // supports the next block
   bits >>>= 0;
   return [bits >>> 24, (bits >>> 16) & 0xff, (bits >>> 8) & 0xff, bits & 0xff];
 }
@@ -78,7 +78,7 @@ export function encodeDtc(code: string): number[] {
 
 const hex = (bytes: number[]): string => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join('');
 
-/** Formato del ELM327 con ATH0/ATS0: una línea si cabe en una trama CAN (≤7 bytes); si no, ISO-TP "LLL\r0:…\r1:…". */
+/** ELM327 format with ATH0/ATS0: one line if it fits in a CAN frame (<=7 bytes); otherwise ISO-TP "LLL\r0:...\r1:...". */
 export function formatResponse(bytes: number[]): string {
   if (bytes.length <= 7) return hex(bytes);
   const lines = [bytes.length.toString(16).toUpperCase().padStart(3, '0'), `0:${hex(bytes.slice(0, 6))}`];
@@ -86,15 +86,15 @@ export function formatResponse(bytes: number[]): string {
   return lines.join('\r');
 }
 
-/** P1-1: CAN-ID de respuesta de cada ECU simulada. */
+/** P1-1: response CAN-ID of each simulated ECU. */
 export const ENGINE_ECU = '7E8';
 export const TCM_ECU = '7E9';
-/** PIDs de modo 01 que declara la ECU del cambio (además del bitmap 00). */
+/** Mode 01 PIDs declared by the gearbox ECU (besides the 00 bitmap). */
 const TCM_PIDS: Readonly<Record<number, PidEncoder>> = { 0x0d: (s) => [u8(s.speedKmh)] };
 
 /**
- * P1-1: formato con ATH1/ATS0 — cada trama CAN con su CAN-ID y PCI ISO-TP visibles,
- * rellenada a 8 bytes con 0xAA como hacen las ECU reales.
+ * P1-1: ATH1/ATS0 format - each CAN frame with its CAN-ID and ISO-TP PCI visible,
+ * padded to 8 bytes with 0xAA as real ECUs do.
  */
 export function formatResponseWithHeaders(canId: string, bytes: number[]): string {
   const pad = (b: number[]): number[] => [...b, ...Array(Math.max(0, 8 - b.length)).fill(0xaa)];
@@ -106,9 +106,9 @@ export function formatResponseWithHeaders(canId: string, bytes: number[]): strin
 
 export interface SimulatedEcuOptions {
   readonly now?: () => number;
-  /** Latencia simulada por petición (ms). 0 en tests. */
+  /** Simulated latency per request (ms). 0 in tests. */
   readonly latencyMs?: number;
-  /** Auditoría C1: la ECU rechaza la sesión extendida (10 03 → 7F 10 12), como muchos coches no VAG. */
+  /** Audit C1: the ECU rejects the extended session (10 03 → 7F 10 12), like many non-VAG cars. */
   readonly rejectExtendedSession?: boolean;
 }
 
@@ -120,10 +120,10 @@ export class SimulatedEcuPipe implements BleBytePipe {
   private readonly latencyMs: number;
   private readonly rejectExtendedSession: boolean;
   private readonly disconnectListeners = new Set<(error: Error) => void>();
-  /** P1-1: estado del adaptador simulado (ATH1 / ATSH). */
+  /** P1-1: simulated adapter state (ATH1 / ATSH). */
   private headersOn = false;
   private header = '7DF';
-  /** Peticiones recibidas (comando ASCII normalizado), para tests. */
+  /** Requests received (normalized ASCII command), for tests. */
   readonly requests: string[] = [];
 
   constructor(scenarioId: ScenarioId, options: SimulatedEcuOptions = {}) {
@@ -140,7 +140,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     };
   }
 
-  /** Auditoría C2: simula un corte BLE (adaptador desenchufado). La petición en vuelo falla con ConnectionError. */
+  /** Audit C2: simulates a BLE drop (adapter unplugged). The in-flight request fails with ConnectionError. */
   simulateLinkLoss(): void {
     if (!this.opened) return;
     this.opened = false;
@@ -179,15 +179,15 @@ export class SimulatedEcuPipe implements BleBytePipe {
     return Buffer.from(`${reply}\r\r>`, 'ascii');
   }
 
-  /** Estado actual (para la UI del simulador y para tests). */
+  /** Current state (for the simulator UI and tests). */
   state(): VehicleState {
     return vehicleStateAt(this.now() - this.startedAt, this.scenario);
   }
 
   /**
-   * P1-1: respuesta según la cabecera vigente. 7DF (broadcast) → contestan todas las ECU
-   * que tengan algo que decir; 7E0 → solo el motor; 7E1 → solo el cambio. Con ATH0 las
-   * respuestas salen una tras otra sin CAN-ID (como un ELM327 real).
+   * P1-1: response according to the current header. 7DF (broadcast) → all ECUs answer
+   * that have something to say; 7E0 → engine only; 7E1 → gearbox only. With ATH0 the
+   * responses come out one after another without CAN-ID (like a real ELM327).
    */
   private reply(cmd: string): string {
     if (cmd === 'ATZ') {
@@ -197,7 +197,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     if (cmd === 'ATH1' || cmd === 'ATH0') this.headersOn = cmd === 'ATH1';
     if (/^ATSH[0-9A-F]{3}$/.test(cmd)) this.header = cmd.slice(4);
     if (cmd.startsWith('AT') || !/^[0-9A-F]+$/.test(cmd) || cmd.length % 2 !== 0) return this.engineReply(cmd) as string;
-    if (this.scenario.ecuOff) return 'UNABLE TO CONNECT'; // ELM327 con ATSP0 sin ninguna ECU que conteste
+    if (this.scenario.ecuOff) return 'UNABLE TO CONNECT'; // ELM327 with ATSP0 and no ECU answering
     const bytes = cmd.match(/../g)!.map((b) => parseInt(b, 16));
     const answers: Array<[string, number[]]> = [];
     if (this.header === '7DF' || this.header === '7E0') {
@@ -212,7 +212,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     return answers.map(([id, b]) => (this.headersOn ? formatResponseWithHeaders(id, b) : formatResponse(b))).join('\r');
   }
 
-  /** ECU del cambio: bitmap 01 00 (solo PID 0D), velocidad, y sus DTC en 03/07. Nada de UDS. */
+  /** Gearbox ECU: bitmap 01 00 (PID 0D only), speed, and its DTCs in 03/07. No UDS. */
   private tcmReply(bytes: number[]): number[] | null {
     const [mode, pid] = bytes;
     const sc = this.scenario;
@@ -223,7 +223,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     return null;
   }
 
-  /** ECU de motor: string = respuesta literal (AT, error); number[] = bytes de la respuesta. */
+  /** Engine ECU: string = literal response (AT, error); number[] = response bytes. */
   private engineReply(cmd: string): string | number[] {
     const sc = this.scenario;
     if (cmd === 'ATZ' || cmd === 'ATI') return 'ELM327 v1.5';
@@ -243,7 +243,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
       case 0x07:
         return [0x47, sc.pendingDtcs.length, ...sc.pendingDtcs.flatMap(encodeDtc)];
       case 0x09:
-        if (pid === 0x00) return [0x49, 0x00, 0x40, 0x00, 0x00, 0x00]; // solo PID 02 (VIN)
+        if (pid === 0x00) return [0x49, 0x00, 0x40, 0x00, 0x00, 0x00]; // PID 02 (VIN) only
         if (pid === 0x02) return [0x49, 0x02, 0x01, ...Buffer.from(SIM_VIN, 'ascii')];
         return 'NO DATA';
       case 0x10:
@@ -252,7 +252,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
       case 0x3e:
         return [0x7e, 0x00]; // TesterPresent positivo
       case 0x22:
-        return [0x7f, 0x22, 0x31]; // DIDs de fabricante: requestOutOfRange (el simulador no los modela)
+        return [0x7f, 0x22, 0x31]; // manufacturer DIDs: requestOutOfRange (the simulator does not model them)
       default:
         return 'NO DATA';
     }
@@ -266,18 +266,18 @@ export class SimulatedEcuPipe implements BleBytePipe {
     const enc = PIDS[pid];
     if (!enc) return 'NO DATA';
     const s = this.state();
-    // Con el motor parado la ECU sigue respondiendo (contacto puesto), como en el coche real.
+    // With the engine stopped the ECU keeps responding (ignition on), as in the real car.
     return [0x41, pid, ...enc(s, this.scenario)];
   }
 
-  /** Freeze frame 0: valores congelados en el momento de la primera DTC confirmada (motor caliente, 2.400 rpm). */
+  /** Freeze frame 0: values frozen at the moment of the first confirmed DTC (warm engine, 2,400 rpm). */
   private mode02(pid: number): string | number[] {
     const first = this.scenario.storedDtcs[0];
     if (!first) return pid === 0x02 ? [0x42, 0x02, 0x00, 0x00, 0x00] : 'NO DATA';
     if (pid === 0x02) return [0x42, 0x02, 0x00, ...encodeDtc(first)];
     const enc = PIDS[pid];
     if (!enc || pid === 0x01) return 'NO DATA';
-    const frozen = vehicleStateAt(5_000 + 300_000 + 47_000, this.scenario); // en crucero, ya caliente
+    const frozen = vehicleStateAt(5_000 + 300_000 + 47_000, this.scenario); // cruising, already warm
     return [0x42, pid, 0x00, ...enc(frozen, this.scenario)];
   }
 }

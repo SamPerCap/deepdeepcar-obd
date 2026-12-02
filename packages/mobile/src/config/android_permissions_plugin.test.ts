@@ -1,4 +1,4 @@
-// Test del config plugin plugins/with_android_permissions.js (P1-23, auditoría 2026-11-29).
+// Test of the config plugin plugins/with_android_permissions.js (Audit P1-23, 2026-11-29).
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const plugin = require('../../plugins/with_android_permissions');
 
@@ -18,7 +18,7 @@ function byName(manifest: { manifest: { 'uses-permission': Perm[] } }) {
 }
 
 describe('with_android_permissions', () => {
-  it('acota BLE legado a API <= 30 y declara ubicación sin acotar (ble-plx 2.0.3 la exige en API 31+)', () => {
+  it('scopes legacy BLE to API <= 30 and declares unscoped location (ble-plx 2.0.3 requires it on API 31+)', () => {
     const perms = byName(plugin.applyPermissions(manifestWith(['android.permission.BLUETOOTH'])));
     expect(perms['android.permission.BLUETOOTH']['android:maxSdkVersion']).toBe('30');
     expect(perms['android.permission.BLUETOOTH_ADMIN']['android:maxSdkVersion']).toBe('30');
@@ -29,7 +29,7 @@ describe('with_android_permissions', () => {
     expect(perms['android.permission.POST_NOTIFICATIONS']).toBeDefined();
   });
 
-  it('no duplica permisos ya declarados y conserva los ajenos', () => {
+  it('does not duplicate already declared permissions and keeps foreign ones', () => {
     const out = plugin.applyPermissions(
       manifestWith(['android.permission.INTERNET', 'android.permission.BLUETOOTH_SCAN'])
     );
@@ -39,7 +39,7 @@ describe('with_android_permissions', () => {
     expect(out.manifest.$['xmlns:tools']).toBe('http://schemas.android.com/tools');
   });
 
-  it('elimina push/badges inyectados y la ubicación sdk-23 de ble-plx', () => {
+  it('removes injected push/badges and the sdk-23 location from ble-plx', () => {
     const out = plugin.applyPermissions(manifestWith(['com.google.android.c2dm.permission.RECEIVE']));
     const perms = byName(out);
     expect(perms['com.google.android.c2dm.permission.RECEIVE']['tools:node']).toBe('remove');
@@ -53,7 +53,7 @@ describe('with_android_permissions', () => {
     );
   });
 
-  it('solo pone tools:replace cuando hay atributos que sustituir', () => {
+  it('only sets tools:replace when there are attributes to replace', () => {
     const perms = byName(plugin.applyPermissions(manifestWith([])));
     expect(perms['android.permission.BLUETOOTH_CONNECT']['tools:replace']).toBeUndefined();
     expect(perms['android.permission.BLUETOOTH_SCAN']['tools:replace']).toBeUndefined();

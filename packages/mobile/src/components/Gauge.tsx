@@ -7,7 +7,7 @@ import { arcPath, gaugeZones, polar, zoneAt } from '@/lib/gauge_geometry';
 import { formatTick, formatValue } from '@/lib/chart_scale';
 
 export interface GaugeProps {
-  /** Current reading. `null` (o NaN) = sin dato. Fuera de rango: la aguja se recorta, el texto no. */
+  /** Current reading. `null` (or NaN) = no data. Out of range: the needle is clamped, the text is not. */
   value: number | null;
   /** Lower bound of the gauge arc. */
   min: number;
@@ -15,14 +15,14 @@ export interface GaugeProps {
   max: number;
   /** Unit label shown under the value (e.g. 'bar'). */
   unit: string;
-  /** Umbrales del catalogo: zonas de aviso/peligro sobre el arco y color del valor. */
+  /** Catalog thresholds: warning/danger zones on the arc and the value color. */
   thresholds?: readonly GaugeThreshold[] | null;
-  /** Ancho en px (el alto es proporcional). Por defecto 220. */
+  /** Width in px (height is proportional). Defaults to 220. */
   size?: number;
 }
 
 export const GAUGE_GEOMETRY = { cx: 100, cy: 100, needleLength: 70, arcDeg: 270, startDeg: -135 } as const;
-/** viewBox: barrido completo de la aguja, anillo de zonas y etiquetas de min/max (SPEC 0039, paso 8). */
+/** viewBox: full needle sweep, zone ring and min/max labels (SPEC 0039, step 8). */
 export const GAUGE_VIEWBOX = { minX: 0, minY: 4, width: 200, height: 176 } as const;
 
 const CX = GAUGE_GEOMETRY.cx;
@@ -34,14 +34,14 @@ const R_TRACK = 80;
 const R_ZONE = 92;
 const STATE_COLOR = { ok: colors.success, warn: colors.warn, danger: colors.danger } as const;
 
-/** Valor -> ángulo de la aguja (grados). Clampa a [min,max]; min===max -> startDeg. min→-135, mid→0, max→+135. */
+/** Value -> needle angle (degrees). Clamps to [min,max]; min===max -> startDeg. min→-135, mid→0, max→+135. */
 export function needleAngleDeg(value: number, min: number, max: number): number {
   const clamped = Math.min(max, Math.max(min, value));
   const ratio = max === min ? 0 : (clamped - min) / (max - min);
   return GAUGE_GEOMETRY.startDeg + ratio * GAUGE_GEOMETRY.arcDeg;
 }
 
-/** Punta de la aguja en coords del viewBox para un valor. Siempre dentro de GAUGE_VIEWBOX. */
+/** Needle tip in viewBox coords for a value. Always inside GAUGE_VIEWBOX. */
 export function needleTip(value: number, min: number, max: number): { x: number; y: number } {
   const { cx, cy, needleLength } = GAUGE_GEOMETRY;
   const rad = (needleAngleDeg(value, min, max) * Math.PI) / 180;
@@ -49,12 +49,12 @@ export function needleTip(value: number, min: number, max: number): { x: number;
 }
 
 /**
- * Gauge de 270° (UI paso 8): pista redondeada, anillo exterior con las zonas de aviso y
- * peligro, arco de valor con el color de su zona, aguja redondeada, etiquetas de min/max y
- * valor grande con su unidad. La parte estatica (pista, zonas, etiquetas) se memoiza.
+ * 270° gauge (UI step 8): rounded track, outer ring with the warning and
+ * danger zones, value arc in its zone color, rounded needle, min/max labels and
+ * a large value with its unit. The static part (track, zones, labels) is memoized.
  *
- * Estado SIN DATO (value null o NaN): NO se dibuja la aguja ni el arco de valor ni se
- * inventa un número — se muestra '—' (regla del proyecto: nunca datos simulados).
+ * NO-DATA state (value null or NaN): the needle and the value arc are NOT drawn and no
+ * number is invented — '—' is shown (project rule: never simulated data).
  */
 export function Gauge({ value, min, max, unit, thresholds = null, size = 220 }: GaugeProps): React.JSX.Element {
   const hasData = value !== null && Number.isFinite(value);
@@ -100,7 +100,7 @@ export function Gauge({ value, min, max, unit, thresholds = null, size = 220 }: 
   const state = hasData ? zoneAt(zones, value) : null;
   const valueColor = state && state !== 'ok' ? STATE_COLOR[state] : colors.accent;
   const angleDeg = hasData ? angleOf(value) : START;
-  // Rango con signo (p. ej. -100..100 % de trim): el arco de valor nace en 0, no en el minimo.
+  // Signed range (e.g. -100..100 % trim): the value arc starts at 0, not at the minimum.
   const origin = validRange && min < 0 && max > 0 ? angleOf(0) : START;
   const h = (size * GAUGE_VIEWBOX.height) / GAUGE_VIEWBOX.width;
 

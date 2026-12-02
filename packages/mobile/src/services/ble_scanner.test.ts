@@ -13,9 +13,9 @@ const mockStartDeviceScan = jest.fn();
 const mockStopDeviceScan = jest.fn();
 const mockConnectToDevice = jest.fn();
 const mockDiscoverAllServicesAndCharacteristics = jest.fn();
-/** Estado del adaptador (isBluetoothOn) — añadido con la comprobación previa al escaneo. */
+/** Adapter state (isBluetoothOn) — added with the pre-scan check. */
 const mockState = jest.fn();
-/** Diálogo nativo de encendido del BT (enableBluetooth). */
+/** Native Bluetooth power-on dialog (enableBluetooth). */
 const mockEnable = jest.fn();
 
 jest.mock('react-native-ble-plx', () => {
@@ -75,7 +75,7 @@ describe('BLEScanner (SPEC 0002)', () => {
       );
     });
 
-    it('expone los UUIDs de servicio anunciados (null si no hay) y pide anuncios repetidos para refrescar RSSI', async () => {
+    it('exposes the advertised service UUIDs (null if none) and asks for repeated adverts to refresh RSSI', async () => {
       mockStartDeviceScan.mockImplementation((_uuids, _options, callback) => {
         callback(null, { id: 'a', name: 'IOS-Vlink', rssi: -31, serviceUUIDs: ['0000fff0-0000-1000-8000-00805f9b34fb'] });
         callback(null, { id: 'b', name: null, rssi: -80 });
@@ -119,8 +119,8 @@ describe('BLEScanner (SPEC 0002)', () => {
       expect(onError).toHaveBeenCalledWith(expect.any(Error));
     });
 
-    describe('surfaces ALL devices (sin filtro por nombre — antes solo "Vgate" ocultaba el adaptador)', () => {
-      it('incluye un dispositivo con cualquier nombre, no solo "Vgate"', async () => {
+    describe('surfaces ALL devices (no name filter — previously only "Vgate" hid the adapter)', () => {
+      it('includes a device with any name, not just "Vgate"', async () => {
         mockStartDeviceScan.mockImplementation((_uuids, _options, callback) => {
           callback(null, { id: 'device-2', name: 'OBDII', rssi: -60 });
         });
@@ -132,7 +132,7 @@ describe('BLEScanner (SPEC 0002)', () => {
         expect(onDeviceFound).toHaveBeenCalledWith(expect.objectContaining({ id: 'device-2', name: 'OBDII' }));
       });
 
-      it('usa localName cuando name es null (Android suele dejar name vacío)', async () => {
+      it('uses localName when name is null (Android often leaves name empty)', async () => {
         mockStartDeviceScan.mockImplementation((_uuids, _options, callback) => {
           callback(null, { id: 'device-3', name: null, localName: 'V-LINK', rssi: -55 });
         });
@@ -144,7 +144,7 @@ describe('BLEScanner (SPEC 0002)', () => {
         expect(onDeviceFound).toHaveBeenCalledWith(expect.objectContaining({ id: 'device-3', name: 'V-LINK' }));
       });
 
-      it('emite el dispositivo con name null cuando no anuncia ningún nombre (se elegirá por dirección)', async () => {
+      it('emits the device with null name when it advertises no name (it will be picked by address)', async () => {
         mockStartDeviceScan.mockImplementation((_uuids, _options, callback) => {
           callback(null, { id: 'device-4', name: null, localName: null, rssi: -70 });
         });
@@ -260,20 +260,20 @@ describe('BLEScanner (SPEC 0002)', () => {
     });
   });
 
-  describe('isBluetoothOn (comprobación previa al escaneo)', () => {
-    it('devuelve true cuando el adaptador está encendido', async () => {
+  describe('isBluetoothOn (pre-scan check)', () => {
+    it('returns true when the adapter is on', async () => {
       mockState.mockResolvedValue('PoweredOn');
 
       await expect(scanner.isBluetoothOn()).resolves.toBe(true);
     });
 
-    it('devuelve false cuando el adaptador está apagado', async () => {
+    it('returns false when the adapter is off', async () => {
       mockState.mockResolvedValue('PoweredOff');
 
       await expect(scanner.isBluetoothOn()).resolves.toBe(false);
     });
 
-    it('devuelve false (conservador) y loguea si consultar el estado lanza', async () => {
+    it('returns false (conservative) and logs if querying the state throws', async () => {
       mockState.mockRejectedValue(new Error('manager destroyed'));
 
       await expect(scanner.isBluetoothOn()).resolves.toBe(false);
@@ -285,15 +285,15 @@ describe('BLEScanner (SPEC 0002)', () => {
     });
   });
 
-  describe('enableBluetooth (diálogo nativo de encendido)', () => {
-    it('devuelve true cuando el usuario acepta encender el BT', async () => {
+  describe('enableBluetooth (native power-on dialog)', () => {
+    it('returns true when the user accepts turning BT on', async () => {
       mockEnable.mockResolvedValue(undefined);
 
       await expect(scanner.enableBluetooth()).resolves.toBe(true);
       expect(mockEnable).toHaveBeenCalledTimes(1);
     });
 
-    it('devuelve false cuando el usuario lo rechaza o la plataforma no lo permite', async () => {
+    it('returns false when the user rejects it or the platform does not allow it', async () => {
       mockEnable.mockRejectedValue(new Error('user rejected'));
 
       await expect(scanner.enableBluetooth()).resolves.toBe(false);
@@ -302,15 +302,15 @@ describe('BLEScanner (SPEC 0002)', () => {
 });
 
 describe('isLocationServicesDisabledError', () => {
-  it('reconoce el BleError por su errorCode 601', () => {
+  it('recognises the BleError by its errorCode 601', () => {
     expect(isLocationServicesDisabledError({ errorCode: LOCATION_SERVICES_DISABLED_CODE })).toBe(true);
   });
 
-  it('reconoce el fallo por el texto del mensaje (fallback)', () => {
+  it('recognises the failure by the message text (fallback)', () => {
     expect(isLocationServicesDisabledError(new Error('Location services are disabled'))).toBe(true);
   });
 
-  it('no confunde otros errores de escaneo', () => {
+  it('does not confuse other scan errors', () => {
     expect(isLocationServicesDisabledError(new Error('Device disconnected'))).toBe(false);
     expect(isLocationServicesDisabledError({ errorCode: 201 })).toBe(false);
     expect(isLocationServicesDisabledError(null)).toBe(false);

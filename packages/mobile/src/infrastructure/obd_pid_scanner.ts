@@ -39,7 +39,7 @@ export class ObdPidScanner implements IObdPidScanner {
   }
 
   private collectSupportedPids(resp: Buffer, base: number, result: number[]): void {
-    // Bytes a mano: en Hermes la respuesta puede llegar como Uint8Array sin readUInt32BE (fallaba el discovery on-device).
+    // Manual bytes: on Hermes the response may arrive as a Uint8Array without readUInt32BE (on-device discovery used to fail).
     const data32 = ((resp[2] << 24) | (resp[3] << 16) | (resp[4] << 8) | resp[5]) >>> 0;
     for (let k = 0; k < 32; k++) {
       if (((data32 >> (31 - k)) & 1) === 1) {

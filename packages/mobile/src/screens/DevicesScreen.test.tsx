@@ -15,14 +15,14 @@ import { colors } from '@/theme/tokens';
 const mockScan = jest.fn();
 const mockOnDeviceFound = jest.fn();
 const mockOnError = jest.fn();
-/** Puerta previa al escaneo: adaptador encendido (por defecto sí, salvo test que lo niegue). */
+/** Pre-scan gate: adapter on (yes by default, except in tests that deny it). */
 const mockIsBluetoothOn = jest.fn();
-/** Diálogo nativo de encendido del BT cuando está apagado. */
+/** Native BT enable dialog when it is off. */
 const mockEnableBluetooth = jest.fn();
-/** El clasificador real se sustituye para dirigir la rama de ubicación desde el test. */
+/** The real classifier is replaced to drive the location branch from the test. */
 const mockIsLocationServicesDisabledError = jest.fn();
 
-/** Notificador de fin de escaneo (onScanStopped) + cancelación (stopScan). */
+/** Scan-end notifier (onScanStopped) + cancellation (stopScan). */
 const mockOnScanStopped = jest.fn();
 const mockStopScan = jest.fn();
 
@@ -40,7 +40,7 @@ jest.mock('@/services/ble_scanner', () => ({
   isLocationServicesDisabledError: (e: unknown) => mockIsLocationServicesDisabledError(e)
 }));
 
-/** Puertas previas al escaneo: permisos de runtime + abrir ajustes de ubicación. */
+/** Pre-scan gates: runtime permissions + open location settings. */
 const mockEnsureBlePermissions = jest.fn();
 const mockOpenLocationSettings = jest.fn();
 jest.mock('@/services/ble_permissions', () => ({
@@ -50,7 +50,7 @@ jest.mock('@/services/ble_permissions', () => ({
 
 const mockConnect = jest.fn();
 const mockOpenSession = jest.fn();
-// SPEC 0044: establishSession elige el pipe vía selectPipeFactory (lee ajustes de SQLite) — aquí, pipe real.
+// SPEC 0044: establishSession picks the pipe via selectPipeFactory (reads SQLite settings) — here, real pipe.
 jest.mock('@/services/session_pipe_selector', () => ({
   DEMO_ADDRESS: 'DEMO',
   selectPipeFactory: jest.fn(async () => (createReal: () => unknown) => createReal())
@@ -64,7 +64,7 @@ jest.mock('@/infrastructure/ble/vgate_stack', () => ({
 }));
 
 const mockSaveDevice = jest.fn();
-/** Último adaptador conectado (persistido): por defecto ninguno. */
+/** Last connected adapter (persisted): none by default. */
 const mockGetSavedDevices = jest.fn();
 jest.mock('@/services/device_repository', () => ({
   saveDevice: (...args: unknown[]) => mockSaveDevice(...args),
@@ -123,8 +123,8 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     });
   });
 
-  describe('puertas previas al escaneo (permisos + adaptador)', () => {
-    it('pide los permisos de runtime antes de escanear', async () => {
+  describe('pre-scan gates (permissions + adapter)', () => {
+    it('asks for runtime permissions before scanning', async () => {
       render(<DevicesScreen />);
       fireEvent.press(screen.getByText('Escanear dispositivos'));
 
@@ -134,7 +134,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(mockScan).toHaveBeenCalledTimes(1);
     });
 
-    it('no escanea y muestra el mensaje del servicio cuando faltan permisos', async () => {
+    it('does not scan and shows the service message when permissions are missing', async () => {
       mockEnsureBlePermissions.mockResolvedValue({ granted: false, message: 'Permisos bloqueados, ve a Ajustes' });
 
       render(<DevicesScreen />);
@@ -147,7 +147,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(mockIsBluetoothOn).not.toHaveBeenCalled();
     });
 
-    it('ofrece encender el BT con el diálogo nativo y escanea si el usuario acepta', async () => {
+    it('offers to turn BT on with the native dialog and scans if the user accepts', async () => {
       mockIsBluetoothOn.mockResolvedValue(false);
       mockEnableBluetooth.mockResolvedValue(true);
 
@@ -160,7 +160,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(mockScan).toHaveBeenCalledTimes(1);
     });
 
-    it('avisa solo si el BT sigue apagado tras rechazar el diálogo', async () => {
+    it('warns only if BT is still off after the dialog is rejected', async () => {
       mockIsBluetoothOn.mockResolvedValue(false);
       mockEnableBluetooth.mockResolvedValue(false);
 
@@ -173,7 +173,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(mockScan).not.toHaveBeenCalled();
     });
 
-    it('limpia el aviso de una puerta fallida al reintentar con todo correcto', async () => {
+    it('clears the notice of a failed gate when retrying with everything correct', async () => {
       mockIsBluetoothOn.mockResolvedValueOnce(false);
       mockEnableBluetooth.mockResolvedValueOnce(false);
       render(<DevicesScreen />);
@@ -187,8 +187,8 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     });
   });
 
-  describe('servicios de ubicación apagados (error 601 del escaneo)', () => {
-    /** Simula que el escaneo dispara onError con el fallo de ubicación. */
+  describe('location services off (scan error 601)', () => {
+    /** Simulates the scan firing onError with the location failure. */
     function armLocationServicesError(): void {
       mockIsLocationServicesDisabledError.mockReturnValue(true);
       mockOnError.mockImplementation((listener: (e: Error) => void) => {
@@ -196,7 +196,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       });
     }
 
-    it('muestra el mensaje de ubicación y el botón de ajustes en vez del error crudo', async () => {
+    it('shows the location message and the settings button instead of the raw error', async () => {
       armLocationServicesError();
 
       render(<DevicesScreen />);
@@ -208,7 +208,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(screen.getByTestId('open-location-settings')).toBeTruthy();
     });
 
-    it('abre los ajustes de ubicación al pulsar el botón', async () => {
+    it('opens the location settings when the button is pressed', async () => {
       armLocationServicesError();
 
       render(<DevicesScreen />);
@@ -219,7 +219,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       await waitFor(() => expect(mockOpenLocationSettings).toHaveBeenCalledTimes(1));
     });
 
-    it('no muestra el botón de ubicación para un error de escaneo cualquiera', async () => {
+    it('does not show the location button for an arbitrary scan error', async () => {
       mockIsLocationServicesDisabledError.mockReturnValue(false);
       mockOnError.mockImplementation((listener: (e: Error) => void) => {
         listener(new Error('Some other BLE error'));
@@ -252,7 +252,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     expect(screen.getByText('Ningún dispositivo encontrado todavía.')).toBeTruthy();
   });
 
-  it('muestra dispositivos con cualquier nombre (no solo "Vgate") con su dirección', async () => {
+  it('shows devices with any name (not just "Vgate") with their address', async () => {
     mockOnDeviceFound.mockImplementation((listener: (d: unknown) => void) => {
       listener({ id: 'AA:BB', name: 'OBDII', rssi: -50 });
     });
@@ -261,10 +261,10 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     fireEvent.press(screen.getByText('Escanear dispositivos'));
 
     await waitFor(() => expect(screen.getByText('OBDII')).toBeTruthy());
-    expect(screen.getByText('AA:BB')).toBeTruthy(); // la dirección siempre visible
+    expect(screen.getByText('AA:BB')).toBeTruthy(); // the address is always visible
   });
 
-  it('un dispositivo sin nombre se muestra como "Dispositivo sin nombre" + dirección', async () => {
+  it('an unnamed device is shown as "Dispositivo sin nombre" + address', async () => {
     mockOnDeviceFound.mockImplementation((listener: (d: unknown) => void) => {
       listener({ id: 'CC:DD', name: null, rssi: -66 });
     });
@@ -272,7 +272,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     render(<DevicesScreen />);
     fireEvent.press(screen.getByText('Escanear dispositivos'));
 
-    // oculto por defecto (no es adaptador OBD probable); aparece al pedir todos
+    // hidden by default (not a likely OBD adapter); appears when all are requested
     await waitFor(() => expect(screen.getByText(/Mostrar todos los dispositivos \(1 ocultos\)/)).toBeTruthy());
     expect(screen.queryByText('Dispositivo sin nombre')).toBeNull();
     fireEvent(screen.getByTestId('show-all-devices-toggle'), 'valueChange', true);
@@ -280,7 +280,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     expect(screen.getByText('CC:DD')).toBeTruthy();
   });
 
-  it('ordena los dispositivos por señal (RSSI más fuerte primero) dentro de cada sección', () => {
+  it('sorts devices by signal (strongest RSSI first) within each section', () => {
     useDeviceStore.setState({
       devices: [
         { id: 'far', address: 'far', name: 'OBD Lejano', rssi: -90 },
@@ -304,14 +304,14 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       { id: '02:00:00:00:00:04', address: '02:00:00:00:00:04', name: null, rssi: -81, serviceUUIDs: ['FFF0'] }
     ];
 
-    it('muestra solo la sección "Adaptadores OBD" con distintivo y oculta el resto por defecto', () => {
+    it('shows only the "Adaptadores OBD" section with a badge and hides the rest by default', () => {
       useDeviceStore.setState({ devices: realScan });
       render(<DevicesScreen />);
 
       expect(screen.getByTestId('device-section-adapters')).toHaveTextContent('Adaptadores OBD');
       expect(screen.getByText('IOS-Vlink')).toBeTruthy();
       expect(screen.getByTestId('device-badge-obd-02:00:00:00:00:01')).toBeTruthy();
-      // sin nombre pero con UUID FFF0 → probable OBD
+      // unnamed but with UUID FFF0 -> likely OBD
       expect(screen.getByTestId('device-badge-obd-02:00:00:00:00:04')).toBeTruthy();
       expect(screen.queryByText('Televisor')).toBeNull();
       expect(screen.queryByTestId('device-section-others')).toBeNull();
@@ -327,7 +327,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(screen.getByText('Televisor')).toBeTruthy();
     });
 
-    it('marca el último adaptador usado (persistido) y lo pone primero', async () => {
+    it('marks the last used adapter (persisted) and puts it first', async () => {
       mockGetSavedDevices.mockResolvedValue([
         { address: '02:00:00:00:00:04', name: '02:00:00:00:00:04', type: 'BLE', lastConnectedAt: 5 }
       ]);
@@ -339,16 +339,16 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(names).toEqual(['Dispositivo sin nombre', 'IOS-Vlink']);
     });
 
-    it('si hay dispositivos pero ningún OBD, lo dice y sugiere mostrar todos', () => {
+    it('if there are devices but no OBD one, says so and suggests showing all', () => {
       useDeviceStore.setState({ devices: [realScan[2]] });
       render(<DevicesScreen />);
       expect(screen.getByText(/Ningún adaptador OBD a la vista/)).toBeTruthy();
     });
   });
 
-  describe('caché / dispositivos fantasma', () => {
-    it('cada escaneo empieza con la lista vacía (no arrastra los de un escaneo anterior)', async () => {
-      mockOnDeviceFound.mockImplementation(() => undefined); // este escaneo no encuentra nada
+  describe('cache / ghost devices', () => {
+    it('each scan starts with an empty list (does not carry over those of a previous scan)', async () => {
+      mockOnDeviceFound.mockImplementation(() => undefined); // this scan finds nothing
       useDeviceStore.setState({
         devices: [{ id: 'old', address: 'old', name: 'OBDII de otro sitio', rssi: -50 }]
       });
@@ -362,7 +362,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       expect(useDeviceStore.getState().devices).toEqual([]);
     });
 
-    it('mientras escanea, descarta los no vistos en los últimos 10 s', async () => {
+    it('while scanning, drops those not seen in the last 10 s', async () => {
       jest.useFakeTimers();
       try {
         let emit: (d: unknown) => void = () => undefined;
@@ -379,7 +379,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
         });
         expect(screen.getByText('OBDII que se va')).toBeTruthy();
 
-        // 'stays' sigue anunciándose; 'gone' no vuelve a aparecer
+        // 'stays' keeps advertising; 'gone' does not reappear
         for (let i = 0; i < 7; i++) {
           act(() => {
             jest.advanceTimersByTime(2000);
@@ -394,7 +394,7 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
       }
     });
 
-    it('al salir de la pantalla con un escaneo en curso, lo para', async () => {
+    it('when leaving the screen with a scan in progress, stops it', async () => {
       const { unmount } = render(<DevicesScreen />);
       fireEvent.press(screen.getByText('Escanear dispositivos'));
       await waitFor(() => expect(screen.getByTestId('scan-progress')).toBeTruthy());
@@ -415,13 +415,13 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     await waitFor(() => {
       expect(mockConnect).toHaveBeenCalledWith('device-1');
     });
-    expect(mockOpenSession).not.toHaveBeenCalled(); // auditoría C1: UDS se abre bajo demanda, no al conectar
+    expect(mockOpenSession).not.toHaveBeenCalled(); // Audit C1: UDS is opened on demand, not on connect
     await waitFor(() => {
       expect(useDeviceStore.getState().connectionStatus).toBe('connected');
     });
     expect(useDeviceStore.getState().activeSession).not.toBeNull();
     expect(mockSaveDevice).toHaveBeenCalledWith({ address: 'device-1', name: 'Vgate iCar Pro', type: 'BLE' });
-    // Pop-up temático de éxito con el nombre del dispositivo.
+    // Themed success pop-up with the device name.
     await waitFor(() => expect(screen.getByTestId('themed-dialog-title')).toHaveTextContent('Conexión correcta'));
     expect(screen.getByTestId('themed-dialog-message').props.children).toContain('Vgate iCar Pro');
   });
@@ -455,12 +455,12 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     });
     expect(useDeviceStore.getState().connectionStatus).toBe('disconnected');
     expect(useDeviceStore.getState().activeSession).toBeNull();
-    // Pop-up temático de fallo con el motivo del error.
+    // Themed failure pop-up with the error reason.
     await waitFor(() => expect(screen.getByTestId('themed-dialog-title')).toHaveTextContent('No se pudo conectar'));
     expect(screen.getByTestId('themed-dialog-message').props.children).toContain('El coche no respondió a tiempo. Da el contacto y reintenta.');
   });
 
-  it('cierra el pop-up de resultado al pulsar el botón', async () => {
+  it('closes the result pop-up when the button is pressed', async () => {
     mockConnect.mockRejectedValue(new Error('Connection timeout'));
     useDeviceStore.setState({
       devices: [{ id: 'device-1', address: 'device-1', name: 'Vgate iCar Pro', rssi: -45 }]

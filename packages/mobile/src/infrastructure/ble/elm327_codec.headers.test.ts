@@ -1,7 +1,7 @@
 /**
- * Auditoría P1-1 — respuestas con cabeceras CAN (ATH1, ATS0) de varias ECU.
- * Las líneas de entrada se generan desde los bytes con un codificador ISO-TP
- * propio del test (§14: oráculo programático, nada escrito a mano).
+ * Audit P1-1 - responses with CAN headers (ATH1, ATS0) from several ECUs.
+ * The input lines are generated from the bytes with the test's own
+ * ISO-TP encoder (§14: programmatic oracle, nothing hand-written).
  */
 import fc from 'fast-check';
 import { parseElm327Messages, splitElm327Responses } from '@/infrastructure/ble/elm327_codec';
@@ -10,7 +10,7 @@ import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 const h = (bytes: number[]): string => bytes.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join('');
 const pad = (bytes: number[]): number[] => [...bytes, ...Array(Math.max(0, 8 - bytes.length)).fill(0xaa)];
 
-/** Codificador ISO-TP 11 bit tal como lo imprime un ELM327 con ATH1/ATS0 (relleno 0xAA). */
+/** 11-bit ISO-TP encoder as printed by an ELM327 with ATH1/ATS0 (0xAA padding). */
 function frames(canId: string, payload: number[]): string[] {
   if (payload.length <= 7) return [canId + h(pad([payload.length, ...payload]))];
   const out = [canId + h([0x10 | (payload.length >> 8), payload.length & 0xff, ...payload.slice(0, 6)])];
@@ -19,12 +19,12 @@ function frames(canId: string, payload: number[]): string[] {
 }
 
 describe('parseElm327Messages — cabeceras CAN (P1-1)', () => {
-  it('trama simple de 7E8: devuelve la ECU y recorta el relleno', () => {
+  it('single frame from 7E8: returns the ECU and trims the padding', () => {
     const text = frames('7E8', [0x41, 0x0c, 0x1a, 0xf8]).join('\r') + '\r\r>';
     expect(parseElm327Messages(text)).toEqual([{ ecu: '7E8', data: Buffer.from([0x41, 0x0c, 0x1a, 0xf8]) }]);
   });
 
-  it('dos ECU responden a 7DF: un mensaje por ECU, motor (7E8) primero aunque llegue segundo', () => {
+  it('two ECUs answer 7DF: one message per ECU, engine (7E8) first even if it arrives second', () => {
     const tcm = [0x41, 0x00, 0x80, 0x00, 0x00, 0x00];
     const ecm = [0x41, 0x00, 0xbe, 0x3f, 0xa8, 0x13];
     const text = [...frames('7E9', tcm), ...frames('7E8', ecm)].join('\r') + '\r>';
@@ -34,7 +34,7 @@ describe('parseElm327Messages — cabeceras CAN (P1-1)', () => {
     expect(out[1].data).toEqual(Buffer.from(tcm));
   });
 
-  it('multi-frame entrelazado de dos ECU se reensambla por CAN-ID', () => {
+  it('interleaved multi-frame from two ECUs is reassembled by CAN-ID', () => {
     const vinA = [0x49, 0x02, 0x01, ...Buffer.from('ZZZSYNTHETC000001', 'ascii')];
     const dtcs = [0x43, 0x04, 0x07, 0x00, 0x07, 0x01, 0x07, 0x02, 0x07, 0x03];
     const a = frames('7E8', vinA);
@@ -63,21 +63,21 @@ describe('parseElm327Messages — cabeceras CAN (P1-1)', () => {
     );
   });
 
-  it('respuesta sin cabeceras (ATH0, traza antigua): ecu null y mismo resultado que splitElm327Responses', () => {
+  it('response without headers (ATH0, old trace): ecu null and same result as splitElm327Responses', () => {
     const text = '410C1AF8\r\r>';
     expect(parseElm327Messages(text)).toEqual(splitElm327Responses(text).map((data) => ({ ecu: null, data })));
   });
 
-  it('el TesterPresent sin cabecera (7E00) no se confunde con un CAN-ID', () => {
+  it('a headerless TesterPresent (7E00) is not mistaken for a CAN-ID', () => {
     expect(parseElm327Messages('7E00\r>')).toEqual([{ ecu: null, data: Buffer.from([0x7e, 0x00]) }]);
   });
 
-  it('multi-frame incompleto con cabeceras lanza Elm327Error', () => {
+  it('incomplete multi-frame with headers throws Elm327Error', () => {
     const f = frames('7E8', Array.from({ length: 20 }, (_, i) => i));
     expect(() => parseElm327Messages(f.slice(0, 2).join('\r') + '\r>')).toThrow(Elm327Error);
   });
 
-  it('los tokens de error siguen ganando (NO DATA)', () => {
+  it('error tokens still win (NO DATA)', () => {
     expect(() => parseElm327Messages('NO DATA\r>')).toThrow(/NO DATA/);
   });
 });

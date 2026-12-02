@@ -20,8 +20,8 @@ const time = (t: number): string => {
 };
 
 /**
- * Evolución de UI, paso 3 — pestaña Historial: una línea de tiempo por día (Hoy, Ayer, fecha)
- * con grabaciones, chequeos, lecturas de averías e informes. Cada fila abre `HistoryDetail`.
+ * UI evolution, step 3 - History tab: a timeline per day (Hoy, Ayer, date)
+ * with recordings, checks, fault readings and reports. Each row opens `HistoryDetail`.
  */
 export function HistoryScreen(props?: Partial<HistoryScreenProps>): React.JSX.Element {
   const navigation = props?.navigation;

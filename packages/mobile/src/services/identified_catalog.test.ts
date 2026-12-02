@@ -1,7 +1,7 @@
 /**
- * SPEC 0034 (contract §8.1) — identified_catalog.ts: núcleo sin React de RF1.
- * `discovery_repository` se mockea; el resto de la cadena (identifyCodes,
- * catálogo 0032, fallbackVagSensors) es real y pura.
+ * SPEC 0034 (contract §8.1) — identified_catalog.ts: React-free core of RF1.
+ * `discovery_repository` is mocked; the rest of the chain (identifyCodes,
+ * 0032 catalog, fallbackVagSensors) is real and pure.
  */
 const mockLoadReport = jest.fn();
 jest.mock('@/services/discovery_repository', () => ({
@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 
 describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
-  it('consulta el par (LOCAL_VEHICLE_ID, 7E0)', async () => {
+  it('queries the pair (LOCAL_VEHICLE_ID, 7E0)', async () => {
     mockLoadReport.mockResolvedValue(null);
 
     await loadIdentifiedCatalog();
@@ -38,7 +38,7 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(mockLoadReport).toHaveBeenCalledWith('seat-ibiza-6f', '7E0');
   });
 
-  it('CA1: cruza el descubrimiento con el catálogo y solo expone SUPPORTED', async () => {
+  it('CA1: crosses the discovery with the catalog and only exposes SUPPORTED', async () => {
     const report = DiscoveryReport.create('seat-ibiza-6f', '7E0', [
       supported('PID', '0C', [0x1a, 0xf8]),
       supported('PID', '0D', [0x78]),
@@ -65,7 +65,7 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect((s3 as UnidentifiedSensor).label).toBe('PID AB');
   });
 
-  it('CA2: sin descubrimiento persistido devuelve el fallback VAG', async () => {
+  it('CA2: without persisted discovery returns the VAG fallback', async () => {
     mockLoadReport.mockResolvedValue(null);
 
     const result = await loadIdentifiedCatalog();
@@ -81,7 +81,7 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.sensors[0].label).toBe('IDE0093');
   });
 
-  it('un descubrimiento sin ningún SUPPORTED cae al fallback (pantallas nunca vacías)', async () => {
+  it('a discovery without any SUPPORTED falls back (screens never empty)', async () => {
     const report = DiscoveryReport.create('seat-ibiza-6f', '7E0', [
       DiscoveredCode.create({ kind: 'PID', id: '05', ecuAddress: '7E0', status: 'NOT_SUPPORTED' }),
       DiscoveredCode.create({ kind: 'PID', id: '06', ecuAddress: '7E0', status: 'INCONCLUSIVE' })
@@ -93,7 +93,7 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.source).toBe('fallback');
   });
 
-  it('un fallo del repositorio cae al fallback sin lanzar', async () => {
+  it('a repository failure falls back without throwing', async () => {
     mockLoadReport.mockRejectedValue(new Error('sqlite'));
 
     await expect(loadIdentifiedCatalog()).resolves.toMatchObject({ source: 'fallback' });
@@ -101,7 +101,7 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
 });
 
 describe('fallbackCatalog', () => {
-  it('es síncrono y marca source fallback', () => {
+  it('is synchronous and marks source fallback', () => {
     const result = fallbackCatalog();
 
     expect(result.source).toBe('fallback');

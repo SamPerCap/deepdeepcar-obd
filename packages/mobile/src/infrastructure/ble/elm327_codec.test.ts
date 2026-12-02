@@ -1,29 +1,29 @@
 /**
- * Copia mobile del codec ELM327 (verbatim del backend, SPEC 0024). El backend
- * tiene la suite canónica; aquí se blinda en el paquete que REALMENTE corre en
- * el dispositivo el caso que falló en hardware real: el ELM327 antepone
- * "SEARCHING..." mientras auto-detecta el protocolo del bus en el primer comando.
+ * Mobile copy of the ELM327 codec (verbatim from the backend, SPEC 0024). The backend
+ * has the canonical suite; here, in the package that ACTUALLY runs on
+ * the device, the case that failed on real hardware is locked in: the ELM327 prepends
+ * "SEARCHING..." while it auto-detects the bus protocol on the first command.
  */
 import { decodeElm327ToUds, isStatusEcho } from '@/infrastructure/ble/elm327_codec';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 
-describe('decodeElm327ToUds — ruido informativo del ELM327 (fix hardware real)', () => {
-  it('descarta "SEARCHING..." y parsea la respuesta UDS real del Vgate', () => {
-    // Respuesta capturada en el coche: openSession -> "SEARCHING... 5003001E01E0 >".
+describe('decodeElm327ToUds — ELM327 informational noise (real hardware fix)', () => {
+  it('discards "SEARCHING..." and parses the real UDS response from the Vgate', () => {
+    // Response captured in the car: openSession -> "SEARCHING... 5003001E01E0 >".
     const res = decodeElm327ToUds('SEARCHING... 5003001E01E0\r>');
     expect(res.equals(Buffer.from([0x50, 0x03, 0x00, 0x1e, 0x01, 0xe0]))).toBe(true);
   });
 
-  it('sigue lanzando en respuestas realmente no-hex', () => {
+  it('still throws on truly non-hex responses', () => {
     expect(() => decodeElm327ToUds('6Z00\r>')).toThrow(Elm327Error);
   });
 
-  it('sigue detectando NO DATA como error', () => {
+  it('still detects NO DATA as an error', () => {
     expect(() => decodeElm327ToUds('NO DATA\r>')).toThrow(Elm327Error);
   });
 });
 
-describe('isStatusEcho() (SPEC 0037 — backstop de resync en send())', () => {
+describe('isStatusEcho() (SPEC 0037 — resync backstop in send())', () => {
   it.each([
     ['OK\r>', true],
     ['OK', true],

@@ -1,10 +1,10 @@
 /**
- * Auditoría 2026-11-29, bloque A — conexión robusta sobre la pila real
- * (connector + UDSHandler + supervisor) y el simulador de ECU:
- *  C1: la ECU rechaza 10 03 → se conecta igual, el modo 01 funciona y los DIDs
- *      se piden en sesión por defecto; con 10 03 aceptada hay TesterPresent.
- *  C2: corte del enlace → petición en vuelo rechazada, store «connecting»,
- *      reconexión con backoff y vuelta a «connected» (o «disconnected» al rendirse).
+ * Audit 2026-11-29, block A - robust connection over the real stack
+ * (connector + UDSHandler + supervisor) and the ECU simulator:
+ *  C1: the ECU rejects 10 03 → it still connects, mode 01 works and the DIDs
+ *      are requested in the default session; with 10 03 accepted there is TesterPresent.
+ *  C2: link drop → in-flight request rejected, store «connecting»,
+ *      reconnection with backoff and back to «connected» (or «disconnected» on giving up).
  */
 jest.mock('@/lib/logger', () => ({
   logDebug: jest.fn(),
@@ -36,7 +36,7 @@ const flush = async (): Promise<void> => {
   for (let i = 0; i < 50; i++) await Promise.resolve();
 };
 
-/** Tiempo real: deja correr la reconexión (varias peticiones al simulador). */
+/** Real time: lets the reconnection run (several requests to the simulator). */
 const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 50));
 
 afterEach(() => {
@@ -45,8 +45,8 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('C1 — conexión sin depender de la sesión UDS extendida', () => {
-  it('ECU que rechaza 10 03: conecta, lee modo 01 y pide DIDs en sesión por defecto', async () => {
+describe('C1 - connection without depending on the extended UDS session', () => {
+  it('ECU that rejects 10 03: connects, reads mode 01 and requests DIDs in the default session', async () => {
     const { pipe, factory } = simStack({ rejectExtendedSession: true });
     const stack = await establishSession(ADDRESS, factory);
 
@@ -54,19 +54,19 @@ describe('C1 — conexión sin depender de la sesión UDS extendida', () => {
     const rpm = await stack.connector.send(Buffer.from([0x01, 0x0c]));
     expect(rpm[0]).toBe(0x41);
 
-    // DID de fabricante: el simulador responde NRC 31; lo importante es que se llegó a pedir.
+    // Manufacturer DID: the simulator answers NRC 31; what matters is that it got requested.
     await expect(stack.handler.readDataByIdentifier('IDE00193')).rejects.toBeInstanceOf(UDSNegativeResponseError);
     expect(stack.handler.sessionState()).toBe('default');
     const i1003 = pipe.requests.indexOf('1003');
     expect(i1003).toBeGreaterThanOrEqual(0);
     expect(pipe.requests.slice(i1003 + 1).some((r) => r.startsWith('22'))).toBe(true);
 
-    // No reintenta 10 03 en cada lectura.
+    // Does not retry 10 03 on every read.
     await expect(stack.handler.readDataByIdentifier('IDE00193')).rejects.toBeInstanceOf(UDSNegativeResponseError);
     expect(pipe.requests.filter((r) => r === '1003')).toHaveLength(1);
   });
 
-  it('ECU que acepta 10 03: sesión extendida bajo demanda y TesterPresent periódico por el runner', async () => {
+  it('ECU that accepts 10 03: on-demand extended session and periodic TesterPresent through the runner', async () => {
     jest.useFakeTimers();
     const { pipe, factory } = simStack();
     const stack = factory();
@@ -86,10 +86,10 @@ describe('C1 — conexión sin depender de la sesión UDS extendida', () => {
     const sent = pipe.requests.length;
     jest.advanceTimersByTime(10_000);
     await flush();
-    expect(pipe.requests.length).toBe(sent); // sin keep-alive tras cerrar
+    expect(pipe.requests.length).toBe(sent); // no keep-alive after closing
   });
 
-  it('TesterPresent que falla marca la sesión como cerrada (se reabrirá en la siguiente lectura)', async () => {
+  it('a failing TesterPresent marks the session as closed (it will reopen on the next read)', async () => {
     jest.useFakeTimers();
     const { factory } = simStack();
     const stack = factory();
@@ -102,7 +102,7 @@ describe('C1 — conexión sin depender de la sesión UDS extendida', () => {
     expect(stack.handler.sessionState()).toBe('none');
   });
 
-  it('un fallo de enlace al abrir la sesión se propaga (no se confunde con un rechazo)', async () => {
+  it('a link failure when opening the session propagates (not confused with a rejection)', async () => {
     const { pipe, factory } = simStack();
     const stack = factory();
     await stack.connector.connect(ADDRESS);
@@ -112,7 +112,7 @@ describe('C1 — conexión sin depender de la sesión UDS extendida', () => {
   });
 });
 
-describe('C2 — corte del enlace y reconexión', () => {
+describe('C2 - link drop and reconnection', () => {
   async function connectedSession(
     reconnect: (address: string) => Promise<VgateStack>,
     backoffMs: number[] = [10, 20, 40]
@@ -125,7 +125,7 @@ describe('C2 — corte del enlace y reconexión', () => {
     return { pipe, stack, sleep };
   }
 
-  it('rechaza la petición en vuelo, pasa a «connecting» y reconecta con backoff', async () => {
+  it('rejects the in-flight request, moves to «connecting» and reconnects with backoff', async () => {
     const next = simStack();
     const reconnect = jest
       .fn<Promise<VgateStack>, [string]>()
@@ -150,7 +150,7 @@ describe('C2 — corte del enlace y reconexión', () => {
     expect(store.activeSession).not.toBe(stack);
   });
 
-  it('se rinde tras agotar el backoff y deja el estado en «disconnected»', async () => {
+  it('gives up after exhausting the backoff and leaves the state at «disconnected»', async () => {
     const reconnect = jest.fn(async (): Promise<VgateStack> => {
       throw new ConnectionError('sin adaptador');
     });
@@ -163,7 +163,7 @@ describe('C2 — corte del enlace y reconexión', () => {
     expect(useDeviceStore.getState().activeSession).toBeNull();
   });
 
-  it('una conexión manual durante el backoff cancela la reconexión automática', async () => {
+  it('a manual connection during the backoff cancels the automatic reconnection', async () => {
     let release: () => void = () => undefined;
     const sleep = jest.fn(
       () =>
@@ -186,7 +186,7 @@ describe('C2 — corte del enlace y reconexión', () => {
     expect(useDeviceStore.getState().activeSession).toBe(manual);
   });
 
-  it('un disconnect() pedido no dispara la reconexión', async () => {
+  it('a requested disconnect() does not trigger reconnection', async () => {
     const reconnect = jest.fn<Promise<VgateStack>, [string]>();
     const { stack } = await connectedSession(reconnect);
     await stack.connector.disconnect();

@@ -3,7 +3,7 @@ import { PAIRED_DEVICES_TABLE } from '@/db/schema';
 
 export type PairedDeviceType = 'BLE' | 'Serial' | 'WiFi';
 
-/** Dispositivo emparejado persistido localmente (RF0). Reemplaza DeviceDTO para este flujo. */
+/** Paired device persisted locally (RF0). Replaces DeviceDTO for this flow. */
 export interface PairedDevice {
   address: string;
   name: string;
@@ -34,7 +34,7 @@ function rowToDevice(row: PairedDeviceRow): PairedDevice {
   };
 }
 
-/** Lectura local ordenada por recencia (más reciente primero). initConnectionTables() se llama dentro. */
+/** Local read ordered by recency (most recent first). initConnectionTables() is called inside. */
 export async function getSavedDevices(): Promise<PairedDevice[]> {
   await initConnectionTables();
   const result = await execAsync(
@@ -43,7 +43,7 @@ export async function getSavedDevices(): Promise<PairedDevice[]> {
   return (result.rows._array as PairedDeviceRow[]).map(rowToDevice);
 }
 
-/** Upsert por address. Bumpea last_connected_at a `now`. Devuelve el registro persistido. */
+/** Upsert by address. Bumps last_connected_at to `now`. Returns the persisted record. */
 export async function saveDevice(input: SaveDeviceInput, now: number = Date.now()): Promise<PairedDevice> {
   await initConnectionTables();
   await execAsync(
@@ -56,7 +56,7 @@ export async function saveDevice(input: SaveDeviceInput, now: number = Date.now(
   return { ...input, lastConnectedAt: now };
 }
 
-/** Bumpea last_connected_at del address dado (recencia) y devuelve el registro. null si no existe. */
+/** Bumps last_connected_at of the given address (recency) and returns the record. null if it does not exist. */
 export async function reconnectDevice(address: string, now: number = Date.now()): Promise<PairedDevice | null> {
   await initConnectionTables();
   const update = await execAsync(

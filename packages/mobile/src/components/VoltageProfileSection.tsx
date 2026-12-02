@@ -7,7 +7,7 @@ import { colors, radii, spacing, touch, typography } from '@/theme/tokens';
 
 const ORDER: readonly VoltageProfileId[] = ['smart_alternator', 'conventional'];
 
-/** Auditoría P1-5 — elige los umbrales de tensión del chequeo y de las alertas. */
+/** Audit P1-5 — chooses the voltage thresholds for the check and the alerts. */
 export function VoltageProfileSection(): React.JSX.Element {
   const selected = useVehicleProfileStore((s) => s.voltageProfileId);
   const setProfile = useVehicleProfileStore((s) => s.setVoltageProfile);

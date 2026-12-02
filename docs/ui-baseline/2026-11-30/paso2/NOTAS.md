@@ -1,18 +1,18 @@
-# Paso 2 — navegación con 5 pestañas (2026-11-30)
+# Step 2 — navigation with 5 tabs (2026-11-30)
 
-Emulador AVD `ddc34` (como en la línea base), APK **release** de `.\scripts\build-apk.ps1 -SkipChecks` (JS empaquetado, sin Metro ni LogBox). Escenario `mil_on` del simulador: Inicio → «Más escenarios» → «Testigo encendido», luego Diagnóstico → «Leer».
+Emulator AVD `ddc34` (as in the baseline), **release** APK from `.\scripts\build-apk.ps1 -SkipChecks` (bundled JS, no Metro or LogBox). Simulator scenario `mil_on`: Home ("Inicio") → "Más escenarios" → "Testigo encendido", then Diagnostics → "Leer".
 
-| Fichero | Pestaña |
+| File | Tab |
 |---|---|
-| `1-inicio.png` | Inicio, conectado tras volver desde Ajustes (la sesión se conserva al cambiar de pestaña) |
-| `2-envivo.png` | En vivo (TelemetryAdvanced; el detalle Dashboard se apila encima) |
-| `3-diagnostico.png` | Diagnóstico: grupo «Averías» con P0301/P0420 leídas, parado; debajo «Salud del coche» |
-| `4-historial.png` | Historial: estado vacío (lo construye el paso 3) |
-| `5-ajustes.png`, `5-ajustes-desarrollador.png` | Ajustes: Dispositivos arriba, grabación/demo, «Desarrollador» con Registros y Diagnóstico BLE |
+| `1-inicio.png` | Home, connected after returning from Settings (the session is kept when switching tabs) |
+| `2-envivo.png` | Live (TelemetryAdvanced; the Dashboard detail is stacked on top) |
+| `3-diagnostico.png` | Diagnostics: "Averías" group with P0301/P0420 read, stopped; "Salud del coche" below |
+| `4-historial.png` | History: empty state (built by step 3) |
+| `5-ajustes.png`, `5-ajustes-desarrollador.png` | Settings: Devices at the top, recording/demo, "Desarrollador" with Logs and BLE Diagnostics |
 
-Cambios respecto a la línea base que se ven aquí:
+Changes with respect to the baseline that can be seen here:
 
-- El simulador arranca **parado** (180 s al ralentí, `vehicle_model.ts:PARKED_IDLE_S`) y luego conduce: «Leer» y «Empezar» ya no salen deshabilitados al conectar.
-- Tras NRC 0x31 o NO DATA un PID/DID deja de pedirse al bus durante la sesión (`sensor_reader.ts:isUnsupportedResponse`).
+- The simulator starts **parked** (180 s at idle, `vehicle_model.ts:PARKED_IDLE_S`) and then drives: "Leer" and "Empezar" no longer appear disabled on connecting.
+- After NRC 0x31 or NO DATA a PID/DID is no longer requested from the bus during the session (`sensor_reader.ts:isUnsupportedResponse`).
 
-Sin verificar en el emulador: la entrada en modo conducción pasados los 180 s (cubierta por tests de `driving_mode` y `TelemetryAdvancedScreen`).
+Unverified in the emulator: entering driving mode after the 180 s (covered by `driving_mode` and `TelemetryAdvancedScreen` tests).

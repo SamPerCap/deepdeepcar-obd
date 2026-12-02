@@ -1,51 +1,51 @@
-# Contrato de Arquitectura — SPEC 0036: Descubrimiento lee DIDs en crudo (UDS 0x22), sin el codec semántico
+# Architecture Contract — SPEC 0036: Discovery reads DIDs raw (UDS 0x22), without the semantic codec
 
-**Arquitecto**: orquestador (Opus 4.8), context-pack cargado 2026-07-29.
-**Bug**: `UdsDidScanner.probe()` lee cada DID vía `handler.readDataByIdentifier('IDE####')` → `MapDidCodec` solo mapea 3 DIDs → `UnknownDidError` en el DID `0x0000` → el `catch` (solo `UDSNegativeResponseError`/`TimeoutError`) lo re-lanza → aborta TODO el descubrimiento. Fix: leer en crudo con `raw_read_codec` (0033) sobre el connector, igual que `ObdPidScanner`.
-
----
-
-## §0. Grep de call-sites (regla §35/§36/§44 — obligatorio)
-
-Símbolo tocado: **constructor de `UdsDidScanner`** (pasa de `IProtocolHandler` a `IDeviceConnector`). Consumidores en `src/`:
-
-1. `services/discovery_runner.ts:50` — `new UdsDidScanner(withQueuedTransport(session.handler, 'readDataByIdentifier'))`. **SE MODIFICA** → `new UdsDidScanner(withQueuedTransport(session.connector, 'send'))`.
-2. `services/discovery_runner.test.ts:45` — `expect(MockedUdsDidScanner).toHaveBeenCalledWith(fakeSession.handler)`. **SE ACTUALIZA** → `fakeSession.connector`. (El Proxy de `withQueuedTransport` es transparente a la igualdad de Jest — `fakeSession.connector = { id: 'connector' }` casa igual que hoy casa `handler`.) Comentario de cabecera del test (líneas 5-6) menciona `UdsDidScanner(session.handler)` → actualizar a `session.connector` por coherencia.
-3. `application/services/code_discovery_service.ts:38` — recibe `IUdsDidScanner` (llama `scanRange`). **NO cambia** (el constructor no está en la interfaz; `scanRange` intacto).
-4. `application/services/code_discovery_service.test.ts` — mockea `IUdsDidScanner` por `scanRange`. **NO cambia**.
-5. **`core/interfaces/uds_did_scanner.ts`** — la interfaz declara SOLO `scanRange(start,end,opts)`, no el constructor. **NO cambia** (la SPEC lo listaba como "posible ajuste"; no hace falta).
-
-**Divergencia Archivos Afectados vs. árbol real (regla §6)**: la SPEC (línea 43) asume un `uds_did_scanner.test.ts` preexistente "a actualizar". **NO EXISTE** — el scanner se portó a mobile (SPEC 0028) sin su test unitario; hoy solo lo cubre indirectamente `code_discovery_service.test.ts` con un mock de la interfaz. ⇒ Tests **CREA** `packages/mobile/src/infrastructure/uds_did_scanner.test.ts` nuevo (cobertura neta del comportamiento arreglado), no lo "actualiza".
-
-**Mutex (§44)**: tras el cambio, tanto `ObdPidScanner` como `UdsDidScanner` reciben `withQueuedTransport(session.connector, 'send')` — dos Proxies distintos sobre el MISMO connector, ambos enrutando `send` por el `enqueueTransportOp` compartido (module-level `queueTail` de `sensor_reader`). Serialización global preservada; ningún scanner bypasea la cola.
+**Architect**: orchestrator (Opus 4.8), context-pack loaded 2026-07-29.
+**Bug**: `UdsDidScanner.probe()` reads each DID via `handler.readDataByIdentifier('IDE####')` -> `MapDidCodec` only maps 3 DIDs -> `UnknownDidError` on DID `0x0000` -> the `catch` (only `UDSNegativeResponseError`/`TimeoutError`) re-throws it -> aborts ALL of discovery. Fix: read raw with `raw_read_codec` (0033) over the connector, like `ObdPidScanner`.
 
 ---
 
-## §1. Decisión de Arquitecto — taxonomía de errores del `probe` (extiende RF3, fundamentada en CA5)
+## §0. Call-site grep (rule §35/§36/§44 — mandatory)
 
-**Contexto**: RF3/CA2 enumeran SUPPORTED / `7F`→NRC / timeout→INCONCLUSIVE. Pero en hardware real, un DID **no soportado** frecuentemente devuelve **NO DATA** (el ECU no responde), que `decodeElm327ToUds` convierte en **`Elm327Error`** (`elm327_codec.ts:19`), NO en `UDSNegativeResponseError` ni `TimeoutError`. Con el `catch` actual, ese `Elm327Error` se re-lanzaría → el descubrimiento **abortaría igual** — reintroduciendo el bug por otra vía y violando **CA5** ("recorre el rango sin abortar").
+Touched symbol: **`UdsDidScanner` constructor** (goes from `IProtocolHandler` to `IDeviceConnector`). Consumers in `src/`:
 
-**Decisión (COMMIT)**: el `catch` de `probe()` clasifica **`Elm327Error` → `INCONCLUSIVE`** (junto a `TimeoutError`). Justificación: (1) NO DATA = "el ECU no contestó a este DID" = resultado normal barriendo DIDs arbitrarios, semánticamente INCONCLUSIVE (distinto de `NOT_SUPPORTED`, que es el `7F 22 31` explícito). (2) CA5 exige no abortar; el barrido es best-effort. **Tradeoff documentado**: `Elm327Error` es una sola clase (NO DATA, CAN ERROR, UNABLE TO CONNECT, unparseable hex… solo se distinguen por mensaje), así que un fallo de transporte persistente durante el barrido produciría un resultado "todo INCONCLUSIVE" en vez de un error duro — aceptable para una feature de descubrimiento (señal clara de que algo va mal, sin crash), y la salud de conexión se vigila en otra capa. El desync de reconexión (`"OK"`/unparseable) es dominio de **SPEC 0037**, no de esta.
+1. `services/discovery_runner.ts:50` — `new UdsDidScanner(withQueuedTransport(session.handler, 'readDataByIdentifier'))`. **MODIFIED** -> `new UdsDidScanner(withQueuedTransport(session.connector, 'send'))`.
+2. `services/discovery_runner.test.ts:45` — `expect(MockedUdsDidScanner).toHaveBeenCalledWith(fakeSession.handler)`. **UPDATED** -> `fakeSession.connector`. (The `withQueuedTransport` Proxy is transparent to Jest equality — `fakeSession.connector = { id: 'connector' }` matches just as `handler` matches today.) The test's header comment (lines 5-6) mentions `UdsDidScanner(session.handler)` -> update to `session.connector` for consistency.
+3. `application/services/code_discovery_service.ts:38` — receives `IUdsDidScanner` (calls `scanRange`). **DOES NOT change** (the constructor is not in the interface; `scanRange` intact).
+4. `application/services/code_discovery_service.test.ts` — mocks `IUdsDidScanner` via `scanRange`. **DOES NOT change**.
+5. **`core/interfaces/uds_did_scanner.ts`** — the interface declares ONLY `scanRange(start,end,opts)`, not the constructor. **DOES NOT change** (the SPEC listed it as a "possible adjustment"; not needed).
 
-**Fuera de alcance deliberado**: un `ProtocolError` "puro" de `parseUdsReadResponse` (eco malformado `0x62`/DID incorrecto) NO se captura aquí — es un desync de protocolo (territorio 0037), no un "DID no soportado". Se re-lanza como hoy.
+**Divergence Affected Files vs. real tree (rule §6)**: the SPEC (line 43) assumes a pre-existing `uds_did_scanner.test.ts` "to update". It **DOES NOT EXIST** — the scanner was ported to mobile (SPEC 0028) without its unit test; today it is only covered indirectly by `code_discovery_service.test.ts` with an interface mock. => Tests **CREATES** a new `packages/mobile/src/infrastructure/uds_did_scanner.test.ts` (net coverage of the fixed behaviour), it does not "update" it.
+
+**Mutex (§44)**: after the change, both `ObdPidScanner` and `UdsDidScanner` receive `withQueuedTransport(session.connector, 'send')` — two distinct Proxies over the SAME connector, both routing `send` through the shared `enqueueTransportOp` (module-level `queueTail` of `sensor_reader`). Global serialization preserved; no scanner bypasses the queue.
 
 ---
 
-## §2. `infrastructure/uds_did_scanner.ts` (MODIFICADO)
+## §1. Architect decision — error taxonomy of `probe` (extends RF3, grounded in CA5)
+
+**Context**: RF3/CA2 enumerate SUPPORTED / `7F`->NRC / timeout->INCONCLUSIVE. But on real hardware, an **unsupported** DID frequently returns **NO DATA** (the ECU does not respond), which `decodeElm327ToUds` converts into **`Elm327Error`** (`elm327_codec.ts:19`), NOT into `UDSNegativeResponseError` nor `TimeoutError`. With the current `catch`, that `Elm327Error` would be re-thrown -> discovery **would abort all the same** — reintroducing the bug by another route and violating **CA5** ("sweeps the range without aborting").
+
+**Decision (COMMIT)**: the `catch` of `probe()` classifies **`Elm327Error` -> `INCONCLUSIVE`** (together with `TimeoutError`). Justification: (1) NO DATA = "the ECU did not answer this DID" = a normal result when sweeping arbitrary DIDs, semantically INCONCLUSIVE (distinct from `NOT_SUPPORTED`, which is the explicit `7F 22 31`). (2) CA5 requires not aborting; the sweep is best-effort. **Documented tradeoff**: `Elm327Error` is a single class (NO DATA, CAN ERROR, UNABLE TO CONNECT, unparseable hex... distinguished only by message), so a persistent transport failure during the sweep would produce an "all INCONCLUSIVE" result instead of a hard error — acceptable for a discovery feature (clear signal that something is wrong, without a crash), and connection health is monitored in another layer. The reconnection desync (`"OK"`/unparseable) is the domain of **SPEC 0037**, not this one.
+
+**Deliberately out of scope**: a "pure" `ProtocolError` from `parseUdsReadResponse` (malformed echo `0x62`/wrong DID) is NOT caught here — it is a protocol desync (0037 territory), not an "unsupported DID". It is re-thrown as today.
+
+---
+
+## §2. `infrastructure/uds_did_scanner.ts` (MODIFIED)
 
 ### Imports
-- Quitar `IProtocolHandler`. Añadir:
+- Remove `IProtocolHandler`. Add:
   - `import { IDeviceConnector } from '@/core/interfaces/device_connector';`
   - `import { buildUdsReadRequest, parseUdsReadResponse } from '@/infrastructure/raw_read_codec';`
   - `import { Elm327Error } from '@/infrastructure/ble/elm327_errors';`
-- Conservar `UDSNegativeResponseError`, `TimeoutError`, tipos de interfaz, `DiscoveredCode`, constantes NRC.
+- Keep `UDSNegativeResponseError`, `TimeoutError`, interface types, `DiscoveredCode`, NRC constants.
 
 ### Constructor
 ```ts
 constructor(private readonly connector: IDeviceConnector) {}
 ```
 
-### `probe(n, ecu)` — lectura raw
+### `probe(n, ecu)` — raw read
 ```ts
 private async probe(n: number, ecu: string): Promise<DiscoveredCode> {
   const hex4 = n.toString(16).toUpperCase().padStart(4, '0');
@@ -53,7 +53,7 @@ private async probe(n: number, ecu: string): Promise<DiscoveredCode> {
   const lo = n & 0xff;
   try {
     const resp = await this.connector.send(buildUdsReadRequest(hi, lo));
-    const data = parseUdsReadResponse(resp, hi, lo); // eco 0x62+DID validado; 0x7F -> UDSNegativeResponseError
+    const data = parseUdsReadResponse(resp, hi, lo); // 0x62+DID echo validated; 0x7F -> UDSNegativeResponseError
     return DiscoveredCode.create({
       kind: 'DID', id: hex4, ecuAddress: ecu, status: 'SUPPORTED',
       payloadLength: data.length, sampleBytes: [...data]
@@ -63,47 +63,47 @@ private async probe(n: number, ecu: string): Promise<DiscoveredCode> {
     if (e instanceof TimeoutError || e instanceof Elm327Error) {
       return DiscoveredCode.create({ kind: 'DID', id: hex4, ecuAddress: ecu, status: 'INCONCLUSIVE' });
     }
-    throw e; // ProtocolError de eco malformado (desync, 0037) propaga
+    throw e; // ProtocolError from a malformed echo (desync, 0037) propagates
   }
 }
 ```
-- `classifyNrc`, `scanRange`, `emitProgress`, `sleep` **sin cambios**. `id` sigue siendo `hex4` sin prefijo (RF5). `ecu` sigue como metadato (el targeting ECU va por ATSH en el connector, no en `22 hi lo`).
-- Actualizar el docblock de la clase (líneas 15-29): ya no formatea `IDE####` ni pasa por `MapDidCodec`; lee `22 hi lo` en crudo sobre el connector (mismo patrón que `ObdPidScanner`); NO DATA/`Elm327Error` → INCONCLUSIVE (ver §1). Borrar la nota "Real-hardware gap deferred to RF-HW" (ya resuelto).
+- `classifyNrc`, `scanRange`, `emitProgress`, `sleep` **unchanged**. `id` remains `hex4` without a prefix (RF5). `ecu` remains metadata (ECU targeting goes via ATSH on the connector, not in `22 hi lo`).
+- Update the class docblock (lines 15-29): it no longer formats `IDE####` nor goes through `MapDidCodec`; it reads `22 hi lo` raw over the connector (same pattern as `ObdPidScanner`); NO DATA/`Elm327Error` -> INCONCLUSIVE (see §1). Delete the note "Real-hardware gap deferred to RF-HW" (already resolved).
 
-## §3. `services/discovery_runner.ts` (MODIFICADO)
-Línea 50:
+## §3. `services/discovery_runner.ts` (MODIFIED)
+Line 50:
 ```ts
 new UdsDidScanner(withQueuedTransport(session.connector, 'send')),
 ```
-(`withQueuedTransport` y todo lo demás intactos.)
+(`withQueuedTransport` and everything else intact.)
 
 ## §4. Tests
 
-### `infrastructure/uds_did_scanner.test.ts` (NUEVO — Tests lo crea)
-Mock: un `IDeviceConnector` con `send: jest.fn()`. Doble mínimo; el scanner solo usa `send`. Casos (cubren CA1/CA2/CA3):
-| Caso | Setup del mock `send` | Aserción |
+### `infrastructure/uds_did_scanner.test.ts` (NEW — Tests creates it)
+Mock: an `IDeviceConnector` with `send: jest.fn()`. Minimal double; the scanner only uses `send`. Cases (cover CA1/CA2/CA3):
+| Case | `send` mock setup | Assertion |
 |---|---|---|
-| **CA1** no aborta + un code por DID | `send` resuelve `Buffer.from([0x62, hi, lo, 0x18])` para cualquier DID | `scanRange(0x0000, 0x0005, {delayMs:0})` devuelve 6 `DiscoveredCode`, **no lanza `UnknownDidError`** |
-| **CA3** bytes de petición exactos | idem | tras un `scanRange(0x0093,0x0093,...)`, `send` fue llamado con `Buffer.from([0x22, 0x00, 0x93])` (verificar `mock.calls[0][0]`) |
-| **CA2 SUPPORTED** | `send`→`Buffer.from([0x62,0x00,0x93,0x18])` | code `{status:'SUPPORTED', payloadLength:1, sampleBytes:[0x18]}` |
-| **CA2 NOT_SUPPORTED** | `send`→`Buffer.from([0x7F,0x22,0x31])` | `{status:'NOT_SUPPORTED'}` |
-| **CA2 LOCKED** | `send`→`Buffer.from([0x7F,0x22,0x33])` | `{status:'LOCKED', nrc:0x33}` |
-| **CA2 NEGATIVE** | `send`→`Buffer.from([0x7F,0x22,0x78])` | `{status:'NEGATIVE', nrc:0x78}` |
-| **CA2 INCONCLUSIVE (timeout)** | `send` rechaza `new TimeoutError(...)` | `{status:'INCONCLUSIVE'}` |
-| **INCONCLUSIVE (NO DATA / Elm327Error) — §1** | `send` rechaza `new Elm327Error('ELM327: NO DATA (no response from ECU)')` | `{status:'INCONCLUSIVE'}`, y el barrido **continúa** (no aborta) |
-| **abort cooperativo** (conservar intención del scanner) | `signal.aborted` a mitad | devuelve codes-hasta-ahora, no lanza |
-> Verificar la firma real de `TimeoutError` (`core/exceptions/timeout_error.ts`) y de `DiscoveredCode.create` antes de fijar los literales. `UDSNegativeResponseError(service, nrc)`: el `errorCode` es el 2º arg (NRC).
+| **CA1** does not abort + one code per DID | `send` resolves `Buffer.from([0x62, hi, lo, 0x18])` for any DID | `scanRange(0x0000, 0x0005, {delayMs:0})` returns 6 `DiscoveredCode`s, **does not throw `UnknownDidError`** |
+| **CA3** exact request bytes | same | after a `scanRange(0x0093,0x0093,...)`, `send` was called with `Buffer.from([0x22, 0x00, 0x93])` (check `mock.calls[0][0]`) |
+| **CA2 SUPPORTED** | `send`->`Buffer.from([0x62,0x00,0x93,0x18])` | code `{status:'SUPPORTED', payloadLength:1, sampleBytes:[0x18]}` |
+| **CA2 NOT_SUPPORTED** | `send`->`Buffer.from([0x7F,0x22,0x31])` | `{status:'NOT_SUPPORTED'}` |
+| **CA2 LOCKED** | `send`->`Buffer.from([0x7F,0x22,0x33])` | `{status:'LOCKED', nrc:0x33}` |
+| **CA2 NEGATIVE** | `send`->`Buffer.from([0x7F,0x22,0x78])` | `{status:'NEGATIVE', nrc:0x78}` |
+| **CA2 INCONCLUSIVE (timeout)** | `send` rejects `new TimeoutError(...)` | `{status:'INCONCLUSIVE'}` |
+| **INCONCLUSIVE (NO DATA / Elm327Error) — §1** | `send` rejects `new Elm327Error('ELM327: NO DATA (no response from ECU)')` | `{status:'INCONCLUSIVE'}`, and the sweep **continues** (does not abort) |
+| **cooperative abort** (keep the scanner's intent) | `signal.aborted` midway | returns codes-so-far, does not throw |
+> Verify the real signature of `TimeoutError` (`core/exceptions/timeout_error.ts`) and of `DiscoveredCode.create` before fixing the literals. `UDSNegativeResponseError(service, nrc)`: the `errorCode` is the 2nd arg (NRC).
 
-### `services/discovery_runner.test.ts` (ACTUALIZADO)
-- Línea 45: `toHaveBeenCalledWith(fakeSession.handler)` → `fakeSession.connector`.
-- Docblock líneas 5-6: `UdsDidScanner(session.handler)` → `session.connector`.
-- Título del `it` (línea 39): `UdsDidScanner(handler)` → `UdsDidScanner(connector)`.
-- El resto (automocks, discover, onProgress) intacto.
+### `services/discovery_runner.test.ts` (UPDATED)
+- Line 45: `toHaveBeenCalledWith(fakeSession.handler)` -> `fakeSession.connector`.
+- Docblock lines 5-6: `UdsDidScanner(session.handler)` -> `session.connector`.
+- Title of the `it` (line 39): `UdsDidScanner(handler)` -> `UdsDidScanner(connector)`.
+- The rest (automocks, discover, onProgress) intact.
 
-## §5. RNF y límites
-- Cero deps nuevas. No se toca `MapDidCodec`/`did_codec.ts` ni `readDataByIdentifier` (siguen sirviendo lecturas semánticas VAG). No cambia el esquema SQLite ni la forma de `DiscoveredCode`. `IDeviceConnector.send(Buffer): Promise<Buffer>` ya usado por `ObdPidScanner` (mismo contrato).
+## §5. NFRs and limits
+- Zero new deps. `MapDidCodec`/`did_codec.ts` and `readDataByIdentifier` are not touched (they keep serving the VAG semantic reads). The SQLite schema and the shape of `DiscoveredCode` do not change. `IDeviceConnector.send(Buffer): Promise<Buffer>` already used by `ObdPidScanner` (same contract).
 
-## §6. CA → evidencia
-- CA1/CA2/CA3 → `uds_did_scanner.test.ts` nuevo (tabla §4).
-- CA4 → suite mobile completa verde (baseline 534) + `discovery_runner.test.ts` actualizado + `tsc --noEmit` limpio.
-- CA5 → **manual del usuario** (coche real): "Iniciar descubrimiento" recorre el rango sin abortar. NO marcar `[x]` sin esa verificación (§32).
+## §6. CA -> evidence
+- CA1/CA2/CA3 -> new `uds_did_scanner.test.ts` (table §4).
+- CA4 -> full mobile suite green (baseline 534) + updated `discovery_runner.test.ts` + clean `tsc --noEmit`.
+- CA5 -> **user manual** (real car): "Iniciar descubrimiento" sweeps the range without aborting. Do NOT mark `[x]` without that verification (§32).

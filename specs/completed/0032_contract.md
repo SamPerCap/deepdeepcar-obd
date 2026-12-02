@@ -1,80 +1,80 @@
-# CONTRATO DE DISEÑO — SPEC 0032: Catálogo de identificación empaquetado + `identifyCodes()`
+# DESIGN CONTRACT — SPEC 0032: Bundled identification catalog + `identifyCodes()`
 
-**Agente**: Arquitecto (Fable) · **Fecha**: 2026-07-22 · **Consumidores**: Agente Tests y Agente Dev EN PARALELO sobre ficheros disjuntos (`*.test.ts*` vs. producción). Ambos implementan EXACTAMENTE lo aquí prescrito: firmas, nombres, formas de datos y valores oráculo son normativos.
-
----
-
-## 0. Resumen y decisiones clave
-
-1. **`SensorDefinition`** (interface inmutable, `core/value_objects/sensor_definition.ts`) con `decode: SensorDecodeSpec` — unión discriminada `BYTES_LINEAR` (big-endian N bytes, `raw*mul/div+offset`), `LINEAR` (byte0 `scale/offset`, compatible ODX actual) y `BITFIELD` (`bitPosition`). Los coeficientes SAE se representan como racional `mul/div` (p. ej. `A*100/255` → `mul:100, div:255`) para evitar floats no exactos en JSON.
-2. **Dos JSON nuevos en `infrastructure/`**: `obd_standard_catalog.json` (18 PIDs Mode 01, §3) y `vag_did_catalog.json` (3 DIDs HVAC migrados, §4). Entradas autodescriptivas (llevan `kind`/`source` explícitos). Validación Zod fail-fast (`sensor_catalog_schema.ts`) → `InvalidFormulaConfigError` (excepción EXISTENTE, `@/core/exceptions/odx_error` — **cero clases de error nuevas**).
-3. **DECISIÓN CLAVE — `odx_formulas.json` DESAPARECE (se borra)**: `odx_formula_loader.ts` se reescribe para DERIVAR el mismo `ReadonlyMap<string, ODXFormula>` (claves `IDE00193`/`IDE00201`/`IDE00202`, formas idénticas byte a byte) desde `vag_did_catalog.json` vía `toOdxFormula()`. `sensor_reader.ts` NO SE TOCA (sigue llamando `loadOdxFormulas()`); `odx_formula_loader.test.ts` sigue verde sin modificarse (§8). Única fuente de verdad, sin duplicación.
-4. **OCP sobre el patrón existente**: `odx_formula_schema.ts` gana el tipo `BYTES_LINEAR` y `odx_formula_strategies.ts` la estrategia `applyBytesLinear` (el mapped-type exhaustivo obliga a añadirla o no compila). `odx_translator.ts` NO SE TOCA.
-5. **`identifyCodes(discovered, index?)`** en `lib/identify_codes.ts`: pura, cruza `${kind}:${code}` contra el índice del catálogo; solo `SUPPORTED` produce entrada (§6).
-6. **Derivados retro-compat** (RF5): `sensor_catalog.ts` y `sensor_display_catalog.ts` conservan TODOS sus exports con formas y VALORES idénticos a los actuales, ahora derivados del catálogo VAG (§7). Ningún test existente se modifica (§9).
-7. **Códigos hex VAG**: `0093`/`0001`/`0002` — coherentes con `defaultDidMap()` de `did_codec.ts` (única fuente en el repo de la relación IDE↔bytes: `IDE00193→[0x00,0x93]`, `IDE00201→[0x00,0x01]`, `IDE00202→[0x00,0x02]`) y con CA2 de la SPEC (`0093`). Riesgo documentado en §10-R1/R2.
-8. **Todos los oráculos verificados programáticamente** (lección §14): 37 pares bytes→valor + 18 rangos min/max + unicidad de 21 claves — log íntegro en §5.
+**Agent**: Architect (Fable) · **Date**: 2026-07-22 · **Consumers**: Tests Agent and Dev Agent IN PARALLEL on disjoint files (`*.test.ts*` vs. production). Both implement EXACTLY what is prescribed here: signatures, names, data shapes and oracle values are normative.
 
 ---
 
-## 1. Ficheros
+## 0. Summary and key decisions
 
-| Fichero (ruta absoluta bajo `E:\Code\Coche\`) | Acción | Agente |
+1. **`SensorDefinition`** (immutable interface, `core/value_objects/sensor_definition.ts`) with `decode: SensorDecodeSpec` — discriminated union `BYTES_LINEAR` (big-endian N bytes, `raw*mul/div+offset`), `LINEAR` (byte0 `scale/offset`, compatible with current ODX) and `BITFIELD` (`bitPosition`). SAE coefficients are represented as a rational `mul/div` (e.g. `A*100/255` → `mul:100, div:255`) to avoid inexact floats in JSON.
+2. **Two new JSONs in `infrastructure/`**: `obd_standard_catalog.json` (18 Mode 01 PIDs, §3) and `vag_did_catalog.json` (3 migrated HVAC DIDs, §4). Self-descriptive entries (they carry explicit `kind`/`source`). Fail-fast Zod validation (`sensor_catalog_schema.ts`) → `InvalidFormulaConfigError` (EXISTING exception, `@/core/exceptions/odx_error` — **zero new error classes**).
+3. **KEY DECISION — `odx_formulas.json` DISAPPEARS (it is deleted)**: `odx_formula_loader.ts` is rewritten to DERIVE the same `ReadonlyMap<string, ODXFormula>` (keys `IDE00193`/`IDE00201`/`IDE00202`, byte-identical shapes) from `vag_did_catalog.json` via `toOdxFormula()`. `sensor_reader.ts` IS NOT TOUCHED (it keeps calling `loadOdxFormulas()`); `odx_formula_loader.test.ts` stays green without modification (§8). Single source of truth, no duplication.
+4. **OCP over the existing pattern**: `odx_formula_schema.ts` gains the `BYTES_LINEAR` type and `odx_formula_strategies.ts` the `applyBytesLinear` strategy (the exhaustive mapped type forces adding it or it does not compile). `odx_translator.ts` IS NOT TOUCHED.
+5. **`identifyCodes(discovered, index?)`** in `lib/identify_codes.ts`: pure, cross-references `${kind}:${code}` against the catalog index; only `SUPPORTED` produces an entry (§6).
+6. **Backward-compatible derivatives** (FR5): `sensor_catalog.ts` and `sensor_display_catalog.ts` keep ALL their exports with shapes and VALUES identical to the current ones, now derived from the VAG catalog (§7). No existing test is modified (§9).
+7. **VAG hex codes**: `0093`/`0001`/`0002` — consistent with `defaultDidMap()` of `did_codec.ts` (the only source in the repo of the IDE↔bytes relation: `IDE00193→[0x00,0x93]`, `IDE00201→[0x00,0x01]`, `IDE00202→[0x00,0x02]`) and with AC2 of the SPEC (`0093`). Documented risk in §10-R1/R2.
+8. **All oracles verified programmatically** (lesson §14): 37 bytes→value pairs + 18 min/max ranges + uniqueness of 21 keys — full log in §5.
+
+---
+
+## 1. Files
+
+| File (absolute path under `E:\Code\Coche\`) | Action | Agent |
 |---|---|---|
-| `packages/mobile/src/core/value_objects/sensor_definition.ts` | NUEVO | Dev |
-| `packages/mobile/src/infrastructure/sensor_catalog_schema.ts` | NUEVO | Dev |
-| `packages/mobile/src/infrastructure/sensor_catalog_loader.ts` | NUEVO | Dev |
-| `packages/mobile/src/infrastructure/obd_standard_catalog.json` | NUEVO | Dev |
-| `packages/mobile/src/infrastructure/vag_did_catalog.json` | NUEVO | Dev |
-| `packages/mobile/src/lib/identify_codes.ts` | NUEVO | Dev |
-| `packages/mobile/src/infrastructure/odx_formula_schema.ts` | MODIFICADO (añade `BYTES_LINEAR`) | Dev |
-| `packages/mobile/src/infrastructure/odx_formula_strategies.ts` | MODIFICADO (añade estrategia) | Dev |
-| `packages/mobile/src/infrastructure/odx_formula_loader.ts` | REESCRITO (deriva del catálogo VAG) | Dev |
-| `packages/mobile/src/infrastructure/odx_formulas.json` | **BORRADO** | Dev |
-| `packages/mobile/src/lib/sensor_catalog.ts` | MODIFICADO (derivado) | Dev |
-| `packages/mobile/src/lib/sensor_display_catalog.ts` | MODIFICADO (derivado) | Dev |
-| `packages/mobile/jest.config.js` | MODIFICADO (solo comentario, §11) | Dev |
-| `packages/mobile/src/infrastructure/sensor_catalog_loader.test.ts` | NUEVO | Tests |
-| `packages/mobile/src/lib/identify_codes.test.ts` | NUEVO | Tests |
-| `packages/mobile/src/lib/standard_pid_decode.test.ts` | NUEVO (CA4 data-driven) | Tests |
-| `packages/mobile/src/infrastructure/odx_formula_strategies.test.ts` | NUEVO (solo BYTES_LINEAR) | Tests |
+| `packages/mobile/src/core/value_objects/sensor_definition.ts` | NEW | Dev |
+| `packages/mobile/src/infrastructure/sensor_catalog_schema.ts` | NEW | Dev |
+| `packages/mobile/src/infrastructure/sensor_catalog_loader.ts` | NEW | Dev |
+| `packages/mobile/src/infrastructure/obd_standard_catalog.json` | NEW | Dev |
+| `packages/mobile/src/infrastructure/vag_did_catalog.json` | NEW | Dev |
+| `packages/mobile/src/lib/identify_codes.ts` | NEW | Dev |
+| `packages/mobile/src/infrastructure/odx_formula_schema.ts` | MODIFIED (adds `BYTES_LINEAR`) | Dev |
+| `packages/mobile/src/infrastructure/odx_formula_strategies.ts` | MODIFIED (adds strategy) | Dev |
+| `packages/mobile/src/infrastructure/odx_formula_loader.ts` | REWRITTEN (derives from the VAG catalog) | Dev |
+| `packages/mobile/src/infrastructure/odx_formulas.json` | **DELETED** | Dev |
+| `packages/mobile/src/lib/sensor_catalog.ts` | MODIFIED (derived) | Dev |
+| `packages/mobile/src/lib/sensor_display_catalog.ts` | MODIFIED (derived) | Dev |
+| `packages/mobile/jest.config.js` | MODIFIED (comment only, §11) | Dev |
+| `packages/mobile/src/infrastructure/sensor_catalog_loader.test.ts` | NEW | Tests |
+| `packages/mobile/src/lib/identify_codes.test.ts` | NEW | Tests |
+| `packages/mobile/src/lib/standard_pid_decode.test.ts` | NEW (AC4 data-driven) | Tests |
+| `packages/mobile/src/infrastructure/odx_formula_strategies.test.ts` | NEW (BYTES_LINEAR only) | Tests |
 
-**NO SE TOCAN** (producción): `sensor_reader.ts`, `odx_translator.ts`, `discovered_code_view.ts`, `discovered_code.ts`, `did_codec.ts`, ninguna pantalla/componente/hook/store. **NO SE TOCA ningún test existente** (lista en §9). **NO SE TOCA nada de `packages/backend`** (su `odx_formulas.json` propio sigue; la copia mobile diverge deliberadamente desde 0026/0032).
+**NOT TOUCHED** (production): `sensor_reader.ts`, `odx_translator.ts`, `discovered_code_view.ts`, `discovered_code.ts`, `did_codec.ts`, no screen/component/hook/store. **NO existing test is touched** (list in §9). **NOTHING in `packages/backend` is touched** (its own `odx_formulas.json` remains; the mobile copy diverges deliberately since 0026/0032).
 
 ---
 
-## 2. Tipos e interfaces completos
+## 2. Complete types and interfaces
 
-### 2.1 `packages/mobile/src/core/value_objects/sensor_definition.ts` (NUEVO — código completo normativo)
+### 2.1 `packages/mobile/src/core/value_objects/sensor_definition.ts` (NEW — normative complete code)
 
 ```ts
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 
-/** Origen de la entrada del catálogo (RF1). */
+/** Origin of the catalog entry (FR1). */
 export type SensorSource = 'obd_standard' | 'vag_curated';
 
-/** Forma de render prevista (misma unión literal que VizKind de sensor_display_catalog). */
+/** Intended render shape (same literal union as VizKind of sensor_display_catalog). */
 export type SensorVizKind = 'line' | 'gauge' | 'boolean';
 
-/** Lineal por bytes estilo SAE J1979: raw = big-endian(bytes) → raw * mul / div + offset. */
+/** Linear by bytes SAE J1979 style: raw = big-endian(bytes) → raw * mul / div + offset. */
 export interface BytesLinearDecode {
   readonly type: 'BYTES_LINEAR';
-  /** Nº de bytes big-endian esperados (1..4). */
+  /** Number of expected big-endian bytes (1..4). */
   readonly bytes: number;
   readonly mul: number;
-  /** Nunca 0 (validado por el esquema Zod del catálogo). */
+  /** Never 0 (validated by the catalog's Zod schema). */
   readonly div: number;
   readonly offset: number;
 }
 
-/** Lineal 1-byte scale/offset — compatible con las fórmulas ODX LINEAR actuales. */
+/** Linear 1-byte scale/offset — compatible with the current ODX LINEAR formulas. */
 export interface ScaleOffsetDecode {
   readonly type: 'LINEAR';
   readonly scale: number;
   readonly offset: number;
 }
 
-/** Bit aislado del byte 0 — compatible con las fórmulas ODX BITFIELD actuales. */
+/** Isolated bit of byte 0 — compatible with the current ODX BITFIELD formulas. */
 export interface BitfieldDecode {
   readonly type: 'BITFIELD';
   /** 0..7. */
@@ -84,9 +84,9 @@ export interface BitfieldDecode {
 export type SensorDecodeSpec = BytesLinearDecode | ScaleOffsetDecode | BitfieldDecode;
 
 /**
- * Entrada del catálogo de identificación empaquetado (RF1). `code` usa EXACTAMENTE
- * el formato de DiscoveredCode.id (hex mayúsculas sin 0x: PID 2 chars, DID 4 chars)
- * para que el cruce de identifyCodes sea un lookup directo.
+ * Entry of the bundled identification catalog (FR1). `code` uses EXACTLY
+ * the format of DiscoveredCode.id (uppercase hex without 0x: PID 2 chars, DID 4 chars)
+ * so that the identifyCodes cross-reference is a direct lookup.
  */
 export interface SensorDefinition {
   readonly kind: CodeKind;
@@ -95,31 +95,31 @@ export interface SensorDefinition {
   readonly unit: string;
   readonly decode: SensorDecodeSpec;
   readonly category: string;
-  /** Requeridos salvo decode BITFIELD (el esquema lo fuerza). */
+  /** Required except for BITFIELD decode (the schema enforces it). */
   readonly min?: number;
   readonly max?: number;
   readonly vizKind: SensorVizKind;
   readonly decimals: number;
   readonly source: SensorSource;
-  /** Etiqueta ODX legada ('IDE00193') — solo entradas VAG. Clave del mapa de
-   * loadOdxFormulas() y `did` de los derivados retro-compat (RF5). */
+  /** Legacy ODX label ('IDE00193') — VAG entries only. Key of the
+   * loadOdxFormulas() map and `did` of the backward-compatible derivatives (FR5). */
   readonly odxId?: string;
 }
 
-/** Clave canónica de cruce del catálogo: 'PID:0C', 'DID:0093'. */
+/** Canonical cross-reference key of the catalog: 'PID:0C', 'DID:0093'. */
 export function sensorKey(kind: CodeKind, code: string): string {
   return `${kind}:${code}`;
 }
 ```
 
-### 2.2 `odx_formula_schema.ts` (MODIFICADO — diff normativo)
+### 2.2 `odx_formula_schema.ts` (MODIFIED — normative diff)
 
-Añadir tras `lookupFormulaSchema` (nada existente se toca; `odxFormulaFileSchema` SE CONSERVA exportado aunque el loader deje de usarlo):
+Add after `lookupFormulaSchema` (nothing existing is touched; `odxFormulaFileSchema` IS KEPT exported even though the loader stops using it):
 
 ```ts
-// SPEC 0032: lineal por bytes estilo SAE J1979 (raw big-endian de `bytes` bytes
-// → raw * mul / div + offset). mul/div racional para coeficientes no exactos
-// en binario (p. ej. 100/255).
+// SPEC 0032: linear by bytes SAE J1979 style (big-endian raw of `bytes` bytes
+// → raw * mul / div + offset). Rational mul/div for coefficients that are not
+// exact in binary (e.g. 100/255).
 const bytesLinearFormulaSchema = z.object({
   name: z.string().min(1),
   type: z.literal('BYTES_LINEAR'),
@@ -132,7 +132,7 @@ const bytesLinearFormulaSchema = z.object({
 });
 ```
 
-La unión pasa a:
+The union becomes:
 
 ```ts
 export const odxFormulaSchema = z.discriminatedUnion('type', [
@@ -143,15 +143,15 @@ export const odxFormulaSchema = z.discriminatedUnion('type', [
 ]);
 ```
 
-Y se añade el tipo exportado (junto a los existentes):
+And the exported type is added (next to the existing ones):
 
 ```ts
 export type BytesLinearFormula = z.infer<typeof bytesLinearFormulaSchema>;
 ```
 
-### 2.3 `odx_formula_strategies.ts` (MODIFICADO — diff normativo)
+### 2.3 `odx_formula_strategies.ts` (MODIFIED — normative diff)
 
-Añadir import de `BytesLinearFormula` a la lista existente de `@/infrastructure/odx_formula_schema`, y la función (las 3 estrategias existentes NO se reescriben):
+Add the import of `BytesLinearFormula` to the existing import list from `@/infrastructure/odx_formula_schema`, and the function (the 3 existing strategies are NOT rewritten):
 
 ```ts
 function applyBytesLinear(formula: BytesLinearFormula, rawBytes: Buffer): number {
@@ -168,13 +168,13 @@ function applyBytesLinear(formula: BytesLinearFormula, rawBytes: Buffer): number
 }
 ```
 
-Y en el mapa exhaustivo: `BYTES_LINEAR: applyBytesLinear` (si se omite, NO COMPILA — ese es el punto del mapped type). Bytes extra tras `formula.bytes` se ignoran (mismo criterio que el translator documenta para 1 byte).
+And in the exhaustive map: `BYTES_LINEAR: applyBytesLinear` (if omitted, it DOES NOT COMPILE — that is the point of the mapped type). Extra bytes after `formula.bytes` are ignored (same criterion the translator documents for 1 byte).
 
 ---
 
-## 3. `obd_standard_catalog.json` — CONTENIDO ÍNTEGRO NORMATIVO
+## 3. `obd_standard_catalog.json` — FULL NORMATIVE CONTENT
 
-18 PIDs SAE J1979 Mode 01. `min`/`max` = rango completo decodificable (min = decode(0x00…), max = decode(0xFF…)) — verificados en §5. Copiar VERBATIM:
+18 SAE J1979 Mode 01 PIDs. `min`/`max` = full decodable range (min = decode(0x00…), max = decode(0xFF…)) — verified in §5. Copy VERBATIM:
 
 ```json
 [
@@ -199,9 +199,9 @@ Y en el mapa exhaustivo: `BYTES_LINEAR: applyBytesLinear` (si se omite, NO COMPI
 ]
 ```
 
-## 4. `vag_did_catalog.json` — CONTENIDO ÍNTEGRO NORMATIVO
+## 4. `vag_did_catalog.json` — FULL NORMATIVE CONTENT
 
-Migra `odx_formulas.json` (mismos scale/offset/rangos). **El ORDEN es normativo** (IDE00193 primero → `DEFAULT_SENSOR`/`DEFAULT_PINNED` derivados). Copiar VERBATIM:
+Migrates `odx_formulas.json` (same scale/offset/ranges). **The ORDER is normative** (IDE00193 first → derived `DEFAULT_SENSOR`/`DEFAULT_PINNED`). Copy VERBATIM:
 
 ```json
 [
@@ -211,13 +211,13 @@ Migra `odx_formulas.json` (mismos scale/offset/rangos). **El ORDEN es normativo*
 ]
 ```
 
-(`IDE00202` sin `min`/`max` a propósito: el derivado `SENSOR_CATALOG` debe dejar ambos `undefined` — lo asserta `sensor_catalog.test.ts`.)
+(`IDE00202` without `min`/`max` on purpose: the derived `SENSOR_CATALOG` must leave both `undefined` — asserted by `sensor_catalog.test.ts`.)
 
 ---
 
-## 5. Tabla de fórmulas + oráculos VERIFICADOS PROGRAMÁTICAMENTE
+## 5. Formula table + PROGRAMMATICALLY VERIFIED oracles
 
-Script: `scratchpad/verify_0032_oracles.js` (node real, no cálculo mental). **Salida íntegra de la ejecución (exit 0)**:
+Script: `scratchpad/verify_0032_oracles.js` (real node, not mental computation). **Full output of the run (exit 0)**:
 
 ```
 PID 04 Carga calculada del motor: [0xFF] -> 100 % (expected 100) OK
@@ -280,11 +280,11 @@ KEYS: 21 unique=21 OK
 ALL ORACLES VERIFIED OK
 ```
 
-**Propiedad adicional verificada**: todo valor esperado es exacto en pasos de 0.1, así que `ODXTranslator` (redondeo a 0.1) devuelve EXACTAMENTE estos valores → los tests usan `toBe()`, nunca `toBeCloseTo()`. (Por eso el vector techo de 0C es `[0xFF,0xFE] → 16383.5` y no `0xFFFF → 16383.75`, que el translator redondearía a 16383.8.)
+**Additional verified property**: every expected value is exact in steps of 0.1, so `ODXTranslator` (rounding to 0.1) returns EXACTLY these values → the tests use `toBe()`, never `toBeCloseTo()`. (That is why the ceiling vector of 0C is `[0xFF,0xFE] → 16383.5` and not `0xFFFF → 16383.75`, which the translator would round to 16383.8.)
 
 ---
 
-## 6. Producción nueva — código completo normativo
+## 6. New production code — complete normative code
 
 ### 6.1 `packages/mobile/src/infrastructure/sensor_catalog_schema.ts`
 
@@ -292,10 +292,10 @@ ALL ORACLES VERIFIED OK
 import { z } from 'zod';
 
 /**
- * Esquemas Zod del catálogo de identificación empaquetado (SPEC 0032).
- * Mismo criterio fail-fast que odx_formula_schema.ts: un JSON malformado
- * revienta al cargar (InvalidFormulaConfigError vía el loader), no como
- * NaN silencioso en runtime.
+ * Zod schemas of the bundled identification catalog (SPEC 0032).
+ * Same fail-fast criterion as odx_formula_schema.ts: a malformed JSON
+ * blows up on load (InvalidFormulaConfigError via the loader), not as a
+ * silent NaN at runtime.
  */
 
 const decodeSpecSchema = z.discriminatedUnion('type', [
@@ -321,7 +321,7 @@ const baseEntryShape = {
   decimals: z.number().int().min(0)
 } as const;
 
-/** min/max obligatorios salvo BITFIELD (que está acotado a [0,1] por definición). */
+/** min/max required except BITFIELD (which is bounded to [0,1] by definition). */
 function requiresRange(entry: { decode: { type: string }; min?: number; max?: number }): boolean {
   return entry.decode.type === 'BITFIELD' || (entry.min !== undefined && entry.max !== undefined);
 }
@@ -368,10 +368,10 @@ import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
 import vagDidCatalogJson from '@/infrastructure/vag_did_catalog.json';
 
 /**
- * Carga los catálogos de identificación empaquetados por Metro (imports
- * estáticos, sin fs — mismo patrón que el antiguo odx_formula_loader).
- * Valida con Zod y memoiza: el JSON se parsea una única vez por proceso.
- * OCP: añadir un sensor = añadir una entrada JSON, cero cambios de código.
+ * Loads the identification catalogs bundled by Metro (static imports,
+ * no fs — same pattern as the old odx_formula_loader).
+ * Validates with Zod and memoizes: the JSON is parsed only once per process.
+ * OCP: adding a sensor = adding a JSON entry, zero code changes.
  */
 
 let standardCache: readonly SensorDefinition[] | null = null;
@@ -382,7 +382,7 @@ function summarizeZodError(error: ZodError): string {
   return error.issues.map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`).join('; ');
 }
 
-/** Los 18 PIDs estándar OBD-II Mode 01 (RF2). */
+/** The 18 standard OBD-II Mode 01 PIDs (FR2). */
 export function loadStandardCatalog(): readonly SensorDefinition[] {
   if (!standardCache) {
     const result = obdStandardCatalogSchema.safeParse(obdStandardCatalogJson);
@@ -394,7 +394,7 @@ export function loadStandardCatalog(): readonly SensorDefinition[] {
   return standardCache;
 }
 
-/** El catálogo VAG curado (RF3), en orden de fichero (IDE00193 primero). */
+/** The curated VAG catalog (FR3), in file order (IDE00193 first). */
 export function loadVagCatalog(): readonly SensorDefinition[] {
   if (!vagCache) {
     const result = vagDidCatalogSchema.safeParse(vagDidCatalogJson);
@@ -406,7 +406,7 @@ export function loadVagCatalog(): readonly SensorDefinition[] {
   return vagCache;
 }
 
-/** Índice de cruce 'kind:code' → definición, sobre AMBOS catálogos (RF4). */
+/** Cross-reference index 'kind:code' → definition, over BOTH catalogs (FR4). */
 export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   if (!indexCache) {
     const all = [...loadStandardCatalog(), ...loadVagCatalog()];
@@ -416,8 +416,8 @@ export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
 }
 
 /**
- * Puente al patrón ODX existente: definición del catálogo → ODXFormula que
- * ODXTranslator/formulaStrategies ya saben ejecutar (OCP, cero reescrituras).
+ * Bridge to the existing ODX pattern: catalog definition → ODXFormula that
+ * ODXTranslator/formulaStrategies already know how to execute (OCP, zero rewrites).
  */
 export function toOdxFormula(def: SensorDefinition): ODXFormula {
   if (def.decode.type === 'BITFIELD') {
@@ -443,27 +443,27 @@ export function toOdxFormula(def: SensorDefinition): ODXFormula {
 }
 ```
 
-Nota TS: el `import ... from '...json'` con `resolveJsonModule` tipa el JSON como estructura literal; `safeParse` lo revalida y devuelve el tipo Zod — `result.data` es asignable a `SensorDefinition[]` porque los esquemas replican la interface (los literales `kind`/`source`/`vizKind` encajan en las uniones). Si `tsc` se quejara de la asignación `standardCache = result.data`, la forma normativa de resolverlo es `standardCache = result.data satisfies readonly SensorDefinition[]` — NUNCA un `as` que oculte divergencia de forma.
+TS note: the `import ... from '...json'` with `resolveJsonModule` types the JSON as a literal structure; `safeParse` revalidates it and returns the Zod type — `result.data` is assignable to `SensorDefinition[]` because the schemas replicate the interface (the `kind`/`source`/`vizKind` literals fit in the unions). If `tsc` complained about the assignment `standardCache = result.data`, the normative way to resolve it is `standardCache = result.data satisfies readonly SensorDefinition[]` — NEVER an `as` that hides a shape divergence.
 
-### 6.3 `packages/mobile/src/infrastructure/odx_formula_loader.ts` (REESCRITO — código completo)
+### 6.3 `packages/mobile/src/infrastructure/odx_formula_loader.ts` (REWRITTEN — complete code)
 
 ```ts
 import { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { loadVagCatalog, toOdxFormula } from '@/infrastructure/sensor_catalog_loader';
 
 /**
- * SPEC 0032: odx_formulas.json migró a vag_did_catalog.json (única fuente de
- * verdad). Este loader conserva su contrato EXACTO — mismas claves
- * ('IDE00193'...) y mismas formas ODXFormula — derivándolo del catálogo VAG,
- * de modo que sensor_reader.ts/ODXTranslator siguen funcionando sin cambios.
- * Sigue fallando-rápido a InvalidFormulaConfigError (desde loadVagCatalog).
+ * SPEC 0032: odx_formulas.json migrated to vag_did_catalog.json (single source of
+ * truth). This loader keeps its EXACT contract — same keys
+ * ('IDE00193'...) and same ODXFormula shapes — deriving it from the VAG catalog,
+ * so that sensor_reader.ts/ODXTranslator keep working without changes.
+ * It still fails fast to InvalidFormulaConfigError (from loadVagCatalog).
  */
 export function loadOdxFormulas(): ReadonlyMap<string, ODXFormula> {
   return new Map(loadVagCatalog().map((def): [string, ODXFormula] => [def.odxId ?? def.code, toOdxFormula(def)]));
 }
 ```
 
-**Y se BORRA `packages/mobile/src/infrastructure/odx_formulas.json`** (evidencia grep §9: su único importador era este loader).
+**And `packages/mobile/src/infrastructure/odx_formulas.json` is DELETED** (grep evidence §9: its only importer was this loader).
 
 ### 6.4 `packages/mobile/src/lib/identify_codes.ts`
 
@@ -475,12 +475,12 @@ import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { codeLabel } from '@/lib/discovered_code_view';
 
-/** Campos comunes de una entrada identificada (RF4). */
+/** Common fields of an identified entry (FR4). */
 export interface IdentifiedSensorBase {
   readonly kind: CodeKind;
   readonly code: string;
   readonly ecuAddress: string;
-  /** Etiqueta técnica existente: 'PID 0C' / 'IDE0093' (codeLabel). */
+  /** Existing technical label: 'PID 0C' / 'IDE0093' (codeLabel). */
   readonly label: string;
   readonly payloadLength: number;
   readonly sampleBytes: readonly number[];
@@ -498,10 +498,10 @@ export interface UnidentifiedSensor extends IdentifiedSensorBase {
 export type IdentifiedSensor = IdentifiedKnownSensor | UnidentifiedSensor;
 
 /**
- * Cruza los códigos descubiertos contra el catálogo empaquetado (RF4).
- * Pura y sin IO: los llamadores le pasan las filas de discovery_repository;
- * `index` es inyectable para tests (por defecto, el índice del catálogo real).
- * Solo status 'SUPPORTED' produce entrada; el orden de entrada se preserva.
+ * Cross-references the discovered codes against the bundled catalog (FR4).
+ * Pure and with no IO: callers pass it the rows from discovery_repository;
+ * `index` is injectable for tests (by default, the real catalog's index).
+ * Only status 'SUPPORTED' produces an entry; input order is preserved.
  */
 export function identifyCodes(
   discovered: readonly DiscoveredCode[],
@@ -529,19 +529,19 @@ export function identifyCodes(
 
 ---
 
-## 7. Derivados retro-compat (RF5) — forma final completa
+## 7. Backward-compatible derivatives (FR5) — complete final form
 
-### 7.1 `packages/mobile/src/lib/sensor_catalog.ts` (fichero completo resultante)
+### 7.1 `packages/mobile/src/lib/sensor_catalog.ts` (resulting complete file)
 
 ```ts
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 
 /**
- * Catálogo legado de sensores escaneables (SPEC 0008), desde SPEC 0032 DERIVADO
- * del catálogo VAG curado (vag_did_catalog.json) — misma forma pública y mismos
- * valores que el antiguo hardcode, para que SensorMenu/Dashboard/Home y sus
- * tests sigan intactos. La vista catálogo-dirigida llega en SPEC 0034.
+ * Legacy catalog of scannable sensors (SPEC 0008), since SPEC 0032 DERIVED
+ * from the curated VAG catalog (vag_did_catalog.json) — same public shape and same
+ * values as the old hardcode, so that SensorMenu/Dashboard/Home and their
+ * tests stay intact. The catalog-driven view arrives in SPEC 0034.
  */
 
 /** One scannable sensor: its DID plus the display/plot metadata the UI needs. */
@@ -568,27 +568,27 @@ function toCatalogEntry(def: SensorDefinition): SensorCatalogEntry {
   return { did, name: def.name, unit: def.unit, kind: 'LINEAR', min: def.min, max: def.max };
 }
 
-/** Derivado 1:1 del catálogo VAG (orden del JSON: IDE00193, IDE00201, IDE00202). */
+/** 1:1 derivative of the VAG catalog (JSON order: IDE00193, IDE00201, IDE00202). */
 export const SENSOR_CATALOG: readonly SensorCatalogEntry[] = loadVagCatalog().map(toCatalogEntry);
 
-/** The default sensor a bare DashboardScreen falls back to (D4, retro-compat). */
+/** The default sensor a bare DashboardScreen falls back to (D4, backward compat). */
 export const DEFAULT_SENSOR: SensorCatalogEntry = SENSOR_CATALOG[0]; // IDE00193
 ```
 
-`classifyByRange` SE CONSERVA VERBATIM al final del fichero (doc-comment incluido, sin cambios — lo ejercita `sensor_status_by_range.test.ts` y lo importa `DashboardScreen`).
+`classifyByRange` IS KEPT VERBATIM at the end of the file (doc-comment included, no changes — it is exercised by `sensor_status_by_range.test.ts` and imported by `DashboardScreen`).
 
-### 7.2 `packages/mobile/src/lib/sensor_display_catalog.ts` (diff normativo)
+### 7.2 `packages/mobile/src/lib/sensor_display_catalog.ts` (normative diff)
 
-Cambia SOLO la cabecera de imports y el bloque de constantes derivadas; **`VizKind`, `GaugeThreshold`, `DisplayMeta`, `ResolvedDisplayMeta`, `MAX_WIDGETS`, `getDisplayMeta`, `ALL_CATEGORY`, `listCategories`, `filterByCategory`, `PinState`, `pinButtonState`, `PIN_LABELS`, `normalizePinned` quedan VERBATIM como están** (mismos nombres, firmas y cuerpos).
+It changes ONLY the import header and the block of derived constants; **`VizKind`, `GaugeThreshold`, `DisplayMeta`, `ResolvedDisplayMeta`, `MAX_WIDGETS`, `getDisplayMeta`, `ALL_CATEGORY`, `listCategories`, `filterByCategory`, `PinState`, `pinButtonState`, `PIN_LABELS`, `normalizePinned` stay VERBATIM as they are** (same names, signatures and bodies).
 
-Imports resultantes:
+Resulting imports:
 
 ```ts
 import { SENSOR_CATALOG, type SensorCatalogEntry } from '@/lib/sensor_catalog';
 import { loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 ```
 
-`DEFAULT_PINNED` y `DISPLAY_META` pasan a (sustituyendo los literales actuales, `MAX_WIDGETS = 3` se mantiene declarado ANTES de este bloque como ahora):
+`DEFAULT_PINNED` and `DISPLAY_META` become (replacing the current literals; `MAX_WIDGETS = 3` stays declared BEFORE this block as it is now):
 
 ```ts
 const VAG_DIDS: readonly string[] = loadVagCatalog().map((d) => d.odxId ?? d.code);
@@ -596,9 +596,9 @@ const VAG_DIDS: readonly string[] = loadVagCatalog().map((d) => d.odxId ?? d.cod
 export const DEFAULT_PINNED: readonly string[] = VAG_DIDS.slice(0, MAX_WIDGETS);
 
 /**
- * Extras de presentación aún no modelados en SensorDefinition (techo de gauge
- * y umbrales); se fusionan con category/vizKind/decimals que sí derivan del
- * catálogo. Valores idénticos a los del hardcode previo a SPEC 0032.
+ * Presentation extras not yet modeled in SensorDefinition (gauge ceiling
+ * and thresholds); merged with the category/vizKind/decimals that do derive from the
+ * catalog. Values identical to those of the pre-SPEC 0032 hardcode.
  */
 const PRESENTATION_EXTRAS: Readonly<Record<string, Pick<DisplayMeta, 'gaugeMax' | 'thresholds'>>> = {
   IDE00193: {
@@ -620,23 +620,23 @@ export const DISPLAY_META: Readonly<Record<string, DisplayMeta>> = Object.fromEn
 );
 ```
 
-(Orden de declaración obligatorio en el fichero: `VizKind`/`GaugeThreshold`/`DisplayMeta`/`ResolvedDisplayMeta` → `MAX_WIDGETS` → `VAG_DIDS`/`DEFAULT_PINNED`/`PRESENTATION_EXTRAS`/`DISPLAY_META` → resto verbatim. `def.vizKind` (`SensorVizKind`) es asignable a `VizKind`: uniones literales idénticas.)
+(Mandatory declaration order in the file: `VizKind`/`GaugeThreshold`/`DisplayMeta`/`ResolvedDisplayMeta` → `MAX_WIDGETS` → `VAG_DIDS`/`DEFAULT_PINNED`/`PRESENTATION_EXTRAS`/`DISPLAY_META` → rest verbatim. `def.vizKind` (`SensorVizKind`) is assignable to `VizKind`: identical literal unions.)
 
-**Equivalencia garantizada con los valores actuales** (por el JSON §4): `DEFAULT_PINNED = ['IDE00193','IDE00201','IDE00202']`; `DISPLAY_META` = exactamente el objeto actual (IDE00193 gauge/1/30/umbral 18-25; IDE00201 line/0/null/null; IDE00202 boolean/0/null/null; categoría 'Climatización' las tres).
+**Guaranteed equivalence with the current values** (by the JSON §4): `DEFAULT_PINNED = ['IDE00193','IDE00201','IDE00202']`; `DISPLAY_META` = exactly the current object (IDE00193 gauge/1/30/threshold 18-25; IDE00201 line/0/null/null; IDE00202 boolean/0/null/null; category 'Climatización' for all three).
 
 ---
 
-## 8. Especificación EXACTA de tests (Agente Tests)
+## 8. EXACT test specification (Tests Agent)
 
-Reglas TS-estrictas (lección §37): cero `any` implícito; fixtures `DiscoveredCode` SIEMPRE vía `DiscoveredCode.create({...})` (recuerda la coherencia del VO: `SUPPORTED` exige `payloadLength` + `sampleBytes` de esa longitud; `LOCKED`/`NEGATIVE` exigen `nrc`; los demás prohíben ambos). No se usa react-test-renderer ni render alguno (todo headless puro). Todos los valores esperados de abajo salen del log §5.
+Strict-TS rules (lesson §37): zero implicit `any`; `DiscoveredCode` fixtures ALWAYS via `DiscoveredCode.create({...})` (remember the VO's coherence: `SUPPORTED` requires `payloadLength` + `sampleBytes` of that length; `LOCKED`/`NEGATIVE` require `nrc`; the others forbid both). No react-test-renderer nor any render is used (everything is pure headless). All expected values below come from the §5 log.
 
 ### 8.1 `src/infrastructure/sensor_catalog_loader.test.ts`
 
 ```ts
 import { loadStandardCatalog, loadVagCatalog, catalogIndex, toOdxFormula } from './sensor_catalog_loader';
 
-describe('loadStandardCatalog (RF2)', () => {
-  it('carga 18 PIDs Mode 01, todos kind PID / source obd_standard con code 2-hex', () => {
+describe('loadStandardCatalog (FR2)', () => {
+  it('loads 18 Mode 01 PIDs, all kind PID / source obd_standard with a 2-hex code', () => {
     const catalog = loadStandardCatalog();
     expect(catalog).toHaveLength(18);
     for (const def of catalog) {
@@ -646,7 +646,7 @@ describe('loadStandardCatalog (RF2)', () => {
     }
   });
 
-  it('incluye 0C (Régimen motor, rpm, BYTES_LINEAR de 2 bytes div 4)', () => {
+  it('includes 0C (Régimen motor, rpm, 2-byte BYTES_LINEAR div 4)', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
     expect(rpm?.name).toBe('Régimen motor');
     expect(rpm?.unit).toBe('rpm');
@@ -654,8 +654,8 @@ describe('loadStandardCatalog (RF2)', () => {
   });
 });
 
-describe('loadVagCatalog (RF3)', () => {
-  it('carga los 3 DIDs HVAC en orden, con odxId y source vag_curated', () => {
+describe('loadVagCatalog (FR3)', () => {
+  it('loads the 3 HVAC DIDs in order, with odxId and source vag_curated', () => {
     const catalog = loadVagCatalog();
     expect(catalog.map((d) => d.odxId)).toEqual(['IDE00193', 'IDE00201', 'IDE00202']);
     expect(catalog.map((d) => d.code)).toEqual(['0093', '0001', '0002']);
@@ -664,8 +664,8 @@ describe('loadVagCatalog (RF3)', () => {
   });
 });
 
-describe('catalogIndex (RF4)', () => {
-  it('indexa los 21 sensores por kind:code', () => {
+describe('catalogIndex (FR4)', () => {
+  it('indexes the 21 sensors by kind:code', () => {
     const index = catalogIndex();
     expect(index.size).toBe(21);
     expect(index.get('PID:0C')?.name).toBe('Régimen motor');
@@ -674,8 +674,8 @@ describe('catalogIndex (RF4)', () => {
   });
 });
 
-describe('toOdxFormula (puente al patrón ODX)', () => {
-  it('reproduce EXACTAMENTE la antigua fórmula LINEAR de IDE00193', () => {
+describe('toOdxFormula (bridge to the ODX pattern)', () => {
+  it('reproduces EXACTLY the old LINEAR formula of IDE00193', () => {
     const def = loadVagCatalog()[0];
     expect(toOdxFormula(def)).toEqual({
       name: 'Presión Refrigerante HVAC',
@@ -687,7 +687,7 @@ describe('toOdxFormula (puente al patrón ODX)', () => {
     });
   });
 
-  it('reproduce EXACTAMENTE la antigua fórmula BITFIELD de IDE00202', () => {
+  it('reproduces EXACTLY the old BITFIELD formula of IDE00202', () => {
     const def = loadVagCatalog()[2];
     expect(toOdxFormula(def)).toEqual({
       name: 'Estado Activación Compresor',
@@ -697,7 +697,7 @@ describe('toOdxFormula (puente al patrón ODX)', () => {
     });
   });
 
-  it('mapea un PID estándar a BYTES_LINEAR con su rango completo', () => {
+  it('maps a standard PID to BYTES_LINEAR with its full range', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
     expect(rpm).toBeDefined();
     expect(toOdxFormula(rpm as NonNullable<typeof rpm>)).toEqual({
@@ -714,9 +714,9 @@ describe('toOdxFormula (puente al patrón ODX)', () => {
 });
 ```
 
-### 8.2 `src/lib/identify_codes.test.ts` (CA1/CA2/CA3)
+### 8.2 `src/lib/identify_codes.test.ts` (AC1/AC2/AC3)
 
-Fixtures helper tipado (al inicio del fichero):
+Typed fixtures helper (at the start of the file):
 
 ```ts
 import { Buffer } from 'buffer';
@@ -740,19 +740,19 @@ function supported(kind: DiscoveredCodeProps['kind'], id: string, sampleBytes: n
 }
 ```
 
-Casos normativos (describe/it exactos):
+Normative cases (exact describe/it):
 
-- `describe('identifyCodes — CA1 (PID estándar)')`
-  - `it('identifica PID 0C como Régimen motor (rpm)')`: `const result = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])]);` → `expect(result).toHaveLength(1)`, `expect(result[0].identified).toBe(true)`, y con `const hit = result[0] as IdentifiedKnownSensor;`: `hit.definition.name === 'Régimen motor'`, `hit.definition.unit === 'rpm'`, `hit.label === 'PID 0C'`.
-  - `it('la fórmula de 0C decodifica [0x1A, 0xF8] → 1726 rpm (oráculo verificado)')`: `const hit = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])])[0] as IdentifiedKnownSensor;` `const translator = new ODXTranslator(new Map([['0C', toOdxFormula(hit.definition)]]));` `expect(translator.parse('0C', Buffer.from([0x1a, 0xf8])).value).toBe(1726);`
-- `describe('identifyCodes — CA2 (DID VAG curado)')`
-  - `it('identifica DID 0093 como la entrada equivalente a IDE00193')`: `supported('DID', '0093', [0x18])` → identified true; `definition.odxId === 'IDE00193'`, `name === 'Presión Refrigerante HVAC'`, `unit === 'bar'`, `min === 5`, `max === 16`, `source === 'vag_curated'`.
-- `describe('identifyCodes — CA3 (no identificados y no soportados)')`
-  - `it('un SUPPORTED fuera de catálogo produce entrada unidentified con etiqueta y sampleBytes')`: `supported('DID', 'ABCD', [0x01, 0x02])` → `identified === false`, `label === 'IDEABCD'`, `payloadLength === 2`, `sampleBytes` `toEqual([0x01, 0x02])`, y el objeto NO tiene `definition` (`expect('definition' in result[0]).toBe(false)`).
-  - `it('NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE no producen entrada')`: array con los 4 (`NOT_SUPPORTED` e `INCONCLUSIVE` sin payload; `LOCKED` con `nrc: 0x33`; `NEGATIVE` con `nrc: 0x22`) → `expect(identifyCodes(codes)).toHaveLength(0)`.
-  - `it('preserva el orden de entrada y acepta un índice inyectado')`: dos SUPPORTED (`'0C'` PID y `'ABCD'` DID) con `identifyCodes(codes, new Map<string, SensorDefinition>())` → ambos `identified === false` en el mismo orden.
+- `describe('identifyCodes — AC1 (standard PID)')`
+  - `it('identifies PID 0C as Régimen motor (rpm)')`: `const result = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])]);` → `expect(result).toHaveLength(1)`, `expect(result[0].identified).toBe(true)`, and with `const hit = result[0] as IdentifiedKnownSensor;`: `hit.definition.name === 'Régimen motor'`, `hit.definition.unit === 'rpm'`, `hit.label === 'PID 0C'`.
+  - `it('the formula of 0C decodes [0x1A, 0xF8] → 1726 rpm (verified oracle)')`: `const hit = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])])[0] as IdentifiedKnownSensor;` `const translator = new ODXTranslator(new Map([['0C', toOdxFormula(hit.definition)]]));` `expect(translator.parse('0C', Buffer.from([0x1a, 0xf8])).value).toBe(1726);`
+- `describe('identifyCodes — AC2 (curated VAG DID)')`
+  - `it('identifies DID 0093 as the entry equivalent to IDE00193')`: `supported('DID', '0093', [0x18])` → identified true; `definition.odxId === 'IDE00193'`, `name === 'Presión Refrigerante HVAC'`, `unit === 'bar'`, `min === 5`, `max === 16`, `source === 'vag_curated'`.
+- `describe('identifyCodes — AC3 (unidentified and unsupported)')`
+  - `it('a SUPPORTED code outside the catalog produces an unidentified entry with label and sampleBytes')`: `supported('DID', 'ABCD', [0x01, 0x02])` → `identified === false`, `label === 'IDEABCD'`, `payloadLength === 2`, `sampleBytes` `toEqual([0x01, 0x02])`, and the object has NO `definition` (`expect('definition' in result[0]).toBe(false)`).
+  - `it('NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE produce no entry')`: array with the 4 (`NOT_SUPPORTED` and `INCONCLUSIVE` without payload; `LOCKED` with `nrc: 0x33`; `NEGATIVE` with `nrc: 0x22`) → `expect(identifyCodes(codes)).toHaveLength(0)`.
+  - `it('preserves input order and accepts an injected index')`: two SUPPORTED (`'0C'` PID and `'ABCD'` DID) with `identifyCodes(codes, new Map<string, SensorDefinition>())` → both `identified === false` in the same order.
 
-### 8.3 `src/lib/standard_pid_decode.test.ts` (CA4 — data-driven, TODOS los PIDs)
+### 8.3 `src/lib/standard_pid_decode.test.ts` (AC4 — data-driven, ALL PIDs)
 
 ```ts
 import { Buffer } from 'buffer';
@@ -767,7 +767,7 @@ interface DecodeCase {
   readonly expected: number;
 }
 
-/** Oráculos verificados programáticamente (contrato §5 — scratchpad/verify_0032_oracles.js). */
+/** Programmatically verified oracles (contract §5 — scratchpad/verify_0032_oracles.js). */
 const CASES: readonly DecodeCase[] = [
   { code: '04', bytes: [0xff], expected: 100 },
   { code: '04', bytes: [0x33], expected: 20 },
@@ -803,12 +803,12 @@ const CASES: readonly DecodeCase[] = [
   { code: '5E', bytes: [0x01, 0x2c], expected: 15 }
 ];
 
-describe('decodificación del catálogo estándar (CA4, data-driven)', () => {
+describe('standard catalog decoding (AC4, data-driven)', () => {
   const translator = new ODXTranslator(
     new Map(loadStandardCatalog().map((def): [string, ODXFormula] => [def.code, toOdxFormula(def)]))
   );
 
-  it('la tabla cubre los 18 PIDs del catálogo', () => {
+  it('the table covers the 18 PIDs of the catalog', () => {
     const covered = new Set(CASES.map((c) => c.code));
     const catalog = new Set(loadStandardCatalog().map((d) => d.code));
     expect([...catalog].sort()).toEqual([...covered].sort());
@@ -821,10 +821,10 @@ describe('decodificación del catálogo estándar (CA4, data-driven)', () => {
   }
 });
 
-describe('cadena VAG derivada (loadOdxFormulas equivale al antiguo odx_formulas.json)', () => {
+describe('derived VAG chain (loadOdxFormulas is equivalent to the old odx_formulas.json)', () => {
   const translator = new ODXTranslator(loadOdxFormulas());
 
-  it('IDE00193: 0x14 → 10 bar y 0x1A → 13 bar', () => {
+  it('IDE00193: 0x14 → 10 bar and 0x1A → 13 bar', () => {
     expect(translator.parse('IDE00193', Buffer.from([0x14])).value).toBe(10);
     expect(translator.parse('IDE00193', Buffer.from([0x1a])).value).toBe(13);
   });
@@ -833,14 +833,14 @@ describe('cadena VAG derivada (loadOdxFormulas equivale al antiguo odx_formulas.
     expect(translator.parse('IDE00201', Buffer.from([0x96])).value).toBe(150);
   });
 
-  it('IDE00202: bit 0 → 1 con 0x01 y 0 con 0x02', () => {
+  it('IDE00202: bit 0 → 1 with 0x01 and 0 with 0x02', () => {
     expect(translator.parse('IDE00202', Buffer.from([0x01])).value).toBe(1);
     expect(translator.parse('IDE00202', Buffer.from([0x02])).value).toBe(0);
   });
 });
 ```
 
-### 8.4 `src/infrastructure/odx_formula_strategies.test.ts` (solo la estrategia nueva)
+### 8.4 `src/infrastructure/odx_formula_strategies.test.ts` (only the new strategy)
 
 ```ts
 import { Buffer } from 'buffer';
@@ -859,79 +859,79 @@ const RPM_FORMULA: BytesLinearFormula = {
   normalRange: { min: 0, max: 16383.75 }
 };
 
-describe('applyBytesLinear (estrategia BYTES_LINEAR, SPEC 0032)', () => {
-  it('decodifica big-endian con mul/div/offset: [0x1A, 0xF8] → 1726', () => {
+describe('applyBytesLinear (BYTES_LINEAR strategy, SPEC 0032)', () => {
+  it('decodes big-endian with mul/div/offset: [0x1A, 0xF8] → 1726', () => {
     expect(formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a, 0xf8]))).toBe(1726);
   });
 
-  it('ignora bytes sobrantes tras formula.bytes', () => {
+  it('ignores surplus bytes after formula.bytes', () => {
     expect(formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a, 0xf8, 0xff]))).toBe(1726);
   });
 
-  it('lanza InvalidSensorDataError si llegan menos bytes de los requeridos', () => {
+  it('throws InvalidSensorDataError if fewer bytes than required arrive', () => {
     expect(() => formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a]))).toThrow(InvalidSensorDataError);
   });
 });
 ```
 
-**QUÉ NO TOCAR (Tests)**: ningún fichero `*.test.*` existente (lista §9), ningún fichero de producción, `jest.config.js` (lo toca Dev), snapshots. No añadir tests de UI/pantallas.
+**WHAT NOT TO TOUCH (Tests)**: no existing `*.test.*` file (list §9), no production file, `jest.config.js` (Dev touches it), snapshots. Do not add UI/screen tests.
 
 ---
 
-## 9. Impacto en tests preexistentes (evidencia grep, lecciones §35/§36)
+## 9. Impact on pre-existing tests (grep evidence, lessons §35/§36)
 
-Grep ejecutado sobre TODO `packages/mobile` para: `sensor_catalog`, `sensor_display_catalog`, `SENSOR_CATALOG`, `DISPLAY_META`, `DEFAULT_PINNED`, `getDisplayMeta`, `sensorNameForCode`, `DEFAULT_SENSOR`, `classifyByRange`, `odx_formulas`, `loadOdxFormulas`, `odx_formula_*`, `ODXTranslator`. Llamadores de producción: `widget_store.ts`, `TelemetryWidgetGrid/Card.tsx`, `SensorMenu.tsx`, `navigation/types.ts`, `discovered_code_view.ts`, `SettingsScreen.tsx`, `HomeScreen.tsx`, `DashboardScreen.tsx`, `TelemetryAdvancedScreen.tsx`, `widget_repository.ts`, `sensor_reader.ts` — ninguno se modifica; todos consumen exports cuya forma Y valores este contrato congela.
+Grep run over ALL of `packages/mobile` for: `sensor_catalog`, `sensor_display_catalog`, `SENSOR_CATALOG`, `DISPLAY_META`, `DEFAULT_PINNED`, `getDisplayMeta`, `sensorNameForCode`, `DEFAULT_SENSOR`, `classifyByRange`, `odx_formulas`, `loadOdxFormulas`, `odx_formula_*`, `ODXTranslator`. Production callers: `widget_store.ts`, `TelemetryWidgetGrid/Card.tsx`, `SensorMenu.tsx`, `navigation/types.ts`, `discovered_code_view.ts`, `SettingsScreen.tsx`, `HomeScreen.tsx`, `DashboardScreen.tsx`, `TelemetryAdvancedScreen.tsx`, `widget_repository.ts`, `sensor_reader.ts` — none is modified; all consume exports whose shape AND values this contract freezes.
 
-| Test existente | Por qué queda verde (garantía del contrato) |
+| Existing test | Why it stays green (contract guarantee) |
 |---|---|
-| `lib/sensor_catalog.test.ts` | `SENSOR_CATALOG` derivado = mismas 3 entradas, mismo orden, mismos campos; BITFIELD sin `min`/`max` (§7.1 + JSON §4); `DEFAULT_SENSOR.did === 'IDE00193'` (orden del JSON) |
-| `lib/sensor_status_by_range.test.ts` | `classifyByRange` verbatim, sin cambios |
-| `lib/sensor_display_catalog.test.ts` | `DISPLAY_META`/`DEFAULT_PINNED`/`getDisplayMeta`/`listCategories`/`filterByCategory`/`pinButtonState`/`normalizePinned` con valores idénticos (§7.2) |
-| `infrastructure/odx_formula_loader.test.ts` | Mapa derivado idéntico: size 3, claves `IDE*`, IDE00193 LINEAR scale 0.5, IDE00201 LINEAR scale 1, IDE00202 BITFIELD (§6.3 + toOdxFormula) |
-| `services/sensor_reader.test.ts` | `sensor_reader.ts` intacto; `loadOdxFormulas()` devuelve formas idénticas → misma matemática (menciona odx_formulas.json solo en comentarios) |
-| `lib/discovered_code_view.test.ts` | `discovered_code_view.ts` intacto; `SENSOR_CATALOG` con mismos `did`/`name` |
-| `screens/SettingsScreen.test.tsx` | Pantalla intacta; fixture `'0193'` sigue casando con `'IDE00193'` vía `endsWith` (comportamiento best-effort conservado) |
-| `screens/HomeScreen.test.tsx`, `DashboardScreen.test.tsx`, `components/SensorMenu.test.tsx` | Consumen `SENSOR_CATALOG`/`DEFAULT_SENSOR` con valores idénticos |
-| `screens/TelemetryAdvancedScreen.test.tsx`, `components/TelemetryWidgetGrid.test.tsx` (incl. snapshot), `TelemetryWidgetCard` | `CATALOG_DIDS` y `getDisplayMeta` idénticos; gauge de IDE00193 conserva `gaugeMax: 30` + umbrales exactos (`PRESENTATION_EXTRAS`) → snapshot estable |
-| `store/widget_store.test.ts`, `hooks/usePinnedWidgets.test.tsx`, `services/widget_repository.test.ts` | `DEFAULT_PINNED` idéntico |
-| `infrastructure/did_codec.test.ts` | `did_codec.ts` intacto (y es la fuente de los codes `0093/0001/0002` del JSON §4) |
-| Resto de la suite (storage, logs, ble, uds, screens no listadas) | Cero intersección con los símbolos/ficheros tocados (grep sin hits) |
+| `lib/sensor_catalog.test.ts` | Derived `SENSOR_CATALOG` = same 3 entries, same order, same fields; BITFIELD without `min`/`max` (§7.1 + JSON §4); `DEFAULT_SENSOR.did === 'IDE00193'` (JSON order) |
+| `lib/sensor_status_by_range.test.ts` | `classifyByRange` verbatim, no changes |
+| `lib/sensor_display_catalog.test.ts` | `DISPLAY_META`/`DEFAULT_PINNED`/`getDisplayMeta`/`listCategories`/`filterByCategory`/`pinButtonState`/`normalizePinned` with identical values (§7.2) |
+| `infrastructure/odx_formula_loader.test.ts` | Identical derived map: size 3, `IDE*` keys, IDE00193 LINEAR scale 0.5, IDE00201 LINEAR scale 1, IDE00202 BITFIELD (§6.3 + toOdxFormula) |
+| `services/sensor_reader.test.ts` | `sensor_reader.ts` intact; `loadOdxFormulas()` returns identical shapes → same math (mentions odx_formulas.json only in comments) |
+| `lib/discovered_code_view.test.ts` | `discovered_code_view.ts` intact; `SENSOR_CATALOG` with same `did`/`name` |
+| `screens/SettingsScreen.test.tsx` | Screen intact; fixture `'0193'` still matches `'IDE00193'` via `endsWith` (best-effort behavior preserved) |
+| `screens/HomeScreen.test.tsx`, `DashboardScreen.test.tsx`, `components/SensorMenu.test.tsx` | Consume `SENSOR_CATALOG`/`DEFAULT_SENSOR` with identical values |
+| `screens/TelemetryAdvancedScreen.test.tsx`, `components/TelemetryWidgetGrid.test.tsx` (incl. snapshot), `TelemetryWidgetCard` | `CATALOG_DIDS` and `getDisplayMeta` identical; IDE00193 gauge keeps `gaugeMax: 30` + exact thresholds (`PRESENTATION_EXTRAS`) → stable snapshot |
+| `store/widget_store.test.ts`, `hooks/usePinnedWidgets.test.tsx`, `services/widget_repository.test.ts` | Identical `DEFAULT_PINNED` |
+| `infrastructure/did_codec.test.ts` | `did_codec.ts` intact (and it is the source of the codes `0093/0001/0002` of JSON §4) |
+| Rest of the suite (storage, logs, ble, uds, unlisted screens) | Zero intersection with the touched symbols/files (grep without hits) |
 
-**Único importador de `odx_formulas.json`**: `odx_formula_loader.ts` (grep) → su borrado es seguro. **Ningún diseño de este contrato deja un test existente roto**; si en integración alguno falla, es desviación de implementación respecto al contrato, no decisión de diseño.
+**Sole importer of `odx_formulas.json`**: `odx_formula_loader.ts` (grep) → its deletion is safe. **No design of this contract leaves an existing test broken**; if one fails at integration, it is an implementation deviation from the contract, not a design decision.
 
 ---
 
-## 10. Riesgos y mitigaciones (prescritas de entrada, lección §4)
+## 10. Risks and mitigations (prescribed upfront, lesson §4)
 
-- **R1 — `0093` vs `0193`**: la SPEC (CA2) y `did_codec.ts` (`IDE00193→[0x00,0x93]`) fijan `0093`; pero el fixture de `SettingsScreen.test.tsx` usa `'0193'` (casa por `endsWith`, comentado allí como best-effort). Consecuencia runtime: un DID real `0093` descubierto SÍ lo identifica `identifyCodes`, pero `sensorNameForCode` (endsWith sobre `'IDE00193'`) NO le pone nombre en la pantalla actual de Settings. **Mitigación**: aceptado y documentado — `discovered_code_view.ts` no se toca (RF5); la vista catálogo-dirigida de SPEC 0034 sustituirá `sensorNameForCode` por `identifyCodes`. Señalado al orquestador en el informe.
-- **R2 — codes VAG `0001`/`0002`**: provienen del `defaultDidMap()` de SPEC 0003 (mocks); no confirmados en hardware. **Mitigación**: elegir la MISMA fuente que usa la lectura real garantiza coherencia interna app-completa (discovery↔identify↔read); revisar con hardware real (sesión con coche) y corregir solo el JSON si difieren (cero cambios de código, OCP).
-- **R3 — validación Zod en import de módulo** (`sensor_catalog.ts` ejecuta `loadVagCatalog()` al importarse): un JSON malformado revienta el arranque. **Mitigación aplicada de entrada**: los JSON son normativos en este contrato (copiar verbatim), los loaders memoizan (una validación por proceso) y `sensor_catalog_loader.test.ts` + suite completa lo cubren en CI headless antes de empaquetar.
-- **R4 — floats no exactos**: coeficientes SAE como racional `mul/div`; TODOS los oráculos verificados exactos y estables bajo el redondeo 0.1 del translator (§5) → `toBe()` estricto, sin `toBeCloseTo`.
-- **R5 — inferencia TS de tuplas en `new Map(...)`**: prescrito el retorno anotado `(def): [string, ODXFormula] =>` / `(def): [string, SensorDefinition] =>` en todos los `map` que alimentan un `Map`/`Object.fromEntries` (§6.2, §6.3, §7.2, §8.3).
-- **R6 — divergencia con `packages/backend`**: los ficheros ODX mobile dejan de ser copia verbatim del backend (ya divergían desde 0026 en el loader). **Mitigación**: comentario actualizado en `jest.config.js` (§11); el backend está congelado como fuente histórica, no se sincroniza hacia atrás.
+- **R1 — `0093` vs `0193`**: the SPEC (AC2) and `did_codec.ts` (`IDE00193→[0x00,0x93]`) fix `0093`; but the fixture of `SettingsScreen.test.tsx` uses `'0193'` (matches by `endsWith`, commented there as best-effort). Runtime consequence: a real DID `0093` discovered IS identified by `identifyCodes`, but `sensorNameForCode` (endsWith over `'IDE00193'`) does NOT give it a name in the current Settings screen. **Mitigation**: accepted and documented — `discovered_code_view.ts` is not touched (FR5); the catalog-driven view of SPEC 0034 will replace `sensorNameForCode` with `identifyCodes`. Flagged to the orchestrator in the report.
+- **R2 — VAG codes `0001`/`0002`**: come from the `defaultDidMap()` of SPEC 0003 (mocks); not confirmed on hardware. **Mitigation**: choosing the SAME source that the real read uses guarantees app-wide internal consistency (discovery↔identify↔read); review with real hardware (session with a car) and correct only the JSON if they differ (zero code changes, OCP).
+- **R3 — Zod validation at module import** (`sensor_catalog.ts` runs `loadVagCatalog()` when imported): a malformed JSON blows up startup. **Mitigation applied upfront**: the JSONs are normative in this contract (copy verbatim), the loaders memoize (one validation per process) and `sensor_catalog_loader.test.ts` + the full suite cover it in headless CI before packaging.
+- **R4 — inexact floats**: SAE coefficients as rational `mul/div`; ALL oracles verified exact and stable under the translator's 0.1 rounding (§5) → strict `toBe()`, no `toBeCloseTo`.
+- **R5 — TS tuple inference in `new Map(...)`**: annotated return prescribed `(def): [string, ODXFormula] =>` / `(def): [string, SensorDefinition] =>` in all the `map`s that feed a `Map`/`Object.fromEntries` (§6.2, §6.3, §7.2, §8.3).
+- **R6 — divergence from `packages/backend`**: the mobile ODX files stop being a verbatim copy of the backend (they already diverged since 0026 in the loader). **Mitigation**: updated comment in `jest.config.js` (§11); the backend is frozen as a historical source, it is not synced backwards.
 
-## 11. `jest.config.js` — único cambio permitido (comentario)
+## 11. `jest.config.js` — only allowed change (comment)
 
-Las exclusiones de cobertura NO cambian (los umbrales 80% tampoco). Solo se actualiza el comentario del bloque SPEC 0026 para que no mienta:
+The coverage exclusions do NOT change (nor do the 80% thresholds). Only the comment of the SPEC 0026 block is updated so it does not lie:
 
 ```js
     // SPEC 0026: ODX chain copied from packages/backend/src (covered by the
     // backend suite). SPEC 0032 extends schema+strategies with BYTES_LINEAR
     // (no longer verbatim); the extension is exercised directly by
-    // odx_formula_strategies.test.ts and the CA4 data-driven suite, so the
+    // odx_formula_strategies.test.ts and the AC4 data-driven suite, so the
     // exclusions below stay. odx_formula_loader.ts is NOT excluded — its own
     // test covers it.
 ```
 
-Cobertura de lo nuevo: `sensor_catalog_loader.ts`, `sensor_catalog_schema.ts`, `identify_codes.ts` y los derivados ENTRAN en cobertura y quedan cubiertos por los tests de §8 + suite existente (rutas de error Zod/`toOdxFormula` sin min/max no ejercitadas son ramas menores; el margen actual 76-80%+ del paquete no depende de ellas — si el gate global rozara 80%, añadir un caso de catálogo inválido vía índice inyectado NO es válido porque los loaders importan JSON estático: en ese caso el orquestador lo resuelve ejercitando `toOdxFormula` con una `SensorDefinition` literal sin min/max en `sensor_catalog_loader.test.ts`, que sí es puro).
+Coverage of the new code: `sensor_catalog_loader.ts`, `sensor_catalog_schema.ts`, `identify_codes.ts` and the derivatives ENTER coverage and are covered by the §8 tests + existing suite (Zod error paths/`toOdxFormula` without min/max not exercised are minor branches; the package's current 76-80%+ margin does not depend on them — if the global gate neared 80%, adding an invalid-catalog case via an injected index is NOT valid because the loaders import static JSON: in that case the orchestrator resolves it by exercising `toOdxFormula` with a literal `SensorDefinition` without min/max in `sensor_catalog_loader.test.ts`, which is pure).
 
-## 12. Pasos del orquestador (verificación)
+## 12. Orchestrator steps (verification)
 
-1. Tests y Dev en paralelo (ficheros disjuntos según §1). Nadie comitea (regla dura: solo el orquestador al final).
-2. Verificación (SIN prebuild/APK — esta SPEC tiene CERO cambios nativos; no aplica emulador):
-   - `cd packages/mobile && ../../node_modules/.bin/jest.cmd --silent` (ruta directa, lección §1)
-   - `npx tsc --noEmit` en `packages/mobile` (o binario directo `../../node_modules/.bin/tsc.cmd -p packages/mobile`)
-   - `jest --coverage` para el dato real de `PROJECT_METADATA.json` (lección §26) — pasar la cifra medida a Docs.
-   - Backend NO se toca; no hace falta su suite salvo verificación rutinaria.
-3. Confirmar borrado efectivo de `odx_formulas.json` y que `git status` no muestre ficheros fuera de §1.
-4. CA runtime: ninguna — todo headless. CA1-CA5 se cierran con esta suite (Docs puede marcar `[x]` las cinco si la suite pasa).
+1. Tests and Dev in parallel (disjoint files per §1). Nobody commits (hard rule: only the orchestrator at the end).
+2. Verification (WITHOUT prebuild/APK — this SPEC has ZERO native changes; emulator does not apply):
+   - `cd packages/mobile && ../../node_modules/.bin/jest.cmd --silent` (direct path, lesson §1)
+   - `npx tsc --noEmit` in `packages/mobile` (or direct binary `../../node_modules/.bin/tsc.cmd -p packages/mobile`)
+   - `jest --coverage` for the real figure of `PROJECT_METADATA.json` (lesson §26) — pass the measured figure to Docs.
+   - Backend is NOT touched; its suite is not needed except as routine verification.
+3. Confirm effective deletion of `odx_formulas.json` and that `git status` shows no files outside §1.
+4. Runtime AC: none — all headless. AC1-AC5 are closed with this suite (Docs may mark all five `[x]` if the suite passes).

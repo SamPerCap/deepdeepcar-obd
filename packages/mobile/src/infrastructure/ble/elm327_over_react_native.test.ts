@@ -1,4 +1,4 @@
-// SPEC 0054: el logger persiste en SQLite fire-and-forget; aquí no hay BD.
+// SPEC 0054: the logger persists to SQLite fire-and-forget; there is no DB here.
 jest.mock('@/services/log_repository', () => ({ insertLog: jest.fn(async () => undefined) }));
 import { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import { Elm327DeviceConnector } from '@/infrastructure/ble/elm327_device_connector';
@@ -40,7 +40,7 @@ function buildMockPipe(): {
   return { writeAndRead, open, close, drain, pipe };
 }
 
-/** 8 respuestas 'OK' seguidas para toda la secuencia de init (ATZ..ATSH7E0). */
+/** 8 consecutive 'OK' responses for the whole init sequence (ATZ..ATSH7E0). */
 function queueCleanInit(writeAndRead: jest.Mock): void {
   for (let i = 0; i < 8; i++) {
     writeAndRead.mockResolvedValueOnce(Buffer.from('OK\r>'));
@@ -104,8 +104,8 @@ describe('ELM327/UDS over a mocked BleBytePipe on the mobile-local copies (SPEC 
   });
 });
 
-describe('Elm327DeviceConnector — reconexión robusta (SPEC 0037: drain en connect(), backstop de resync en send())', () => {
-  it('CA1: reconnect desync — connect() + openSession no lanzan, y drain() se llama antes del primer writeAndRead de init', async () => {
+describe('Elm327DeviceConnector — robust reconnection (SPEC 0037: drain in connect(), resync backstop in send())', () => {
+  it('CA1: reconnect desync - connect() + openSession do not throw, and drain() is called before the first init writeAndRead', async () => {
     const { writeAndRead, drain, pipe } = buildMockPipe();
     queueCleanInit(writeAndRead); // ATZ..ATSH7E0
     writeAndRead
@@ -120,24 +120,24 @@ describe('Elm327DeviceConnector — reconexión robusta (SPEC 0037: drain en con
     await expect(handler.openSession('extended')).resolves.toBeUndefined();
 
     expect(drain).toHaveBeenCalled();
-    // drain() (RF1) debe ocurrir ANTES del primer writeAndRead de la secuencia init (ATZ).
+    // drain() (RF1) must happen BEFORE the first writeAndRead of the init sequence (ATZ).
     const drainOrder = drain.mock.invocationCallOrder[0];
     const firstInitWriteOrder = writeAndRead.mock.invocationCallOrder[0];
     expect(drainOrder).toBeLessThan(firstInitWriteOrder);
   });
 
-  it('RF3: status-echo puro en send() dispara UN drain + UN re-envío, y resuelve con la respuesta hex real', async () => {
+  it('RF3: a pure status echo in send() triggers ONE drain + ONE resend, and resolves with the real hex response', async () => {
     const { writeAndRead, drain, pipe } = buildMockPipe();
-    queueCleanInit(writeAndRead); // calls 0-6, drain ya se llamó 1 vez (dentro de connect)
+    queueCleanInit(writeAndRead); // calls 0-6, drain was already called once (inside connect)
 
     const connector = new Elm327DeviceConnector(pipe);
     await connector.connect(ADDRESS);
 
     const drainCountAfterConnect = drain.mock.calls.length;
-    expect(drainCountAfterConnect).toBe(1); // RF1: solo el drain de connect() hasta ahora
+    expect(drainCountAfterConnect).toBe(1); // RF1: only the connect() drain so far
 
-    // call 7: eco de estado sobrante ("OK") en vez de la respuesta hex de datos.
-    // call 8: tras drenar y re-emitir, la respuesta hex real de 10 03 -> 50 03.
+    // call 7: leftover status echo ("OK") instead of the hex data response.
+    // call 8: after draining and re-sending, the real hex response of 10 03 -> 50 03.
     writeAndRead
       .mockResolvedValueOnce(Buffer.from('OK\r>'))
       .mockResolvedValueOnce(Buffer.from('50 03\r>'));
@@ -145,15 +145,15 @@ describe('Elm327DeviceConnector — reconexión robusta (SPEC 0037: drain en con
     const result = await connector.send(Buffer.from([0x10, 0x03]));
 
     expect(result.equals(Buffer.from([0x50, 0x03]))).toBe(true);
-    // Exactamente 2 writeAndRead durante el send: calls 8 y 9 (total 10 desde connect()).
+    // Exactly 2 writeAndRead during the send: calls 8 and 9 (10 total since connect()).
     expect(writeAndRead).toHaveBeenCalledTimes(10);
     expect((writeAndRead.mock.calls[8][0] as Buffer).toString('ascii')).toBe('1003\r');
     expect((writeAndRead.mock.calls[9][0] as Buffer).toString('ascii')).toBe('1003\r'); // re-emitido tal cual
-    // drain() sube de 1 (connect) a 2 (1 resync dentro del send).
+    // drain() goes from 1 (connect) to 2 (1 resync inside the send).
     expect(drain.mock.calls.length).toBe(drainCountAfterConnect + 1);
   });
 
-  it('CA3: no-hex persistente tras el reintento — send() rechaza con Elm327Error tras exactamente 2 writeAndRead, sin bucle', async () => {
+  it('CA3: persistent non-hex after the retry - send() rejects with Elm327Error after exactly 2 writeAndRead, no loop', async () => {
     const { writeAndRead, drain, pipe } = buildMockPipe();
     queueCleanInit(writeAndRead);
 
@@ -161,19 +161,19 @@ describe('Elm327DeviceConnector — reconexión robusta (SPEC 0037: drain en con
     await connector.connect(ADDRESS);
     const drainCountAfterConnect = drain.mock.calls.length;
 
-    // call 7 y call 8 ambos un eco de estado puro: el resync no logra alinear la respuesta.
+    // call 7 and call 8 are both a pure status echo: the resync fails to align the response.
     writeAndRead.mockResolvedValueOnce(Buffer.from('OK\r>')).mockResolvedValueOnce(Buffer.from('OK\r>'));
 
     await expect(connector.send(Buffer.from([0x10, 0x03]))).rejects.toBeInstanceOf(Elm327Error);
 
-    expect(writeAndRead).toHaveBeenCalledTimes(10); // 8 init + 2 durante el send (sin bucle)
-    expect(drain.mock.calls.length).toBe(drainCountAfterConnect + 1); // un único drain de resync, no más
+    expect(writeAndRead).toHaveBeenCalledTimes(10); // 8 init + 2 during the send (no loop)
+    expect(drain.mock.calls.length).toBe(drainCountAfterConnect + 1); // a single resync drain, no more
   });
 
-  it('CA2: ciclo connect -> disconnect -> connect — pipe.close() se invoca, isConnected() cae, y el 2º connect funciona igual', async () => {
+  it('CA2: connect -> disconnect -> connect cycle - pipe.close() is invoked, isConnected() drops, and the 2nd connect works the same', async () => {
     const { writeAndRead, drain, close, pipe } = buildMockPipe();
     queueCleanInit(writeAndRead); // 1er connect: calls 0-6
-    queueCleanInit(writeAndRead); // 2º connect: calls 7-13
+    queueCleanInit(writeAndRead); // 2nd connect: calls 7-13
 
     const connector = new Elm327DeviceConnector(pipe);
     await connector.connect(ADDRESS);
@@ -186,7 +186,7 @@ describe('Elm327DeviceConnector — reconexión robusta (SPEC 0037: drain en con
 
     await expect(connector.connect(ADDRESS)).resolves.toBeUndefined();
     expect(connector.isConnected()).toBe(true);
-    expect(drain.mock.calls.length).toBe(2); // drain llamado en ambos connects
+    expect(drain.mock.calls.length).toBe(2); // drain called on both connects
     expect(writeAndRead).toHaveBeenCalledTimes(16); // 8 init x 2 conexiones
   });
 });

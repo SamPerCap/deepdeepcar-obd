@@ -1,14 +1,14 @@
-# UI paso 5: etapas de conexión y cuatro estados
+# UI step 5: connection stages and four states
 
-Emulador `ddc34` (API 34, pixel_6), build **release** de esta rama (`scripts/build-apk.ps1 -Prebuild -SkipChecks`, bundle embebido). Escenarios del simulador lanzados desde Home, en «Más escenarios».
+Emulator `ddc34` (API 34, pixel_6), **release** build of this branch (`scripts/build-apk.ps1 -Prebuild -SkipChecks`, embedded bundle). Simulator scenarios launched from Home, under "Más escenarios".
 
-| Fichero | Qué es |
+| File | What it is |
 |---|---|
-| `conexion-fallo-ignition_off.png`, `conexion-fallo-reintentar-ignition_off.png` | Escenario nuevo «Contacto quitado»: el adaptador responde a los AT y la ECU no contesta (UNABLE TO CONNECT). Las cuatro primeras etapas salen con ✓, «ECU detectada» con ✕ y el resto pendientes. Debajo aparecen el último paso correcto, la causa en lenguaje claro y Reintentar. |
-| `conexion-etapas-healthy.png`, `conexion-etapas-weak_battery.png` | Medio segundo después de pulsar el escenario. Con el simulador la conexión dura menos que la captura, así que ya sale conectado: la tarjeta de etapas solo se ve en curso o tras un fallo. |
-| `home-healthy.png` | Tras «Leer averías»: «✓ Correcto · Sin averías en la última lectura». |
-| `home-weak_battery.png` | Antes de leer: averías «? No disponible» (no se muestra como correcto). Tensión de batería «! Revisar» (en reposo). |
-| `home-salud-*.png` | Tarjetas de salud con icono + palabra. |
-| `historial-healthy.png`, `historial-weak_battery.png` | Las filas de lectura de averías llevan su estado («✓ Correcto · Sin códigos»). Las grabaciones no tienen estado. |
+| `conexion-fallo-ignition_off.png`, `conexion-fallo-reintentar-ignition_off.png` | New scenario "Contacto quitado" (ignition off): the adapter answers the AT commands and the ECU does not respond (UNABLE TO CONNECT). The first four stages show ✓, "ECU detectada" shows ✕ and the rest are pending. Below appear the last successful step, the cause in plain language and "Reintentar". |
+| `conexion-etapas-healthy.png`, `conexion-etapas-weak_battery.png` | Half a second after tapping the scenario. With the simulator the connection takes less than the capture, so it already appears connected: the stages card is only visible in progress or after a failure. |
+| `home-healthy.png` | After "Leer averías": "✓ Correcto · Sin averías en la última lectura". |
+| `home-weak_battery.png` | Before reading: faults "? No disponible" (not shown as correct). Battery voltage "! Revisar" (at rest). |
+| `home-salud-*.png` | Health cards with icon + word. |
+| `historial-healthy.png`, `historial-weak_battery.png` | The fault-reading rows carry their state ("✓ Correcto · Sin códigos"). Recordings have no state. |
 
-No capturado: el informe PDF y el chequeo de 2 min con algún «No disponible». El simulador arranca en marcha y Salud bloquea las acciones. Esos casos están cubiertos por tests (`report_html.test.ts`, `health_check_service.test.ts`).
+Not captured: the PDF report and the 2-min check with some "No disponible". The simulator starts driving and Health blocks the actions. Those cases are covered by tests (`report_html.test.ts`, `health_check_service.test.ts`).

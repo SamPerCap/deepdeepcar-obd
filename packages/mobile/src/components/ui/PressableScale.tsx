@@ -6,20 +6,20 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-/** Margen táctil extra alrededor de cada pulsable (dp), sin agrandar lo visible. */
+/** Extra touch margin around each pressable (dp), without enlarging what is visible. */
 export const PRESS_HIT_SLOP = 8;
 
 export type PressableScaleProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
-  /** Ripple de Android (filas de lista, superficies anchas). Por defecto, no. */
+  /** Android ripple (list rows, wide surfaces). Off by default. */
   ripple?: boolean;
 };
 
 /**
- * Pulsable común de la app (auditoría UI 2026-12, #1/#3/#4): baja a escala 0,97
- * y opacidad 0,75 al tocar (100 ms) y vuelve al soltar (150 ms), en el hilo
- * nativo. Con «Quitar animaciones» solo cambia la opacidad. Rol `button` y
- * `hitSlop` por defecto.
+ * Common pressable of the app (UI audit 2026-12, #1/#3/#4): drops to 0.97 scale
+ * and 0.75 opacity on touch (100 ms) and returns on release (150 ms), on the
+ * native thread. With «Quitar animaciones» only the opacity changes. `button` role and
+ * default `hitSlop`.
  */
 export function PressableScale({ style, ripple = false, onPressIn, onPressOut, accessibilityRole = 'button', hitSlop = PRESS_HIT_SLOP, children, ...rest }: PressableScaleProps): React.JSX.Element {
   const reduced = useReducedMotion();

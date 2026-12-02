@@ -18,8 +18,8 @@ function supported(kind: DiscoveredCodeProps['kind'], id: string, sampleBytes: n
   });
 }
 
-describe('identifyCodes — CA1 (PID estándar)', () => {
-  it('identifica PID 0C como Régimen motor (rpm)', () => {
+describe('identifyCodes — CA1 (standard PID)', () => {
+  it('identifies PID 0C as Régimen motor (rpm)', () => {
     const result = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])]);
     expect(result).toHaveLength(1);
     expect(result[0].identified).toBe(true);
@@ -29,15 +29,15 @@ describe('identifyCodes — CA1 (PID estándar)', () => {
     expect(hit.label).toBe('PID 0C');
   });
 
-  it('la fórmula de 0C decodifica [0x1A, 0xF8] → 1726 rpm (oráculo verificado)', () => {
+  it('the 0C formula decodes [0x1A, 0xF8] → 1726 rpm (verified oracle)', () => {
     const hit = identifyCodes([supported('PID', '0C', [0x1a, 0xf8])])[0] as IdentifiedKnownSensor;
     const translator = new ODXTranslator(new Map([['0C', toOdxFormula(hit.definition)]]));
     expect(translator.parse('0C', Buffer.from([0x1a, 0xf8])).value).toBe(1726);
   });
 });
 
-describe('identifyCodes — CA2 (DID VAG curado)', () => {
-  it('identifica DID 0093 como la entrada equivalente a IDE00193', () => {
+describe('identifyCodes — CA2 (curated VAG DID)', () => {
+  it('identifies DID 0093 as the entry equivalent to IDE00193', () => {
     const result = identifyCodes([supported('DID', '0093', [0x18])]);
     expect(result).toHaveLength(1);
     expect(result[0].identified).toBe(true);
@@ -51,8 +51,8 @@ describe('identifyCodes — CA2 (DID VAG curado)', () => {
   });
 });
 
-describe('identifyCodes — CA3 (no identificados y no soportados)', () => {
-  it('un SUPPORTED fuera de catálogo produce entrada unidentified con etiqueta y sampleBytes', () => {
+describe('identifyCodes — CA3 (unidentified and unsupported)', () => {
+  it('a SUPPORTED code outside the catalog produces an unidentified entry with label and sampleBytes', () => {
     const result = identifyCodes([supported('DID', 'ABCD', [0x01, 0x02])]);
     expect(result).toHaveLength(1);
     expect(result[0].identified).toBe(false);
@@ -62,7 +62,7 @@ describe('identifyCodes — CA3 (no identificados y no soportados)', () => {
     expect('definition' in result[0]).toBe(false);
   });
 
-  it('NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE no producen entrada', () => {
+  it('NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE produce no entry', () => {
     const codes = [
       DiscoveredCode.create({ kind: 'PID', id: '01', ecuAddress: '7E0', status: 'NOT_SUPPORTED' }),
       DiscoveredCode.create({ kind: 'PID', id: '02', ecuAddress: '7E0', status: 'LOCKED', nrc: 0x33 }),
@@ -72,7 +72,7 @@ describe('identifyCodes — CA3 (no identificados y no soportados)', () => {
     expect(identifyCodes(codes)).toHaveLength(0);
   });
 
-  it('preserva el orden de entrada y acepta un índice inyectado', () => {
+  it('preserves the input order and accepts an injected index', () => {
     const codes = [supported('PID', '0C', [0x1a, 0xf8]), supported('DID', 'ABCD', [0x01])];
     const result = identifyCodes(codes, new Map<string, SensorDefinition>());
     expect(result).toHaveLength(2);
@@ -84,7 +84,7 @@ describe('identifyCodes — CA3 (no identificados y no soportados)', () => {
 });
 
 describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
-  it('sintetiza el catálogo VAG como identificados sin datos de lectura', () => {
+  it('synthesizes the VAG catalog as identified without reading data', () => {
     const sensors = fallbackVagSensors();
     expect(sensors).toHaveLength(3);
     expect(sensors.map((s) => `${s.kind}:${s.code}`)).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
@@ -98,7 +98,7 @@ describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
     expect(sensors[0].definition.odxId).toBe('IDE00193');
   });
 
-  it('isIdentified estrecha el tipo', () => {
+  it('isIdentified narrows the type', () => {
     const mixed: IdentifiedSensor[] = [...fallbackVagSensors()];
     const known = mixed.filter(isIdentified);
     expect(known).toHaveLength(3);

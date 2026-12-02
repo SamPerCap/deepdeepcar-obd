@@ -1,38 +1,38 @@
-# SPEC 0050 — Alertas en vivo (sobretemperatura, tensión, motor frío)
+# SPEC 0050 — Live alerts (overtemperature, voltage, cold engine)
 
-Estado: active (parcial: CA6-CA7 pendientes de verificación manual) · Esfuerzo estimado: S-M · Depende de: 0049 · Librería: `expo-notifications` ~0.20 (SDK 49)
+Status: active (partial: AC6-AC7 pending manual verification) · Estimated effort: S-M · Depends on: 0049 · Library: `expo-notifications` ~0.20 (SDK 49)
 
-## Objetivo
+## Objective
 
-Avisar con una notificación local, en cualquier pantalla y con la app en primer plano, de situaciones que piden actuar ya: motor sobrecalentado, alternador que no carga o sobrecarga, motor frío revolucionado.
+Warn with a local notification, on any screen and with the app in the foreground, of situations that call for immediate action: overheated engine, alternator that does not charge or overcharges, cold engine revved.
 
-## Requisitos
+## Requirements
 
-- **RF1** `application/services/alert_engine.ts:AlertEngine` (puro). Reglas en `ALERT_RULES`, umbrales en `ALERT_THRESHOLDS`:
-  - `overheat` (crítica): refrigerante ≥ 110 °C sostenido 5 s; rearma < 105 °C;
-  - `lowVoltage`: < 12,0 V con rpm ≥ 500 sostenido 10 s; rearma ≥ 12,8 V;
-  - `highVoltage`: > 15,2 V sostenido 10 s; rearma ≤ 14,8 V;
-  - `coldHighRpm` (info): refrigerante < 50 °C y rpm > 3500 sostenido 2 s.
-  - Tras disparar, no repite hasta rearmarse (histéresis) **y** pasados 5 min (enfriamiento).
-- **RF2** `services/alert_notifier.ts`: permiso (Android 13+), canal `live-alerts` de importancia alta, notificación inmediata; registra cada alerta (valor y umbral). Nunca lanza.
-- **RF3** `hooks/useAlertMonitor.ts:AlertMonitor` montado en `App.tsx`: solo con conexión; cada 5 s lee 05/42/0C (reutiliza `readHealthSample` excluyendo 06/07/1F) con **una toma del mutex por tick**; ticks encadenados con `setTimeout` (nunca solapados); se limpia al desconectar/desmontar.
+- **RF1** `application/services/alert_engine.ts:AlertEngine` (pure). Rules in `ALERT_RULES`, thresholds in `ALERT_THRESHOLDS`:
+  - `overheat` (critical): coolant ≥ 110 °C sustained 5 s; re-arms < 105 °C;
+  - `lowVoltage`: < 12.0 V with rpm ≥ 500 sustained 10 s; re-arms ≥ 12.8 V;
+  - `highVoltage`: > 15.2 V sustained 10 s; re-arms ≤ 14.8 V;
+  - `coldHighRpm` (info): coolant < 50 °C and rpm > 3500 sustained 2 s.
+  - After firing, it does not repeat until re-armed (hysteresis) **and** 5 min have passed (cooldown).
+- **RF2** `services/alert_notifier.ts`: permission (Android 13+), high-importance `live-alerts` channel, immediate notification; logs each alert (value and threshold). Never throws.
+- **RF3** `hooks/useAlertMonitor.ts:AlertMonitor` mounted in `App.tsx`: only with a connection; every 5 s reads 05/42/0C (reuses `readHealthSample` excluding 06/07/1F) with **one mutex acquisition per tick**; ticks chained with `setTimeout` (never overlapping); cleaned up on disconnect/unmount.
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- [x] CA1 Anti-rebote: dispara al cumplir `holdMs`, no con picos.
-- [x] CA2 Histéresis + enfriamiento (secuencia completa).
-- [x] CA3 Tensión baja solo en marcha; motor frío revolucionado.
-- [x] CA4 Propiedades: sin datos o en zona segura nunca dispara (fast-check).
-- [x] CA5 Monitor: notifica una vez, no muestrea desconectado, no solapa ticks, desmontar lo para.
-- [ ] CA6 Notificación real en el teléfono (permiso Android 13, canal) — **verificación manual del usuario**.
-- [ ] CA7 Coste en la telemetría en vivo (3 peticiones / 5 s) aceptable en el coche — **verificación manual del usuario**.
+- [x] AC1 Debounce: fires on meeting `holdMs`, not on spikes.
+- [x] AC2 Hysteresis + cooldown (full sequence).
+- [x] AC3 Low voltage only while running; cold engine revved.
+- [x] AC4 Properties: with no data or in the safe zone it never fires (fast-check).
+- [x] AC5 Monitor: notifies once, does not sample while disconnected, does not overlap ticks, unmounting stops it.
+- [ ] AC6 Real notification on the phone (Android 13 permission, channel) — **manual user verification**.
+- [ ] AC7 Cost on live telemetry (3 requests / 5 s) acceptable in the car — **manual user verification**.
 
-## Fuera de alcance
+## Out of scope
 
-Alertas con la app en segundo plano (requiere servicio en primer plano/tarea en segundo plano; BLE en background en Android es otra SPEC). Ajuste de umbrales por el usuario.
+Alerts with the app in the background (requires a foreground service/background task; BLE in the background on Android is another SPEC). User adjustment of thresholds.
 
-Prompt-score: Claridad 9 · Especificidad 9 · Contexto 8 · Accionabilidad 9 · Alcance 8 → **8.6/10 PASA**
+Prompt-score: Clarity 9 · Specificity 9 · Context 8 · Actionability 9 · Scope 8 → **8.6/10 PASS**
 
-## Notas de cierre (2026-11-28)
+## Closing notes (2026-11-28)
 
-Sin plugin de `expo-notifications` en `app.json`: para notificaciones locales en Android basta la librería (sin verificar en un APK real; si el permiso no aparece, añadir `"plugins": ["expo-notifications"]` y re-`prebuild`). El monitor es siempre activo con conexión; un ajuste para apagarlo queda como mejora.
+No `expo-notifications` plugin in `app.json`: for local notifications on Android the library alone is enough (unverified on a real APK; if the permission does not appear, add `"plugins": ["expo-notifications"]` and re-`prebuild`). The monitor is always active with a connection; a setting to turn it off remains as an improvement.

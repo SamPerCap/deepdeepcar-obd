@@ -1,36 +1,36 @@
-# SPEC 0046 — Lectura de averías: modos 03/07, freeze frame (02) y catálogo DTC propio
+# SPEC 0046 — Fault reading: modes 03/07, freeze frame (02) and own DTC catalog
 
-Estado: active (parcial: CA7 pendiente de verificación manual) · Esfuerzo estimado: M (1 día) · Depende de: 0045
+Status: active (partial: AC7 pending manual verification) · Estimated effort: M (1 day) · Depends on: 0045
 
-## Objetivo
+## Objective
 
-Leer los DTC confirmados (03) y pendientes (07) del motor, el freeze frame 0 (modo 02) y explicarlos en español con un catálogo offline **redactado por nosotros**, con gravedad orientativa y descargo. Solo lectura: nunca modo 04.
+Read the engine's confirmed (03) and pending (07) DTCs, freeze frame 0 (mode 02) and explain them in Spanish with an offline catalog **written by us**, with indicative severity and a disclaimer. Read-only: never mode 04.
 
-## Requisitos
+## Requirements
 
-- **RF1** `core/value_objects/dtc.ts`: `decodeDtcBytes`/`encodeDtc` (J2012: 2 bits sistema P/C/B/U, 2 bits primer dígito, 3 nibbles), `parseDtcResponses` (CAN con byte de cuenta = longitud par; legacy sin cuenta = impar; descarta `0000`, deduplica), `parseFreezeFrameDtc`, `parseFreezeFrameData`.
-- **RF2** `infrastructure/dtc_catalog.json` + `dtc_catalog_loader.ts:describeDtc` (zod): ≥60 códigos genéricos frecuentes con descripción propia y gravedad `low|medium|high`; resto → texto genérico por sistema/subsistema y gravedad `unknown`. Los P1xxx de fabricante no se describen (textos propietarios).
-- **RF3** `application/services/dtc_service.ts:readDtcReport(requester)`: 03 → 07 → (si hay DTC) 02 PID 02 + PIDs de freeze frame. `NO DATA` = sin códigos; otro error de un modo se reporta en `errors` y no aborta. Lista blanca de modos de solo lectura (01/02/03/07/09/0A): cualquier otro lanza.
-- **RF4** `Elm327DeviceConnector.sendAll` (varias ECU/líneas, mismos reintentos) y `services/sensor_reader.ts:withTransport` (punto único dentro del mutex, deuda P2 de ARCHITECTURE_REVIEW).
-- **RF5** Pantalla `screens/HealthScreen.tsx` (menú "Salud del coche") con sección DTC, freeze frame decodificado por el catálogo de PIDs (`decodePidData`) y descargo.
-- **RF6** Logging: informe (códigos stored/pending, DTC del freeze frame, nº de errores) y cada fallo de modo con contexto.
+- **RF1** `core/value_objects/dtc.ts`: `decodeDtcBytes`/`encodeDtc` (J2012: 2 bits system P/C/B/U, 2 bits first digit, 3 nibbles), `parseDtcResponses` (CAN with count byte = even length; legacy without count = odd; discards `0000`, deduplicates), `parseFreezeFrameDtc`, `parseFreezeFrameData`.
+- **RF2** `infrastructure/dtc_catalog.json` + `dtc_catalog_loader.ts:describeDtc` (zod): ≥60 frequent generic codes with own description and severity `low|medium|high`; the rest → generic text by system/subsystem and severity `unknown`. Manufacturer P1xxx are not described (proprietary texts).
+- **RF3** `application/services/dtc_service.ts:readDtcReport(requester)`: 03 → 07 → (if there is a DTC) 02 PID 02 + freeze frame PIDs. `NO DATA` = no codes; any other error of a mode is reported in `errors` and does not abort. Whitelist of read-only modes (01/02/03/07/09/0A): any other throws.
+- **RF4** `Elm327DeviceConnector.sendAll` (several ECUs/lines, same retries) and `services/sensor_reader.ts:withTransport` (single point inside the mutex, P2 debt from ARCHITECTURE_REVIEW).
+- **RF5** Screen `screens/HealthScreen.tsx` («Salud del coche» menu, i.e. Car health) with DTC section, freeze frame decoded by the PID catalog (`decodePidData`) and disclaimer.
+- **RF6** Logging: report (stored/pending codes, freeze frame DTC, no. of errors) and each mode failure with context.
 
-## Criterios de aceptación
+## Acceptance criteria
 
-- [x] CA1 Round-trip `encodeDtc(decodeDtcBytes(a,b)) = [a,b]` para todo par (fast-check); ejemplos P0301/C0123/U0100/P1234.
-- [x] CA2 CAN multi-ECU con dedup; legacy con relleno; `43 00` → vacío; SID inesperado lanza.
-- [x] CA3 Catálogo valida con zod (≥60); fallback por subsistema y fabricante.
-- [x] CA4 `readDtcReport`: stored+pending sin duplicar, freeze frame, ninguna petición empieza por `04`.
-- [x] CA5 Sin DTC no pide freeze frame; NO DATA no es error; un modo con CAN ERROR queda en `errors`.
-- [x] CA6 Pantalla: desconectado deshabilita; muestra DTC, freeze frame y descargo.
-- [ ] CA7 Lectura en el Ibiza real (con y sin avería) — **verificación manual del usuario**.
+- [x] AC1 Round-trip `encodeDtc(decodeDtcBytes(a,b)) = [a,b]` for every pair (fast-check); examples P0301/C0123/U0100/P1234.
+- [x] AC2 Multi-ECU CAN with dedup; legacy with padding; `43 00` → empty; unexpected SID throws.
+- [x] AC3 Catalog validates with zod (≥60); fallback by subsystem and manufacturer.
+- [x] AC4 `readDtcReport`: stored+pending without duplicates, freeze frame, no request starts with `04`.
+- [x] AC5 Without DTCs it does not request freeze frame; NO DATA is not an error; a mode with CAN ERROR ends up in `errors`.
+- [x] AC6 Screen: disconnected disables; shows DTCs, freeze frame and disclaimer.
+- [ ] AC7 Reading on the real Ibiza (with and without a fault) — **manual user verification**.
 
-## Archivos afectados
+## Affected files
 
 `core/value_objects/dtc.ts`, `infrastructure/dtc_catalog.json`, `infrastructure/dtc_catalog_loader.ts`, `application/services/dtc_service.ts`, `infrastructure/ble/elm327_device_connector.ts`, `services/sensor_reader.ts`, `screens/HealthScreen.tsx`, `components/HealthSection.tsx`, `lib/health_view.ts`, `components/AppHeader.tsx`, `navigation/{types.ts,RootNavigator.tsx}`, `screens/{HomeScreen,SettingsScreen,LogsScreen}.tsx`.
 
-Prompt-score: Claridad 9 · Especificidad 9 · Contexto 8 · Accionabilidad 9 · Alcance 8 → **8.6/10 PASA**
+Prompt-score: Clarity 9 · Specificity 9 · Context 8 · Actionability 9 · Scope 8 → **8.6/10 PASS**
 
-## Notas de cierre (2026-11-28)
+## Closing notes (2026-11-28)
 
-`readDtcReport` corre entero dentro de un `withTransport` (hasta 12 peticiones): las lecturas en vivo esperan, a cambio de un informe coherente. La gravedad es criterio propio y va con descargo. Sin verificar en coche: respuesta real del EA211 a 07 y al freeze frame.
+`readDtcReport` runs entirely inside a `withTransport` (up to 12 requests): live reads wait, in exchange for a coherent report. Severity is own judgment and comes with a disclaimer. Unverified in the car: the EA211's real response to 07 and to freeze frame.

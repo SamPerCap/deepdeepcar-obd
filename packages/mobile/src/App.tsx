@@ -13,9 +13,9 @@ import { InAppAlertBanner } from '@/components/InAppAlertBanner';
 
 // Keep the splash visible while custom fonts load (SPEC 0025 RF2).
 void SplashScreen.preventAutoHideAsync();
-// SPEC 0054 RF7: errores no capturados y promesas rechazadas quedan en los logs.
+// SPEC 0054 RF7: uncaught errors and rejected promises end up in the logs.
 installGlobalErrorHandlers();
-// Auditoría 2026-11-29 R2: purga de logs al arrancar y volcado de la cola al ir a segundo plano.
+// Audit 2026-11-29 R2: log purge at startup and queue flush when going to the background.
 runStartupHousekeeping();
 
 /**
@@ -48,9 +48,9 @@ export default function App(): React.JSX.Element | null {
       <SafeAreaProvider>
         <NavigationContainer>
           <RootNavigator />
-          {/* SPEC 0050: alertas en vivo mientras haya conexión, en cualquier pantalla. */}
+          {/* SPEC 0050: live alerts while connected, on any screen. */}
           <AlertMonitor />
-          {/* Auditoría P1-18: la alerta también se ve dentro de la app, con o sin permiso de notificaciones. */}
+          {/* Audit P1-18: the alert is also visible inside the app, with or without notification permission. */}
           <InAppAlertBanner />
         </NavigationContainer>
       </SafeAreaProvider>

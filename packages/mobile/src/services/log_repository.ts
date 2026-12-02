@@ -3,23 +3,23 @@ import { APP_LOGS_TABLE } from '@/db/schema';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-/** Forma de escritura (logger → repo). meta se serializa a JSON string nullable. */
+/** Write shape (logger → repo). meta is serialised to a nullable JSON string. */
 export interface LogEntry {
   level: LogLevel;
   tag: string;
   message: string;
   meta?: Record<string, unknown>;
-  timestamp: number; // epoch ms (lo pone el logger con Date.now())
+  timestamp: number; // epoch ms (set by the logger with Date.now())
 }
 
-/** Forma de lectura (repo → pantalla): LogEntry + id de fila para la key de React. */
+/** Read shape (repo → screen): LogEntry + row id for the React key. */
 export interface StoredLogEntry extends LogEntry {
   id: number;
 }
 
-/** Retención (RF2): 3 días de antigüedad Y tope duro de LOG_MAX_ROWS filas (lo que se alcance primero). */
+/** Retention (RF2): 3 days old AND hard cap of LOG_MAX_ROWS rows (whichever is reached first). */
 export const LOG_RETENTION_MS = 3 * 24 * 60 * 60 * 1000; // 259_200_000
-export const LOG_MAX_ROWS = 20000; // SPEC 0054 RF9: una fila por petición ELM327
+export const LOG_MAX_ROWS = 20000; // SPEC 0054 RF9: one row per ELM327 request
 
 interface LogRow {
   id: number;
@@ -30,7 +30,7 @@ interface LogRow {
   timestamp: number;
 }
 
-/** Mapea una fila SQL → StoredLogEntry con JSON.parse defensivo de `meta`. */
+/** Maps a SQL row → StoredLogEntry with defensive JSON.parse of `meta`. */
 function rowToEntry(row: LogRow): StoredLogEntry {
   let meta: Record<string, unknown> | undefined;
   if (row.meta) {
@@ -48,17 +48,17 @@ function insertParams(e: LogEntry): (string | number | null)[] {
   return [e.level, e.tag, e.message, e.meta ? JSON.stringify(e.meta) : null, e.timestamp];
 }
 
-/** R1 (auditoría 2026-11-29): el logger encola y se escribe por lotes en una sola transacción. */
+/** R1 (audit 2026-11-29): the logger queues and writes in batches in a single transaction. */
 export const LOG_BATCH_SIZE = 25;
 export const LOG_FLUSH_MS = 1000;
-/** R2: además de al arrancar, se purga cada N filas escritas (con ~8 logs/s, ~1 min). */
+/** R2: besides at startup, purges every N rows written (at ~8 logs/s, ~1 min). */
 export const LOG_PURGE_EVERY = 500;
 
 let buffer: LogEntry[] = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let writtenSincePurge = 0;
 
-/** Encola una entrada; se vuelca al llegar a LOG_BATCH_SIZE o tras LOG_FLUSH_MS. Nunca lanza. */
+/** Queues an entry; flushed on reaching LOG_BATCH_SIZE or after LOG_FLUSH_MS. Never throws. */
 export function enqueueLog(entry: LogEntry): void {
   buffer.push(entry);
   if (buffer.length >= LOG_BATCH_SIZE) {
@@ -68,7 +68,7 @@ export function enqueueLog(entry: LogEntry): void {
   }
 }
 
-/** Escribe lo encolado en una transacción. Ante fallo SQL descarta el lote (el log nunca rompe la app). */
+/** Writes what is queued in one transaction. On SQL failure drops the batch (the log never breaks the app). */
 export async function flushLogs(): Promise<void> {
   if (flushTimer) {
     clearTimeout(flushTimer);
@@ -86,11 +86,11 @@ export async function flushLogs(): Promise<void> {
       await purgeOld();
     }
   } catch {
-    /* descartado: housekeeping de logs */
+    /* discarded: log housekeeping */
   }
 }
 
-/** Solo tests: vacía cola, timer y contador. */
+/** Tests only: empties queue, timer and counter. */
 export function resetLogQueueForTests(): void {
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = null;
@@ -98,13 +98,13 @@ export function resetLogQueueForTests(): void {
   writtenSincePurge = 0;
 }
 
-/** Inserta una entrada. PROPAGA en fallo SQL (el logger la traga con .catch — SRP: el repo no decide política). */
+/** Inserts an entry. PROPAGATES on SQL failure (the logger swallows it with .catch — SRP: the repo does not decide policy). */
 export async function insertLog(entry: LogEntry): Promise<void> {
   await initConnectionTables();
   await execAsync(INSERT_SQL, insertParams(entry));
 }
 
-/** Últimos `limit` registros (timestamp DESC, id DESC). Filtro opcional por nivel. Resiliente: [] ante fallo SQL. */
+/** Last `limit` records (timestamp DESC, id DESC). Optional level filter. Resilient: [] on SQL failure. */
 export async function getRecentLogs(limit: number, levelFilter?: LogLevel): Promise<StoredLogEntry[]> {
   try {
     await initConnectionTables();
@@ -123,7 +123,7 @@ export async function getRecentLogs(limit: number, levelFilter?: LogLevel): Prom
   }
 }
 
-/** Purga por antigüedad y por tope de filas. `now` inyectable para tests. Resiliente: nunca lanza. */
+/** Purges by age and by row cap. `now` injectable for tests. Resilient: never throws. */
 export async function purgeOld(now: number = Date.now()): Promise<void> {
   try {
     await initConnectionTables();

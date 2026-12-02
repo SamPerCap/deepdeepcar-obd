@@ -10,12 +10,12 @@ export interface ThemedDialogProps {
   variant?: ThemedDialogVariant;
   title: string;
   message: string;
-  /** Texto del botón de cierre. Por defecto "Entendido". */
+  /** Close button text. Defaults to "Entendido". */
   confirmLabel?: string;
   onClose: () => void;
 }
 
-/** Color de acento del diálogo según el resultado. */
+/** Dialog accent color according to the outcome. */
 function accentFor(variant: ThemedDialogVariant): string {
   if (variant === 'success') return colors.success;
   if (variant === 'error') return colors.danger;
@@ -23,10 +23,10 @@ function accentFor(variant: ThemedDialogVariant): string {
 }
 
 /**
- * Pop-up modal propio, con el sistema de diseño Revlink (tokens de color/tipo),
- * en vez del `Alert` nativo — que usa el tema del SO y no el de la app. Overlay
- * semitransparente + tarjeta centrada con una franja de acento por variante
- * (éxito/error/info). Presentación pura; el estado lo lleva el llamador.
+ * Custom modal pop-up, using the Revlink design system (color/type tokens),
+ * instead of the native `Alert` — which uses the OS theme and not the app's. Semi-transparent
+ * overlay + centered card with an accent stripe per variant
+ * (success/error/info). Pure presentation; state is held by the caller.
  */
 export function ThemedDialog({
   visible,

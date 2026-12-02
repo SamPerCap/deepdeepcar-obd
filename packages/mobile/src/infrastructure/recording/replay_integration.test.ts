@@ -1,9 +1,9 @@
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 /**
- * SPEC 0044 CA3 — grabar una sesión contra un ECU simulado (pila real
- * connector + UDS + discovery) y reproducirla con ReplayBleBytePipe: discovery
- * completo + 10 lecturas de modo 01 dan los mismos valores.
+ * SPEC 0044 CA3 - record a session against a simulated ECU (real stack
+ * connector + UDS + discovery) and replay it with ReplayBleBytePipe: full
+ * discovery + 10 mode 01 reads give the same values.
  */
 import { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import type { SessionTrace, TraceFrame } from '@/core/value_objects/session_trace';
@@ -20,7 +20,7 @@ import { RecordingBleBytePipe } from './recording_byte_pipe';
 import { ReplayBleBytePipe } from './replay_byte_pipe';
 import demoTraceJson from '../../../assets/traces/demo_gasolina.json';
 
-/** ECU simulado: AT → OK, 1003 positivo, 0100 con 0C/0D soportados, DID 0x0010 soportado, rpm que cambia en cada lectura. */
+/** Simulated ECU: AT → OK, positive 1003, 0100 with 0C/0D supported, DID 0x0010 supported, rpm that changes on every read. */
 function simulatedEcu(): BleBytePipe {
   let open = false;
   let rpmTick = 0;
@@ -85,7 +85,7 @@ describe('Replay of a recorded session through the real stack (SPEC 0044 CA3)', 
 
     expect(replayed.reads).toEqual(recorded.reads);
     expect(replayed.codes).toEqual(recorded.codes);
-    expect(new Set(recorded.reads).size).toBeGreaterThan(2); // rpm cambia: el ciclo de rx no es trivial
+    expect(new Set(recorded.reads).size).toBeGreaterThan(2); // rpm changes: the rx cycle is not trivial
   });
 
   it('the bundled synthetic demo trace is valid, VIN-free, and drives connect + session + reads', async () => {

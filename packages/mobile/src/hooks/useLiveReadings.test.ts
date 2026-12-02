@@ -94,7 +94,7 @@ describe('useLiveReadings (SPEC 0026 §7.4)', () => {
       await jest.advanceTimersByTimeAsync(5000);
     });
     expect(read).not.toHaveBeenCalled();
-    expect(result.current.IDE00193).toEqual(baseReading); // conserva el último valor
+    expect(result.current.IDE00193).toEqual(baseReading); // keeps the last value
 
     rerender({ on: true });
     await act(async () => {

@@ -5,13 +5,13 @@
  * swallowed warning (save) on any SQL failure. Same DDL-auto-succeeds mock
  * pattern as device_repository.test.ts/database.test.ts.
  *
- * SPEC 0034 (contract §8.4) — `loadPinnedWidgets` migra refs legadas
- * ('IDE00193' → 'DID:0093') y, sin pins válidos, resuelve el default DEL
- * VEHÍCULO (primeros identificados del descubrimiento persistido) en vez de
- * caer directo a DEFAULT_PINNED. `discovery_repository`/`identified_catalog`
- * comparten el mismo mock de expo-sqlite (mismo `execAsync`), así que un
- * segundo SELECT encolado en `mockResultQueue` sirve al SELECT de
- * `discovered_codes` disparado por `loadIdentifiedCatalog`.
+ * SPEC 0034 (contract §8.4) — `loadPinnedWidgets` migrates legacy refs
+ * ('IDE00193' → 'DID:0093') and, without valid pins, resolves the VEHICLE
+ * default (first identified ones of the persisted discovery) instead of
+ * falling straight to DEFAULT_PINNED. `discovery_repository`/`identified_catalog`
+ * share the same expo-sqlite mock (same `execAsync`), so a
+ * second SELECT queued in `mockResultQueue` serves the SELECT of
+ * `discovered_codes` fired by `loadIdentifiedCatalog`.
  */
 interface FakeResult {
   rows: { _array: unknown[]; length: number };
@@ -79,7 +79,7 @@ describe('loadPinnedWidgets', () => {
     expect(selectCall?.sql).toContain('ORDER BY position ASC');
   });
 
-  it('las refs canónicas persistidas pasan tal cual', async () => {
+  it('persisted canonical refs pass through as they are', async () => {
     queueResult({ rows: { _array: [{ did: 'PID:0C' }], length: 1 } });
 
     await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C']);
@@ -91,16 +91,16 @@ describe('loadPinnedWidgets', () => {
     await expect(loadPinnedWidgets()).resolves.toEqual([...DEFAULT_PINNED]);
   });
 
-  it('instalación nueva (sin pins, sin flag, sin descubrimiento) → default VAG == DEFAULT_PINNED', async () => {
-    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: vacío
-    queueResult({ rows: { _array: [], length: 0 } }); // SELECT app_meta: sin flag → no configurado
+  it('fresh install (no pins, no flag, no discovery) → VAG default == DEFAULT_PINNED', async () => {
+    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: empty
+    queueResult({ rows: { _array: [], length: 0 } }); // SELECT app_meta: no flag → not configured
 
     await expect(loadPinnedWidgets()).resolves.toEqual([...DEFAULT_PINNED]);
   });
 
-  it('sin pins pero con descubrimiento persistido, el default son los identificados del vehículo (RF4)', async () => {
-    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: vacío
-    queueResult({ rows: { _array: [], length: 0 } }); // SELECT app_meta: sin flag → no configurado
+  it('without pins but with persisted discovery, the default is the vehicle identified ones (RF4)', async () => {
+    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: empty
+    queueResult({ rows: { _array: [], length: 0 } }); // SELECT app_meta: no flag → not configured
     queueResult({
       rows: {
         _array: [
@@ -114,8 +114,8 @@ describe('loadPinnedWidgets', () => {
     await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C']);
   });
 
-  it('el usuario desancló todo (sin filas PERO flag configurado) → lista vacía, NO reponer defaults', async () => {
-    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: vacío
+  it('the user unpinned everything (no rows BUT flag configured) → empty list, do NOT restore defaults', async () => {
+    queueResult({ rows: { _array: [], length: 0 } }); // SELECT pinned_widgets: empty
     queueResult({ rows: { _array: [{ value: '1' }], length: 1 } }); // SELECT app_meta: flag presente → configurado
 
     await expect(loadPinnedWidgets()).resolves.toEqual([]);
@@ -134,7 +134,7 @@ describe('savePinnedWidgets', () => {
     expect(insertCalls[1].params).toEqual(['IDE00193', 1]);
   });
 
-  it('marca el flag "configurado" en app_meta al guardar (para que una lista vacía sobreviva)', async () => {
+  it('sets the "configured" flag in app_meta on save (so an empty list survives)', async () => {
     await savePinnedWidgets(['DID:0093']);
 
     const metaCall = mockExecCalls.find((c) => c.sql.includes('INSERT OR REPLACE INTO app_meta'));
@@ -142,7 +142,7 @@ describe('savePinnedWidgets', () => {
     expect(metaCall?.params).toEqual(['pins_configured', '1']);
   });
 
-  it('guardar una lista vacía borra las filas y marca el flag (cero inserts de pins)', async () => {
+  it('saving an empty list deletes the rows and sets the flag (zero pin inserts)', async () => {
     await savePinnedWidgets([]);
 
     expect(mockExecCalls.find((c) => c.sql.includes('DELETE FROM pinned_widgets'))).toBeDefined();

@@ -6,23 +6,23 @@ import { ensureConnectionSupervisor } from '@/services/connection_supervisor';
 import type { ConnectionStage } from '@/lib/connection_stages';
 
 /**
- * Establece la pila: createVgateStack → connector.connect(address) (init ELM327
- * + cabecera). Devuelve la sesión viva; lanza si connect falla (el llamador
- * limpia activeSession + status). `factory` inyectable para tests. Sin factory:
- * createVgateStack con el pipe que elige selectPipeFactory (real, grabación,
- * replay demo o simulador — SPEC 0044).
+ * Establishes the stack: createVgateStack → connector.connect(address) (ELM327 init
+ * + header). Returns the live session; throws if connect fails (the caller
+ * clears activeSession + status). `factory` injectable for tests. Without factory:
+ * createVgateStack with the pipe chosen by selectPipeFactory (real, recording,
+ * demo replay or simulator — SPEC 0044).
  *
- * Auditoría C1: la conexión YA NO abre la sesión UDS extendida (10 03). Muchas
- * ECU (no VAG, gateways) la rechazan y eso tumbaba la conexión entera aunque el
- * modo 01 funcionara. La sesión se abre bajo demanda en la primera lectura de
- * DID (`UDSHandler.ensureSession`), con TesterPresent por el mutex de transporte
- * mientras siga abierta; si la ECU la rechaza, se sigue en sesión por defecto.
+ * Audit C1: the connection NO LONGER opens the extended UDS session (10 03). Many
+ * ECUs (non-VAG, gateways) reject it and that brought down the whole connection even though
+ * mode 01 worked. The session is opened on demand on the first
+ * DID read (`UDSHandler.ensureSession`), with TesterPresent through the transport mutex
+ * while it stays open; if the ECU rejects it, it continues in the default session.
  *
- * UI paso 5a: `onStage` informa de las etapas de esta fase (adaptador encontrado → conectando →
- * adaptador conectado); el resto las emite `connection_flow.connectWithStages`.
+ * UI step 5a: `onStage` reports the stages of this phase (adapter found → connecting →
+ * adapter connected); the rest are emitted by `connection_flow.connectWithStages`.
  *
- * Auditoría C2: arranca (idempotente) el supervisor que vigila cortes del
- * enlace de la sesión activa y reconecta con backoff.
+ * Audit C2: starts (idempotent) the supervisor that watches for link drops of the
+ * active session and reconnects with backoff.
  */
 export async function establishSession(
   address: string,
@@ -35,17 +35,17 @@ export async function establishSession(
   onStage('adapter_found');
   logInfo('connection_session', 'establishing session', { address });
   try {
-    onStage('connecting'); // pipe.open + reset/init AT del ELM327
+    onStage('connecting'); // pipe.open + ELM327 AT reset/init
     await stack.connector.connect(address);
   } catch (error) {
     logError('connection_session', 'connect failed', { address, error: String(error) });
-    // Libera el handle BLE si el pipe llegó a abrirse (init AT fallido); el error original manda.
+    // Releases the BLE handle if the pipe got opened (failed AT init); the original error wins.
     await Promise.resolve()
       .then(() => stack.connector.disconnect())
       .catch(() => undefined);
     throw error;
   }
-  stack.handler.setKeepAliveRunner((op) => enqueueTransportOp(op, 'alert')); // P1-4: el TesterPresent no espera a la telemetría
+  stack.handler.setKeepAliveRunner((op) => enqueueTransportOp(op, 'alert')); // P1-4: TesterPresent does not wait for telemetry
   stack.address = address;
   onStage('adapter_connected');
   logInfo('connection_session', 'session established (OBD; UDS on demand)', { address });

@@ -5,19 +5,19 @@ import type { ReadSlot } from '@/lib/explorer_view';
 
 export type ExplorerReadFn = (key: string) => Promise<SensorReadingResponseDTO>;
 
-/** Por defecto: readCode, que pasa por el mutex de transporte (prioridad 'live'). */
+/** Default: readCode, which goes through the transport mutex ('live' priority). */
 const defaultRead: ExplorerReadFn = (key) => {
   const ref = parseRefString(key);
-  if (!ref) return Promise.reject(new Error(`ref no canónica: ${key}`));
+  if (!ref) return Promise.reject(new Error(`non-canonical ref: ${key}`));
   return readCode(ref);
 };
 
 /**
- * UI paso 4: sondea las claves visibles del Explorador cada `intervalMs`.
- * A diferencia de useLiveReadings, conserva POR QUÉ falló una lectura (no
- * compatible frente a sin respuesta) y el instante de las dos últimas
- * lecturas, de donde salen el estado y la frecuencia. Tick secuencial, que se
- * salta si el anterior sigue en vuelo; `enabled=false` para sin borrar lo leído.
+ * UI step 4: polls the Explorer's visible keys every `intervalMs`.
+ * Unlike useLiveReadings, it keeps WHY a reading failed (unsupported
+ * vs. no response) and the timestamps of the last two
+ * readings, from which the status and frequency are derived. Sequential tick, skipped
+ * if the previous one is still in flight; `enabled=false` to stop without clearing what was read.
  */
 export function useExplorerReadings(
   keys: readonly string[],

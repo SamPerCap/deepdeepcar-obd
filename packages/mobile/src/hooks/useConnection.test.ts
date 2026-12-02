@@ -16,7 +16,7 @@ import { useDeviceStore } from '@/store/device_store';
 const mockConnect = jest.fn();
 const mockOpenSession = jest.fn();
 const mockDisconnect = jest.fn();
-// SPEC 0044: establishSession elige el pipe vía selectPipeFactory (lee ajustes de SQLite) — aquí, pipe real.
+// SPEC 0044: establishSession picks the pipe via selectPipeFactory (reads SQLite settings) — here, real pipe.
 jest.mock('@/services/session_pipe_selector', () => ({
   DEMO_ADDRESS: 'DEMO',
   selectPipeFactory: jest.fn(async () => (createReal: () => unknown) => createReal())
@@ -72,7 +72,7 @@ describe('useConnection (SPEC 0026 — unified BLE+UDS session)', () => {
     await waitFor(() => {
       expect(mockConnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
     });
-    expect(mockOpenSession).not.toHaveBeenCalled(); // auditoría C1: UDS se abre bajo demanda, no al conectar
+    expect(mockOpenSession).not.toHaveBeenCalled(); // audit C1: UDS is opened on demand, not on connect
   });
 
   it('sets connectionStatus to "connecting" while establishSession is in flight', async () => {

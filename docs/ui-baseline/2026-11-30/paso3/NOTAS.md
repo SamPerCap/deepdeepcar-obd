@@ -1,14 +1,14 @@
-# Paso 3 — pestaña Historial (2026-11-30)
+# Step 3 — History tab (2026-11-30)
 
-Emulador `ddc34`, build **release** de esta rama (`build-apk.ps1`, instalada con `adb install -r`; la APK instalada antes era release y no cargaba JS de Metro). Datos generados con el simulador: Ajustes → «Grabar sesiones» y «Modo demo» activados → Inicio → «Más escenarios» → «Testigo encendido» → «Leer averías» en Inicio y «Leer» en Diagnóstico.
+Emulator `ddc34`, **release** build of this branch (`build-apk.ps1`, installed with `adb install -r`; the APK installed before was a release one and did not load JS from Metro). Data generated with the simulator: Settings → "Grabar sesiones" and "Modo demo" on → Home → "Más escenarios" → "Testigo encendido" → "Leer averías" on Home and "Leer" on Diagnostics.
 
-| Fichero | Qué es |
+| File | What it is |
 |---|---|
-| `historial-vacio.png` | Estado vacío con enlace a la demo/simulador (instalación sin datos) |
-| `historial-lista.png` | Línea de tiempo «Hoy»: 2 lecturas de averías (Inicio y Diagnóstico) y la grabación |
-| `detalle-averias*.png` | P0301/P0420 con gravedad, ECU y freeze frame; exportar PDF y borrar |
-| `detalle-grabacion*.png` | Replay en 30 s (tres «+10 s»): posición, valores sincronizados y gráficas por PID |
+| `historial-vacio.png` | Empty state with a link to the demo/simulator (installation without data) |
+| `historial-lista.png` | "Hoy" (Today) timeline: 2 fault readings (Home and Diagnostics) and the recording |
+| `detalle-averias*.png` | P0301/P0420 with severity, ECU and freeze frame; export PDF and delete |
+| `detalle-grabacion*.png` | Replay in 30 s (three "+10 s"): position, synchronized values and per-PID charts |
 
-No capturado: **chequeo de salud** e **informe PDF** en el Historial. El simulador arranca en marcha y Diagnóstico desactiva el chequeo («detén el coche»); el informe abre la hoja de compartir del sistema. Los dos se guardan y se muestran según los tests (`history_repository.test.ts`, `HistoryDetailScreen.test.tsx`), pero no se han comprobado en el dispositivo.
+Not captured: **health check** and **PDF report** in History. The simulator starts driving and Diagnostics disables the check ("detén el coche"); the report opens the system share sheet. Both are saved and shown according to the tests (`history_repository.test.ts`, `HistoryDetailScreen.test.tsx`), but have not been checked on the device.
 
-Observaciones: la gráfica escala el eje X por número de lecturas, no por tiempo; con lecturas irregulares no queda proporcional. «Régimen» muestra decimales (781.25 rpm).
+Observations: the chart scales the X axis by number of readings, not by time; with irregular readings it is not proportional. "Régimen" shows decimals (781.25 rpm).

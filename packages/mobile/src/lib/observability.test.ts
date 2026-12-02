@@ -1,4 +1,4 @@
-/** SPEC 0054 — contexto de log, decisión, zod, anonimizador de logs, pipe de log y handlers globales. */
+/** SPEC 0054 — log context, decision, zod, log anonymizer, log pipe and global handlers. */
 const mockInsertLog = jest.fn();
 jest.mock('@/services/log_repository', () => ({
   enqueueLog: (...args: unknown[]) => mockInsertLog(...args)
@@ -23,8 +23,8 @@ beforeEach(() => {
   resetLogContext();
 });
 
-describe('contexto (CA1)', () => {
-  it('fusiona sessionId y connection; meta explícito gana', () => {
+describe('context (CA1)', () => {
+  it('merges sessionId and connection; explicit meta wins', () => {
     setLogContext({ sessionId: 7, connection: 'connected' });
     logInfo('t', 'm', { pid: '0C' });
     expect(lastMeta()).toEqual({ sessionId: 7, connection: 'connected', pid: '0C' });
@@ -34,13 +34,13 @@ describe('contexto (CA1)', () => {
 });
 
 describe('logDecision / logZodError (RF5, RF6)', () => {
-  it('logDecision guarda regla, medido, umbral y resultado', () => {
+  it('logDecision stores rule, measured value, threshold and result', () => {
     logDecision('health', { rule: 'battery.rest', measured: 11.9, threshold: 12.2, result: 'red', unit: 'V' });
     expect(lastEntry().message).toBe('decision battery.rest: red');
     expect(lastMeta()).toMatchObject({ rule: 'battery.rest', measured: 11.9, threshold: 12.2, result: 'red', unit: 'V' });
   });
 
-  it('logZodError resume issues con su path', () => {
+  it('logZodError summarizes issues with their path', () => {
     const r = z.object({ a: z.number() }).safeParse({ a: 'x' });
     expect(r.success).toBe(false);
     if (!r.success) logZodError('cat', r.error, { source: 'x.json' });
@@ -52,7 +52,7 @@ describe('logDecision / logZodError (RF5, RF6)', () => {
 
 describe('anonymizeLogs (CA5)', () => {
   const VIN = 'VSSZZZ6JZ9R123456';
-  it('enmascara VIN y MAC en message y meta anidado, sin tocar hex ni la entrada', () => {
+  it('masks VIN and MAC in message and nested meta, without touching hex or the input', () => {
     const input = [
       {
         id: 1,
@@ -69,7 +69,7 @@ describe('anonymizeLogs (CA5)', () => {
     expect(input[0].message).toContain(VIN);
   });
 
-  it('una cadena de 17 dígitos sin letras no se toma por VIN', () => {
+  it('a 17-digit string without letters is not taken for a VIN', () => {
     const [out] = anonymizeLogs([{ id: 1, level: 'debug', tag: 't', timestamp: 1, message: '12345678901234567' }]);
     expect(out.message).toBe('12345678901234567');
   });
@@ -89,7 +89,7 @@ class FakePipe implements BleBytePipe {
 }
 
 describe('LoggingBleBytePipe (CA2)', () => {
-  it('numera peticiones, registra tx/rx y relanza el mismo timeout', async () => {
+  it('numbers requests, logs tx/rx and rethrows the same timeout', async () => {
     const timeout = new TimeoutError(3000, 'BLE writeAndRead');
     const pipe = new LoggingBleBytePipe(new FakePipe([Buffer.from('410C1AF8\r\r>'), timeout]), () => 0);
     await expect(pipe.writeAndRead(Buffer.from('010C\r'))).resolves.toEqual(Buffer.from('410C1AF8\r\r>'));
@@ -99,7 +99,7 @@ describe('LoggingBleBytePipe (CA2)', () => {
     expect(lastMeta()).toMatchObject({ requestId: 2, error: 'TimeoutError', txHex: '303130350d' });
   });
 
-  it('no registra la respuesta de peticiones que identifican el coche (VIN)', async () => {
+  it('does not log the response of requests that identify the car (VIN)', async () => {
     const vinRx = Buffer.from('014\r0:4902015756575A\r\r>');
     const pipe = new LoggingBleBytePipe(new FakePipe([vinRx]), () => 0);
     await pipe.writeAndRead(Buffer.from('0902\r'));
@@ -107,13 +107,13 @@ describe('LoggingBleBytePipe (CA2)', () => {
     expect(JSON.stringify(lastEntry())).not.toContain('5756575a');
   });
 
-  it('printableAscii hace visibles CR/LF y no imprimibles', () => {
+  it('printableAscii makes CR/LF and non-printable characters visible', () => {
     expect(printableAscii(Buffer.from([0x41, 0x0d, 0x0a, 0x00, 0x3e]))).toBe('A\\r\\n.>');
   });
 });
 
 describe('installGlobalErrorHandlers (CA4)', () => {
-  it('registra el error, llama al handler previo y es idempotente', () => {
+  it('logs the error, calls the previous handler and is idempotent', () => {
     resetGlobalErrorHandlersForTest();
     const previous = jest.fn();
     let current: (e: unknown, f?: boolean) => void = previous;

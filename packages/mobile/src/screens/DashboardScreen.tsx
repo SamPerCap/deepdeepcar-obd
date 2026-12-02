@@ -37,8 +37,8 @@ function ReconnectButton({ onPress }: { onPress: () => void }): React.JSX.Elemen
 }
 
 /**
- * LINEAR render: gauge (muestra el valor; sin texto duplicado) + estado de los umbrales del
- * catálogo + alerta + gráfica. Sin umbrales → «No disponible», nunca «Correcto».
+ * LINEAR render: gauge (shows the value; no duplicated text) + catalog threshold status
+ * + alert + chart. No thresholds -> «No disponible», never «Correcto».
  */
 function LinearView({ reading, history, sensor }: LinearViewProps): React.JSX.Element {
   const min = sensor.min ?? 0;
@@ -116,7 +116,7 @@ interface RawViewProps {
 /**
  * Real-time detail dashboard (SPEC 0006 + 0008 + 0035 generalisation). Resolves
  * a canonical/legacy ref from an explicit prop, a direct `sensorRef` override,
- * the route param, or DEFAULT_PINNED[0] (DID:0093, antes IDE00193; P1-9) so a bare `<DashboardScreen />`
+ * the route param, or DEFAULT_PINNED[0] (DID:0093, formerly IDE00193; P1-9) so a bare `<DashboardScreen />`
  * behaves exactly like 0006. Polls readCodeByRef(ref) every 500ms via
  * useAutoRefresh (mutex 0033) and branches boolean vs. numeric on the resolved
  * meta (getDisplayMeta): boolean → BitfieldView; numeric (gauge|line) →

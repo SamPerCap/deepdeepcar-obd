@@ -1,8 +1,8 @@
 /**
- * Auditoría 2026-11-29, bloque C (U1/U2): «Leer averías» desde Home en un toque.
- * Lee testigo (01 01), DTC (03/07 + freeze frame) y VIN (09 02) en una sola
- * operación del transporte y deja el resultado en el store del informe.
- * Solo lectura (los modos pasan por la lista blanca de cada servicio).
+ * Audit 2026-11-29, block C (U1/U2): «Leer averías» from Home in one tap.
+ * Reads the warning lamp (01 01), DTCs (03/07 + freeze frame) and VIN (09 02) in a single
+ * transport operation and leaves the result in the report store.
+ * Read-only (the modes go through each service's whitelist).
  */
 import { readDtcReport, type DtcReport } from '@/application/services/dtc_service';
 import { readReadiness } from '@/application/services/pre_itv_service';
@@ -25,7 +25,7 @@ export async function quickRead(): Promise<QuickReadResult> {
     try {
       milOn = (await readReadiness(s.connector)).milOn;
     } catch (error) {
-      logWarn('home_quick_read', 'readiness unavailable', errorMeta(error)); // seguimos: los DTC importan más
+      logWarn('home_quick_read', 'readiness unavailable', errorMeta(error)); // carry on: the DTCs matter more
     }
     const dtc = await readDtcReport(s.connector);
     const vin = await readVin(s.connector);

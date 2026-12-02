@@ -7,22 +7,22 @@ import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
 
-/** Vehículo único de la app (app mono-vehículo). Clave de persistencia del catálogo. */
+/** The app's single vehicle (single-vehicle app). Catalog persistence key. */
 export const LOCAL_VEHICLE_ID = 'seat-ibiza-6f';
 
-/** ECU objetivo por defecto de la app mono-vehículo (misma constante que usa CodeDiscoveryService). */
+/** Default target ECU of the single-vehicle app (same constant CodeDiscoveryService uses). */
 export const DEFAULT_ECU_ADDRESS = '7E0';
 
 /**
- * Envuelve UN método de transporte de `target` para que pase por el mutex
- * compartido de sensor_reader (Review 0033): los escáneres llaman al
- * transporte directamente y no conocen la cola (decisión DRY, contrato
- * §0.6), así que se serializa AQUÍ lo que se les inyecta — un discovery
- * lanzado desde Settings no puede solapar `send()` con las pantallas
- * montadas debajo que sondean vía useLiveReadings/readSensor (slot único
- * `pendingChunk` del pipe, contrato §2). Proxy en vez de objeto literal:
- * el resto de miembros delega intacto y la forma observable del
- * connector/handler original se preserva.
+ * Wraps ONE transport method of `target` so it goes through the shared
+ * mutex of sensor_reader (Review 0033): the scanners call the
+ * transport directly and do not know the queue (DRY decision, contract
+ * §0.6), so what is injected into them is serialised HERE — a discovery
+ * launched from Settings cannot overlap `send()` with the screens
+ * mounted underneath that poll via useLiveReadings/readSensor (single
+ * `pendingChunk` slot of the pipe, contract §2). Proxy instead of a literal object:
+ * the rest of the members delegate untouched and the observable shape of the
+ * original connector/handler is preserved.
  */
 function withQueuedTransport<T extends object>(target: T, methodName: keyof T & string): T {
   return new Proxy(target, {
@@ -40,7 +40,7 @@ function withQueuedTransport<T extends object>(target: T, methodName: keyof T & 
   });
 }
 
-/** Construye la pila de discovery sobre la sesión viva y ejecuta discover(). */
+/** Builds the discovery stack over the live session and runs discover(). */
 export async function runDiscovery(
   session: VgateStack,
   onProgress: (p: DidScanProgress) => void

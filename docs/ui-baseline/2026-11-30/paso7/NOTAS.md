@@ -1,28 +1,28 @@
-# UI paso 7: jerarquía visual y densidad
+# UI step 7: visual hierarchy and density
 
-Emulador `ddc34` (API 34, pixel_6, 1080x2400). `antes-*` = build release de paso 6 (ce697fb) ya instalada; `despues-*` = build release de esta rama (`scripts/build-apk.ps1 -SkipChecks`). Demo conectada («Probar sin adaptador»). El simulador entra en marcha a los pocos minutos, así que en la ficha el valor sale «—» en las dos versiones (modo conducción pausa las lecturas).
+Emulator `ddc34` (API 34, pixel_6, 1080x2400). `antes-*` (before) = release build of step 6 (ce697fb) already installed; `despues-*` (after) = release build of this branch (`scripts/build-apk.ps1 -SkipChecks`). Demo connected ("Probar sin adaptador"). The simulator starts driving after a few minutes, so on the detail sheet the value shows "—" in both versions (driving mode pauses readings).
 
-Queja de partida: todo compacto, las secciones no se distinguen sin leer.
+Starting complaint: everything is compact, the sections cannot be told apart without reading.
 
-## Qué cambió (común)
+## What changed (common)
 
-- **Cabecera de pestaña** (`components/ui/ScreenHeader.tsx`): icono de acento + título de 30 px en negrita en las 5 pestañas. Sustituye la cabecera nativa en mono pequeña.
-- **Barra inferior**: icono por pestaña; la activa con icono relleno, acento, etiqueta en negrita y barra superior de 40 px; las inactivas, icono de contorno y gris.
-- **Escala tipográfica** (`theme/tokens.ts`): pantalla 30 > sección 22 > tarjeta 18 negrita > cuerpo 16 > secundario 14. Lo comprueba `tokens.test.ts` (saltos >= 1,2x entre títulos).
-- **Espaciado** 4/8/12/16/24/32/48: 32 entre secciones y 24 de padding en tarjetas.
-- **Secciones** (`SectionHeader`): icono + título + una línea de qué contiene, en lugar de las versalitas mono de 14 px.
-- **«Más info»** (`MoreInfo`): los descargos y las explicaciones largas quedan plegados.
-- Contraste: no cambia ningún color; `tokens.test.ts` sigue en verde.
+- **Tab header** (`components/ui/ScreenHeader.tsx`): accent icon + 30 px bold title on the 5 tabs. Replaces the small mono native header.
+- **Bottom bar**: one icon per tab; the active one with a filled icon, accent, bold label and a 40 px top bar; the inactive ones, outline icon and gray.
+- **Type scale** (`theme/tokens.ts`): screen 30 > section 22 > card 18 bold > body 16 > secondary 14. Checked by `tokens.test.ts` (steps >= 1.2x between titles).
+- **Spacing** 4/8/12/16/24/32/48: 32 between sections and 24 padding in cards.
+- **Sections** (`SectionHeader`): icon + title + one line about what it contains, instead of the 14 px mono small caps.
+- **"Más info"** (`MoreInfo`): disclaimers and long explanations are collapsed.
+- Contrast: no color changes; `tokens.test.ts` stays green.
 
-## Por pantalla
+## Per screen
 
-| Pantalla | Antes | Después | Cambios |
+| Screen | Before | After | Changes |
 |---|---|---|---|
-| Inicio | `antes-inicio.png` | `despues-inicio.png`, `despues-inicio-desconectado.png` | Cabecera «Inicio» con la marca encima y el estado a la derecha (pill más grande). Secciones «Estado del coche», «Comprobar/Conectar» y «Datos en vivo». Sin conexión, «Conectar» va primero. El estado de averías va en negrita de 16 y el título en 22. |
-| En vivo | `antes-envivo.png` | `despues-envivo.png` | Filtros en una sola fila desplazable (antes ocupaban un tercio de la pantalla). Cada sensor es una tarjeta con sus botones dentro. Secciones «Sensores», «Sin identificar» y «Más datos» (Explorador al final). |
-| Diagnóstico | `antes-diagnostico.png` | `despues-diagnostico.png`, `despues-diagnostico-final.png` | Tres grupos con cabecera: Averías, Salud del coche y Seguimiento e informes. Cada tarjeta lleva un título de 18 en negrita, una línea corta y el descargo en «Más info». El Explorador pasa al final. |
-| Historial | `antes-historial.png` | `despues-historial.png` | El día es una cabecera de sección con su número de registros. Las entradas van en un grupo con separadores, como una lista de ajustes. |
-| Ajustes | `antes-ajustes.png` | `despues-ajustes.png` | Grupos: Adaptador (fila con icono y chevron), Sensores (cifra grande + botón + «Más info»), Grabación y demo (tarjeta). «Opciones avanzadas» y «Desarrollador» van plegados. |
-| Ficha de PID (Explorador) | `antes-ficha-pid.png` | `despues-ficha-pid.png` | El valor actual va grande (32, mono) en un bloque propio con su estado. Los campos técnicos van bajo «Detalle técnico». |
+| Home | `antes-inicio.png` | `despues-inicio.png`, `despues-inicio-desconectado.png` | "Inicio" header with the brand above it and the status on the right (bigger pill). Sections "Estado del coche", "Comprobar/Conectar" and "Datos en vivo". Without a connection, "Conectar" goes first. The fault state is in bold 16 and the title at 22. |
+| Live | `antes-envivo.png` | `despues-envivo.png` | Filters in a single scrollable row (before they took up a third of the screen). Each sensor is a card with its buttons inside. Sections "Sensores", "Sin identificar" and "Más datos" (Explorer at the end). |
+| Diagnostics | `antes-diagnostico.png` | `despues-diagnostico.png`, `despues-diagnostico-final.png` | Three groups with a header: Faults, Car health and Tracking and reports. Each card carries an 18 bold title, a short line and the disclaimer under "Más info". The Explorer moves to the end. |
+| History | `antes-historial.png` | `despues-historial.png` | The day is a section header with its record count. Entries go in a group with separators, like a settings list. |
+| Settings | `antes-ajustes.png` | `despues-ajustes.png` | Groups: Adapter (row with icon and chevron), Sensors (big figure + button + "Más info"), Recording and demo (card). "Opciones avanzadas" and "Desarrollador" are collapsed. |
+| PID detail sheet (Explorer) | `antes-ficha-pid.png` | `despues-ficha-pid.png` | The current value goes big (32, mono) in its own block with its state. The technical fields go under "Detalle técnico". |
 
-Sin verificar en dispositivo real: el aspecto al sol y con tamaño de fuente del sistema aumentado (verificación manual del usuario).
+Unverified on a real device: the appearance in sunlight and with an increased system font size (manual verification by the user).

@@ -75,7 +75,7 @@ describe('initConnectionTables (RF0/RF5)', () => {
     await initConnectionTables();
 
     // SPEC 0029: app_logs + index appended (5→7). Fix pins-persistence: app_meta
-    // insertado tras pinned_widgets (7→8). Todos los DDL previos preservados.
+    // inserted after pinned_widgets (7→8). All previous DDL preserved.
     // SPEC 0044: recording_sessions + recording_frames appended (8→10).
     // SPEC 0052: health_baselines appended (10→11).
     expect(mockExecCalls).toHaveLength(16); // PRAGMA read + 11 DDL v1 + seal 1 + 2 DDL v2 + seal 2

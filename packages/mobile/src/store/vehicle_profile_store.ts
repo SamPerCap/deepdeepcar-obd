@@ -9,7 +9,7 @@ import { getStoredVoltageProfileId, storeVoltageProfileId } from '@/services/veh
 import { errorMeta } from '@/lib/error_meta';
 import { logWarn } from '@/lib/logger';
 
-/** Auditoría P1-5 — perfil de tensión vigente (Ajustes > Opciones avanzadas). Un fallo de BD deja el defecto. */
+/** Audit P1-5 — current voltage profile (Settings > Advanced options). A DB failure leaves the default. */
 interface VehicleProfileState {
   readonly voltageProfileId: VoltageProfileId;
   setVoltageProfile: (id: VoltageProfileId) => Promise<void>;
@@ -36,7 +36,7 @@ export const useVehicleProfileStore = create<VehicleProfileState>((set) => ({
   }
 }));
 
-/** Perfil vigente fuera de React (casos de uso, monitor de alertas). */
+/** Current profile outside React (use cases, alert monitor). */
 export function currentVoltageProfile(): VoltageProfile {
   return VOLTAGE_PROFILES[useVehicleProfileStore.getState().voltageProfileId];
 }

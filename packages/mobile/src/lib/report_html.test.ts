@@ -1,4 +1,4 @@
-/** SPEC 0053 — HTML del informe: secciones, escape, VIN parcial y descargos. */
+/** SPEC 0053 — report HTML: sections, escaping, partial VIN and disclaimers. */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logZodError: jest.fn(), logDecision: jest.fn() }));
 
 import fc from 'fast-check';
@@ -11,7 +11,7 @@ const empty: HealthReportData = { dtc: null, preItv: null, usedCar: null, health
 const VIN = 'WVWZZZ1KZAM700000';
 
 describe('report_html', () => {
-  it('escapeHtml: ningún string produce etiquetas sin escapar (fast-check)', () => {
+  it('escapeHtml: no string produces unescaped tags (fast-check)', () => {
     fc.assert(
       fc.property(fc.string(), (s) => {
         expect(escapeHtml(s)).not.toMatch(/[<>"']/);
@@ -19,16 +19,16 @@ describe('report_html', () => {
     );
   });
 
-  it('maskVin deja fabricante + últimos 4', () => {
+  it('maskVin leaves manufacturer + last 4', () => {
     expect(maskVin(VIN)).toBe('WVW**********0000');
     expect(maskVin(null)).toBe('no disponible');
   });
 
-  it('sin datos no hay contenido', () => {
+  it('without data there is no content', () => {
     expect(hasReportContent(empty)).toBe(false);
   });
 
-  it('incluye solo las secciones hechas, con descargos, VIN parcial y texto escapado', () => {
+  it('includes only the sections done, with disclaimers, partial VIN and escaped text', () => {
     const data: HealthReportData = {
       ...empty,
       preItv: { verdict: 'amber', checks: [{ id: 'monitors', traffic: 'amber', message: 'Catalizador <incompleto>' }], readiness: { milOn: false, dtcCount: 0, compressionIgnition: false, monitors: [] }, dtc: { dtcs: [], freezeFrame: null, errors: [] } },
@@ -49,7 +49,7 @@ describe('report_html', () => {
     expect(html).not.toContain('T10:00');
   });
 
-  it('cada fila lleva palabra e icono de estado, no solo color (UI paso 5b)', () => {
+  it('each row carries a word and a state icon, not only color (UI step 5b)', () => {
     const html = buildReportHtml({
       ...empty,
       health: { verdict: 'grey', sampleCount: 10, checks: [
@@ -61,14 +61,14 @@ describe('report_html', () => {
     expect(html).toContain('? No disponible');
   });
 
-  it('averías sin códigos con modos sin respuesta: No disponible, nunca Correcto', () => {
+  it('faults without codes with unanswered modes: No disponible, never Correcto', () => {
     const html = buildReportHtml({ ...empty, dtc: { dtcs: [], freezeFrame: null, errors: [{ mode: '03', error: 'NO DATA' }] } });
     expect(html).toContain('No se pudieron leer todas las averías');
     expect(html).toContain('No disponible');
     expect(html).not.toContain('Correcto');
   });
 
-  it('averías sin códigos y lectura completa: Correcto', () => {
+  it('faults without codes and complete reading: Correcto', () => {
     const html = buildReportHtml({ ...empty, dtc: { dtcs: [], freezeFrame: null, errors: [] } });
     expect(html).toContain('✓ Correcto');
   });

@@ -5,7 +5,7 @@ import { normalizeTxHex, type SessionTrace } from '@/core/value_objects/session_
 export const REPLAY_NO_DATA = 'NO DATA\r\r>';
 
 export interface ReplayOptions {
-  /** true: respeta la latencia tx→rx grabada; false: retardo fijo `delayMs`. */
+  /** true: honours the recorded tx→rx latency; false: fixed `delayMs` delay. */
   realtime?: boolean;
   delayMs?: number;
 }
@@ -16,15 +16,15 @@ interface ReplayEntry {
 }
 
 /**
- * SPEC 0044 — BleBytePipe que reproduce una traza. Para cada tx normalizado
- * devuelve el siguiente rx grabado tras ese mismo tx, en ciclo; un tx no visto
+ * SPEC 0044 - BleBytePipe that replays a trace. For each normalized tx it
+ * returns the next recorded rx after that same tx, cyclically; an unseen tx
  * devuelve `NO DATA\r\r>` (CA4).
  */
 export class ReplayBleBytePipe implements BleBytePipe {
   private readonly table = new Map<string, ReplayEntry[]>();
   private readonly cursor = new Map<string, number>();
   private opened = false;
-  /** Esperas pendientes: close() las cancela y las resuelve, sin timers ni promesas colgadas. */
+  /** Pending waits: close() cancels and resolves them, leaving no timers or dangling promises. */
   private readonly timers = new Map<ReturnType<typeof setTimeout>, () => void>();
 
   constructor(trace: SessionTrace, private readonly options: ReplayOptions = {}) {
@@ -59,7 +59,7 @@ export class ReplayBleBytePipe implements BleBytePipe {
   }
 
   async drain(_quietMs: number, _maxMs: number): Promise<void> {
-    // nada buffereado en replay
+    // nothing buffered in replay
   }
 
   async writeAndRead(data: Buffer): Promise<Buffer> {

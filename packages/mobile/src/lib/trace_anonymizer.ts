@@ -1,6 +1,6 @@
 import { normalizeTxHex, type SessionTrace, type TraceFrame } from '@/core/value_objects/session_trace';
 
-/** Comandos cuya respuesta identifica el coche: VIN (OBD 09 02, UDS F190) y nº de serie ECU (UDS F18C, SPEC 0054). */
+/** Commands whose response identifies the car: VIN (OBD 09 02, UDS F190) and ECU serial no. (UDS F18C, SPEC 0054). */
 const VIN_REQUESTS: Readonly<Record<string, string>> = { '0902': '490201', '22F190': '62F190', '22F18C': '62F18C' };
 const MASKED_VIN = 'X'.repeat(17);
 const MAC_RE = /\b[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/gi;
@@ -11,10 +11,10 @@ function maskedVinResponse(prefix: string): string {
 }
 
 /**
- * SPEC 0044 — copia anonimizada para exportar: VIN enmascarado (la respuesta
- * entera se sustituye por una sintética de un solo frame), sin `startedAt`
- * absoluto (solo quedan los `tMs` relativos), sin nombre/MAC del adaptador y
- * con MACs borradas de la nota. No muta la entrada.
+ * SPEC 0044 — anonymized copy for export: masked VIN (the whole response
+ * is replaced by a synthetic single-frame one), no absolute `startedAt`
+ * (only the relative `tMs` remain), no adapter name/MAC and
+ * with MACs erased from the note. Does not mutate the input.
  */
 export function anonymizeTrace(trace: SessionTrace): SessionTrace {
   let vinPrefix: string | null = null;
@@ -24,7 +24,7 @@ export function anonymizeTrace(trace: SessionTrace): SessionTrace {
       return { ...frame };
     }
     if (frame.dir === 'rx' && vinPrefix) {
-      // SPEC 0054: solo una respuesta POSITIVA lleva el dato; un NRC/NO DATA se conserva tal cual.
+      // SPEC 0054: only a POSITIVE response carries the datum; an NRC/NO DATA is kept as is.
       const body = Buffer.from(frame.hex, 'hex').toString('latin1').replace(/\s/g, '').toUpperCase();
       const masked = body.includes(vinPrefix) ? { ...frame, hex: maskedVinResponse(vinPrefix) } : { ...frame };
       vinPrefix = null;

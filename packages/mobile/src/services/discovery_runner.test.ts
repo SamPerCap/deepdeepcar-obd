@@ -63,15 +63,15 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
 });
 
 /**
- * Review 0033: lo que runDiscovery inyecta a los escáneres va envuelto para
- * pasar por el mutex de transporte compartido de sensor_reader (contrato
- * 0033 §2 — slot único `pendingChunk` del pipe). Se captura el connector
- * envuelto desde el constructor automockeado de ObdPidScanner y se verifica
- * el orden real: con el mutex ocupado por una lectura pendiente, el send()
- * del discovery NO toca el transporte hasta que esa lectura resuelve.
- * (Regla del mutex compartido: todo pendiente se resuelve dentro del test.)
+ * Review 0033: what runDiscovery injects into the scanners is wrapped to
+ * go through the shared transport mutex of sensor_reader (contract
+ * 0033 §2 — single `pendingChunk` slot of the pipe). The wrapped connector is captured
+ * from the automocked ObdPidScanner constructor and the real order is verified:
+ * with the mutex held by a pending read, the discovery's send()
+ * does NOT touch the transport until that read resolves.
+ * (Shared mutex rule: everything pending is resolved inside the test.)
  */
-describe('runDiscovery — wrappers de transporte sobre el mutex compartido (Review 0033)', () => {
+describe('runDiscovery — transport wrappers over the shared mutex (Review 0033)', () => {
   const onProgress = jest.fn();
 
   beforeEach(() => {
@@ -81,12 +81,12 @@ describe('runDiscovery — wrappers de transporte sobre el mutex compartido (Rev
     );
   });
 
-  it('con el mutex ocupado, el send() del connector envuelto espera a que la lectura pendiente resuelva', async () => {
+  it('with the mutex busy, send() of the wrapped connector waits for the pending read to resolve', async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    // Ocupa el mutex compartido (misma cola que readSensor/readCode).
+    // Occupies the shared mutex (same queue as readSensor/readCode).
     const pending = enqueueTransportOp(() => gate);
 
     const sendMock = jest.fn().mockResolvedValue(Buffer.from([0x41, 0x00, 0x00, 0x00, 0x00, 0x01]));
@@ -101,7 +101,7 @@ describe('runDiscovery — wrappers de transporte sobre el mutex compartido (Rev
 
     await Promise.resolve();
     await Promise.resolve();
-    expect(sendMock).not.toHaveBeenCalled(); // en cola, no en vuelo
+    expect(sendMock).not.toHaveBeenCalled(); // queued, not in flight
 
     release();
     await sendPromise;

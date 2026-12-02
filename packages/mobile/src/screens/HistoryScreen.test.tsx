@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 
 describe('HistoryScreen (UI paso 3)', () => {
-  it('estado vacío honesto con enlace a la demo/simulador (Ajustes)', async () => {
+  it('honest empty state with a link to the demo/simulator (Settings)', async () => {
     const navigation = nav();
     render(<HistoryScreen navigation={navigation as never} />);
     await waitFor(() => expect(screen.getByTestId('history-empty')).toBeTruthy());
@@ -26,7 +26,7 @@ describe('HistoryScreen (UI paso 3)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Settings');
   });
 
-  it('agrupa por día (Hoy) y abre el detalle de la fila pulsada', async () => {
+  it('groups by day (Hoy) and opens the detail of the pressed row', async () => {
     const now = Date.now();
     mockRecordings.mockResolvedValue([{ id: 3, startedAt: now - 1000, durationMs: 5000, frameCount: 10 }]);
     mockEvents.mockResolvedValue([{ id: 9, kind: 'dtc_read', createdAt: now - 500, summary: { stored: 1, pending: 0, freezeFrame: false, errors: 0 } }]);
@@ -39,7 +39,7 @@ describe('HistoryScreen (UI paso 3)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('HistoryDetail', { kind: 'recording', id: 3 });
   });
 
-  it('recarga al volver a la pestaña y se da de baja al desmontar', async () => {
+  it('reloads when returning to the tab and unsubscribes on unmount', async () => {
     const unsubscribe = jest.fn();
     const navigation = { navigate: jest.fn(), addListener: jest.fn(() => unsubscribe) };
     const { unmount } = render(<HistoryScreen navigation={navigation as never} />);
@@ -51,7 +51,7 @@ describe('HistoryScreen (UI paso 3)', () => {
     expect(unsubscribe).toHaveBeenCalled();
   });
 
-  it('muestra el error si falla la carga', async () => {
+  it('shows the error if loading fails', async () => {
     mockEvents.mockRejectedValue(new Error('boom'));
     render(<HistoryScreen />);
     await waitFor(() => expect(screen.queryByTestId('history-empty')).toBeNull());

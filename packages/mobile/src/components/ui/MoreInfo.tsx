@@ -5,8 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, spacing, fonts, typography, touch } from '@/theme/tokens';
 
 /**
- * UI paso 7 — «Más info»: las explicaciones largas quedan plegadas; a la vista
- * solo una línea corta. El contenido se monta al desplegar.
+ * UI step 7 — «Más info»: long explanations stay folded; only
+ * a short line is visible. The content is mounted when expanded.
  */
 export function MoreInfo({ testID, children }: { testID?: string; children: React.ReactNode }): React.JSX.Element {
   const [open, setOpen] = useState(false);

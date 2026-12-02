@@ -12,7 +12,7 @@ describe('useExplorerReadings', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('guarda la lectura con prevAt y distingue no compatible de sin respuesta', async () => {
+  it('stores the reading with prevAt and tells unsupported from no response', async () => {
     let t = 1000;
     const now = (): number => t;
     const read = jest.fn(async (key: string) => {
@@ -34,7 +34,7 @@ describe('useExplorerReadings', () => {
     expect(result.current['PID:0C']).toEqual({ ok: true, dto, at: 2200, prevAt: 1000 });
   });
 
-  it('no lee nada si está desactivado', () => {
+  it('reads nothing when disabled', () => {
     const read = jest.fn(async () => dto);
     renderHook(() => useExplorerReadings(['PID:0C'], false, 1000, read));
     jest.advanceTimersByTime(3000);

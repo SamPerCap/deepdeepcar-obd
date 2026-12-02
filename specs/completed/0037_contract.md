@@ -1,56 +1,56 @@
-# Contrato de Arquitectura — SPEC 0037: Reconexión ELM327 robusta (resync/drenar)
+# Architecture Contract — SPEC 0037: Robust ELM327 reconnection (resync/drain)
 
-**Arquitecto**: orquestador (Opus 4.8), context-pack cargado 2026-07-29.
-**Bug** (hardware 2026-07-26): tras reconectar, `ELM327: unparseable hex response "OK >"`. Salida sobrante del ELM327 de la sesión previa (buffereada en el dispositivo/UART) llega como primer notify tras reconectar y **desalinea** el `writeAndRead` (write+read acoplados, un frame por operación). Cada comando lee la respuesta del anterior; el desfase llega hasta el primer `send` de datos (`10 03` de `openSession`), que lee un `"OK"` de un `ATSH` → `decodeElm327ToUds("OK")` lanza.
+**Architect**: orchestrator (Opus 4.8), context-pack loaded 2026-07-29.
+**Bug** (hardware 2026-07-26): after reconnecting, `ELM327: unparseable hex response "OK >"`. Leftover ELM327 output from the previous session (buffered in the device/UART) arrives as the first notify after reconnecting and **misaligns** `writeAndRead` (coupled write+read, one frame per operation). Each command reads the response of the previous one; the offset reaches the first data `send` (`10 03` of `openSession`), which reads an `"OK"` from an `ATSH` -> `decodeElm327ToUds("OK")` throws.
 
-**Por qué un mero "re-send" NO basta** (análisis de Arquitecto): re-enviar el comando de datos al recibir "OK" consume el "OK" pero deja la respuesta REAL buffereada → perpetúa el shift al siguiente comando. El fix correcto es **drenar el frame sobrante** (no re-leer a ciegas). De ahí el diseño de dos frentes.
-
----
-
-## §0. Grep de call-sites (regla §35/§36 — obligatorio)
-
-Símbolos tocados y consumidores en `src/`:
-
-1. **`BleBytePipe` (interfaz)** += `drain(quietMs, maxMs): Promise<void>`. Implementadores/mocks:
-   - `infrastructure/ble/react_native_ble_byte_pipe.ts` (impl real) — **IMPLEMENTA `drain`**.
-   - `infrastructure/ble/elm327_over_react_native.test.ts:20-25` `buildMockPipe()` — el mock es `{ open, close, isOpen, writeAndRead } as unknown as BleBytePipe`. `connect()`/`send()` ahora llaman `pipe.drain(...)` ⇒ **el mock DEBE añadir `drain: jest.fn().mockResolvedValue(undefined)`** o `connect()` peta (undefined no es función). (El cast `as unknown` oculta el error de tipo; el fallo sería runtime.)
-2. **`Elm327ConnectorOptions` / `DEFAULT_ELM327_OPTIONS`** += `drainQuietMs`/`drainMaxMs`. Constructores de `Elm327DeviceConnector`:
-   - `infrastructure/ble/vgate_stack.ts:31` `new Elm327DeviceConnector(pipe)` (usa DEFAULT) — sin cambios (campos con default).
-   - `infrastructure/ble/elm327_over_react_native.test.ts:44,73` `new Elm327DeviceConnector(pipe)` (DEFAULT) — sin cambios de construcción; solo el mock pipe gana `drain`.
-3. **`elm327_codec.ts`** += `isStatusEcho(text)`. Consumidor nuevo: `send()`. Tests: `elm327_codec.test.ts` (unit).
-4. `services/connection_session.ts` / `hooks/useConnection.ts` — usan `createVgateStack`/`connector.connect`; NO tocan la firma; sin cambios (drain es interno al connect).
-
-**Fuera de alcance**: `MapDidCodec`, `UDSHandler`, `raw_read_codec`, discovery — intactos. Cero deps nuevas. No cambia `ReactNativeBleBytePipeOptions` (los timings de drain viajan como args de `drain()`, desde las opciones del connector).
+**Why a mere "re-send" is NOT enough** (Architect analysis): re-sending the data command on receiving "OK" consumes the "OK" but leaves the REAL response buffered -> it perpetuates the shift to the next command. The correct fix is to **drain the leftover frame** (not to re-read blindly). Hence the two-front design.
 
 ---
 
-## §1. Diseño de dos frentes
+## §0. Call-site grep (rule §35/§36 — mandatory)
 
-### Frente A — drenar en `connect()` (RF1, raíz)
-Tras `pipe.open(address)` y ANTES de la secuencia init, el connector drena la salida sobrante: `await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs)`. Así el primer `writeAndRead` real (ATZ) lee su PROPIA respuesta, sin shift.
+Touched symbols and consumers in `src/`:
 
-### Frente B — backstop de resync en `send()` (RF3, acotado)
-Si aun así un `send` de datos recibe un eco de estado AT puro (`"OK"`) en vez de hex, es un desync recuperable: **drena una vez** (limpia el frame extra buffereado) y **re-emite el comando UNA vez**. Si la 2ª respuesta sigue sin ser hex → `decodeElm327ToUds` lanza (acotado, sin bucle → CA3). NO aplica a `runAtCommand` (ahí "OK" es la respuesta normal).
+1. **`BleBytePipe` (interface)** += `drain(quietMs, maxMs): Promise<void>`. Implementers/mocks:
+   - `infrastructure/ble/react_native_ble_byte_pipe.ts` (real impl) — **IMPLEMENTS `drain`**.
+   - `infrastructure/ble/elm327_over_react_native.test.ts:20-25` `buildMockPipe()` — the mock is `{ open, close, isOpen, writeAndRead } as unknown as BleBytePipe`. `connect()`/`send()` now call `pipe.drain(...)` => **the mock MUST add `drain: jest.fn().mockResolvedValue(undefined)`** or `connect()` blows up (undefined is not a function). (The `as unknown` cast hides the type error; the failure would be runtime.)
+2. **`Elm327ConnectorOptions` / `DEFAULT_ELM327_OPTIONS`** += `drainQuietMs`/`drainMaxMs`. Constructors of `Elm327DeviceConnector`:
+   - `infrastructure/ble/vgate_stack.ts:31` `new Elm327DeviceConnector(pipe)` (uses DEFAULT) — unchanged (fields with default).
+   - `infrastructure/ble/elm327_over_react_native.test.ts:44,73` `new Elm327DeviceConnector(pipe)` (DEFAULT) — no construction changes; only the mock pipe gains `drain`.
+3. **`elm327_codec.ts`** += `isStatusEcho(text)`. New consumer: `send()`. Tests: `elm327_codec.test.ts` (unit).
+4. `services/connection_session.ts` / `hooks/useConnection.ts` — use `createVgateStack`/`connector.connect`; they do NOT touch the signature; unchanged (drain is internal to connect).
 
-### RF2 — cierre limpio
-`ReactNativeBleBytePipe.close()` YA remueve suscripciones (notify+disconnect), cancela la conexión, limpia `pendingChunk` y resetea flags/refs (líneas 122-138); `disconnect()` del connector pone `connected=false`. **Ya es limpio** — RF2 = verificar + cubrir con el test de ciclo (CA2); `drain` usa `pendingChunk`, que `close()` ya limpia. Sin cambio de producción salvo que el test de ciclo revele una fuga.
+**Out of scope**: `MapDidCodec`, `UDSHandler`, `raw_read_codec`, discovery — intact. Zero new deps. `ReactNativeBleBytePipeOptions` does not change (the drain timings travel as `drain()` args, from the connector options).
 
 ---
 
-## §2. `core/interfaces/ble_byte_pipe.ts` (MODIFICADO)
-Añadir al interfaz:
+## §1. Two-front design
+
+### Front A — drain in `connect()` (RF1, root)
+After `pipe.open(address)` and BEFORE the init sequence, the connector drains the leftover output: `await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs)`. That way the first real `writeAndRead` (ATZ) reads its OWN response, without shift.
+
+### Front B — resync backstop in `send()` (RF3, bounded)
+If a data `send` nevertheless receives a bare AT status echo (`"OK"`) instead of hex, it is a recoverable desync: **drain once** (clean the extra buffered frame) and **re-issue the command ONCE**. If the 2nd response is still not hex -> `decodeElm327ToUds` throws (bounded, no loop -> CA3). It does NOT apply to `runAtCommand` (there "OK" is the normal response).
+
+### RF2 — clean close
+`ReactNativeBleBytePipe.close()` ALREADY removes subscriptions (notify+disconnect), cancels the connection, clears `pendingChunk` and resets flags/refs (lines 122-138); the connector's `disconnect()` sets `connected=false`. **It is already clean** — RF2 = verify + cover with the cycle test (CA2); `drain` uses `pendingChunk`, which `close()` already clears. No production change unless the cycle test reveals a leak.
+
+---
+
+## §2. `core/interfaces/ble_byte_pipe.ts` (MODIFIED)
+Add to the interface:
 ```ts
 /**
- * Descarta cualquier byte buffereado/entrante hasta que el canal quede en
- * silencio `quietMs` ms, o hasta `maxMs` ms totales (lo que ocurra antes).
- * Nunca lanza. No-op si no está abierto. Limpia salida sobrante del ELM327
- * al (re)conectar para evitar el desync de respuestas (SPEC 0037).
+ * Discards any buffered/incoming bytes until the channel is silent for
+ * `quietMs` ms, or until `maxMs` ms total (whichever comes first).
+ * Never throws. No-op if not open. Clears leftover ELM327 output
+ * on (re)connect to avoid response desync (SPEC 0037).
  */
 drain(quietMs: number, maxMs: number): Promise<void>;
 ```
 
-## §3. `infrastructure/ble/react_native_ble_byte_pipe.ts` (MODIFICADO)
-Implementar `drain`:
+## §3. `infrastructure/ble/react_native_ble_byte_pipe.ts` (MODIFIED)
+Implement `drain`:
 ```ts
 async drain(quietMs: number, maxMs: number): Promise<void> {
   if (!this.openFlag) return;
@@ -64,20 +64,20 @@ async drain(quietMs: number, maxMs: number): Promise<void> {
     };
     const hardCap = setTimeout(finish, maxMs);
     const armQuiet = (): void => { quiet = setTimeout(finish, quietMs); };
-    this.pendingChunk = () => { clearTimeout(quiet); armQuiet(); }; // cada chunk descartado reinicia la ventana de silencio
+    this.pendingChunk = () => { clearTimeout(quiet); armQuiet(); }; // each discarded chunk restarts the silence window
     armQuiet();
   });
 }
 ```
-- Descarta chunks (no acumula, no resuelve con datos). Sin silencio inicial: resuelve tras `quietMs` sin chunks, o `maxMs` cap. Idempotente respecto a `writeAndRead` (usa el mismo slot `pendingChunk`, que queda limpio al terminar).
+- Discards chunks (does not accumulate, does not resolve with data). No initial silence: resolves after `quietMs` without chunks, or the `maxMs` cap. Idempotent with respect to `writeAndRead` (uses the same `pendingChunk` slot, which ends up clean when finished).
 
-## §4. `infrastructure/ble/elm327_codec.ts` (MODIFICADO)
-Añadir helper puro:
+## §4. `infrastructure/ble/elm327_codec.ts` (MODIFIED)
+Add a pure helper:
 ```ts
 /**
- * True si `text` es un eco de estado AT desnudo ("OK") sin payload hex — una
- * línea de estado sobrante, no datos (SPEC 0037). Reutiliza el stripping de
- * prompt/ruido/espacios; NO trata tokens de error (esos ya los ve el codec).
+ * True if `text` is a bare AT status echo ("OK") without a hex payload — a
+ * leftover status line, not data (SPEC 0037). Reuses the prompt/noise/space
+ * stripping; does NOT treat error tokens (the codec already sees those).
  */
 export function isStatusEcho(text: string): boolean {
   const promptIndex = text.toUpperCase().indexOf(ELM327_PROMPT);
@@ -86,16 +86,16 @@ export function isStatusEcho(text: string): boolean {
   return body === 'OK';
 }
 ```
-- Solo `"OK"` dispara resync (narrow, para no enmascarar errores reales — CA3). `"5003"`, `"7F2231"`, `""`, `"CAN ERROR"` → false.
+- Only `"OK"` triggers resync (narrow, so as not to mask real errors — CA3). `"5003"`, `"7F2231"`, `""`, `"CAN ERROR"` -> false.
 
-## §5. `infrastructure/ble/elm327_device_connector.ts` (MODIFICADO)
+## §5. `infrastructure/ble/elm327_device_connector.ts` (MODIFIED)
 - `Elm327ConnectorOptions` += `drainQuietMs: number; drainMaxMs: number;`. `DEFAULT_ELM327_OPTIONS` += `drainQuietMs: 60, drainMaxMs: 500`.
-- Import `isStatusEcho` de `elm327_codec`.
+- Import `isStatusEcho` from `elm327_codec`.
 - `connect()`:
 ```ts
 async connect(address: string): Promise<void> {
   await this.pipe.open(address);
-  await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // RF1: limpia sobrante de sesión previa
+  await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // RF1: clears leftover from the previous session
   for (const cmd of this.options.initSequence) {
     await this.runAtCommand(cmd);
   }
@@ -103,7 +103,7 @@ async connect(address: string): Promise<void> {
   this.connected = true;
 }
 ```
-- `send()` (RF3 backstop, acotado a 1 reintento):
+- `send()` (RF3 backstop, bounded to 1 retry):
 ```ts
 async send(data: Buffer): Promise<Buffer> {
   if (!this.connected) {
@@ -113,36 +113,36 @@ async send(data: Buffer): Promise<Buffer> {
   let raw = await this.pipe.writeAndRead(requestLine);
   if (isStatusEcho(raw.toString('ascii'))) {
     await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs);
-    raw = await this.pipe.writeAndRead(requestLine); // re-emite UNA vez
+    raw = await this.pipe.writeAndRead(requestLine); // re-issues ONCE
   }
-  return decodeElm327ToUds(raw.toString('ascii')); // sigue no-hex -> lanza (CA3)
+  return decodeElm327ToUds(raw.toString('ascii')); // still non-hex -> throws (CA3)
 }
 ```
-- `runAtCommand`, `disconnect`, `isConnected` SIN cambios.
+- `runAtCommand`, `disconnect`, `isConnected` UNCHANGED.
 
-## §6. Tests (Tests los escribe; Dev NO)
+## §6. Tests (Tests writes them; Dev does NOT)
 
-### `elm327_codec.test.ts` (AÑADIR unit de `isStatusEcho`)
-- `"OK\r>"`→true; `"OK"`→true; `"5003\r>"`→false; `"7F 22 31\r>"`→false; `""`→false; `"CAN ERROR\r>"`→false; `"62 00 93 18\r>"`→false.
+### `elm327_codec.test.ts` (ADD `isStatusEcho` unit)
+- `"OK\r>"`->true; `"OK"`->true; `"5003\r>"`->false; `"7F 22 31\r>"`->false; `""`->false; `"CAN ERROR\r>"`->false; `"62 00 93 18\r>"`->false.
 
-### `react_native_ble_byte_pipe.test.ts` (AÑADIR describe `drain()`)
-Usa el harness `openedPipe()`/`emitNotify` + **fake timers** (como los tests de timeout de writeAndRead). Casos:
-- **descarta y resuelve al quedar en silencio**: `open` → `emitNotify(Buffer.from('OK\r>'))` durante el drain → `advanceTimersByTime(quietMs)` → `drain()` resuelve; un `writeAndRead` posterior NO ve el "OK" (lee solo su propia respuesta emitida después).
-- **cap `maxMs`**: chunks continuos (emitNotify repetido antes de cada quiet) → resuelve a `maxMs` sin colgar.
-- **no-op si no abierto**: `drain()` sobre pipe sin abrir resuelve sin tocar nada.
+### `react_native_ble_byte_pipe.test.ts` (ADD `drain()` describe)
+Uses the `openedPipe()`/`emitNotify` harness + **fake timers** (like the writeAndRead timeout tests). Cases:
+- **discards and resolves on going silent**: `open` -> `emitNotify(Buffer.from('OK\r>'))` during the drain -> `advanceTimersByTime(quietMs)` -> `drain()` resolves; a later `writeAndRead` does NOT see the "OK" (reads only its own response emitted afterwards).
+- **`maxMs` cap**: continuous chunks (repeated emitNotify before each quiet) -> resolves at `maxMs` without hanging.
+- **no-op if not open**: `drain()` on an unopened pipe resolves without touching anything.
 
-### `elm327_over_react_native.test.ts` (ACTUALIZAR mock + AÑADIR casos)
-- `buildMockPipe()` += `drain: jest.fn().mockResolvedValue(undefined)` (y devolverlo). Los 2 tests existentes siguen verdes (drain no consume `writeAndRead`; los índices `mock.calls[0..8]` no cambian).
-- **CA1 (reconnect desync)**: mock `writeAndRead` devuelve secuencia limpia (init + `10 03`→`50 03` + read); `drain` mock resuelve. Assert: `connect()` + `openSession('extended')` (vía UDSHandler o el connector según el patrón del test existente) **NO lanza**, y `connect()` llamó a `pipe.drain` antes del primer `writeAndRead` de init (verificar orden con `mock.invocationCallOrder` o un contador).
-- **RF3 (status-echo en send)**: primero `connect()` con 7 `writeAndRead` de init = `'OK\r>'` (calls 0-6); luego para `send`: call 7→`Buffer.from('OK\r>')`, call 8→`Buffer.from('50 03\r>')`. Assert `connector.send(Buffer.from([0x10,0x03]))` resuelve a `Buffer.from([0x50,0x03])`; hubo 2 `writeAndRead` DURANTE el send (calls 7 y 8, total 9); y `drain` se llamó 2 veces en total (1 en `connect` + 1 en el resync del send) — capturar el conteo de `drain` antes del `send` (=1) y comprobar que sube a 2 tras el `send`. NO asumir "drain llamado 1 vez" a secas (connect ya lo llama).
-- **CA3 (no-hex persistente)**: `connect()` (7 OK) y luego `send`: call 7 y call 8 ambos `Buffer.from('OK\r>')`; assert `connector.send(Buffer.from([0x10,0x03]))` **rechaza** (Elm327Error unparseable) tras exactamente 2 `writeAndRead` durante el send (1 reintento, sin bucle).
-- **CA2 (ciclo connect→disconnect→connect)**: sobre el mismo connector/mock pipe, `connect` → `disconnect` (assert `pipe.close` llamado, `isConnected()` false) → `connect` de nuevo funciona igual (drain llamado en ambos connects).
+### `elm327_over_react_native.test.ts` (UPDATE mock + ADD cases)
+- `buildMockPipe()` += `drain: jest.fn().mockResolvedValue(undefined)` (and return it). The 2 existing tests stay green (drain does not consume `writeAndRead`; the `mock.calls[0..8]` indices do not change).
+- **CA1 (reconnect desync)**: `writeAndRead` mock returns a clean sequence (init + `10 03`->`50 03` + read); `drain` mock resolves. Assert: `connect()` + `openSession('extended')` (via UDSHandler or the connector per the existing test pattern) **does NOT throw**, and `connect()` called `pipe.drain` before the first init `writeAndRead` (verify order with `mock.invocationCallOrder` or a counter).
+- **RF3 (status-echo in send)**: first `connect()` with 7 init `writeAndRead` = `'OK\r>'` (calls 0-6); then for `send`: call 7->`Buffer.from('OK\r>')`, call 8->`Buffer.from('50 03\r>')`. Assert `connector.send(Buffer.from([0x10,0x03]))` resolves to `Buffer.from([0x50,0x03])`; there were 2 `writeAndRead` DURING the send (calls 7 and 8, total 9); and `drain` was called 2 times in total (1 in `connect` + 1 in the send resync) — capture the `drain` count before `send` (=1) and check that it rises to 2 after `send`. Do NOT assume a bare "drain called 1 time" (connect already calls it).
+- **CA3 (persistent non-hex)**: `connect()` (7 OK) and then `send`: call 7 and call 8 both `Buffer.from('OK\r>')`; assert `connector.send(Buffer.from([0x10,0x03]))` **rejects** (Elm327Error unparseable) after exactly 2 `writeAndRead` during the send (1 retry, no loop).
+- **CA2 (connect->disconnect->connect cycle)**: over the same connector/mock pipe, `connect` -> `disconnect` (assert `pipe.close` called, `isConnected()` false) -> `connect` again works the same (drain called in both connects).
 
-> Verificar el patrón exacto del test existente para invocar openSession/read (usa `UDSHandler` construido sobre el connector, o el connector directo). Reutilizar `buildMockPipe`.
+> Verify the exact pattern of the existing test for invoking openSession/read (it uses a `UDSHandler` built on the connector, or the connector directly). Reuse `buildMockPipe`.
 
-## §7. CA → evidencia
-- CA1 → test reconnect desync (`elm327_over_react_native.test.ts`).
-- CA2 → test ciclo connect/disconnect/connect.
-- CA3 → test no-hex persistente (2 writeAndRead, rechaza, sin bucle).
-- CA4 → suite mobile completa verde (baseline 543) + `tsc --noEmit` EXIT 0.
-- CA5 → **manual del usuario** (coche real): desconectar y reconectar al Vgate funciona sin reiniciar app/adaptador, con pop-up "Conexión correcta". NO marcar `[x]` sin esa verificación (§32).
+## §7. CA -> evidence
+- CA1 -> reconnect desync test (`elm327_over_react_native.test.ts`).
+- CA2 -> connect/disconnect/connect cycle test.
+- CA3 -> persistent non-hex test (2 writeAndRead, rejects, no loop).
+- CA4 -> full mobile suite green (baseline 543) + `tsc --noEmit` EXIT 0.
+- CA5 -> **user manual** (real car): disconnecting and reconnecting to the Vgate works without restarting app/adapter, with the "Conexión correcta" (Connection successful) pop-up. Do NOT mark `[x]` without that verification (§32).

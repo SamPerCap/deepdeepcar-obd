@@ -1,4 +1,4 @@
-/** SPEC 0045 — property tests del parser ELM327 (fast-check). Los oráculos son el payload generado. */
+/** SPEC 0045 — property tests of the ELM327 parser (fast-check). The oracles are the generated payload. */
 import fc from 'fast-check';
 import { decodeElm327ToUds, splitElm327Responses } from './elm327_codec';
 import { Elm327Error } from './elm327_errors';
@@ -6,9 +6,9 @@ import demoTrace from '../../../assets/traces/demo_gasolina.json';
 
 const toHex = (bytes: Uint8Array): string => Buffer.from(bytes).toString('hex').toUpperCase();
 
-/** Separador entre bytes: nada, espacio(s) o tab. */
+/** Separator between bytes: nothing, space(s) or tab. */
 const sep = fc.constantFrom('', ' ', '  ', '\t');
-/** Basura BLE que un clon puede intercalar: bytes de control (nunca CR/LF/prompt). */
+/** BLE garbage a clone may interleave: control bytes (never CR/LF/prompt). */
 const control = fc.constantFrom('', '\x00', '\x07', '\x1b', '\x7f');
 const prefix = fc.constantFrom('', 'SEARCHING...\r', 'SEARCHING...', 'BUS INIT...\r', '\r', '\n\r');
 
@@ -17,7 +17,7 @@ function spaced(hex: string, s: string, junk: string): string {
 }
 
 describe('splitElm327Responses — property tests (SPEC 0045)', () => {
-  it('CA1: single frame 1-7 bytes con espacios, ruido y control se decodifica igual', () => {
+  it('CA1: single frame 1-7 bytes with spaces, noise and control decodes the same', () => {
     fc.assert(
       fc.property(fc.uint8Array({ minLength: 1, maxLength: 7 }), sep, control, prefix, (bytes, s, junk, pre) => {
         const text = `${pre}${spaced(toHex(bytes), s, junk)}\r\r>`;
@@ -26,11 +26,11 @@ describe('splitElm327Responses — property tests (SPEC 0045)', () => {
     );
   });
 
-  it('CA2: multi-frame ISO-TP 7-80 bytes se reensambla', () => {
+  it('CA2: multi-frame ISO-TP 7-80 bytes is reassembled', () => {
     fc.assert(
       fc.property(fc.uint8Array({ minLength: 7, maxLength: 80 }), sep, (bytes, s) => {
         const hex = toHex(bytes);
-        // ELM327 (ATH0): cabecera de longitud en 3 hex, luego frames "N:" de 6 bytes (FF) y 7 bytes (CF), índice 0-F.
+        // ELM327 (ATH0): length header in 3 hex, then "N:" frames of 6 bytes (FF) and 7 bytes (CF), index 0-F.
         const chunks: string[] = [hex.slice(0, 12)];
         for (let i = 12; i < hex.length; i += 14) chunks.push(hex.slice(i, i + 14));
         const lines = chunks.map((c, i) => `${(i % 16).toString(16).toUpperCase()}:${s}${spaced(c, s, '')}`);
@@ -40,7 +40,7 @@ describe('splitElm327Responses — property tests (SPEC 0045)', () => {
     );
   });
 
-  it('CA3: cualquier string devuelve Buffer[] no vacío o lanza Elm327Error, nunca otra cosa', () => {
+  it('CA3: any string returns a non-empty Buffer[] or throws Elm327Error, nothing else', () => {
     fc.assert(
       fc.property(fc.oneof(fc.string(), fc.string({ unit: 'binary' }), fc.hexaString()), (text) => {
         try {
@@ -55,12 +55,12 @@ describe('splitElm327Responses — property tests (SPEC 0045)', () => {
   });
 });
 
-describe('splitElm327Responses — casos límite (SPEC 0045)', () => {
+describe('splitElm327Responses — edge cases (SPEC 0045)', () => {
   it('CA4: multi-frame truncado lanza Elm327Error', () => {
     expect(() => decodeElm327ToUds('014\r0:490201565353\r>')).toThrow(/incomplete multi-frame/);
   });
 
-  it('CA5: dos ECU → dos respuestas; decode devuelve la primera', () => {
+  it('CA5: two ECUs → two responses; decode returns the first', () => {
     const out = splitElm327Responses('4100BE3EB813\r4100983B8011\r\r>');
     expect(out.map((b) => b.toString('hex'))).toEqual(['4100be3eb813', '4100983b8011']);
     expect(decodeElm327ToUds('4100BE3EB813\r4100983B8011\r\r>').toString('hex')).toBe('4100be3eb813');
@@ -79,7 +79,7 @@ describe('splitElm327Responses — casos límite (SPEC 0045)', () => {
     }
   });
 
-  it('CA6: todos los rx de la traza demo 0044 se decodifican o lanzan Elm327Error', () => {
+  it('CA6: all rx of the 0044 demo trace decode or throw Elm327Error', () => {
     const rx = (demoTrace as { frames: Array<{ dir: string; hex: string }> }).frames.filter((f) => f.dir === 'rx');
     expect(rx.length).toBeGreaterThan(0);
     let decoded = 0;

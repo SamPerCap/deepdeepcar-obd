@@ -107,7 +107,7 @@ function DtcSection({ connected }: { connected: boolean }): React.JSX.Element {
   );
 }
 
-/** Lista de comprobaciones con semáforo (0047-0049). */
+/** Checklist with traffic lights (0047-0049). */
 export function CheckList({ prefix, verdict, checks }: {
   prefix: string;
   verdict: Traffic;
@@ -150,11 +150,11 @@ function UsedCarSection({ connected }: { connected: boolean }): React.JSX.Elemen
   );
 }
 
-/** Cómo va el chequeo: plegado en «Más info» junto al descargo (UI paso 7). */
+/** How the check works: folded into «Más info» next to the disclaimer (UI step 7). */
 const HEALTH_CHECK_STEPS =
   'Te iremos diciendo qué hacer en cada paso: primero con el contacto puesto y después con el motor al ralentí. ';
 
-/** SPEC 0049 + U5 — chequeo guiado por pasos; la orquestación vive en `useHealthCheck`. */
+/** SPEC 0049 + U5 — guided step-by-step check; orchestration lives in `useHealthCheck`. */
 function HealthCheckSection({ connected, blocked }: { connected: boolean; blocked: boolean }): React.JSX.Element {
   const { busy, progress, step, result, error, notice, start, cancel } = useHealthCheck(connected);
   return (
@@ -187,7 +187,7 @@ function HealthCheckSection({ connected, blocked }: { connected: boolean; blocke
   );
 }
 
-/** SPEC 0051 — trayecto: ruta detectada al empezar, una muestra (un mutex) cada 2 s, cancelable. */
+/** SPEC 0051 — trip: route detected at start, one sample (one mutex) every 2 s, cancelable. */
 function TripSection({ connected, driving }: { connected: boolean; driving: boolean }): React.JSX.Element {
   const { running, route, instant, totals, error, price, setPrice, start, stop } = useTripMonitor(connected);
   return (
@@ -231,7 +231,7 @@ function TripSection({ connected, driving }: { connected: boolean; driving: bool
   );
 }
 
-/** SPEC 0052 — deriva respecto a la línea base de chequeos anteriores; no necesita conexión. */
+/** SPEC 0052 — drift against the baseline of earlier checks; needs no connection. */
 function DriftSection(): React.JSX.Element {
   const { busy, result, error, trigger } = useAsyncAction('HealthScreen.drift', loadDrift, saveToReport.drift);
   return (
@@ -265,7 +265,7 @@ function DriftSection(): React.JSX.Element {
 
 const exportCurrentReport = (): Promise<void> => exportHealthReport(useHealthReportStore.getState());
 
-/** SPEC 0053 — exporta en PDF lo que se haya comprobado en esta sesión. */
+/** SPEC 0053 — exports to PDF whatever was checked in this session. */
 function ReportSection(): React.JSX.Element {
   
   const { busy, error, trigger } = useAsyncAction('HealthScreen.report', exportCurrentReport);
@@ -285,14 +285,14 @@ function ReportSection(): React.JSX.Element {
 }
 
 /**
- * SPEC 0046+ — pestaña Diagnóstico (evolución de UI, paso 2): primero «Averías» (DTC y freeze
- * frame, su sitio natural), después «Salud del coche» con el chequeo guiado y el resto.
+ * SPEC 0046+ — Diagnosis tab (UI evolution, step 2): first «Averías» (DTC and freeze
+ * frame, their natural place), then «Salud del coche» with the guided check and the rest.
  */
 export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Element {
   const navigation = _props?.navigation;
   const connectionStatus = useDeviceStore((s) => s.connectionStatus);
   const connected = connectionStatus === 'connected';
-  // P1-17: en marcha no se lanzan lecturas nuevas ni se escribe; el trayecto sigue y se puede parar.
+  // P1-17: while driving no new reads are launched nor writes made; the trip continues and can be stopped.
   const driving = useDrivingMode();
   const canStart = connected && !driving;
 

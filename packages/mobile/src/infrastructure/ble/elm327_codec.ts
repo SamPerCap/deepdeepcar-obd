@@ -28,7 +28,7 @@ const ERROR_TOKENS: ReadonlyArray<readonly [string, RegExp, string]> = [
   ['BUFFER FULL', /BUFFER FULL/, 'ELM327: BUFFER FULL'],
   ['STOPPED', /STOPPED/, 'ELM327: STOPPED'],
   ['ERR', /(^|[^A-Z])ERR\d{2}/, 'ELM327: internal error (ERRxx)'],
-  // P1-2: '?' solo cuenta como línea completa (antes `includes`: cualquier '?' suelto era error).
+  // P1-2: '?' only counts as a complete line (previously `includes`: any stray '?' was an error).
   ['?', /(^|[\r\n>])\s*\?\s*($|[\r\n>])/, 'ELM327: unrecognized command (?)']
 ];
 
@@ -56,24 +56,24 @@ export function encodeUdsToElm327(raw: Buffer): string {
  *
  * SPEC 0045: multi-frame ISO-TP ("014
 0:4902...
-1:...") se reensambla; si
- * responden varias ECU devuelve la PRIMERA respuesta (ver splitElm327Responses).
+1:...") is reassembled; if
+ * several ECUs respond it returns the FIRST response (see splitElm327Responses).
  */
 export function decodeElm327ToUds(text: string): Buffer {
   return splitElm327Responses(text)[0];
 }
 
-/** Bytes de control que meten algunos clones BLE (todo salvo CR/LF) y no-ASCII. */
-// eslint-disable-next-line no-control-regex -- el objetivo es justo eliminar bytes de control
+/** Control bytes that some BLE clones inject (everything except CR/LF) and non-ASCII. */
+// eslint-disable-next-line no-control-regex -- the goal is precisely to strip control bytes
 const CONTROL_BYTES = /[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-￿]/g;
 const ISO_TP_LENGTH = /^[0-9A-F]{3}$/;
 const ISO_TP_FRAME = /^[0-9A-F]:/;
 
 /**
- * SPEC 0045 RF1-RF4 — una respuesta por mensaje: cada línea simple es un
- * mensaje; una cabecera de longitud de 3 hex seguida de líneas `N:` es un
- * mensaje multi-frame (datos concatenados en orden y recortados a la longitud).
- * Cualquier entrada produce Buffer[] no vacío o Elm327Error.
+ * SPEC 0045 RF1-RF4 - one response per message: each simple line is a
+ * message; a 3-hex length header followed by `N:` lines is a
+ * multi-frame message (data concatenated in order and trimmed to the length).
+ * Any input produces a non-empty Buffer[] or Elm327Error.
  */
 export function splitElm327Responses(text: string): Buffer[] {
   const upper = text.toUpperCase().replace(CONTROL_BYTES, '');
@@ -113,9 +113,9 @@ function assertHex(hex: string, original: string): void {
 }
 
 /**
- * True si `text` es un eco de estado AT desnudo ("OK") sin payload hex — una
- * línea de estado sobrante, no datos (SPEC 0037). Reutiliza el stripping de
- * prompt/ruido/espacios; NO trata tokens de error (esos ya los ve el codec).
+ * True if `text` is a bare AT status echo ("OK") with no hex payload - a
+ * leftover status line, not data (SPEC 0037). Reuses the stripping of
+ * prompt/noise/spaces; does NOT handle error tokens (the codec already sees those).
  */
 export function isStatusEcho(text: string): boolean {
   const promptIndex = text.toUpperCase().indexOf(ELM327_PROMPT);
@@ -134,11 +134,11 @@ export function findElm327ErrorToken(upperText: string): string | null {
 }
 
 /**
- * Mensajes informativos del ELM327 (no son datos ni errores) que preceden a la
- * respuesta hex y hay que descartar antes de parsear: `SEARCHING...` aparece
- * mientras el adaptador auto-detecta el protocolo del bus en el primer comando;
- * `BUS INIT`/`BUS INIT...` en protocolos lentos (ISO 9141/KWP). Si no se quitan,
- * sus letras (E/A/C son dígitos hex) corrompen el parseo ("unparseable hex").
+ * Informational ELM327 messages (neither data nor errors) that precede the
+ * hex response and must be discarded before parsing: `SEARCHING...` appears
+ * while the adapter auto-detects the bus protocol on the first command;
+ * `BUS INIT`/`BUS INIT...` on slow protocols (ISO 9141/KWP). If not removed,
+ * their letters (E/A/C are hex digits) corrupt the parse ("unparseable hex").
  */
 const ELM327_NOISE = /SEARCHING\.*|BUS ?INIT\.*/g;
 
@@ -153,20 +153,20 @@ function responseLines(upperText: string): string[] {
     .filter((l) => l.length > 0);
 }
 
-/** Auditoría P1-1 — una respuesta con la ECU que la envió (CAN-ID de respuesta) o null sin cabeceras (ATH0). */
+/** Audit P1-1 - a response with the ECU that sent it (response CAN-ID) or null without headers (ATH0). */
 export interface EcuMessage {
   readonly ecu: string | null;
   readonly data: Buffer;
 }
 
-/** Trama con cabecera (ATH1/ATS0): CAN-ID 11 bit de respuesta 7E8-7EF o 29 bit 18DAF1xx, PCI y datos. */
+/** Frame with header (ATH1/ATS0): 11-bit response CAN-ID 7E8-7EF or 29-bit 18DAF1xx, PCI and data. */
 const HEADER_FRAME = /^(7E[89A-F]|18DAF1[0-9A-F]{2})((?:[0-9A-F]{2}){2,})$/;
 
 /**
- * Auditoría P1-1 — respuestas de una o varias ECU. Si TODAS las líneas llevan
- * cabecera CAN se reensambla ISO-TP por CAN-ID (SF/FF/CF, relleno recortado) y
- * se ordena por CAN-ID (7E8 = motor primero). Si no (ATH0, trazas antiguas,
- * adaptador que rechazó ATH1) se cae a splitElm327Responses con `ecu: null`.
+ * Audit P1-1 - responses from one or several ECUs. If ALL lines carry a
+ * CAN header, ISO-TP is reassembled per CAN-ID (SF/FF/CF, padding trimmed) and
+ * sorted by CAN-ID (7E8 = engine first). Otherwise (ATH0, old traces,
+ * adapter that rejected ATH1) it falls back to splitElm327Responses with `ecu: null`.
  */
 export function parseElm327Messages(text: string): EcuMessage[] {
   const upper = text.toUpperCase().replace(CONTROL_BYTES, '');

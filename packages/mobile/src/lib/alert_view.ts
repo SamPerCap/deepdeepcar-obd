@@ -2,7 +2,7 @@ import { colors } from '@/theme/tokens';
 import type { AlertLevel } from '@/application/services/alert_engine';
 import type { StatusBadge } from '@/lib/status_badge';
 
-/** Auditoría P1-18 — alerta dentro de la app: qué hacer y vibración por nivel. */
+/** Audit P1-18 — in-app alert: what to do and vibration per level. */
 export function alertAdvice(level: AlertLevel): string {
   if (level === 'critical') return 'Para en cuanto sea seguro y apaga el motor.';
   if (level === 'warning') return 'Puedes seguir con precaución; revísalo pronto en un taller.';

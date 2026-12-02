@@ -1,6 +1,6 @@
 /**
- * UI paso 8 — escalas de grafica: pasos y marcas redondas (1, 2, 5 x 10^n), dominio que se
- * ajusta al dato con margen y con histeresis (no salta en cada lectura). Pura, sin React.
+ * UI step 8 — chart scales: round steps and ticks (1, 2, 5 x 10^n), domain that
+ * fits the data with margin and hysteresis (does not jump on every reading). Pure, no React.
  */
 export interface Domain {
   min: number;
@@ -12,7 +12,7 @@ export interface Extent {
   max: number;
 }
 
-/** Paso redondo m*10^n (m en 1, 2, 5, 10) mayor o igual que `raw`. Entrada no valida -> 1. */
+/** Round step m*10^n (m in 1, 2, 5, 10) greater than or equal to `raw`. Invalid input -> 1. */
 export function niceStep(raw: number): number {
   if (!Number.isFinite(raw) || raw <= 0) return 1;
   const exp = Math.floor(Math.log10(raw));
@@ -31,7 +31,7 @@ function clean(v: number, decimals: number): number {
   return Object.is(out, -0) ? 0 : out;
 }
 
-/** Paso redondo inmediatamente menor en la serie 1/2/5 x 10^n (5 -> 2, 2 -> 1, 1 -> 0,5). */
+/** Next smaller round step in the 1/2/5 x 10^n series (5 -> 2, 2 -> 1, 1 -> 0.5). */
 function smallerNiceStep(step: number): number {
   const k = Math.floor(Math.log10(step) + 1e-9);
   const m = Math.round(step / 10 ** k);
@@ -48,12 +48,12 @@ function ticksWithStep(min: number, max: number, step: number): number[] {
   return out;
 }
 
-/** Minimo de marcas legibles en un eje (UI paso 8 restos: con 120 px y 50..100 salian solo 2). */
+/** Minimum number of readable ticks on an axis (UI step 8 leftovers: with 120 px and 50..100 only 2 came out). */
 export const MIN_TICKS = 3;
 
 /**
- * Marcas redondas dentro de [min, max] (unas `count`, nunca menos de MIN_TICKS: si el paso redondo
- * deja menos, se baja al siguiente paso 1/2/5). Dominio no valido -> [].
+ * Round ticks within [min, max] (about `count`, never fewer than MIN_TICKS: if the round step
+ * leaves fewer, drops to the next 1/2/5 step). Invalid domain -> [].
  */
 export function niceTicks(min: number, max: number, count = 5): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return [];
@@ -66,7 +66,7 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   return out;
 }
 
-/** Min y max de los valores finitos; ninguno -> null. */
+/** Min and max of the finite values; none -> null. */
 export function finiteExtent(values: readonly number[]): Extent | null {
   let min = Infinity;
   let max = -Infinity;
@@ -79,20 +79,20 @@ export function finiteExtent(values: readonly number[]): Extent | null {
 }
 
 export interface DomainOptions {
-  /** Limites fisicos del sensor (p. ej. 0..100 %): el dominio no los rebasa. */
+  /** Physical limits of the sensor (e.g. 0..100 %): the domain does not exceed them. */
   hardMin?: number | null;
   hardMax?: number | null;
-  /** Margen relativo a cada lado (por defecto 8 % del rango del dato). */
+  /** Relative margin on each side (default 8 % of the data range). */
   padding?: number;
-  /** Numero aproximado de marcas. */
+  /** Approximate number of ticks. */
   ticks?: number;
 }
 
-/** Dominio objetivo: dato + margen, con bordes en multiplos del paso redondo. */
+/** Target domain: data + margin, with edges at multiples of the round step. */
 function targetDomain(e: Extent, o: DomainOptions): Domain {
   const span = e.max - e.min;
   const pad = span > 0 ? span * (o.padding ?? 0.08) : Math.abs(e.max) * 0.05 || 1;
-  // Dato no negativo (velocidad, rpm, %): el eje no baja de 0.
+  // Non-negative data (speed, rpm, %): the axis does not go below 0.
   const lo0 = e.min >= 0 ? Math.max(0, e.min - pad) : e.min - pad;
   const hi0 = e.max + pad;
   const count = o.ticks ?? 5;
@@ -116,9 +116,9 @@ function targetDomain(e: Extent, o: DomainOptions): Domain {
 }
 
 /**
- * Siguiente dominio del eje Y con histeresis: se mantiene el previo mientras el dato quepa y
- * siga ocupando al menos la mitad del rango; se expande en cuanto el dato se sale y encoge
- * cuando el dato se queda pequeno. Devuelve el MISMO objeto si no cambia (memoizacion).
+ * Next Y-axis domain with hysteresis: the previous one is kept while the data fits and
+ * still fills at least half the range; it expands as soon as the data leaves it and shrinks
+ * when the data becomes small. Returns the SAME object if unchanged (memoization).
  */
 export function nextDomain(prev: Domain | null, extent: Extent | null, opts: DomainOptions = {}): Domain | null {
   if (!extent) return prev;
@@ -130,14 +130,14 @@ export function nextDomain(prev: Domain | null, extent: Extent | null, opts: Dom
   return target;
 }
 
-/** Texto de una marca: decimales segun el paso; `compact` usa "k" para miles exactos. */
+/** Tick text: decimals according to the step; `compact` uses "k" for exact thousands. */
 export function formatTick(v: number, step: number, opts: { compact?: boolean } = {}): string {
   if (opts.compact && v !== 0 && step >= 1000 && Math.abs(v) % 1000 === 0) return `${v / 1000}k`;
   const s = v.toFixed(decimalsFor(step));
   return s === '-0' ? '0' : s.replace(/^-0(\.0+)?$/, '0');
 }
 
-/** Hora relativa compacta para el eje X y el tooltip: "m:ss" (o "s s" bajo un minuto). */
+/** Compact relative time for the X axis and the tooltip: "m:ss" (or "s s" under a minute). */
 export function formatClock(ms: number): string {
   if (!Number.isFinite(ms) || ms < 0) return '0 s';
   const s = Math.round(ms / 1000);
@@ -145,7 +145,7 @@ export function formatClock(ms: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Valor legible: decimales segun el tamano del rango (sin ceros sobrantes). */
+/** Readable value: decimals according to the range size (no trailing zeros). */
 export function formatValue(v: number, span: number): string {
   if (!Number.isFinite(v)) return '—';
   const dec = !Number.isFinite(span) || span <= 0 ? 2 : span >= 100 ? 0 : span >= 10 ? 1 : 2;

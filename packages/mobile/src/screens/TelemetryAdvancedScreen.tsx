@@ -31,7 +31,7 @@ import { cardStyle } from '@/components/ui/Card';
 const NO_POINTS: readonly TimedPoint[] = [];
 const VIEWABILITY = { itemVisiblePercentThreshold: 20 };
 
-/** Chip de filtro por categoría. */
+/** Category filter chip. */
 function FilterChip({ cat, active, onPress }: { cat: string; active: boolean; onPress: () => void }): React.JSX.Element {
   return (
     <PressableScale
@@ -46,7 +46,7 @@ function FilterChip({ cat, active, onPress }: { cat: string; active: boolean; on
   );
 }
 
-/** Fila de un código SUPPORTED sin entrada de catálogo (RF2): etiqueta + payload + chip. Sin viz ni anclaje. */
+/** Row of a SUPPORTED code with no catalog entry (RF2): label + payload + chip. No viz or pinning. */
 function UnknownRow({ sensor }: { sensor: UnidentifiedSensor }): React.JSX.Element {
   const base = `adv-unknown-${sensor.kind}-${sensor.code}`;
   return (
@@ -64,9 +64,9 @@ function UnknownRow({ sensor }: { sensor: UnidentifiedSensor }): React.JSX.Eleme
   );
 }
 
-/** Filas iniciales de la FlatList; también es lo que se sondea antes del primer aviso de visibilidad. */
+/** Initial FlatList rows; also what is polled before the first visibility notice. */
 export const INITIAL_ROWS = 6;
-/** Valores que se muestran en modo conducción (P1-17). */
+/** Values shown in driving mode (P1-17). */
 export const DRIVING_VALUES = 3;
 
 interface RowProps {
@@ -79,7 +79,7 @@ interface RowProps {
   onToggle: (ref: string) => void;
 }
 
-/** Fila memoizada (P1-16): solo se repinta si cambia su lectura, su histórico o su anclaje. */
+/** Memoized row (P1-16): re-renders only if its reading, history or pinning changes. */
 const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, history, pinState: st, onOpen, onExpand, onToggle }: RowProps): React.JSX.Element | null {
   const meta = getDisplayMeta(ref);
   if (!meta) return null;
@@ -110,7 +110,7 @@ const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, histo
   );
 });
 
-/** P1-17: en marcha, 2-3 valores grandes y nada más (sin listas, filtros ni botones). */
+/** P1-17: while driving, 2-3 large values and nothing else (no lists, filters or buttons). */
 function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Record<string, SensorReadingResponseDTO | null> }): React.JSX.Element {
   return (
     <View testID="adv-driving-view" style={styles.drivingView}>
@@ -135,12 +135,12 @@ function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Re
 }
 
 /**
- * Vista avanzada catálogo-dirigida (SPEC 0034, RF2): lista los sensores del
- * vehículo (useIdentifiedCatalog: descubrimiento persistido × catálogo 0032,
- * fallback VAG con aviso) + chips de filtro por categoría + anclar/desanclar
- * por fila + modal de gráfica para vizKind 'line' + sección de códigos sin
- * identificar. Auditoría P1-16: FlatList, filas memoizadas y solo se sondean
- * las filas visibles. P1-17: en marcha, vista de conducción.
+ * Catalog-driven advanced view (SPEC 0034, RF2): lists the vehicle's
+ * sensors (useIdentifiedCatalog: persisted discovery x catalog 0032,
+ * VAG fallback with notice) + category filter chips + pin/unpin
+ * per row + chart modal for vizKind 'line' + section of unidentified
+ * codes. Audit P1-16: FlatList, memoized rows and only visible rows are
+ * polled. P1-17: while driving, driving view.
  */
 export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps>): React.JSX.Element {
   const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
@@ -163,7 +163,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
     return (pinnedKnown.length > 0 ? pinnedKnown : identifiedRefs).slice(0, DRIVING_VALUES);
   }, [pinned, identifiedRefs]);
 
-  // Solo se sondea lo que se ve (P1-16): filas visibles, o las primeras hasta el primer aviso.
+  // Only what is visible is polled (P1-16): visible rows, or the first ones until the first notice.
   const polledRefs = useMemo(() => {
     if (driving) return drivingRefs;
     const seen = viewable.filter((r) => visibleRefs.includes(r));
@@ -207,7 +207,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
 
   return (
     <View testID="telemetry-advanced-screen" style={styles.screen}>
-      {/* UI paso 7: filtros en una fila desplazable; antes ocupaban un tercio de la pantalla. */}
+      {/* UI step 7: filters in a scrollable row; they used to take a third of the screen. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersBar} contentContainerStyle={styles.filters}>
         <View testID="adv-filters" style={styles.filtersRow}>
           {categories.map((cat) => (
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md
   },
-  // flexGrow de rowButton (pensado para filas) estiraba Cerrar a todo el alto del modal.
+  // rowButton's flexGrow (meant for rows) stretched Cerrar to the full modal height.
   modalClose: {
     flexGrow: 0
   },

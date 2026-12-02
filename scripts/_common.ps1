@@ -1,4 +1,4 @@
-﻿# Utilidades compartidas por los scripts de DeepDeepCar. Se carga con: . "$PSScriptRoot\_common.ps1"
+﻿# Utilities shared by the DeepDeepCar scripts. Loaded with: . "$PSScriptRoot\_common.ps1"
 $ErrorActionPreference = 'Stop'
 
 $Root = Split-Path -Parent $PSScriptRoot
@@ -12,29 +12,29 @@ function Step([string]$msg) { Write-Host "`n==> $msg" -ForegroundColor Cyan }
 function Ok([string]$msg) { Write-Host "OK  $msg" -ForegroundColor Green }
 function Fail([string]$msg) { Write-Host "ERROR  $msg" -ForegroundColor Red; exit 1 }
 
-# Ejecuta un comando nativo y aborta si su código de salida no es 0 (PowerShell no lo hace solo).
+# Runs a native command and aborts if its exit code is not 0 (PowerShell does not do it on its own).
 function Run([string]$exe, [string[]]$argList, [string]$cwd = $Root) {
   Push-Location $cwd
   try {
     & $exe @argList
-    if ($LASTEXITCODE -ne 0) { Fail "$exe $($argList -join ' ') -> código $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { Fail "$exe $($argList -join ' ') -> exit code $LASTEXITCODE" }
   } finally { Pop-Location }
 }
 
-# Gradle 8.0.1 (RN 0.72) no soporta JDK 21: fuerza JDK 17 si está instalado.
+# Gradle 8.0.1 (RN 0.72) does not support JDK 21: forces JDK 17 if installed.
 function Use-Jdk17 {
   $jdk = Get-ChildItem 'C:\Program Files\Microsoft' -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue |
     Sort-Object Name -Descending | Select-Object -First 1
   if (-not $jdk) { $jdk = Get-ChildItem 'C:\Program Files\Eclipse Adoptium' -Directory -Filter 'jdk-17*' -ErrorAction SilentlyContinue | Select-Object -First 1 }
-  if (-not $jdk) { Fail 'No encuentro un JDK 17 (Gradle 8.0.1 no funciona con JDK 21). Instala Microsoft OpenJDK 17.' }
+  if (-not $jdk) { Fail 'JDK 17 not found (Gradle 8.0.1 does not work with JDK 21). Install Microsoft OpenJDK 17.' }
   $env:JAVA_HOME = $jdk.FullName
   $env:Path = "$($jdk.FullName)\bin;$env:Path"
   Ok "JAVA_HOME = $($jdk.FullName)"
 }
 
-# Gradle necesita el SDK; `expo prebuild --clean` borra local.properties (LESSONS §38).
+# Gradle needs the SDK; `expo prebuild --clean` deletes local.properties (LESSONS §38).
 function Ensure-AndroidSdk {
-  if (-not (Test-Path $Sdk)) { Fail "No existe el Android SDK en $Sdk" }
+  if (-not (Test-Path $Sdk)) { Fail "Android SDK not found at $Sdk" }
   $env:ANDROID_HOME = $Sdk
   $env:Path = "$Sdk\platform-tools;$env:Path"
   if (Test-Path $Android) {
@@ -42,7 +42,7 @@ function Ensure-AndroidSdk {
     $line = 'sdk.dir=' + ($Sdk -replace '\\', '/')
     if (-not (Test-Path $props) -or -not (Select-String -Path $props -SimpleMatch $line -Quiet)) {
       Set-Content -Path $props -Value $line -Encoding ascii
-      Ok "Recreado android\local.properties ($line)"
+      Ok "Recreated android\local.properties ($line)"
     }
   }
 }

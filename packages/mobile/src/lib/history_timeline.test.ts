@@ -15,7 +15,7 @@ import type { RecordingSummary } from '@/services/session_recording_repository';
 import type { DtcReport } from '@/application/services/dtc_service';
 import type { HealthCheckResult } from '@/application/services/health_check_service';
 
-// Oráculos calculados con Date local en el propio test (§14), nunca literales de epoch.
+// Oracles computed with local Date inside the test itself (§14), never epoch literals.
 const at = (y: number, mo: number, d: number, h = 12, mi = 0, s = 0, ms = 0) => new Date(y, mo, d, h, mi, s, ms).getTime();
 const NOW = at(2026, 10, 30, 10, 0);
 
@@ -24,7 +24,7 @@ const ev = (id: number, kind: HistoryEventSummary['kind'], createdAt: number, su
   ({ id, kind, createdAt, summary }) as HistoryEventSummary;
 
 describe('buildTimeline', () => {
-  it('une grabaciones y eventos, ordenado del más reciente al más antiguo, con claves únicas por tipo', () => {
+  it('merges recordings and events, sorted from newest to oldest, with unique keys per type', () => {
     const recordings = [rec(1, at(2026, 10, 29, 8)), rec(2, at(2026, 10, 30, 9))];
     const events = [
       ev(1, 'dtc_read', at(2026, 10, 30, 9, 30), { stored: 1, pending: 0, freezeFrame: true, errors: 0 }),
@@ -39,31 +39,31 @@ describe('buildTimeline', () => {
     expect(items.find((i) => i.kind === 'dtc_read')!.durationMs).toBeNull();
   });
 
-  it('a igual hora, desempata por clave para ser estable', () => {
+  it('at equal time, breaks ties by key to be stable', () => {
     const t = at(2026, 10, 30, 9);
     const a = buildTimeline([rec(1, t)], [ev(1, 'report', t, { sections: ['dtc'] })]);
     const b = buildTimeline([rec(1, t)], [ev(1, 'report', t, { sections: ['dtc'] })].reverse());
     expect(a.map((i) => i.key)).toEqual(b.map((i) => i.key));
   });
 
-  it('sin datos: lista vacía', () => {
+  it('no data: empty list', () => {
     expect(buildTimeline([], [])).toEqual([]);
   });
 });
 
 describe('groupByDay', () => {
-  it('Hoy / Ayer / fecha, con los límites de medianoche local', () => {
+  it('Hoy / Ayer / date, with local midnight boundaries', () => {
     const todayStart = at(2026, 10, 30, 0, 0, 0, 0);
-    const yesterdayEnd = todayStart - 1; // 23:59:59.999 de ayer
+    const yesterdayEnd = todayStart - 1; // 23:59:59.999 yesterday
     const yesterdayStart = at(2026, 10, 29, 0, 0, 0, 0);
-    const older = yesterdayStart - 1; // 28 nov, 23:59:59.999
+    const older = yesterdayStart - 1; // 28 Nov, 23:59:59.999
     const items = buildTimeline([rec(1, todayStart), rec(2, yesterdayEnd), rec(3, yesterdayStart), rec(4, older)], []);
     const groups = groupByDay(items, NOW);
     expect(groups.map((g) => g.label)).toEqual(['Hoy', 'Ayer', dayLabel(older, NOW)]);
     expect(groups.map((g) => g.items.map((i) => i.id))).toEqual([[1], [2, 3], [4]]);
   });
 
-  it('etiqueta de fecha: día de la semana, día y mes; el año solo si no es el actual', () => {
+  it('date label: weekday, day and month; the year only if it is not the current one', () => {
     const d = new Date(2026, 10, 24, 15);
     const wd = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][d.getDay()];
     expect(dayLabel(d.getTime(), NOW)).toBe(`${wd} ${d.getDate()} nov`);
@@ -72,13 +72,13 @@ describe('groupByDay', () => {
     expect(dayLabel(old.getTime(), NOW)).toBe(`${wdOld} 3 ene 2025`);
   });
 
-  it('«Ayer» cruza el cambio de mes y de año', () => {
+  it('«Ayer» crosses the month and year change', () => {
     const now = at(2027, 0, 1, 8);
     const items = buildTimeline([rec(1, at(2026, 11, 31, 22))], []);
     expect(groupByDay(items, now)[0].label).toBe('Ayer');
   });
 
-  it('conserva el orden dentro de cada día', () => {
+  it('keeps the order within each day', () => {
     const items = buildTimeline([rec(1, at(2026, 10, 30, 1)), rec(2, at(2026, 10, 30, 9)), rec(3, at(2026, 10, 30, 5))], []);
     expect(groupByDay(items, NOW)[0].items.map((i) => i.id)).toEqual([2, 3, 1]);
   });
@@ -90,14 +90,14 @@ const check = (traffic: ('green' | 'amber' | 'red' | 'grey')[]): HealthCheckResu
   checks: traffic.map((t, i) => ({ id: (['batteryRest', 'charging', 'thermostat', 'fuelTrim'] as const)[i], label: `c${i}`, traffic: t, message: '', measured: null }))
 });
 
-describe('resúmenes', () => {
-  it('chequeo: observaciones = ámbar + rojo; sin medida (gris) no cuenta como observación', () => {
+describe('summaries', () => {
+  it('check: observations = amber + red; no measurement (grey) does not count as an observation', () => {
     const traffic: ('green' | 'amber' | 'red' | 'grey')[] = ['green', 'amber', 'red', 'grey'];
     const s = summarizeHealthCheck(check(traffic));
     expect(s).toEqual({ verdict: 'amber', checks: 4, observations: traffic.filter((t) => t === 'amber' || t === 'red').length, unavailable: 1 });
   });
 
-  it('averías: cuenta confirmados, pendientes, freeze frame y modos fallidos', () => {
+  it('faults: counts confirmed, pending, freeze frame and failed modes', () => {
     const report: DtcReport = {
       dtcs: [
         { code: 'P0301', system: 'P', generic: true, status: 'stored' } as DtcReport['dtcs'][number],
@@ -110,7 +110,7 @@ describe('resúmenes', () => {
     expect(summarizeDtcRead(report)).toEqual({ stored: 2, pending: 1, freezeFrame: false, errors: 1 });
   });
 
-  it('texto de fila por tipo', () => {
+  it('row text per type', () => {
     const t = at(2026, 10, 30, 9, 5);
     const [r] = buildTimeline([rec(1, t, 125000, 300)], []);
     expect(historyItemText(r)).toEqual({ title: 'Grabación de sesión', detail: '2 min 5 s · 300 tramas' });
@@ -129,8 +129,8 @@ describe('resúmenes', () => {
   });
 });
 
-describe('serialización del informe de averías', () => {
-  it('ida y vuelta conserva los bytes del freeze frame (Buffer <-> hex)', () => {
+describe('fault report serialization', () => {
+  it('round trip keeps the freeze frame bytes (Buffer <-> hex)', () => {
     const report: DtcReport = {
       dtcs: [{ code: 'P0301', system: 'P', generic: true, status: 'stored', ecu: '7E8' } as DtcReport['dtcs'][number]],
       freezeFrame: { dtc: { code: 'P0301', system: 'P', generic: true }, values: [{ pid: 0x0c, data: Buffer.from([0x1a, 0xf8]) }] },
@@ -143,33 +143,33 @@ describe('serialización del informe de averías', () => {
 });
 
 describe('dateTimeLabel', () => {
-  it('día relativo + HH:MM con ceros', () => {
+  it('relative day + HH:MM with zeros', () => {
     const t = at(2026, 10, 30, 8, 5);
     const d = new Date(t);
     expect(dateTimeLabel(t, NOW)).toBe(`Hoy, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
   });
 });
 
-describe('estado de cada fila (UI paso 5b: un dato ausente nunca es Correcto)', () => {
+describe('state of each row (UI step 5b: a missing datum is never Correcto)', () => {
   const t = at(2026, 10, 30, 9, 5);
   const one = (kind: HistoryEventSummary['kind'], summary: HistoryEventSummary['summary']) => buildTimeline([], [ev(1, kind, t, summary)])[0];
-  it('averías: confirmadas = problema, pendientes = revisar, sin códigos = correcto', () => {
+  it('faults: confirmed = problem, pending = review, no codes = correct', () => {
     expect(historyItemStatus(one('dtc_read', { stored: 1, pending: 0, freezeFrame: false, errors: 0 }))).toBe('red');
     expect(historyItemStatus(one('dtc_read', { stored: 0, pending: 2, freezeFrame: false, errors: 0 }))).toBe('amber');
     expect(historyItemStatus(one('dtc_read', { stored: 0, pending: 0, freezeFrame: false, errors: 0 }))).toBe('green');
   });
-  it('averías sin códigos pero con modos sin respuesta: no disponible, no correcto', () => {
+  it('faults without codes but with unanswered modes: unavailable, not correct', () => {
     expect(historyItemStatus(one('dtc_read', { stored: 0, pending: 0, freezeFrame: false, errors: 1 }))).toBe('grey');
   });
-  it('chequeo: usa el veredicto; uno antiguo en verde con comprobaciones sin datos pasa a no disponible', () => {
+  it('check: uses the verdict; an old green one with checks without data becomes unavailable', () => {
     expect(historyItemStatus(one('health_check', { verdict: 'amber', checks: 4, observations: 1 }))).toBe('amber');
     expect(historyItemStatus(one('health_check', { verdict: 'green', checks: 4, observations: 0, unavailable: 2 }))).toBe('grey');
     expect(historyItemStatus(one('health_check', { verdict: 'green', checks: 4, observations: 0, unavailable: 0 }))).toBe('green');
   });
-  it('el texto del chequeo cuenta las comprobaciones sin datos', () => {
+  it('the check text counts the checks without data', () => {
     expect(historyItemText(one('health_check', { verdict: 'grey', checks: 4, observations: 0, unavailable: 2 })).detail).toBe('4 comprobaciones · sin observaciones · 2 sin datos');
   });
-  it('grabaciones e informes no tienen estado', () => {
+  it('recordings and reports have no state', () => {
     expect(historyItemStatus(buildTimeline([rec(1, t)], [])[0])).toBeNull();
     expect(historyItemStatus(one('report', { sections: ['dtc'] }))).toBeNull();
   });

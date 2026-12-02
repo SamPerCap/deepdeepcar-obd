@@ -1,66 +1,66 @@
-# SPEC 0042: Ampliar Catálogo OBD-II Fase 3 — Catalizador & Monitoreo OBD
+# SPEC 0042: Expand OBD-II Catalog Phase 3 — Catalyst & OBD Monitoring
 
-## Objetivo
-Agregar 12 PIDs para validación de catalizador y monitoreo de estado del sistema OBD — aumentando de 41 a 53 PIDs base, cobertura ~90% SAE J1979 diagnóstico crítico.
+## Objective
+Add 12 PIDs for catalytic converter validation and OBD system status monitoring — increasing from 41 to 53 base PIDs, ~90% coverage of critical SAE J1979 diagnostics.
 
-## Problema/Contexto
+## Problem/Context
 
-SPEC 0040 + 0041 habilitaron combustible y emisiones. Fase 3 cierra con:
+SPEC 0040 + 0041 enabled fuel and emissions. Phase 3 closes with:
 
-- **Temperatura catalizador**: Detectar sobrecalentamiento (>600°C = degradación) o subenfriamiento (<200°C = inefectivo)
-- **Estado monitoreo OBD**: ¿Qué monitores están listos? ¿Cuál falló? (Crítico para ITV/inspección)
-- **Sistema evaporativo**: Presión/purga vapor combustible (diagnóstico de fugas)
-- **Inyectores**: Estado (habilitado/deshabilitado)
+- **Catalyst temperature**: Detect overheating (>600°C = degradation) or undercooling (<200°C = ineffective)
+- **OBD monitoring status**: Which monitors are ready? Which one failed? (Critical for ITV/inspection)
+- **Evaporative system**: Fuel vapor pressure/purge (leak diagnostics)
+- **Injectors**: State (enabled/disabled)
 
-Estos PIDs son críticos para:
-- **Inspección Técnica (ITV)**: Validación de catalizador, monitores listos
-- **Taller**: Diagnóstico de fallas de emisiones post-catalizador
-- **OEM**: Estado completo del sistema antes de diagn óticos avanzados
+These PIDs are critical for:
+- **Technical Inspection (ITV)**: Catalyst validation, monitors ready
+- **Workshop**: Diagnostics of post-catalyst emissions faults
+- **OEM**: Full system state before advanced diagnostics
 
-## Requisitos Funcionales
+## Functional Requirements
 
-### RF1-RF4: Catalizador Temperatura (4 PIDs)
+### RF1-RF4: Catalyst Temperature (4 PIDs)
 
-- [x] RF1: PID 0x3C (CAT Temp B1S1 pre-cat) — 2 bytes, (MSB×256+LSB)/10 - 40 °C → -40 a +6513.5°C
-- [x] RF2: PID 0x3D (CAT Temp B2S1 pre-cat) — 2 bytes, mismo rango, banco 2
-- [x] RF3: PID 0x3E (CAT Temp B1S2 post-cat) — 2 bytes, mismo rango, post-catalizador
-- [x] RF4: PID 0x3F (CAT Temp B2S2 post-cat) — 2 bytes, mismo rango, banco 2 post-cat
+- [x] RF1: PID 0x3C (CAT Temp B1S1 pre-cat) — 2 bytes, (MSB×256+LSB)/10 - 40 °C -> -40 to +6513.5°C
+- [x] RF2: PID 0x3D (CAT Temp B2S1 pre-cat) — 2 bytes, same range, bank 2
+- [x] RF3: PID 0x3E (CAT Temp B1S2 post-cat) — 2 bytes, same range, post-catalyst
+- [x] RF4: PID 0x3F (CAT Temp B2S2 post-cat) — 2 bytes, same range, bank 2 post-cat
 
-### RF5-RF8: Monitoreo OBD & Control (4 PIDs)
+### RF5-RF8: OBD Monitoring & Control (4 PIDs)
 
-- [x] RF5: PID 0x1C (OBD Compliance) — 1 byte, tipo motor (OBDI/OBDII/etc.)
-- [x] RF6: PID 0x2C (Evap Purge) — 1 byte %, ciclo trabajo purga carbón
-- [x] RF7: PID 0x2D (Evap System Pressure) — 1 byte, presión/flujo vapor
-- [x] RF8: PID 0x2E (Fuel Injector Enable) — 1 byte bitmap, inyectores estado
+- [x] RF5: PID 0x1C (OBD Compliance) — 1 byte, engine type (OBDI/OBDII/etc.)
+- [x] RF6: PID 0x2C (Evap Purge) — 1 byte %, charcoal purge duty cycle
+- [x] RF7: PID 0x2D (Evap System Pressure) — 1 byte, vapor pressure/flow
+- [x] RF8: PID 0x2E (Fuel Injector Enable) — 1 byte bitmap, injector state
 
-### RF9-RF12: Monitores & Status (4 PIDs)
+### RF9-RF12: Monitors & Status (4 PIDs)
 
-- [x] RF9: PID 0x41 (Emission Control Status) — 4 bytes bitmap, 32 monitores (spark, catalyst, EGR, etc.)
-- [x] RF10: PID 0x4F (Readiness Monitors) — 1 byte bitmap, ¿qué monitores listos?
-- [x] RF11: PID 0x50 (Extended Readiness) — 4 bytes bitmap, monitores extendidos (híbrido, SCR)
-- [x] RF12: PID 0x55 (O2 Sensor Monitoring Status) — 1 byte bitmap, readiness por sensor O2
+- [x] RF9: PID 0x41 (Emission Control Status) — 4 byte bitmap, 32 monitors (spark, catalyst, EGR, etc.)
+- [x] RF10: PID 0x4F (Readiness Monitors) — 1 byte bitmap, which monitors are ready?
+- [x] RF11: PID 0x50 (Extended Readiness) — 4 byte bitmap, extended monitors (hybrid, SCR)
+- [x] RF12: PID 0x55 (O2 Sensor Monitoring Status) — 1 byte bitmap, readiness per O2 sensor
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- RNF1: JSON válido tras agregar 12 PIDs
-- RNF2: Fórmulas verificadas contra SAE J1979 (bitmaps vs lineales)
-- RNF3: Visualización: gauges para temperatura (°C), bitmaps para monitoreo (flags)
-- RNF4: Sin cambios en `sensor_catalog_loader.ts` (BYTES_LINEAR ya soporta bitmaps)
-- RNF5: Catálogo ampliado de ~2.0 kB (SPEC 0041) a ~2.3 kB
+- RNF1: Valid JSON after adding 12 PIDs
+- RNF2: Formulas verified against SAE J1979 (bitmaps vs linear)
+- RNF3: Visualization: gauges for temperature (°C), bitmaps for monitoring (flags)
+- RNF4: No changes in `sensor_catalog_loader.ts` (BYTES_LINEAR already supports bitmaps)
+- RNF5: Catalog grows from ~2.0 kB (SPEC 0041) to ~2.3 kB
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: JSON válido tras agregar 12 PIDs (0x3C-0x3F, 0x1C, 0x2C-0x2E, 0x41, 0x4F, 0x50, 0x55)
-- [x] CA2: Cada PID parseeable por `sensor_catalog_loader.ts` (BYTES_LINEAR 1-4 bytes)
-- [x] CA3: Temperatura 0x3C con [0x00, 0x00] → -40°C, [0xFF, 0xFF] → 6513.5°C (SAE)
-- [x] CA4: Bitmap 0x41 con [0x00, 0x00, 0x00, 0x00] → 0 (sin monitores), [0xFF, 0xFF, 0xFF, 0xFF] → todos listos
-- [x] CA5: Bitmap 0x4F con [0x00] → 0 (ningún monitor listo), [0x01] → 1 (bit 0 listo)
-- [x] CA6: Tests unitarios verifican decodificación para 12 PIDs (12+ test cases)
-- [x] CA7: Cobertura visualización: temperatura en gauges/lines, bitmaps en indicadores
-- [x] CA8: `docs/index.html` actualizado (53 vs 41 PIDs)
-- [x] CA9: Commit incluye catálogo + tests + documentación
+- [x] CA1: Valid JSON after adding 12 PIDs (0x3C-0x3F, 0x1C, 0x2C-0x2E, 0x41, 0x4F, 0x50, 0x55)
+- [x] CA2: Each PID parseable by `sensor_catalog_loader.ts` (BYTES_LINEAR 1-4 bytes)
+- [x] CA3: Temperature 0x3C with [0x00, 0x00] → -40°C, [0xFF, 0xFF] → 6513.5°C (SAE)
+- [x] CA4: Bitmap 0x41 with [0x00, 0x00, 0x00, 0x00] → 0 (no monitors), [0xFF, 0xFF, 0xFF, 0xFF] → all ready
+- [x] CA5: Bitmap 0x4F with [0x00] → 0 (no monitor ready), [0x01] → 1 (bit 0 ready)
+- [x] CA6: Unit tests verify decoding for 12 PIDs (12+ test cases)
+- [x] CA7: Visualization coverage: temperature in gauges/lines, bitmaps in indicators
+- [x] CA8: `docs/index.html` updated (53 vs 41 PIDs)
+- [x] CA9: Commit includes catalog + tests + documentation
 
-## Archivos Afectados
+## Affected Files
 
 ```
 packages/mobile/src/infrastructure/
@@ -68,98 +68,98 @@ packages/mobile/src/infrastructure/
 └── sensor_catalog_loader.test.ts      ← +12+ test cases
 
 docs/
-├── index.html                         ← +1 sección Fase 3, count 53 PIDs
-└── MISSING_PIDS.md                    ← Fase 3 marcada ✅ completada
+├── index.html                         ← +1 Phase 3 section, count 53 PIDs
+└── MISSING_PIDS.md                    ← Phase 3 marked completed
 ```
 
-## Decisiones Arquitectónicas
+## Architectural Decisions
 
-1. **Bitmaps**: PIDs 0x41, 0x4F, 0x50, 0x55 son bitmaps (estado de bits), pero usamos BYTES_LINEAR numérico (0-255/65535) y el cliente interpreta bits.
-2. **Temperatura**: Fórmula SAE J1979 (MSB×256+LSB)/10 - 40 °C, no escala a Kelvin.
-3. **Monitoreo OBD**: Status bits para 32 monitores (0x41), simplificado a bitmap.
-4. **Category**: Todos bajo "Catalizador" o "Monitoreo OBD" (nuevas categorías).
-5. **vizKind**: Temperatura=gauge (visual intuitiva), Bitmap=gauge (para UI que interprete bits).
+1. **Bitmaps**: PIDs 0x41, 0x4F, 0x50, 0x55 are bitmaps (bit state), but we use numeric BYTES_LINEAR (0-255/65535) and the client interprets bits.
+2. **Temperature**: SAE J1979 formula (MSB×256+LSB)/10 - 40 °C, no scaling to Kelvin.
+3. **OBD monitoring**: Status bits for 32 monitors (0x41), simplified to a bitmap.
+4. **Category**: All under "Catalizador" (Catalyst) or "Monitoreo OBD" (OBD Monitoring) (new categories).
+5. **vizKind**: Temperature=gauge (intuitive visual), Bitmap=gauge (for UI that interprets bits).
 
-## Fórmulas de Decodificación (SAE J1979)
+## Decoding Formulas (SAE J1979)
 
-### 0x3C-0x3F: Catalizador Temperatura
+### 0x3C-0x3F: Catalyst Temperature
 
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `(MSB × 256 + LSB) / 10 - 40` °C
-- **Rango**: -40°C a +6513.5°C
-- **Unidad**: °C
-- **Interpretación**:
-  - <200°C: Catalizador subenfriado (inefectivo)
+- **Formula**: `(MSB × 256 + LSB) / 10 - 40` °C
+- **Range**: -40°C to +6513.5°C
+- **Unit**: °C
+- **Interpretation**:
+  - <200°C: Catalyst undercooled (ineffective)
   - 200-600°C: Normal
-  - >600°C: Sobrecalentado (degradación, fallo inminente)
+  - >600°C: Overheated (degradation, imminent failure)
 
-Ejemplo: [0x00, 0x00] = 0 → 0/10 - 40 = -40°C (mín)
-Ejemplo: [0xFF, 0xFF] = 65535 → 65535/10 - 40 = 6553.5 - 40 = 6513.5°C (máx)
+Example: [0x00, 0x00] = 0 → 0/10 - 40 = -40°C (min)
+Example: [0xFF, 0xFF] = 65535 → 65535/10 - 40 = 6553.5 - 40 = 6513.5°C (max)
 
 ### 0x1C: OBD Compliance
 
 - **Bytes**: 1
-- **Fórmula**: Enum (0=OBDI, 1=OBDII, 2=EOBD, etc.)
-- **Unidad**: flag
-- **Interpretación**: ¿Qué estándar cumple el vehículo?
+- **Formula**: Enum (0=OBDI, 1=OBDII, 2=EOBD, etc.)
+- **Unit**: flag
+- **Interpretation**: Which standard does the vehicle comply with?
 
 ### 0x2C: Evaporative System Purge
 
 - **Bytes**: 1
-- **Fórmula**: `val × 100 / 255` %
-- **Rango**: 0-100%
-- **Unidad**: %
-- **Interpretación**: Ciclo de trabajo purga carbón (0% = no purgando, 100% = purgando máximo)
+- **Formula**: `val × 100 / 255` %
+- **Range**: 0-100%
+- **Unit**: %
+- **Interpretation**: Charcoal purge duty cycle (0% = not purging, 100% = purging at maximum)
 
 ### 0x2D: Evaporative System Vapor Pressure
 
 - **Bytes**: 1
-- **Fórmula**: `val × 0.5 - 32.5` kPa
-- **Rango**: -32.5 a +95 kPa
-- **Unidad**: kPa
-- **Interpretación**: Presión/vacío sistema vapores (diagnóstico de fugas)
+- **Formula**: `val × 0.5 - 32.5` kPa
+- **Range**: -32.5 to +95 kPa
+- **Unit**: kPa
+- **Interpretation**: Vapor system pressure/vacuum (leak diagnostics)
 
 ### 0x2E: Fuel Injector Enable
 
 - **Bytes**: 1
-- **Fórmula**: Bitmap (bit 0-3 = cilindro 1-4 enable/disable)
-- **Unidad**: flag
-- **Interpretación**: ¿Inyectores habilitados? (diagnóstico de cilindro fallido)
+- **Formula**: Bitmap (bit 0-3 = cylinder 1-4 enable/disable)
+- **Unit**: flag
+- **Interpretation**: Injectors enabled? (failed-cylinder diagnostics)
 
 ### 0x41: Emission Control Status
 
 - **Bytes**: 4 (32 bits)
-- **Fórmula**: Bitmap (cada bit = monitor status)
+- **Formula**: Bitmap (each bit = monitor status)
   - bit 0 = Spark, bit 1 = Fuel, bit 2 = Catalyst, bit 3 = EGR, etc.
-- **Unidad**: flag
-- **Interpretación**: Status completo de 32 monitores
+- **Unit**: flag
+- **Interpretation**: Full status of 32 monitors
 
 ### 0x4F: Readiness Monitors
 
 - **Bytes**: 1 (8 bits)
-- **Fórmula**: Bitmap (bit = monitor listo sí/no)
-- **Unidad**: flag
-- **Interpretación**: ¿Qué monitores listos? (crítico para ITV/inspección)
+- **Formula**: Bitmap (bit = monitor ready yes/no)
+- **Unit**: flag
+- **Interpretation**: Which monitors are ready? (critical for ITV/inspection)
 
 ### 0x50: Extended Readiness
 
-- **Bytes**: 4 (32 bits extendidos)
-- **Fórmula**: Bitmap (monitores extendidos: híbrido, SCR, diesel, etc.)
-- **Unidad**: flag
-- **Interpretación**: Monitoreo avanzado (vehículos modernos)
+- **Bytes**: 4 (32 extended bits)
+- **Formula**: Bitmap (extended monitors: hybrid, SCR, diesel, etc.)
+- **Unit**: flag
+- **Interpretation**: Advanced monitoring (modern vehicles)
 
 ### 0x55: O2 Sensor Monitoring Status
 
 - **Bytes**: 1 (8 bits)
-- **Fórmula**: Bitmap (bit 0-3 = B1S1-B4S2 ready/not-ready)
-- **Unidad**: flag
-- **Interpretación**: ¿Qué sensores O2 listos?
+- **Formula**: Bitmap (bit 0-3 = B1S1-B4S2 ready/not-ready)
+- **Unit**: flag
+- **Interpretation**: Which O2 sensors are ready?
 
-## Test Cases Requeridos
+## Required Test Cases
 
 ```typescript
 describe('Catalyst Temperature & OBD Monitoring (SPEC 0042)', () => {
-  // 0x3C-0x3F (Temperatura)
+  // 0x3C-0x3F (Temperature)
   it('PID 0x3C: [0x00, 0x00] → -40°C (min)', () => {
     const bytes = Buffer.from([0x00, 0x00]);
     const value = decode('PID:3C', bytes);
@@ -246,37 +246,37 @@ describe('Catalyst Temperature & OBD Monitoring (SPEC 0042)', () => {
 });
 ```
 
-## Stack & Tecnología
+## Stack & Technology
 
-- **Lenguaje**: TypeScript
-- **Formato datos**: JSON (estático)
-- **Decodificación**: ODXTranslator + BYTES_LINEAR (1-4 bytes)
+- **Language**: TypeScript
+- **Data format**: JSON (static)
+- **Decoding**: ODXTranslator + BYTES_LINEAR (1-4 bytes)
 - **Testing**: Jest
-- **Parseo**: `sensor_catalog_loader.ts` (sin cambios)
+- **Parsing**: `sensor_catalog_loader.ts` (no changes)
 
-## Esfuerzo Estimado
+## Estimated Effort
 
-- **T-shirt**: M (mediano)
-- **Wall-clock agentes**:
-  - Arquitecto: ~5 min (bitmaps vs lineales, decisiones simples)
-  - Dev: ~12 min (12 PIDs JSON)
+- **T-shirt**: M (medium)
+- **Agent wall-clock**:
+  - Architect: ~5 min (bitmaps vs linear, simple decisions)
+  - Dev: ~12 min (12 JSON PIDs)
   - Tests: ~18 min (12+ test cases)
-  - Review: ~8 min (fórmulas SAE, bitmaps)
-  - Docs: ~5 min (actualizar count, tablas)
-  - **Total**: ~48 min en paralelo
+  - Review: ~8 min (SAE formulas, bitmaps)
+  - Docs: ~5 min (update count, tables)
+  - **Total**: ~48 min in parallel
 
-## Reconciliación de Alcance
+## Scope Reconciliation
 
-**Fase 3 (esta SPEC)**: 12 PIDs monitoreo crítico
-- Catalizador temp (0x3C-0x3F) — 4 PIDs
+**Phase 3 (this SPEC)**: 12 critical monitoring PIDs
+- Catalyst temp (0x3C-0x3F) — 4 PIDs
 - OBD Compliance & Control (0x1C, 0x2C-0x2E) — 4 PIDs
-- Monitores & Status (0x41, 0x4F, 0x50, 0x55) — 4 PIDs
+- Monitors & Status (0x41, 0x4F, 0x50, 0x55) — 4 PIDs
 
-**Total Fases 1-3**: 25 PIDs (41 total)
-**Cobertura SAE J1979**: ~90% diagnóstico crítico
-**Fase 4 (futuro, backlog)**: Auxiliares/especialistas (20+ PIDs)
+**Total Phases 1-3**: 25 PIDs (41 total)
+**SAE J1979 coverage**: ~90% critical diagnostics
+**Phase 4 (future, backlog)**: Auxiliaries/specialists (20+ PIDs)
 
 ---
 
 **Status**: Ready for orchestration  
-**Próximo**: `/orchestrate-feature DeepDeepCar 0042`
+**Next**: `/orchestrate-feature DeepDeepCar 0042`

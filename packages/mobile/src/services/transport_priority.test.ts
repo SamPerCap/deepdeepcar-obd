@@ -1,4 +1,4 @@
-/** Auditoría P1-4 — cola de transporte con prioridad (alertas > interactivo > en vivo), FIFO dentro de cada nivel. */
+/** Audit P1-4 — priority transport queue (alerts > interactive > live), FIFO within each level. */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 jest.mock('@/store/device_store', () => ({ useDeviceStore: { getState: () => ({ activeSession: null }) } }));
 
@@ -11,15 +11,15 @@ function gate(): { promise: Promise<void>; open: () => void } {
   return { promise, open };
 }
 
-describe('enqueueTransportOp con prioridad (P1-4)', () => {
-  it('con una operación en vuelo, las pendientes salen por prioridad y luego por orden de llegada', async () => {
+describe('enqueueTransportOp with priority (P1-4)', () => {
+  it('with an operation in flight, the pending ones go out by priority and then by arrival order', async () => {
     const order: string[] = [];
     const g = gate();
     const first = enqueueTransportOp(async () => {
       order.push('live-0');
       await g.promise;
     });
-    await new Promise((r) => setTimeout(r, 0)); // live-0 ya en vuelo
+    await new Promise((r) => setTimeout(r, 0)); // live-0 already in flight
     const ops = [
       enqueueTransportOp(async () => void order.push('live-1')),
       enqueueTransportOp(async () => void order.push('inter-1'), 'interactive'),
@@ -33,7 +33,7 @@ describe('enqueueTransportOp con prioridad (P1-4)', () => {
     expect(order).toEqual(['live-0', 'alert-1', 'alert-2', 'inter-1', 'inter-2', 'live-1']);
   });
 
-  it('nunca hay dos operaciones a la vez y un fallo no rompe la cola', async () => {
+  it('there are never two operations at once and a failure does not break the queue', async () => {
     let inFlight = 0;
     let max = 0;
     const op = (fail: boolean) => async () => {
@@ -53,7 +53,7 @@ describe('enqueueTransportOp con prioridad (P1-4)', () => {
     expect(results.map((r) => r.status)).toEqual(['rejected', 'fulfilled', 'rejected', 'fulfilled']);
   });
 
-  it('propiedad: el orden de ejecución de lo encolado tras una operación bloqueante es (prioridad, llegada)', async () => {
+  it('property: the execution order of what is queued after a blocking operation is (priority, arrival)', async () => {
     const rank: Record<TransportPriority, number> = { alert: 0, interactive: 1, live: 2 };
     await fc.assert(
       fc.asyncProperty(fc.array(fc.constantFrom<TransportPriority>('alert', 'interactive', 'live'), { maxLength: 12 }), async (prios) => {
@@ -69,7 +69,7 @@ describe('enqueueTransportOp con prioridad (P1-4)', () => {
     );
   });
 
-  it('cancelPendingTransportOps rechaza lo pendiente (huérfanas tras un corte) pero no la operación en vuelo', async () => {
+  it('cancelPendingTransportOps rejects what is pending (orphans after a drop) but not the operation in flight', async () => {
     const g = gate();
     const running = enqueueTransportOp(() => g.promise.then(() => 'ok'));
     const orphan = enqueueTransportOp(async () => 'never');

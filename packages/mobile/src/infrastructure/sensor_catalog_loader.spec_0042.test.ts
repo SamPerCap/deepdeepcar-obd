@@ -1,5 +1,5 @@
 import { loadStandardCatalog, toOdxFormula as toOdxFormulaStrict } from './sensor_catalog_loader';
-// Los tests leen campos de la variante concreta; la union discriminada no los expone.
+// The tests read fields of the concrete variant; the discriminated union does not expose them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
 
@@ -15,7 +15,7 @@ describe('Catalyst Temperature & OBD Monitoring (SPEC 0042)', () => {
 
   // ===========================================================================
   // CATEGORY 1: Catalyst Temperature (0x3C-0x3F)
-  // Fórmula: (MSB*256 + LSB) / 10 - 40 °C
+  // Formula: (MSB*256 + LSB) / 10 - 40 °C
   // ===========================================================================
 
   describe('PIDs 0x3C-0x3F — Catalyst Temperature (Pre & Post CAT)', () => {

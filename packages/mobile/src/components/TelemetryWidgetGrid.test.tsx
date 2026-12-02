@@ -2,7 +2,7 @@
  * SPEC 0026 (§8.4) — TelemetryWidgetGrid.tsx: pinnable widget grid, capped at
  * MAX_WIDGETS (3), filling unused slots with an "add" affordance. CA5 (never
  * more than 3 cards, even with a longer/duplicated/invalid pinned list) and
- * CA6 (vizKind -> correct viz component, retemed — no old-palette hex).
+ * CA6 (vizKind -> correct viz component, rethemed — no old-palette hex).
  */
 import React from 'react';
 import { render, screen, fireEvent, within } from '@testing-library/react-native';
@@ -89,9 +89,9 @@ describe('TelemetryWidgetGrid (SPEC 0026 CA6 — vizKind -> component, retemed)'
 });
 
 /**
- * SPEC 0035 (contract §5, §6) — `onOpen` (aditivo): el grid lo pasa a cada
- * card como `onOpen={() => onOpen(did)}`, así que presionar el `-open` de
- * una card concreta debe invocar el callback del grid con SU did.
+ * SPEC 0035 (contract §5, §6) — `onOpen` (additive): the grid passes it to each
+ * card as `onOpen={() => onOpen(did)}`, so pressing the `-open` of a
+ * specific card must invoke the grid callback with ITS did.
  */
 describe('TelemetryWidgetGrid (SPEC 0035 RF4 — onOpen)', () => {
   it('pressing the "-open" affordance on a card calls onOpen with that DID', () => {

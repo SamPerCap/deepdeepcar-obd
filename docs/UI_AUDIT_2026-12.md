@@ -1,47 +1,47 @@
-# Auditoría de UI — 2026-12-01 (fase 1 del lavado de cara)
+# UI Audit — 2026-12-01 (phase 1 of the facelift)
 
-Fuentes de criterio, leídas sin instalar nada: `emilkowalski/skills` (`emil-design-eng`, `animate-expo`) e `impeccable` (`audit.native.md`, `android.md`). Solo se aplican las reglas válidas en Android nativo.
+Sources of criteria, read without installing anything: `emilkowalski/skills` (`emil-design-eng`, `animate-expo`) and `impeccable` (`audit.native.md`, `android.md`). Only the rules valid for native Android are applied.
 
-**Método:** grep y lectura estática de `packages/mobile/src` (pantallas, componentes, tokens). **Sin verificación visual**: no hay capturas de emulador ni de dispositivo. Todo lo que trata del aspecto real se marca (sin verificar).
+**Method:** grep and static reading of `packages/mobile/src` (screens, components, tokens). **No visual verification**: there are no emulator or device screenshots. Everything about the real appearance is marked (unverified).
 
-Prioridades: P0 bloquea · P1 importante · P2 mejora · P3 pulido.
+Priorities: P0 blocks · P1 important · P2 improvement · P3 polish.
 
-## Puntos fuertes (no tocar)
+## Strengths (do not touch)
 
-- Contraste garantizado por test (`theme/tokens.test.ts`), escala tipográfica y spacing con saltos comprobados (UI paso 7).
-- Estado = palabra + icono + color (U6). No hay puntos de color sin texto.
-- Cambio de pestaña sin animación (`RootNavigator.tsx:TAB_OPTIONS animation: 'none'`), como recomienda Emil para acciones de más de 100 veces al día.
-- Una sola familia de iconos (Ionicons), insets con `react-native-safe-area-context`, listas virtualizadas en En vivo (P1-16).
-- Modal con `fade` (`ThemedDialog`) y vibración en alertas.
+- Contrast guaranteed by a test (`theme/tokens.test.ts`), type scale and spacing with verified steps (UI step 7).
+- State = word + icon + color (U6). There are no color dots without text.
+- Tab switching without animation (`RootNavigator.tsx:TAB_OPTIONS animation: 'none'`), as Emil recommends for actions performed more than 100 times a day.
+- A single icon family (Ionicons), insets with `react-native-safe-area-context`, virtualized lists in the live view ("En vivo", P1-16).
+- Modal with `fade` (`ThemedDialog`) and vibration on alerts.
 
-## Hallazgos
+## Findings
 
-| # | P | Hallazgo | Evidencia | Propuesta |
-|---|---|----------|-----------|-----------|
-| 1 | P1 | **Ningún botón da feedback al pulsar.** 49 `<Pressable>`, 0 estilos `pressed`, 0 `android_ripple`. Al tocar no pasa nada visible hasta que llega la acción. | `grep "pressed\|android_ripple" src` = 0 | Un primitivo `ui/PressableScale` (o `Button`): opacidad/escala 0,97 en 100-150 ms al press-in y ripple de Android en filas de lista. Sustituir los 49 usos de forma progresiva. |
-| 2 | P1 | **41 `fontSize` literales fuera de `typography`** en 11 archivos. Algunos están por debajo de la escala (10, 11, 12, 13), lo que contradice P1-13 (cuerpo >= 16). | `VehicleInfoCard.tsx:161` (10), `HealthCard.tsx:98` (11), `TelemetryWidgetCard.tsx:113` (12), `ThemedDialog.tsx:112` (13)… | Mapear cada uno a un rol de `typography`. Añadir un test que prohíba `fontSize: <número>` fuera de `tokens.ts`, como ya se hace con los colores. |
-| 3 | P1 | **Etiquetas de accesibilidad incompletas.** `DevicesScreen` tiene 5 pulsables y 1 rol/etiqueta; `DiagnosticProbeScreen` tiene 1 y 0. | conteo por archivo | `accessibilityRole="button"` y etiqueta en todos. Va incluido en el primitivo del #1. |
-| 4 | P2 | **Áreas táctiles sin garantizar.** `touch.minTarget` se usa en 20 sitios, pero hay 49 pulsables y 0 `hitSlop`. | grep | El primitivo del #1 aplica `minHeight: touch.minTarget` y usa `hitSlop` para iconos pequeños sin agrandarlos. |
-| 5 | P2 | **Aparición brusca de contenido.** No hay ninguna animación de entrada (0 usos de `Animated`/`LayoutAnimation`): tarjetas de lectura, resultado del chequeo, banner de alerta y etapas de conexión aparecen de golpe. | grep | Fade y desplazamiento de 8 px en 200-250 ms con ease-out (`cubic-bezier(0.23,1,0.32,1)`), salida más rápida (≈150 ms). Solo en eventos poco frecuentes: banner, resultado del chequeo, etapas. Nunca en lecturas en vivo que cambian cada segundo. |
-| 6 | P2 | **No se respeta «Quitar animaciones» del sistema.** No hay `isReduceMotionEnabled`. | grep = 0 | Hook `useReducedMotion` (`AccessibilityInfo`). Con la opción activa, solo opacidad y nada de desplazamiento. Es obligatorio si se hace el #5. |
-| 7 | P2 | **Escalado de fuente del sistema no revisado.** No hay `maxFontSizeMultiplier` y los valores grandes de Orbitron (24-48) pueden desbordar las tarjetas con la fuente al 130 %. | grep = 0; (sin verificar visualmente) | Probar con `adb shell settings put system font_scale 1.3` y limitar el multiplicador solo en los valores numéricos grandes. |
-| 8 | P3 | **Hápticos sin semántica.** Solo se usa `Vibration.vibrate(ms)` para alertas y arranque. Las acciones con resultado (DTC leídos, chequeo terminado) no dan ninguna confirmación táctil. | `useAlertMonitor.ts:43`, `useHealthCheck.ts:108` | Opcional: `expo-haptics` (dependencia de Expo, sin código nativo propio) para éxito/error. Siempre como complemento del feedback visual. Requiere tu visto bueno por ser una dependencia nueva. |
-| 9 | P3 | **Estados de carga con `ActivityIndicator` suelto** (4 archivos) frente a estados vacíos o de error, cada uno con su estilo. | grep | Componente `ui/StateView` (cargando / vacío / error + acción) para homogeneizar. |
-| 10 | P3 | **Atrás predictivo y edge-to-edge** de Android 14+. | (sin verificar) | Comprobar en dispositivo. Depende de la SPEC 0055 (Expo upgrade). |
+| # | P | Finding | Evidence | Proposal |
+|---|---|---------|----------|----------|
+| 1 | P1 | **No button gives feedback on press.** 49 `<Pressable>`, 0 `pressed` styles, 0 `android_ripple`. Nothing visible happens on touch until the action arrives. | `grep "pressed\|android_ripple" src` = 0 | A `ui/PressableScale` primitive (or `Button`): opacity/scale 0.97 over 100-150 ms on press-in and Android ripple on list rows. Replace the 49 usages progressively. |
+| 2 | P1 | **41 literal `fontSize` values outside `typography`** in 11 files. Some are below the scale (10, 11, 12, 13), which contradicts P1-13 (body >= 16). | `VehicleInfoCard.tsx:161` (10), `HealthCard.tsx:98` (11), `TelemetryWidgetCard.tsx:113` (12), `ThemedDialog.tsx:112` (13)… | Map each one to a `typography` role. Add a test that forbids `fontSize: <number>` outside `tokens.ts`, as is already done with colors. |
+| 3 | P1 | **Incomplete accessibility labels.** `DevicesScreen` has 5 pressables and 1 role/label; `DiagnosticProbeScreen` has 1 and 0. | per-file count | `accessibilityRole="button"` and a label on all of them. Included in the primitive from #1. |
+| 4 | P2 | **Touch targets not guaranteed.** `touch.minTarget` is used in 20 places, but there are 49 pressables and 0 `hitSlop`. | grep | The primitive from #1 applies `minHeight: touch.minTarget` and uses `hitSlop` for small icons without enlarging them. |
+| 5 | P2 | **Abrupt content appearance.** There is no entrance animation at all (0 uses of `Animated`/`LayoutAnimation`): reading cards, check result, alert banner and connection stages appear all at once. | grep | Fade and 8 px offset over 200-250 ms with ease-out (`cubic-bezier(0.23,1,0.32,1)`), faster exit (≈150 ms). Only on infrequent events: banner, check result, stages. Never on live readings that change every second. |
+| 6 | P2 | **The system "Remove animations" setting is not respected.** There is no `isReduceMotionEnabled`. | grep = 0 | `useReducedMotion` hook (`AccessibilityInfo`). With the option on, opacity only and no offset. Mandatory if #5 is done. |
+| 7 | P2 | **System font scaling not reviewed.** There is no `maxFontSizeMultiplier`, and the large Orbitron values (24-48) may overflow the cards with the font at 130 %. | grep = 0; (unverified visually) | Test with `adb shell settings put system font_scale 1.3` and cap the multiplier only on the large numeric values. |
+| 8 | P3 | **Haptics without semantics.** Only `Vibration.vibrate(ms)` is used, for alerts and startup. Actions with a result (DTCs read, check finished) give no tactile confirmation. | `useAlertMonitor.ts:43`, `useHealthCheck.ts:108` | Optional: `expo-haptics` (an Expo dependency, with no native code of its own) for success/error. Always as a complement to visual feedback. Needs your approval because it is a new dependency. |
+| 9 | P3 | **Loading states with a bare `ActivityIndicator`** (4 files) versus empty or error states, each with its own style. | grep | A `ui/StateView` component (loading / empty / error + action) to make them uniform. |
+| 10 | P3 | **Predictive back and edge-to-edge** on Android 14+. | (unverified) | Check on a device. Depends on SPEC 0055 (Expo upgrade). |
 
-## Lo que se descarta explícitamente
+## Explicitly discarded
 
-- Reanimated y gestos: no hay arrastres ni hojas deslizantes que lo justifiquen. La API `Animated` con `useNativeDriver` basta para opacidad y transformaciones.
-- Animar pestañas, scroll, interruptores de Ajustes o valores en vivo.
-- Las 62 reglas deterministas de Impeccable (son para HTML/CSS) y cualquier cambio de paleta o tipografía: Revlink se mantiene.
+- Reanimated and gestures: there are no drags or sliding sheets to justify it. The `Animated` API with `useNativeDriver` is enough for opacity and transforms.
+- Animating tabs, scroll, Settings switches or live values.
+- Impeccable's 62 deterministic rules (they are for HTML/CSS) and any palette or typography change: Revlink stays.
 
-## Propuesta de fase 2 (pasos commiteables)
+## Phase 2 proposal (committable steps)
 
-Estado 2026-12-01: pasos 1-5 hechos. Paso 5 en emulador (API 34, ddc34): fuente al 130 % -> corregidos el solape de la píldora en VehicleInfoCard y el corte de «Diagnóstico» en la barra (tope 1,15); «Quitar animaciones» sin errores; atrás por gesto desde el borde vuelve bien. Paso 6 hecho: `expo-haptics` (éxito/error en lecturas y chequeo; comprobado en `dumpsys vibrator_manager` del emulador). Pendiente: la sensación de pulsación/entrada en móvil real (verificación manual del usuario).
+Status 2026-12-01: steps 1-5 done. Step 5 on emulator (API 34, ddc34): font at 130 % -> fixed the pill overlap in VehicleInfoCard and the clipping of "Diagnóstico" in the bar (cap 1.15); "Remove animations" without errors; edge-swipe back works correctly. Step 6 done: `expo-haptics` (success/error on readings and check; verified in the emulator's `dumpsys vibrator_manager`). Pending: the feel of press/entrance on a real phone (manual verification by the user).
 
-1. `ui/PressableScale` + migración de los 49 pulsables (#1, #3, #4).
-2. Tipografía: literales → tokens + test de prohibición (#2).
-3. `useReducedMotion` + animaciones de entrada en banner, chequeo y etapas (#5, #6).
+1. `ui/PressableScale` + migration of the 49 pressables (#1, #3, #4).
+2. Typography: literals → tokens + prohibition test (#2).
+3. `useReducedMotion` + entrance animations on banner, check and stages (#5, #6).
 4. `StateView` (#9).
-5. Revisión en dispositivo: fuente al 130 %, atrás predictivo y sensación de las animaciones (#7, #10). **Verificación manual del usuario.**
-6. Opcional: hápticos (#8).
+5. On-device review: font at 130 %, predictive back and feel of the animations (#7, #10). **Manual verification by the user.**
+6. Optional: haptics (#8).

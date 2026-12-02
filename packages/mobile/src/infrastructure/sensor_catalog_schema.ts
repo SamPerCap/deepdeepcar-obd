@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
 /**
- * Esquemas Zod del catálogo de identificación empaquetado (SPEC 0032).
- * Mismo criterio fail-fast que odx_formula_schema.ts: un JSON malformado
- * revienta al cargar (InvalidFormulaConfigError vía el loader), no como
- * NaN silencioso en runtime.
+ * Zod schemas of the bundled identification catalog (SPEC 0032).
+ * Same fail-fast criterion as odx_formula_schema.ts: a malformed JSON
+ * blows up on load (InvalidFormulaConfigError via the loader), not as a
+ * silent NaN at runtime.
  */
 
 const decodeSpecSchema = z.discriminatedUnion('type', [
@@ -20,9 +20,9 @@ const decodeSpecSchema = z.discriminatedUnion('type', [
 ]);
 
 /**
- * Umbrales de aviso/peligro (UI paso 8 restos). `basis` es obligatorio: cada umbral dice de dónde
- * sale (criterios en docs/CATALOG_THRESHOLDS.md). `profile: 'voltage'` = los toma del perfil de
- * alternador elegido en Ajustes (P1-5), no del JSON. Límites ordenados dangerLow < warnLow < warnHigh < dangerHigh.
+ * Warning/danger thresholds (UI step 8 leftovers). `basis` is required: each threshold states where
+ * it comes from (criteria in docs/CATALOG_THRESHOLDS.md). `profile: 'voltage'` = takes them from the
+ * alternator profile chosen in Settings (P1-5), not from the JSON. Limits ordered dangerLow < warnLow < warnHigh < dangerHigh.
  */
 const bandsThresholdsSchema = z
   .object({
@@ -56,7 +56,7 @@ const baseEntryShape = {
   thresholds: catalogThresholdsSchema.optional()
 } as const;
 
-/** min/max obligatorios salvo BITFIELD (que está acotado a [0,1] por definición). */
+/** min/max required except BITFIELD (which is bounded to [0,1] by definition). */
 function requiresRange(entry: { decode: { type: string }; min?: number; max?: number }): boolean {
   return entry.decode.type === 'BITFIELD' || (entry.min !== undefined && entry.max !== undefined);
 }

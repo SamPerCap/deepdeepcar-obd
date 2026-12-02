@@ -7,13 +7,13 @@ import { colors, spacing, fonts, typography, iconSize } from '@/theme/tokens';
 import type { IconName } from '@/components/ui/icons';
 
 /**
- * Pestañas por intención (evolución de UI, paso 2). Las claves son las rutas del stack que ya
- * existían, para no romper los enlaces internos: 'Health' es la pestaña Diagnóstico.
+ * Tabs by intent (UI evolution, step 2). The keys are the existing stack routes, so
+ * internal links do not break: 'Health' is the Diagnostics tab.
  */
 export type MainNavTarget = 'Home' | 'TelemetryAdvanced' | 'Health' | 'History' | 'Settings';
 
-/** UI paso 7: cada pestaña con icono relleno (activa) y de contorno (inactiva). */
-/** Tope de escalado de fuente en las etiquetas de pestaña: 5 en una fila no caben a 130 % (auditoría UI #7). */
+/** UI step 7: each tab with a filled icon (active) and an outline icon (inactive). */
+/** Font scale cap on tab labels: 5 in a row do not fit at 130 % (UI audit #7). */
 export const NAV_LABEL_MAX_SCALE = 1.15;
 
 export const MAIN_NAV_ITEMS: ReadonlyArray<{ key: MainNavTarget; label: string; icon: IconName; iconActive: IconName }> = [
@@ -32,7 +32,7 @@ export function isMainNavTarget(name: string): name is MainNavTarget {
   return MAIN_NAV_ITEMS.some((i) => i.key === name);
 }
 
-/** Lo mínimo del navegador de stack que hace falta para cambiar de pestaña. */
+/** The minimum of the stack navigator needed to switch tabs. */
 export interface TabNavigation {
   popToTop: () => void;
   navigate: (name: MainNavTarget) => void;
@@ -40,9 +40,9 @@ export interface TabNavigation {
 }
 
 /**
- * Cambia de pestaña dejando el stack en [Inicio] o [Inicio, pestaña]: «atrás» vuelve a Inicio
- * en lugar de recorrer el historial de pestañas. Inicio nunca se desmonta (un `reset` la
- * remontaría y su `useConnection` relanzaría la reconexión, perdiendo la sesión del simulador).
+ * Switches tab leaving the stack at [Home] or [Home, tab]: «back» returns to Home
+ * instead of walking the tab history. Home is never unmounted (a `reset` would
+ * remount it and its `useConnection` would restart the reconnection, losing the simulator session).
  */
 export function switchTab(navigation: TabNavigation, current: MainNavTarget, target: MainNavTarget): void {
   if (target === current) return;
@@ -56,7 +56,7 @@ export interface MainNavBarProps {
   onNavigate: (target: MainNavTarget) => void;
 }
 
-/** Barra inferior de las pestañas raíz: los cinco destinos principales a un toque. */
+/** Bottom bar of the root tabs: the five main destinations one tap away. */
 export function MainNavBar({ current, onNavigate }: MainNavBarProps): React.JSX.Element {
   return (
     <SafeAreaView edges={['bottom']} style={styles.safeArea}>

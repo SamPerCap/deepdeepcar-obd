@@ -1,4 +1,4 @@
-/** UI paso 3 — repositorio del Historial (SQL mockeado, patrón baseline_repository.test). */
+/** UI step 3 — History repository (mocked SQL, baseline_repository.test pattern). */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 const mockExec = jest.fn();
 jest.mock('@/db/database', () => ({
@@ -26,7 +26,7 @@ const report: DtcReport = {
 };
 
 describe('history_repository', () => {
-  it('guarda una lectura de averías con resumen y payload, y purga con el tope', async () => {
+  it('saves a fault-code read with summary and payload, and purges with the cap', async () => {
     mockExec.mockResolvedValueOnce({ insertId: 7, rows: { _array: [] } }).mockResolvedValueOnce({ rows: { _array: [] } });
     await expect(saveDtcReadEvent(report, 1000)).resolves.toBe(7);
     const [sql, params] = mockExec.mock.calls[0];
@@ -39,18 +39,18 @@ describe('history_repository', () => {
     expect(mockExec.mock.calls[1][1]).toEqual([MAX_HISTORY_EVENTS]);
   });
 
-  it('guardar nunca lanza (devuelve null ante fallo SQL)', async () => {
+  it('saving never throws (returns null on SQL failure)', async () => {
     mockExec.mockRejectedValue(new Error('sql'));
     await expect(saveHealthCheckEvent({ verdict: 'green', sampleCount: 1, checks: [] })).resolves.toBeNull();
   });
 
-  it('informe: sin payload', async () => {
+  it('report: without payload', async () => {
     mockExec.mockResolvedValue({ insertId: 1, rows: { _array: [] } });
     await saveReportEvent(['dtc'], 5);
     expect(mockExec.mock.calls[0][1]).toEqual(['report', 5, JSON.stringify({ sections: ['dtc'] }), null]);
   });
 
-  it('lista y omite filas corruptas', async () => {
+  it('lists and skips corrupt rows', async () => {
     mockExec.mockResolvedValueOnce({
       rows: { _array: [
         { id: 1, kind: 'report', created_at: 9, summary_json: '{"sections":["dtc"]}' },
@@ -60,7 +60,7 @@ describe('history_repository', () => {
     await expect(listHistoryEvents()).resolves.toEqual([{ id: 1, kind: 'report', createdAt: 9, summary: { sections: ['dtc'] } }]);
   });
 
-  it('carga el detalle de averías reconstruyendo los Buffer, y lanza si no existe', async () => {
+  it('loads the fault-code detail rebuilding the Buffers, and throws if it does not exist', async () => {
     mockExec.mockResolvedValueOnce({ insertId: 1, rows: { _array: [] } }).mockResolvedValueOnce({ rows: { _array: [] } });
     await saveDtcReadEvent(report, 1);
     const payload = mockExec.mock.calls[0][1][3];
@@ -72,7 +72,7 @@ describe('history_repository', () => {
     await expect(loadHistoryEvent(99)).rejects.toThrow(/not found/);
   });
 
-  it('borra por id', async () => {
+  it('deletes by id', async () => {
     mockExec.mockResolvedValue({ rows: { _array: [] } });
     await deleteHistoryEvent(3);
     expect(mockExec.mock.calls[0]).toEqual(['DELETE FROM history_events WHERE id = ?', [3]]);

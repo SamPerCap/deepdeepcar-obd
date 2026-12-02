@@ -1,7 +1,7 @@
 /**
  * SPEC 0026 (§3.2) — connection_session.ts. establishSession() sequences
  * createVgateStack (or an injected factory) -> connector.connect(address) ->
- * (SIN 10 03 desde la auditoría C1), returning the live stack. Factored out so
+ * (WITHOUT 10 03 since audit C1), returning the live stack. Factored out so
  * useConnection and DevicesScreen don't duplicate the connect+openSession
  * sequence (SRP/DRY, per contract).
  *
@@ -62,7 +62,7 @@ describe('establishSession', () => {
   });
   afterAll(() => stopConnectionSupervisor());
 
-  it('auditoría C1: conecta (init ELM327) y NO abre la sesión UDS extendida', async () => {
+  it('audit C1: connects (ELM327 init) and does NOT open the extended UDS session', async () => {
     const factory = jest.fn(() => fakeStack());
 
     const session = await establishSession('AA:BB:CC:DD:EE:FF', factory);
@@ -73,7 +73,7 @@ describe('establishSession', () => {
     expect(session.address).toBe('AA:BB:CC:DD:EE:FF');
   });
 
-  it('auditoría C1: el TesterPresent del handler pasa por el mutex de transporte', async () => {
+  it('audit C1: TesterPresent of the handler goes through the transport mutex', async () => {
     await establishSession('AA:BB:CC:DD:EE:FF', () => fakeStack());
     expect(mockSetKeepAliveRunner).toHaveBeenCalledTimes(1);
     const runner = mockSetKeepAliveRunner.mock.calls[0][0] as (op: () => Promise<void>) => Promise<void>;

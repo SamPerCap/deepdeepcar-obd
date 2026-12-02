@@ -42,7 +42,7 @@ async function loadDetail(kind: HistoryKind, id: number): Promise<Loaded> {
 
 const EMPTY_REPORT = { dtc: null, preItv: null, usedCar: null, health: null, drift: null };
 
-/** UI paso 3 — detalle de una entrada del Historial: replay, resultados del chequeo o códigos con freeze frame. */
+/** UI step 3 — detail of a History entry: replay, check results or codes with freeze frame. */
 export function HistoryDetailScreen({ route, navigation }: HistoryDetailScreenProps): React.JSX.Element {
   const { kind, id } = route.params;
   const [data, setData] = useState<Loaded | null>(null);

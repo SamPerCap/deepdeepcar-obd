@@ -6,7 +6,7 @@ const alert = (id: string, level: 'critical' | 'warning' | 'info'): FiredAlert =
 beforeEach(() => useAlertStore.getState().clear());
 
 describe('alert_store (P1-18)', () => {
-  it('la más grave primero y sin duplicar por id', () => {
+  it('the most severe first and no duplicates by id', () => {
     const s = useAlertStore.getState();
     s.push(alert('cold', 'info'), 1);
     s.push(alert('overheat', 'critical'), 2);
@@ -15,7 +15,7 @@ describe('alert_store (P1-18)', () => {
     expect(ids).toEqual(['overheat', 'cold']);
     expect(useAlertStore.getState().alerts[1].at).toBe(3);
   });
-  it('descartar quita solo esa', () => {
+  it('dismiss removes only that one', () => {
     const s = useAlertStore.getState();
     s.push(alert('a', 'warning'), 1);
     s.push(alert('b', 'warning'), 2);

@@ -4,16 +4,16 @@ import { loadPinnedWidgets, savePinnedWidgets } from '@/services/widget_reposito
 
 export interface UsePinnedWidgets {
   pinned: string[];
-  toggle: (did: string) => void; // actualiza store Y persiste (write-through)
+  toggle: (did: string) => void; // updates store AND persists (write-through)
   ready: boolean;
 }
 
 /**
- * Puente entre el store reactivo (widget_store) y la persistencia (widget_repository).
- * En montaje hidrata el store desde SQLite una vez; `toggle` hace write-through
- * (store + persist fire-and-forget). Devolver `pinned` del store hace que Home y
- * TelemetryAdvanced compartan estado sin recargar (CA8); SQLite garantiza la
- * supervivencia a remount/reinicio (CA5). Resiliente: fallos SQLite → solo memoria.
+ * Bridge between the reactive store (widget_store) and persistence (widget_repository).
+ * On mount it hydrates the store from SQLite once; `toggle` does write-through
+ * (store + fire-and-forget persist). Returning `pinned` from the store makes Home and
+ * TelemetryAdvanced share state without reloading (CA8); SQLite guarantees
+ * survival across remount/restart (CA5). Resilient: SQLite failures → memory only.
  */
 export function usePinnedWidgets(): UsePinnedWidgets {
   const pinned = useWidgetStore((s) => s.pinned);
@@ -23,11 +23,11 @@ export function usePinnedWidgets(): UsePinnedWidgets {
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return; // hidratar exactamente una vez
+    if (startedRef.current) return; // hydrate exactly once
     startedRef.current = true;
     loadPinnedWidgets()
       .then(setPinned)
-      .catch(() => undefined) // resiliente: fallo de SQLite → store-only, nunca lanza (§7.3)
+      .catch(() => undefined) // resilient: SQLite failure → store-only, never throws (§7.3)
       .finally(() => setReady(true));
   }, [setPinned]);
 

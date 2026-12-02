@@ -2,7 +2,7 @@
   "name": "@deepdeepcar/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Coche OBD II Scanner — Shared TypeScript types & DTOs (zero logic)",
+  "description": "DeepDeepCar OBD II Scanner — Shared TypeScript types & DTOs (zero logic)",
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {

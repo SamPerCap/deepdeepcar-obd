@@ -1,4 +1,4 @@
-/** SPEC 0050 — monitor de alertas: dispara, no se solapa y se limpia al desconectar/desmontar. */
+/** SPEC 0050 — alert monitor: fires, does not overlap and cleans up on disconnect/unmount. */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logZodError: jest.fn(), logDecision: jest.fn() }));
 jest.mock('@/services/alert_notifier', () => ({ notifyAlert: jest.fn() }));
 jest.mock('@/services/sensor_reader', () => ({ withTransport: jest.fn() }));
@@ -22,7 +22,7 @@ function deps(sample: AlertMonitorDeps['sample']): AlertMonitorDeps {
 }
 
 describe('useAlertMonitor', () => {
-  it('sobretemperatura sostenida → una notificación', async () => {
+  it('sustained overtemperature → one notification', async () => {
     const d = deps(async () => ({ coolantC: ALERT_THRESHOLDS.overheatC, voltage: 14, rpm: 800 }));
     renderHook(() => useAlertMonitor(d));
     const hold = ALERT_RULES.find((r) => r.id === 'overheat')!.holdMs;
@@ -33,7 +33,7 @@ describe('useAlertMonitor', () => {
     expect((d.notify as jest.Mock).mock.calls[0][0].id).toBe('overheat');
   });
 
-  it('desconectado no muestrea', async () => {
+  it('disconnected does not sample', async () => {
     mockConnected = false;
     const sample = jest.fn(async () => ({ coolantC: 90, voltage: 14, rpm: 800 }));
     renderHook(() => useAlertMonitor(deps(sample)));
@@ -43,7 +43,7 @@ describe('useAlertMonitor', () => {
     expect(sample).not.toHaveBeenCalled();
   });
 
-  it('no solapa ticks si una muestra tarda más que el periodo, y desmontar lo para', async () => {
+  it('does not overlap ticks if a sample takes longer than the period, and unmounting stops it', async () => {
     let inFlight = 0;
     let maxInFlight = 0;
     const sample = jest.fn(async () => {
@@ -64,7 +64,7 @@ describe('useAlertMonitor', () => {
     expect(sample.mock.calls.length).toBe(calls);
   });
 
-  it('P1-18/P1-17: la alerta también sale en la app y la velocidad alimenta el modo conducción', async () => {
+  it('P1-18/P1-17: the alert also shows in the app and the speed feeds driving mode', async () => {
     const showInApp = jest.fn();
     const onSpeed = jest.fn();
     const d: AlertMonitorDeps = {

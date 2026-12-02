@@ -7,7 +7,7 @@ import { logInfo, logWarn } from '@/lib/logger';
 const CHANNEL_ID = 'live-alerts';
 let ready: Promise<boolean> | null = null;
 
-/** Pide permiso (Android 13+ POST_NOTIFICATIONS) y crea el canal una vez. Resiliente: false si no se puede. */
+/** Asks for permission (Android 13+ POST_NOTIFICATIONS) and creates the channel once. Resilient: false if it cannot. */
 export function ensureAlertNotifications(): Promise<boolean> {
   ready ??= (async () => {
     try {
@@ -26,14 +26,14 @@ export function ensureAlertNotifications(): Promise<boolean> {
       return granted;
     } catch (error) {
       logWarn('alert_notifier', 'notifications unavailable', errorMeta(error));
-      ready = null; // reintenta en el siguiente aviso
+      ready = null; // retry on the next alert
       return false;
     }
   })();
   return ready;
 }
 
-/** SPEC 0050 — muestra la alerta como notificación local inmediata. Nunca lanza. */
+/** SPEC 0050 — shows the alert as an immediate local notification. Never throws. */
 export async function notifyAlert(alert: FiredAlert): Promise<void> {
   logInfo('alert_notifier', `alert ${alert.id}`, { level: alert.level, measured: alert.measured, threshold: alert.threshold });
   if (!(await ensureAlertNotifications())) return;

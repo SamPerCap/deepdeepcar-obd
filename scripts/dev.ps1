@@ -1,15 +1,15 @@
 ﻿<#
 .SYNOPSIS
-  Levanta la app en local para probar: compila e instala la build de desarrollo en un móvil (USB) o
-  emulador y arranca Metro con recarga en caliente. Sin coche: Ajustes -> Modo demo -> Simulador de ECU.
+  Runs the app locally for testing: builds and installs the development build on a phone (USB) or
+  emulator and starts Metro with hot reload. Without a car: Ajustes -> Modo demo -> Simulador de ECU.
 .DESCRIPTION
-  No sirve Expo Go ni la web: la app usa react-native-ble-plx (módulo nativo). Por eso se usa
-  `expo run:android`, que genera una build debug propia y la conecta a Metro.
-  En el emulador no hay Bluetooth: solo funcionan el modo demo y el simulador (suficiente para la UI y la lógica).
+  Neither Expo Go nor the web works: the app uses react-native-ble-plx (a native module). That is why
+  `expo run:android` is used, which generates its own debug build and connects it to Metro.
+  The emulator has no Bluetooth: only demo mode and the simulator work (enough for the UI and the logic).
 .EXAMPLE
-  .\scripts\dev.ps1                 # usa el móvil/emulador conectado; si no hay, arranca el primer AVD
-  .\scripts\dev.ps1 -Avd Pixel_7    # arranca ese emulador
-  .\scripts\dev.ps1 -MetroOnly      # solo Metro (la build ya está instalada)
+  .\scripts\dev.ps1                 # uses the connected phone/emulator; if none, starts the first AVD
+  .\scripts\dev.ps1 -Avd Pixel_7    # starts that emulator
+  .\scripts\dev.ps1 -MetroOnly      # Metro only (the build is already installed)
 #>
 param([string]$Avd, [switch]$MetroOnly)
 . "$PSScriptRoot\_common.ps1"
@@ -21,24 +21,24 @@ Ensure-AndroidSdk
 
 $devices = Get-Devices
 if ($devices.Count -eq 0) {
-  if (-not (Test-Path $Emulator)) { Fail 'No hay móvil conectado y no está instalado el emulador del SDK.' }
+  if (-not (Test-Path $Emulator)) { Fail 'No phone connected and the SDK emulator is not installed.' }
   $avds = @(& $Emulator -list-avds | Where-Object { $_ })
   $name = if ($Avd) { $Avd } elseif ($avds.Count -gt 0) { $avds[0] } else { $null }
   if (-not $name) {
     Fail @'
-No hay móvil conectado ni emuladores creados. Dos opciones:
-  1) Conecta el móvil por USB con la depuración USB activada.
-  2) Crea un emulador en Android Studio -> Device Manager -> Create device (Pixel, imagen API 34 x86_64).
+No phone connected and no emulators created. Two options:
+  1) Connect the phone via USB with USB debugging enabled.
+  2) Create an emulator in Android Studio -> Device Manager -> Create device (Pixel, imagen API 34 x86_64).
 '@
   }
-  Step "Arrancando el emulador $name"
+  Step "Starting emulator $name"
   Start-Process -FilePath $Emulator -ArgumentList @('-avd', $name, '-no-snapshot-save') | Out-Null
   & $Adb wait-for-device
   do { Start-Sleep -Seconds 2; $boot = (& $Adb shell getprop sys.boot_completed 2>$null) } while ($boot -notmatch '1')
-  Ok 'Emulador listo'
+  Ok 'Emulator ready'
 } else {
-  Ok "Dispositivo: $($devices -join ', ')"
+  Ok "Device: $($devices -join ', ')"
 }
 
-Step 'expo run:android (compila, instala y arranca Metro; Ctrl+C para salir)'
+Step 'expo run:android (builds, installs and starts Metro; Ctrl+C to exit)'
 Run 'npx.cmd' @('expo', 'run:android') $Mobile

@@ -1,4 +1,4 @@
-# Auditoría P1-25: type-check, lint y tests (con umbral de cobertura) en cada push a main.
+# Audit P1-25: type-check, lint and tests (with coverage threshold) on every push to main.
 name: CI
 on:
   push:
@@ -20,6 +20,6 @@ jobs:
         run: npm run type-check
       - name: Lint
         run: npm run lint
-      - name: Tests + umbral de cobertura 80 %
+      - name: Tests + 80 % coverage threshold
         working-directory: packages/mobile
         run: npx jest --silent --coverage --coverageReporters=text-summary

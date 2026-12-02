@@ -10,12 +10,12 @@ export const FILTER_LABELS: Record<LevelFilter, string> = {
   error: 'Error',
 };
 
-/** Filtra por nivel PRESERVANDO el orden (el repo ya devuelve DESC = más reciente primero). */
+/** Filters by level PRESERVING the order (the repo already returns DESC = most recent first). */
 export function filterLogs(logs: StoredLogEntry[], filter: LevelFilter): StoredLogEntry[] {
   return filter === 'ALL' ? logs : logs.filter((l) => l.level === filter);
 }
 
-/** Texto plano para compartir (RF6): una línea por entrada, en el mismo orden recibido. */
+/** Plain text to share (RF6): one line per entry, in the same order received. */
 export function formatLogsForShare(logs: StoredLogEntry[]): string {
   return logs.map(formatLine).join('\n');
 }

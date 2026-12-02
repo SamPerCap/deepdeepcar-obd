@@ -56,15 +56,15 @@ describe('useDeviceStore (SPEC 0002)', () => {
     });
   });
 
-  describe('addDevice() como upsert (anuncios repetidos)', () => {
-    it('un nuevo anuncio del mismo id refresca RSSI y lastSeenAt sin duplicar', () => {
+  describe('addDevice() as upsert (repeated advertisements)', () => {
+    it('a new advertisement with the same id refreshes RSSI and lastSeenAt without duplicating', () => {
       useDeviceStore.getState().addDevice({ ...sampleDevice, lastSeenAt: 1 });
       useDeviceStore.getState().addDevice({ ...sampleDevice, rssi: -70, lastSeenAt: 2 });
 
       expect(useDeviceStore.getState().devices).toEqual([{ ...sampleDevice, rssi: -70, lastSeenAt: 2 }]);
     });
 
-    it('un anuncio sin nombre ni UUIDs no borra los ya vistos', () => {
+    it('an advertisement without name or UUIDs does not erase those already seen', () => {
       useDeviceStore.getState().addDevice({ ...sampleDevice, serviceUUIDs: ['fff0'] });
       useDeviceStore.getState().addDevice({ ...sampleDevice, name: null, serviceUUIDs: null });
 
@@ -73,7 +73,7 @@ describe('useDeviceStore (SPEC 0002)', () => {
   });
 
   describe('clearDevices() / retainDevices()', () => {
-    it('clearDevices vacía la lista; retainDevices conserva solo los ids dados', () => {
+    it('clearDevices empties the list; retainDevices keeps only the given ids', () => {
       useDeviceStore.getState().addDevice(sampleDevice);
       useDeviceStore.getState().addDevice(otherDevice);
 

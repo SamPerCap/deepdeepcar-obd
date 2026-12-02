@@ -1,6 +1,6 @@
 /**
- * SPEC 0044 CA7 — retención de grabaciones sobre un fake en memoria de execAsync
- * que entiende solo las sentencias que usa el repositorio.
+ * SPEC 0044 CA7 — recording retention over an in-memory fake of execAsync
+ * that only understands the statements the repository uses.
  */
 interface Row {
   id: number;

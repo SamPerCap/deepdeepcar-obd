@@ -1,111 +1,111 @@
-# SPEC 0040: Ampliar Catálogo OBD-II Fase 1 — Diagnóstico de Combustible
+# SPEC 0040: Expand OBD-II Catalog Phase 1 — Fuel Diagnostics
 
-## Objetivo
-Agregar 7 PIDs críticos al catálogo estándar OBD-II para habilitar diagnóstico completo de problemas de combustible, vacuum leaks y presión de rail — aumentando de 18 a 25 PIDs base.
+## Objective
+Add 7 critical PIDs to the standard OBD-II catalog to enable full diagnosis of fuel problems, vacuum leaks and rail pressure — growing from 18 to 25 base PIDs.
 
-## Problema/Contexto
+## Problem/Context
 
-Actualmente DeepDeepCar soporta lectura de cualquier PID Mode 01, pero el catálogo (`obd_standard_catalog.json`) incluye solo 18 PIDs estándar, omitiendo parámetros críticos para diagnóstico:
+DeepDeepCar currently supports reading any Mode 01 PID, but the catalog (`obd_standard_catalog.json`) includes only 18 standard PIDs, omitting parameters that are critical for diagnosis:
 
-- **Sin Fuel Trim (0x06-0x09)**: Imposible detectar vacuum leaks (toma de aire no medida), MAF sucio, o regulador de presión defectuoso. Estos son los diagnósticos más comunes en talleres.
-- **Sin Presión Rail (0x22-0x23)**: No se puede diagnosticar presión de combustible fuera de rango, indicativo de bomba débil o regulador fallido.
-- **Sin Distancia MIL (0x20)**: No hay contexto sobre antigüedad del fallo (recién ocurrido vs. crónico).
+- **No Fuel Trim (0x06-0x09)**: Impossible to detect vacuum leaks (unmeasured air intake), a dirty MAF, or a faulty pressure regulator. These are the most common diagnoses in workshops.
+- **No Rail Pressure (0x22-0x23)**: Fuel pressure out of range cannot be diagnosed, indicative of a weak pump or failed regulator.
+- **No MIL Distance (0x20)**: There is no context on the age of the fault (just occurred vs. chronic).
 
-El usuario del caso de uso pidió específicamente poder diagnosticar un filtro de aire con vacuum leak usando STFT — esto se convierte en RF1 de esta SPEC.
+The use-case user specifically asked to be able to diagnose an air filter with a vacuum leak using STFT — this becomes RF1 of this SPEC.
 
-## Requisitos Funcionales
+## Functional Requirements
 
-- [x] RF1: Agregar PID 0x06 (Short Term Fuel Trim Bank 1) — decodificación signada [-100%, +99.22%]
-- [x] RF2: Agregar PID 0x07 (Long Term Fuel Trim Bank 1) — decodificación signada [-100%, +99.22%]
-- [x] RF3: Agregar PID 0x08 (Short Term Fuel Trim Bank 2) — decodificación signada [-100%, +99.22%]
-- [x] RF4: Agregar PID 0x09 (Long Term Fuel Trim Bank 2) — decodificación signada [-100%, +99.22%]
-- [x] RF5: Agregar PID 0x20 (Distancia recorrida con MIL encendida) — rango 0-65535 km
-- [x] RF6: Agregar PID 0x22 (Presión Rail combustible relativa) — rango 0-5177.265 kPa
-- [x] RF7: Agregar PID 0x23 (Presión Rail combustible absoluta) — rango 0-655.350 kPa
-- [x] RF8: Cada PID incluye definición `decode` con fórmula BYTES_LINEAR, `min`, `max`, `vizKind` (gauge/line)
-- [x] RF9: Cada PID categorizado bajo "Combustible" con `category` en JSON
+- [x] RF1: Add PID 0x06 (Short Term Fuel Trim Bank 1) — signed decoding [-100%, +99.22%]
+- [x] RF2: Add PID 0x07 (Long Term Fuel Trim Bank 1) — signed decoding [-100%, +99.22%]
+- [x] RF3: Add PID 0x08 (Short Term Fuel Trim Bank 2) — signed decoding [-100%, +99.22%]
+- [x] RF4: Add PID 0x09 (Long Term Fuel Trim Bank 2) — signed decoding [-100%, +99.22%]
+- [x] RF5: Add PID 0x20 (Distance traveled with MIL on) — range 0-65535 km
+- [x] RF6: Add PID 0x22 (Relative fuel rail pressure) — range 0-5177.265 kPa
+- [x] RF7: Add PID 0x23 (Absolute fuel rail pressure) — range 0-655.350 kPa
+- [x] RF8: Each PID includes a `decode` definition with a BYTES_LINEAR formula, `min`, `max`, `vizKind` (gauge/line)
+- [x] RF9: Each PID categorized under "Combustible" (Fuel) with `category` in the JSON
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- RNF1: El JSON resultante debe ser válido (parseables por `JSON.parse()`)
-- RNF2: Cada fórmula de decodificación debe verificarse contra SAE J1979 estándar
-- RNF3: Rangos min/max deben coincidir con especificación (no redondeados)
-- RNF4: Visualización (gauge para % trim, line para distancia/presión) debe ser ergonómica
-- RNF5: Catálogo ampliado de ~1.2 kB a ~1.4 kB (sin impacto en tamaño de APK)
+- RNF1: The resulting JSON must be valid (parseable by `JSON.parse()`)
+- RNF2: Each decoding formula must be verified against the SAE J1979 standard
+- RNF3: min/max ranges must match the specification (not rounded)
+- RNF4: Visualization (gauge for % trim, line for distance/pressure) must be ergonomic
+- RNF5: Catalog grows from ~1.2 kB to ~1.4 kB (no impact on APK size)
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: JSON en `obd_standard_catalog.json` es válido tras agregar 7 PIDs
-- [x] CA2: Cada PID es parseeable por `sensor_catalog_loader.ts` (no requiere cambios en parser)
-- [x] CA3: Decodificación correcta: 0x06 con bytes [0x80] → -50.20%, [0x7F] → +49.80%
-- [x] CA4: Decodificación correcta: 0x22 con bytes [0x10, 0x00] → 4096 kPa (máquina turbocargada)
-- [x] CA5: Decodificación correcta: 0x23 con bytes [0x00, 0x00] → 0 kPa, [0xFF, 0xFF] → 655.350 kPa
-- [x] CA6: Tests unitarios verifican decodificación para todos los 7 PIDs (en `sensor_catalog_loader.test.ts`)
-- [x] CA7: `docs/index.html` actualizado con nueva cobertura (25 PIDs vs 18 anteriormente)
-- [x] CA8: Commit incluye catálogo actualizado + tests + documentación
+- [x] CA1: JSON in `obd_standard_catalog.json` is valid after adding 7 PIDs
+- [x] CA2: Each PID is parseable by `sensor_catalog_loader.ts` (no parser changes required)
+- [x] CA3: Correct decoding: 0x06 with bytes [0x80] → -50.20%, [0x7F] → +49.80%
+- [x] CA4: Correct decoding: 0x22 with bytes [0x10, 0x00] → 4096 kPa (turbocharged engine)
+- [x] CA5: Correct decoding: 0x23 with bytes [0x00, 0x00] → 0 kPa, [0xFF, 0xFF] → 655.350 kPa
+- [x] CA6: Unit tests verify decoding for all 7 PIDs (in `sensor_catalog_loader.test.ts`)
+- [x] CA7: `docs/index.html` updated with the new coverage (25 PIDs vs 18 previously)
+- [x] CA8: Commit includes updated catalog + tests + documentation
 
-## Archivos Afectados
+## Affected Files
 
 ```
 packages/mobile/src/infrastructure/
 ├── obd_standard_catalog.json          ← +7 PIDs
-└── sensor_catalog_loader.test.ts      ← +7 test cases (decodificación)
+└── sensor_catalog_loader.test.ts      ← +7 test cases (decoding)
 
 docs/
-├── index.html                         ← +1 línea en stats (PIDs count)
-└── LESSONS.md                         ← (si hay aprendizaje de este ciclo)
+├── index.html                         ← +1 line in stats (PIDs count)
+└── LESSONS.md                         ← (if there is learning from this cycle)
 ```
 
-## Decisiones Arquitectónicas
+## Architectural Decisions
 
-1. **BYTES_LINEAR vs bitfield**: Fuel Trim y Presión son lineales signados/unsigned, no bitmaps. Usar `BYTES_LINEAR` directamente.
-2. **Category = "Combustible"**: Agrupar todos bajo categoría existente (no crear nueva).
-3. **vizKind para Trim**: `gauge` (rangos -100 a +100, fácil de interpretar visualmente).
-4. **vizKind para Presión**: `line` (tendencia temporal, detectar fluctuaciones).
-5. **No validación lógica**: El catálogo es inerte — la validación ("¿es normal este valor?") queda en el contexto de uso (diagnóstico manual del usuario o en futuras alertas).
+1. **BYTES_LINEAR vs bitfield**: Fuel Trim and Pressure are signed/unsigned linear, not bitmaps. Use `BYTES_LINEAR` directly.
+2. **Category = "Combustible"**: Group all under the existing category (do not create a new one).
+3. **vizKind for Trim**: `gauge` (ranges -100 to +100, easy to interpret visually).
+4. **vizKind for Pressure**: `line` (temporal trend, detect fluctuations).
+5. **No logical validation**: The catalog is inert — validation ("is this value normal?") stays in the usage context (the user's manual diagnosis or future alerts).
 
-## Fórmulas de Decodificación (SAE J1979)
+## Decoding Formulas (SAE J1979)
 
 ### 0x06: Short Term Fuel Trim Bank 1
 - **Bytes**: 1
-- **Fórmula**: `(valor - 128) * 100 / 128`
-- **Rango**: -100% a +99.22%
-- **Unidad**: %
-- **Interpretación**: Ajuste a corto plazo; >15% = problema serio (vacuum leak, MAF sucio, regulador fallo)
+- **Formula**: `(value - 128) * 100 / 128`
+- **Range**: -100% to +99.22%
+- **Unit**: %
+- **Interpretation**: Short-term adjustment; >15% = serious problem (vacuum leak, dirty MAF, regulator failure)
 
 ### 0x07: Long Term Fuel Trim Bank 1
 - **Bytes**: 1
-- **Fórmula**: `(valor - 128) * 100 / 128`
-- **Rango**: -100% a +99.22%
-- **Interpretación**: Patrón de ajuste adaptativo (largo plazo); combinado con STFT confirma si es transitorio o crónico
+- **Formula**: `(value - 128) * 100 / 128`
+- **Range**: -100% to +99.22%
+- **Interpretation**: Adaptive (long-term) adjustment pattern; combined with STFT confirms whether it is transient or chronic
 
 ### 0x08, 0x09: STFT/LTFT Bank 2
-- **Idénticos a 0x06/0x07** (motores con banco 2 de cilindros)
+- **Identical to 0x06/0x07** (engines with a cylinder bank 2)
 
-### 0x20: Distancia con MIL encendida
+### 0x20: Distance with MIL on
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `valor_uint16 * 1 km`
-- **Rango**: 0-65535 km
-- **Interpretación**: Si es bajo (<10 km), fallo reciente; si alto (>1000 km), problema crónico sin reset
+- **Formula**: `value_uint16 * 1 km`
+- **Range**: 0-65535 km
+- **Interpretation**: If low (<10 km), recent fault; if high (>1000 km), chronic problem without reset
 
-### 0x22: Presión Rail combustible (relativa)
+### 0x22: Fuel rail pressure (relative)
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `valor_uint16 * 0.0625 kPa`
-- **Rango**: 0-4095 kPa (presión relativa, típico 3000-4500 para inyección directa)
-- **Unidad**: kPa
-- **Interpretación**: Presión de trabajo; si baja = bomba débil
+- **Formula**: `value_uint16 * 0.0625 kPa`
+- **Range**: 0-4095 kPa (relative pressure, typical 3000-4500 for direct injection)
+- **Unit**: kPa
+- **Interpretation**: Working pressure; if low = weak pump
 
-### 0x23: Presión Rail combustible (absoluta)
+### 0x23: Fuel rail pressure (absolute)
 - **Bytes**: 2 (big-endian)
-- **Fórmula**: `valor_uint16 * 0.01 kPa`
-- **Rango**: 0-655.35 kPa (presión absoluta = relativa + presión atmosférica ~100 kPa)
-- **Interpretación**: Redundancia con 0x22 para diagnóstico cruzado
+- **Formula**: `value_uint16 * 0.01 kPa`
+- **Range**: 0-655.35 kPa (absolute pressure = relative + atmospheric pressure ~100 kPa)
+- **Interpretation**: Redundancy with 0x22 for cross-diagnosis
 
 ## Domain Entities / Value Objects
 
-No aplica — esta SPEC es puramente de datos (actualización de catálogo JSON, no lógica de dominio nueva).
+Not applicable — this SPEC is purely data (JSON catalog update, no new domain logic).
 
-## Tests Requeridos
+## Required Tests
 
 ```typescript
 // sensor_catalog_loader.test.ts
@@ -113,7 +113,7 @@ No aplica — esta SPEC es puramente de datos (actualización de catálogo JSON,
 describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs', () => {
   it('PID 0x06 (STFT Bank 1): [0x80] decodes to -50.20%', () => {
     const bytes = Buffer.from([0x80]);
-    const value = decode('PID:06', bytes); // usar ODXTranslator
+    const value = decode('PID:06', bytes); // use ODXTranslator
     expect(value).toBeCloseTo(-50.20, 1);
   });
 
@@ -135,7 +135,7 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs', () => {
     expect(value).toBeCloseTo(-100.0, 1);
   });
 
-  // Repetir pattern para 0x07, 0x08, 0x09
+  // Repeat the pattern for 0x07, 0x08, 0x09
 
   it('PID 0x20: [0x00, 0x64] decodes to 100 km', () => {
     const bytes = Buffer.from([0x00, 0x64]);
@@ -169,38 +169,38 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs', () => {
 });
 ```
 
-## Stack & Tecnología
+## Stack & Technology
 
-- **Lenguaje**: TypeScript
-- **Formato datos**: JSON (estático, bundled en APK)
-- **Decodificación**: ODXTranslator (existente) + fórmulas BYTES_LINEAR
+- **Language**: TypeScript
+- **Data format**: JSON (static, bundled in the APK)
+- **Decoding**: ODXTranslator (existing) + BYTES_LINEAR formulas
 - **Testing**: Jest (TypeScript)
-- **Parseo**: JSON.parse (nativo) + `sensor_catalog_loader.ts`
+- **Parsing**: JSON.parse (native) + `sensor_catalog_loader.ts`
 
-## Esfuerzo Estimado
+## Estimated Effort
 
-- **T-shirt**: M (mediano)
-- **Wall-clock agentes**:
-  - Arquitecto: ~5 min (diseño trivial, specs existentes)
-  - Dev: ~10 min (copiar estructura JSON x7, verificar fórmulas)
+- **T-shirt**: M (medium)
+- **Agent wall-clock**:
+  - Architect: ~5 min (trivial design, existing specs)
+  - Dev: ~10 min (copy JSON structure x7, verify formulas)
   - Tests: ~15 min (7 test cases + coverage)
-  - Review: ~5 min (formato JSON, fórmulas vs spec)
-  - Docs: ~5 min (actualizar count en index.html)
-  - **Total**: ~40 min en paralelo
+  - Review: ~5 min (JSON format, formulas vs spec)
+  - Docs: ~5 min (update count in index.html)
+  - **Total**: ~40 min in parallel
 
-## Reconciliación de Alcance
+## Scope Reconciliation
 
-**Fase 1 (esta SPEC)**: 7 PIDs críticos directamente útiles
-- Fuel Trim (0x06-0x09) ← usuario pidió específicamente
-- Presión Rail (0x22-0x23) ← diagnóstico de bomba
-- Distancia MIL (0x20) ← contexto de fallo
+**Phase 1 (this SPEC)**: 7 critical PIDs that are directly useful
+- Fuel Trim (0x06-0x09) ← user specifically asked for it
+- Rail Pressure (0x22-0x23) ← pump diagnosis
+- MIL Distance (0x20) ← fault context
 
-**Fase 2 (futuro, backlog)**: Sensores O2 (0x13-0x1B, 0x24-0x2B) — 16 PIDs
-**Fase 3 (futuro, backlog)**: Catalizador + auxiliares (30+ PIDs restantes)
+**Phase 2 (future, backlog)**: O2 sensors (0x13-0x1B, 0x24-0x2B) — 16 PIDs
+**Phase 3 (future, backlog)**: Catalyst + auxiliaries (30+ remaining PIDs)
 
-Esta SPEC es deliberadamente pequeña (7 PIDs) para permitir feedback y correcciones antes de ampliar.
+This SPEC is deliberately small (7 PIDs) to allow feedback and corrections before expanding.
 
 ---
 
 **Status**: Ready for validation (prompt-score ≥7/10 expected)
-**Próximo**: `/orchestrate-feature DeepDeepCar 0040` para implementación
+**Next**: `/orchestrate-feature DeepDeepCar 0040` for implementation

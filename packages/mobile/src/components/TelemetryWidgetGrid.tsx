@@ -10,13 +10,13 @@ import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 export interface TelemetryWidgetGridProps {
   pinned: string[];
   readings?: Record<string, SensorReadingResponseDTO | null>; // default {}
-  history?: Record<string, readonly TimedPoint[]>; // series para vizKind 'line'; default {}
+  history?: Record<string, readonly TimedPoint[]>; // series for vizKind 'line'; default {}
   onUnpin?: (did: string) => void;
-  onAddPress?: () => void; // navega a TelemetryAdvanced (huecos)
-  onOpen?: (did: string) => void; // abre el detalle del sensor (RF4)
+  onAddPress?: () => void; // navigates to TelemetryAdvanced (slots)
+  onOpen?: (did: string) => void; // opens the sensor detail (RF4)
 }
 
-/** Hueco pulsable que invita a añadir telemetría (navega a la vista avanzada). */
+/** Tappable slot inviting the user to add telemetry (navigates to the advanced view). */
 function EmptySlot({ index, onPress }: { index: number; onPress?: () => void }): React.JSX.Element {
   return (
     <PressableScale
@@ -31,9 +31,9 @@ function EmptySlot({ index, onPress }: { index: number; onPress?: () => void }):
 }
 
 /**
- * Grid ancable de hasta MAX_WIDGETS tarjetas (RF5). Presentación (casi) pura:
- * resuelve la meta por DID, NUNCA renderiza más de MAX_WIDGETS y rellena los
- * huecos con slots pulsables. DIDs sin meta se saltan (nº tarjetas ∈ [0,3]).
+ * Pinnable grid of up to MAX_WIDGETS cards (RF5). (Almost) pure presentation:
+ * resolves the meta by DID, NEVER renders more than MAX_WIDGETS and fills the
+ * empty slots with tappable placeholders. DIDs without meta are skipped (card count ∈ [0,3]).
  */
 export function TelemetryWidgetGrid({
   pinned,

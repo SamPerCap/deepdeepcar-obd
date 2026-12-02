@@ -11,18 +11,18 @@ import { getSharedBleManager, resetSharedBleManagerForTests } from './shared_ble
 import { createVgateStack } from './vgate_stack';
 import { BLEScanner } from '@/services/ble_scanner';
 
-describe('getSharedBleManager (auditoría C3)', () => {
+describe('getSharedBleManager (audit C3)', () => {
   beforeEach(() => {
     resetSharedBleManagerForTests();
     mockCtor.mockClear();
   });
 
-  it('devuelve siempre la misma instancia', () => {
+  it('always returns the same instance', () => {
     expect(getSharedBleManager()).toBe(getSharedBleManager());
     expect(mockCtor).toHaveBeenCalledTimes(1);
   });
 
-  it('escáner y varias pilas de conexión comparten un solo BleManager', () => {
+  it('scanner and several connection stacks share a single BleManager', () => {
     new BLEScanner();
     createVgateStack();
     createVgateStack();

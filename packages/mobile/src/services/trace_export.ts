@@ -5,10 +5,10 @@ import { anonymizeTrace } from '@/lib/trace_anonymizer';
 import { loadRecordingTrace } from '@/services/session_recording_repository';
 
 /**
- * SPEC 0044 — exporta una grabación ANONIMIZADA como .jsonl a la caché y abre
- * la hoja de compartir de Android. No se borra tras compartir (en Android
- * shareAsync puede resolver antes de que la app destino lea el fichero): los
- * exports anteriores se limpian al empezar el siguiente.
+ * SPEC 0044 — exports an ANONYMISED recording as .jsonl to the cache and opens
+ * the Android share sheet. It is not deleted after sharing (on Android
+ * shareAsync may resolve before the target app reads the file): previous
+ * exports are cleaned up when the next one starts.
  */
 const EXPORT_DIR = `${FileSystem.cacheDirectory}traces/`;
 

@@ -4,14 +4,14 @@ import type { HealthCheckResult } from '@/application/services/health_check_serv
 import type { Traffic } from '@/core/value_objects/traffic';
 
 /**
- * Evolución de UI, paso 3 — línea de tiempo de la pestaña Historial. Lógica pura:
- * une grabaciones (recording_sessions) y eventos (history_events), ordena y agrupa
- * por día local (Hoy, Ayer, fecha).
+ * UI evolution, step 3 — timeline of the History tab. Pure logic:
+ * merges recordings (recording_sessions) and events (history_events), sorts and groups
+ * by local day (Hoy, Ayer, date).
  */
 export type HistoryEventKind = 'health_check' | 'dtc_read' | 'report';
 export type HistoryKind = 'recording' | HistoryEventKind;
 
-/** `unavailable` (UI paso 5b) falta en resúmenes guardados antes: se trata como desconocido. */
+/** `unavailable` (UI step 5b) is missing in summaries saved earlier: treated as unknown. */
 export interface HealthCheckSummary { verdict: Traffic; checks: number; observations: number; unavailable?: number }
 export interface DtcReadSummary { stored: number; pending: number; freezeFrame: boolean; errors: number }
 export interface ReportSummary { sections: string[] }
@@ -45,7 +45,7 @@ const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getD
 const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** «Hoy», «Ayer» o «lunes 24 nov» (con año si no es el de `now`). Días en hora local. */
+/** «Hoy», «Ayer» or «lunes 24 nov» (with year if it is not that of `now`). Days in local time. */
 export function dayLabel(t: number, now: number): string {
   const d = new Date(t);
   const today = new Date(now);
@@ -56,13 +56,13 @@ export function dayLabel(t: number, now: number): string {
   return d.getFullYear() === today.getFullYear() ? base : `${base} ${d.getFullYear()}`;
 }
 
-/** «Hoy, 08:05» / «lunes 24 nov, 08:05» (hora local, sin depender del locale del sistema). */
+/** «Hoy, 08:05» / «lunes 24 nov, 08:05» (local time, without depending on the system locale). */
 export function dateTimeLabel(t: number, now: number): string {
   const d = new Date(t);
   return `${dayLabel(t, now)}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** Agrupa una lista ya ordenada (buildTimeline) por día local, conservando el orden. */
+/** Groups an already sorted list (buildTimeline) by local day, keeping the order. */
 export function groupByDay(items: readonly HistoryItem[], now: number): HistoryDay[] {
   const groups: HistoryDay[] = [];
   for (const item of items) {
@@ -141,9 +141,9 @@ export function historyItemText(item: HistoryItem): { title: string; detail: str
 }
 
 /**
- * UI paso 5b: estado de la fila (Correcto / Revisar / Problema / No disponible). Una lectura sin
- * códigos pero con modos sin respuesta, o un chequeo verde con comprobaciones sin datos, no es
- * Correcto. Grabaciones e informes no tienen estado (null).
+ * UI step 5b: row state (Correcto / Revisar / Problema / No disponible). A reading without
+ * codes but with unanswered modes, or a green check with checks without data, is not
+ * Correcto. Recordings and reports have no state (null).
  */
 export function historyItemStatus(item: HistoryItem): Traffic | null {
   if (item.kind === 'dtc_read') {
@@ -157,7 +157,7 @@ export function historyItemStatus(item: HistoryItem): Traffic | null {
   return null;
 }
 
-/** JSON del informe de averías: los Buffer del freeze frame van en hex. */
+/** JSON of the fault report: the freeze frame Buffers go as hex. */
 export interface StoredDtcReport {
   dtcs: DtcReport['dtcs'];
   freezeFrame: { dtc: NonNullable<DtcReport['freezeFrame']>['dtc']; values: { pid: number; hex: string }[] } | null;

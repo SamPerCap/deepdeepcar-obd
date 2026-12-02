@@ -1,114 +1,114 @@
 # SPEC: Home Screen, Vehicle Info & Sensor Selection Menu
 
-## Objetivo
-Convertir la app en un shell usable: una pantalla principal con bienvenida + información básica del vehículo (Seat Ibiza 6F) y un menú para elegir qué sensor escanear; al elegir uno, navegar al dashboard en tiempo real (SPEC 0006) parametrizado para ese sensor.
+## Objective
+Turn the app into a usable shell: a main screen with a welcome + basic vehicle information (Seat Ibiza 6F) and a menu to choose which sensor to scan; when one is chosen, navigate to the real-time dashboard (SPEC 0006) parameterized for that sensor.
 
-## Problema/Contexto
-Hoy `App.tsx` apila `HomeScreen` (scaffold trivial: título + estado) y `DashboardScreen` (fijado a un único sensor `IDE00193`) una encima de otra, sin navegación. El usuario, tras ver el simulador, quiere "algo más completo": una home real con bienvenida/info del vehículo y poder **elegir qué escanear** entre los sensores soportados, no solo ver la presión de AC hardcodeada.
+## Problem/Context
+Today `App.tsx` stacks `HomeScreen` (trivial scaffold: title + status) and `DashboardScreen` (fixed to a single sensor `IDE00193`) on top of each other, with no navigation. After seeing the simulator, the user wants "something more complete": a real home with a welcome/vehicle info and the ability to **choose what to scan** among the supported sensors, not just see the hardcoded AC pressure.
 
-## Reconciliación con el dominio actual (Paso 1 — verificado contra el código real)
-- **Sensores realmente soportados** (de `packages/backend/src/infrastructure/odx_formulas.json`, fuente de verdad):
-  | DID | Nombre | Unidad | Tipo | Rango normal |
+## Reconciliation with the current domain (Step 1 — verified against the real code)
+- **Actually supported sensors** (from `packages/backend/src/infrastructure/odx_formulas.json`, source of truth):
+  | DID | Name | Unit | Type | Normal range |
   |---|---|---|---|---|
   | IDE00193 | Presión Refrigerante HVAC | bar | LINEAR | 5–16 |
   | IDE00201 | Corriente N280 Compresor | mA | LINEAR | 0–300 |
   | IDE00202 | Estado Activación Compresor | boolean | BITFIELD | on/off |
-  El menú debe listar **estos 3** (no sensores inventados). Al añadir un DID al catálogo backend, debería aparecer aquí (ver decisión D2).
-- **No hay navegación**: `App.tsx` no usa React Navigation (no instalado). Comentario existente: "promote to a navigator when a third screen lands".
-- **`DashboardScreen` está hardcodeado**: `const DID = 'IDE00193'` y `GAUGE_MIN/MAX = 0/25`. Para escanear otros sensores hay que **parametrizarlo** (DID + metadatos). El sensor `IDE00202` es boolean → NO encaja en Gauge/LineChart; necesita una vista on/off.
-- **Runtime**: el endpoint de lectura da 503 con el stub BLE → la home y el dashboard deben degradar con gracia (mostrar estado, no crashear).
+  The menu must list **these 3** (no invented sensors). When a DID is added to the backend catalog, it should appear here (see decision D2).
+- **There is no navigation**: `App.tsx` does not use React Navigation (not installed). Existing comment: "promote to a navigator when a third screen lands".
+- **`DashboardScreen` is hardcoded**: `const DID = 'IDE00193'` and `GAUGE_MIN/MAX = 0/25`. To scan other sensors it must be **parameterized** (DID + metadata). The `IDE00202` sensor is boolean → it does NOT fit Gauge/LineChart; it needs an on/off view.
+- **Runtime**: the read endpoint gives 503 with the BLE stub → the home and the dashboard must degrade gracefully (show state, not crash).
 
-## Decisiones necesarias antes de orquestar (recomendación del redactor; confirmar)
-- **D1 — Navegación**: **DECIDIDO por el usuario (2026-07-05): React Navigation** (`@react-navigation/native` + `@react-navigation/native-stack` + `react-native-screens` + `react-native-safe-area-context`, instaladas vía Expo). Navegación estándar y escalable. Se crea un `RootNavigator` (stack): Home → Dashboard(sensor). `App.tsx` usa `NavigationContainer`. Reemplaza el apilado actual HomeScreen+DashboardScreen.
-- **D2 — Origen de la lista de sensores**: (recomendado) **constante en mobile** `lib/sensor_catalog.ts` que refleje el catálogo (3 sensores), simple y sin red. Alternativa: nuevo endpoint backend `GET /api/sensors` (fuente única real, evita drift, pero es trabajo backend). 
-- **D3 — 3D del vehículo**: **DIFERIDO a SPEC 0009** (no incluido aquí). Motivo: requiere `expo-gl` + `expo-three`/three.js + un asset `.glb` del modelo que no existe en el repo → es M-L por sí solo y es el mayor punto de incertidumbre. Esta SPEC deja en la home un **placeholder** (imagen/ilustración del coche o una tarjeta reservada) marcado como "modelo 3D próximamente", para no bloquear el shell. Ver "3D — nota" abajo.
+## Decisions needed before orchestrating (writer's recommendation; confirm)
+- **D1 — Navigation**: **DECIDED by the user (2026-07-05): React Navigation** (`@react-navigation/native` + `@react-navigation/native-stack` + `react-native-screens` + `react-native-safe-area-context`, installed via Expo). Standard, scalable navigation. A `RootNavigator` (stack) is created: Home → Dashboard(sensor). `App.tsx` uses `NavigationContainer`. It replaces the current HomeScreen+DashboardScreen stacking.
+- **D2 — Source of the sensor list**: (recommended) a **constant in mobile** `lib/sensor_catalog.ts` mirroring the catalog (3 sensors), simple and network-free. Alternative: a new backend endpoint `GET /api/sensors` (real single source, avoids drift, but it is backend work).
+- **D3 — Vehicle 3D**: **DEFERRED to SPEC 0009** (not included here). Reason: it requires `expo-gl` + `expo-three`/three.js + a `.glb` model asset that does not exist in the repo → it is M-L on its own and is the biggest point of uncertainty. This SPEC leaves a **placeholder** on the home (car image/illustration or a reserved card) labeled "3D model coming soon", so as not to block the shell. See "3D — note" below.
 
-## Requisitos Funcionales
-- [x] RF1: `HomeScreen` muestra una bienvenida y una tarjeta de "Información del vehículo" (marca/modelo Seat Ibiza 6F, plataforma MQB A0, y estado de conexión actual del `device_store`).
-- [x] RF2: `HomeScreen` muestra un placeholder visual central para el modelo del vehículo (imagen/ilustración) con la etiqueta "Modelo 3D — próximamente" (el 3D real = SPEC 0009).
-- [x] RF3: `HomeScreen` muestra un menú/lista de sensores escaneables (los 3 del catálogo) con nombre y unidad.
-- [x] RF4: Al pulsar un sensor del menú, navegar al `DashboardScreen` de ese sensor (DID + metadatos).
-- [x] RF5: `DashboardScreen` se parametriza por sensor: acepta el DID, nombre, unidad y rango; usa Gauge/LineChart para sensores LINEAR y una vista on/off para BITFIELD (IDE00202).
-- [x] RF6: Botón "Volver" desde el dashboard a la home.
-- [x] RF7: Degradación con gracia si no hay lectura (503/stub): estados claros, sin crash.
+## Functional Requirements
+- [x] FR1: `HomeScreen` shows a welcome and a "Información del vehículo" (Vehicle information) card (make/model Seat Ibiza 6F, platform MQB A0, and the current connection state from `device_store`).
+- [x] FR2: `HomeScreen` shows a central visual placeholder for the vehicle model (image/illustration) with the label "Modelo 3D — próximamente" (3D model — coming soon) (the real 3D = SPEC 0009).
+- [x] FR3: `HomeScreen` shows a menu/list of scannable sensors (the 3 from the catalog) with name and unit.
+- [x] FR4: When a sensor in the menu is tapped, navigate to that sensor's `DashboardScreen` (DID + metadata).
+- [x] FR5: `DashboardScreen` is parameterized by sensor: it accepts the DID, name, unit and range; it uses Gauge/LineChart for LINEAR sensors and an on/off view for BITFIELD (IDE00202).
+- [x] FR6: "Volver" (Back) button from the dashboard to the home.
+- [x] FR7: Graceful degradation if there is no reading (503/stub): clear states, no crash.
 
-## Requisitos No-Funcionales
-- Sencillez y robustez sobre todo (prioridad del usuario); documentación (JSDoc) en cada pieza.
-- Sin dependencias nativas nuevas si se elige D1/D2 recomendados.
-- No romper los 73 tests mobile existentes; el `DashboardScreen` parametrizado debe seguir cumpliendo sus CAs de 0006 para IDE00193.
+## Non-Functional Requirements
+- Simplicity and robustness above all (user priority); documentation (JSDoc) on every piece.
+- No new native dependencies if the recommended D1/D2 are chosen.
+- Do not break the 73 existing mobile tests; the parameterized `DashboardScreen` must keep meeting its 0006 ACs for IDE00193.
 
-## Criterios de Aceptación
-- [x] CA1: La home renderiza bienvenida + tarjeta de info del vehículo + estado de conexión.
-- [x] CA2: El menú lista exactamente los 3 sensores del catálogo con su nombre y unidad.
-- [x] CA3: Pulsar un sensor navega al dashboard de ese DID (el título/valor del dashboard corresponde al sensor elegido).
-- [x] CA4: El dashboard de un sensor LINEAR (IDE00201, mA, 0–300) muestra Gauge/LineChart con su rango correcto (no el 0–25 hardcodeado).
-- [x] CA5: El dashboard del sensor BITFIELD (IDE00202) muestra una vista on/off (no un gauge numérico).
-- [x] CA6: "Volver" regresa a la home; el placeholder 3D es visible con su etiqueta.
-- [x] CA7: Con el backend caído (503), la home y el dashboard no crashean (estado degradado).
+## Acceptance Criteria
+- [x] AC1: The home renders welcome + vehicle info card + connection state.
+- [x] AC2: The menu lists exactly the 3 catalog sensors with their name and unit.
+- [x] AC3: Tapping a sensor navigates to that DID's dashboard (the dashboard's title/value corresponds to the chosen sensor).
+- [x] AC4: The dashboard of a LINEAR sensor (IDE00201, mA, 0–300) shows Gauge/LineChart with its correct range (not the hardcoded 0–25).
+- [x] AC5: The dashboard of the BITFIELD sensor (IDE00202) shows an on/off view (not a numeric gauge).
+- [x] AC6: "Volver" returns to the home; the 3D placeholder is visible with its label.
+- [x] AC7: With the backend down (503), the home and the dashboard do not crash (degraded state).
 
-## Restricciones Arquitectónicas
-- Clean/SRP: catálogo de sensores como dato (`lib/sensor_catalog.ts`, D2), navegación como estado simple (App.tsx, D1), `HomeScreen` presentacional + acción de navegar, `DashboardScreen` recibe props (no hardcode). Componentes de presentación sin fetch dentro.
-- Reutilizar lo existente: `useAutoRefresh`, `sensor_api.getSensorReading`, `classifyReading/pushReading`, `useSensorHistory` (persistencia 0007), Gauge/AlertBanner/LineChart. Añadir solo un componente `BooleanIndicator` para el BITFIELD.
-- Tipos: usar `SensorReadingResponseDTO`; definir un `SensorCatalogEntry { did, name, unit, kind: 'LINEAR'|'BITFIELD', min?, max? }`. Sin `any`, funciones ≤20 líneas, imports `@/`.
+## Architectural Constraints
+- Clean/SRP: sensor catalog as data (`lib/sensor_catalog.ts`, D2), navigation as simple state (App.tsx, D1), presentational `HomeScreen` + navigate action, `DashboardScreen` receives props (no hardcoding). Presentation components without fetching inside.
+- Reuse what exists: `useAutoRefresh`, `sensor_api.getSensorReading`, `classifyReading/pushReading`, `useSensorHistory` (0007 persistence), Gauge/AlertBanner/LineChart. Add only a `BooleanIndicator` component for the BITFIELD.
+- Types: use `SensorReadingResponseDTO`; define a `SensorCatalogEntry { did, name, unit, kind: 'LINEAR'|'BITFIELD', min?, max? }`. No `any`, functions ≤20 lines, `@/` imports.
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/lib/sensor_catalog.ts` (new) — los 3 sensores + tipo `SensorCatalogEntry` (D2)
-- `packages/mobile/src/screens/HomeScreen.tsx` (modificar) — bienvenida + info vehículo + placeholder + menú
-- `packages/mobile/src/components/SensorMenu.tsx` (new) — lista de sensores pulsable
-- `packages/mobile/src/components/VehicleInfoCard.tsx` (new) — tarjeta de info + placeholder 3D
-- `packages/mobile/src/components/BooleanIndicator.tsx` (new) — vista on/off para BITFIELD
-- `packages/mobile/src/screens/DashboardScreen.tsx` (modificar) — parametrizar por `SensorCatalogEntry` (recibido por route params) + botón/gesto volver; ramificar LINEAR vs BITFIELD; conservar el comportamiento actual para IDE00193
-- `packages/mobile/src/navigation/RootNavigator.tsx` (new) — stack navigator Home → Dashboard(sensor) con tipos de params (D1, React Navigation)
-- `packages/mobile/src/App.tsx` (modificar) — `NavigationContainer` + `RootNavigator` (reemplaza el apilado actual)
-- `packages/mobile/package.json` — +`@react-navigation/native`, `@react-navigation/native-stack`, `react-native-screens`, `react-native-safe-area-context` (instaladas por el orquestador antes de orquestar)
+## Affected Files (planned)
+- `packages/mobile/src/lib/sensor_catalog.ts` (new) — the 3 sensors + `SensorCatalogEntry` type (D2)
+- `packages/mobile/src/screens/HomeScreen.tsx` (modify) — welcome + vehicle info + placeholder + menu
+- `packages/mobile/src/components/SensorMenu.tsx` (new) — tappable sensor list
+- `packages/mobile/src/components/VehicleInfoCard.tsx` (new) — info card + 3D placeholder
+- `packages/mobile/src/components/BooleanIndicator.tsx` (new) — on/off view for BITFIELD
+- `packages/mobile/src/screens/DashboardScreen.tsx` (modify) — parameterize by `SensorCatalogEntry` (received via route params) + back button/gesture; branch LINEAR vs BITFIELD; keep the current behavior for IDE00193
+- `packages/mobile/src/navigation/RootNavigator.tsx` (new) — stack navigator Home → Dashboard(sensor) with param types (D1, React Navigation)
+- `packages/mobile/src/App.tsx` (modify) — `NavigationContainer` + `RootNavigator` (replaces the current stacking)
+- `packages/mobile/package.json` — +`@react-navigation/native`, `@react-navigation/native-stack`, `react-native-screens`, `react-native-safe-area-context` (installed by the orchestrator before orchestrating)
 
 ## Data Flow
 ```
-App (estado: 'home' | {sensor})
-  ├─ HomeScreen(onSelect) → VehicleInfoCard + placeholder 3D + SensorMenu(catalog)
+App (state: 'home' | {sensor})
+  ├─ HomeScreen(onSelect) → VehicleInfoCard + 3D placeholder + SensorMenu(catalog)
   │     └─ onSelect(entry) → App setState({sensor: entry})
   └─ DashboardScreen(sensor, onBack)
-        ├─ LINEAR  → Gauge(min,max) + LineChart + AlertBanner  (como 0006, parametrizado)
+        ├─ LINEAR  → Gauge(min,max) + LineChart + AlertBanner  (as in 0006, parameterized)
         └─ BITFIELD→ BooleanIndicator(value)
         polling useAutoRefresh → getSensorReading(sensor.did) → persist (0007)
 ```
 
-## 3D — nota (por qué se difiere, D3)
-En React Native/Expo el 3D real exige `expo-gl` + `expo-three` (three.js) + un asset `.glb` del Seat Ibiza (no existe en el repo; habría que modelarlo/obtenerlo con licencia). Es un esfuerzo M-L propio y el mayor riesgo técnico/rendimiento. Esta SPEC entrega el shell con un placeholder; el 3D se aborda en **SPEC 0009 (propuesta)** con su decisión de enfoque: (a) 3D real expo-gl/three + asset, (b) render simple/rotación de imagen, (c) modelo genérico. Así el usuario ve la app "más completa" ya, sin bloquearla en el asset 3D.
+## 3D — note (why it is deferred, D3)
+In React Native/Expo, real 3D requires `expo-gl` + `expo-three` (three.js) + a `.glb` asset of the Seat Ibiza (it does not exist in the repo; it would have to be modeled/obtained under license). It is its own M-L effort and the biggest technical/performance risk. This SPEC delivers the shell with a placeholder; the 3D is tackled in **SPEC 0009 (proposal)** with its approach decision: (a) real 3D expo-gl/three + asset, (b) simple render/image rotation, (c) generic model. This way the user sees the app "more complete" right away, without blocking it on the 3D asset.
 
-## Tests Requeridos (ligeros — prioridad del usuario)
-- `sensor_catalog`: contiene los 3 DID esperados con metadatos correctos.
-- `HomeScreen` (smoke): renderiza bienvenida + card + menú con 3 items; `onSelect` se dispara con el DID correcto.
-- `DashboardScreen` parametrizado: con un sensor LINEAR usa Gauge (rango del sensor); con BITFIELD usa BooleanIndicator; regresión de IDE00193 (0006) sigue verde.
-- `App`: el switch de estado alterna home↔dashboard (smoke).
-- Regresión: los 73 tests mobile existentes verdes.
+## Required Tests (light — user priority)
+- `sensor_catalog`: contains the 3 expected DIDs with correct metadata.
+- `HomeScreen` (smoke): renders welcome + card + menu with 3 items; `onSelect` fires with the correct DID.
+- Parameterized `DashboardScreen`: with a LINEAR sensor it uses Gauge (the sensor's range); with BITFIELD it uses BooleanIndicator; IDE00193 regression (0006) stays green.
+- `App`: the state switch toggles home↔dashboard (smoke).
+- Regression: the 73 existing mobile tests green.
 
-## Esfuerzo Estimado
-- [X] M (shell + navegación + parametrización del dashboard; 3D excluido)
-- Wall-clock agentes esperado: ~60-90 min nominal; real probable ~15-25 min de agente activo (§4.1: ~3-4x menos).
+## Estimated Effort
+- [X] M (shell + navigation + dashboard parameterization; 3D excluded)
+- Expected agent wall-clock: ~60-90 min nominal; probable actual ~15-25 min of active agent time (§4.1: ~3-4x less).
 
 ## Retrospective — SPEC 0008
 
-_(Primera SPEC creada vía `/spec-writer` en esta sesión. Retrospective inline (ahorro de agentes por la preocupación de consumo del usuario); mismo alcance.)_
+_(First SPEC created via `/spec-writer` in this session. Inline retrospective (agent savings due to the user's consumption concern); same scope.)_
 
-### Qué salió bien
-- **`/spec-writer` con reconciliación previa** produjo una SPEC 7.8/10 aterrizada contra el código real: cazó que la petición ("modelo 3D en mitad de la pantalla") exigía dependencias pesadas + un asset inexistente, y separó el 3D a una SPEC 0009 futura, entregando ya un shell útil (home + menú + navegación + dashboard parametrizado).
-- **Fix del defecto de clasificación sin romper 0006**: el Arquitecto detectó que `classifyReading` hardcodea límites físicos `[2,25]` (HVAC) → el sensor de corriente (mA 0-300) daría 'Error' permanente. En vez de diferirlo (propuesta del Arquitecto) o de modificar `classifyReading` (rompería tests de 0006), el orquestador añadió una función nueva `classifyByRange(value,min,max)` en `lib/sensor_catalog.ts` y la usó en la rama LINEAR. Correcto para todos los sensores, cero regresión (0006 dashboard tests verdes por visibilidad del banner).
-- **Retrocompat impecable**: `DashboardScreen` dual-props (prop `sensor` > route param > DEFAULT_SENSOR) → los 6 tests de 0006/0007 siguen verdes sin tocarlos; parametrización + ramas LINEAR/BITFIELD nuevas encima.
-- React Navigation integrado (stack Home→Dashboard) con el mock jest de safe-area-context documentado; 95/95 mobile verde.
+### What went well
+- **`/spec-writer` with prior reconciliation** produced a 7.8/10 SPEC grounded against the real code: it caught that the request ("3D model in the middle of the screen") required heavy dependencies + a non-existent asset, and split the 3D off into a future SPEC 0009, already delivering a useful shell (home + menu + navigation + parameterized dashboard).
+- **Fix of the classification defect without breaking 0006**: the Architect detected that `classifyReading` hardcodes physical limits `[2,25]` (HVAC) → the current sensor (mA 0-300) would give a permanent 'Error'. Instead of deferring it (the Architect's proposal) or modifying `classifyReading` (which would break 0006 tests), the orchestrator added a new function `classifyByRange(value,min,max)` in `lib/sensor_catalog.ts` and used it in the LINEAR branch. Correct for all sensors, zero regression (0006 dashboard tests green due to banner visibility).
+- **Impeccable backward compatibility**: `DashboardScreen` dual-props (`sensor` prop > route param > DEFAULT_SENSOR) → the 6 tests from 0006/0007 stay green without touching them; parameterization + new LINEAR/BITFIELD branches on top.
+- React Navigation integrated (stack Home→Dashboard) with the documented jest mock of safe-area-context; 95/95 mobile green.
 
-### Qué salió mal / deuda
-- **`classifyReading` queda sin uso en producción** (superseded por `classifyByRange`); sigue exportada y testeada en `sensor_status.ts`. Deuda menor: consolidar en una única función de clasificación (parametrizable por límites físicos/normales) en una SPEC futura. No se toca ahora para no ampliar blast radius.
-- **NIT UX**: `LinearView` con `reading===null` (antes del primer fetch, ~500ms) muestra status 'Error' + AlertBanner. Transitorio; podría mostrarse un estado "cargando" neutro. No bloqueante.
-- **Anomalía de wall-clock**: el agente Dev reportó ~105 min de duración wall vs ~73k tokens (uso normal) — probable stall/idle, no trabajo activo. Enturbia el datapoint de esta feature (ver §4.1).
+### What went wrong / debt
+- **`classifyReading` is left unused in production** (superseded by `classifyByRange`); it is still exported and tested in `sensor_status.ts`. Minor debt: consolidate into a single classification function (parameterizable by physical/normal limits) in a future SPEC. Not touched now so as not to widen the blast radius.
+- **UX NIT**: `LinearView` with `reading===null` (before the first fetch, ~500ms) shows status 'Error' + AlertBanner. Transient; a neutral "loading" state could be shown. Non-blocking.
+- **Wall-clock anomaly**: the Dev agent reported ~105 min wall duration vs ~73k tokens (normal usage) — probable stall/idle, not active work. It muddies this feature's datapoint (see §4.1).
 
-### Precisión de estimación (7º datapoint, con salvedad)
-- Estimado: M / ~60-90 min (o ~15-25 real) — Real: Architect ~3min + Tests ~2min activos; Dev con duración wall anómala (~105 min elapsed, ~73k tokens → probable idle). Descontando la anomalía, el trabajo activo encaja en el patrón ~3-4x por debajo del nominal. Registrar como datapoint "sucio".
+### Estimation accuracy (7th datapoint, with a caveat)
+- Estimated: M / ~60-90 min (or ~15-25 actual) — Actual: Architect ~3min + Tests ~2min active; Dev with anomalous wall duration (~105 min elapsed, ~73k tokens → probable idle). Discounting the anomaly, the active work fits the pattern ~3-4x below nominal. Record as a "dirty" datapoint.
 
-### Patrones para skill reutilizable
-- `rn-navigation-catalog-driven-ui` (en SKILLS.md): React Navigation native stack + pantalla parametrizada por route params con default retrocompatible + menú guiado por catálogo de datos + `classifyByRange` (clasificación por el rango del propio sensor).
+### Patterns for a reusable skill
+- `rn-navigation-catalog-driven-ui` (in SKILLS.md): React Navigation native stack + screen parameterized by route params with a backward-compatible default + data-catalog-driven menu + `classifyByRange` (classification by the sensor's own range).
 
-### Acción sobre CLAUDE.md / templates
-- §4.1: 7º datapoint (con la salvedad de la anomalía de wall-clock del Dev).
-- Deuda anotada: unificar `classifyReading`/`classifyByRange`; el 3D real = SPEC 0009 (pendiente de elegir asset .glb — investigación de fuentes ya hecha, Sketchfab CC-BY).
-- Nota: fue la 1ª SPEC vía `/spec-writer`; el flujo spec-writer→reconciliación→orquestación funcionó end-to-end.
+### Action on CLAUDE.md / templates
+- §4.1: 7th datapoint (with the caveat about the Dev wall-clock anomaly).
+- Debt noted: unify `classifyReading`/`classifyByRange`; the real 3D = SPEC 0009 (pending choice of the .glb asset — source research already done, Sketchfab CC-BY).
+- Note: it was the 1st SPEC via `/spec-writer`; the spec-writer→reconciliation→orchestration flow worked end-to-end.

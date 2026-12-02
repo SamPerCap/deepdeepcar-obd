@@ -3,7 +3,7 @@ import { LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS } from '@/services/discovery_runn
 import { identifyCodes, fallbackVagSensors } from '@/lib/identify_codes';
 import type { IdentifiedSensor } from '@/lib/identify_codes';
 
-/** Origen de la lista de sensores expuesta a la UI (RF1). */
+/** Origin of the sensor list exposed to the UI (RF1). */
 export type CatalogSource = 'discovery' | 'fallback';
 
 export interface IdentifiedCatalogResult {
@@ -11,16 +11,16 @@ export interface IdentifiedCatalogResult {
   readonly source: CatalogSource;
 }
 
-/** Fallback síncrono (CA2): identidades del catálogo VAG curado — pantallas nunca vacías. */
+/** Synchronous fallback (CA2): identities of the curated VAG catalog — screens never empty. */
 export function fallbackCatalog(): IdentifiedCatalogResult {
   return { sensors: fallbackVagSensors(DEFAULT_ECU_ADDRESS), source: 'fallback' };
 }
 
 /**
- * RF1, núcleo sin React: DiscoveredCode persistidos (SQLite, par vehículo/ECU
- * único de la app) × identifyCodes (0032). Sin descubrimiento, sin ningún
- * SUPPORTED, o ante error → fallback VAG. Nunca lanza (patrón
- * loadPinnedWidgets: resiliencia por degradación, no por excepción).
+ * RF1, React-free core: persisted DiscoveredCode (SQLite, single vehicle/ECU pair
+ * of the app) × identifyCodes (0032). Without discovery, without any
+ * SUPPORTED, or on error → VAG fallback. Never throws (pattern
+ * loadPinnedWidgets: resilience by degradation, not by exception).
  */
 export async function loadIdentifiedCatalog(): Promise<IdentifiedCatalogResult> {
   try {
@@ -32,7 +32,7 @@ export async function loadIdentifiedCatalog(): Promise<IdentifiedCatalogResult> 
       }
     }
   } catch {
-    // resiliente: cae al fallback
+    // resilient: falls back
   }
   return fallbackCatalog();
 }

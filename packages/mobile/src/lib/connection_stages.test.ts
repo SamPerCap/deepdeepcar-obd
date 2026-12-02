@@ -1,7 +1,7 @@
 import { CONNECTION_STAGES, STAGE_LABEL, connectionStepsView, type ConnectionProgress } from './connection_stages';
 
-describe('connection_stages (UI paso 5a)', () => {
-  it('ocho etapas en el orden real del flujo, cada una con texto', () => {
+describe('connection_stages (UI step 5a)', () => {
+  it('eight stages in the real order of the flow, each with text', () => {
     expect(CONNECTION_STAGES).toEqual([
       'searching', 'adapter_found', 'connecting', 'adapter_connected', 'ecu_detected', 'protocol', 'discovering', 'ready'
     ]);
@@ -11,20 +11,20 @@ describe('connection_stages (UI paso 5a)', () => {
     ]);
   });
 
-  it('en curso: anteriores hechas, la actual activa, el resto pendientes', () => {
+  it('in progress: previous done, current active, the rest pending', () => {
     const v = connectionStepsView({ stage: 'adapter_connected', failure: null });
     expect(v.steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'active', 'pending', 'pending', 'pending', 'pending']);
     expect(v.failure).toBeNull();
     expect(v.finished).toBe(false);
   });
 
-  it('lectura disponible: todo hecho y terminado', () => {
+  it('reading available: everything done and finished', () => {
     const v = connectionStepsView({ stage: 'ready', failure: null });
     expect(v.steps.every((s) => s.state === 'done')).toBe(true);
     expect(v.finished).toBe(true);
   });
 
-  it('fallo: marca la etapa que falló, da el último paso correcto y la causa en lenguaje claro', () => {
+  it('failure: marks the stage that failed, gives the last correct step and the cause in plain language', () => {
     const p: ConnectionProgress = { stage: 'ecu_detected', failure: new Error('NO DATA') };
     const v = connectionStepsView(p);
     expect(v.steps.map((s) => s.state)).toEqual(['done', 'done', 'done', 'done', 'failed', 'pending', 'pending', 'pending']);
@@ -35,15 +35,15 @@ describe('connection_stages (UI paso 5a)', () => {
     });
   });
 
-  it('fallo en la primera etapa: no hay paso correcto previo', () => {
+  it('failure in the first stage: there is no previous correct step', () => {
     const v = connectionStepsView({ stage: 'searching', failure: new Error('Bluetooth powered off') });
     expect(v.failure?.lastOk).toBeNull();
     expect(v.failure?.cause).toMatch(/Bluetooth está apagado/);
   });
 
-  it('cada paso lleva icono de texto distinto por estado (no solo color)', () => {
+  it('each step has a distinct text icon per state (not only color)', () => {
     const v = connectionStepsView({ stage: 'protocol', failure: new Error('x') });
     const icons = new Set(v.steps.map((s) => s.icon));
-    expect(icons.size).toBe(3); // hecho, fallido, pendiente
+    expect(icons.size).toBe(3); // done, failed, pending
   });
 });

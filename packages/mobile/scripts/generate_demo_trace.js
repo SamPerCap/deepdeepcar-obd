@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * SPEC 0044 — genera assets/traces/demo_gasolina.json: traza SINTÉTICA (sin VIN
- * ni MAC reales) de un motor de gasolina al ralentí → circulando. Formato
- * ddc-trace v1 ya parseado ({header, frames}) para que Metro lo empaquete como
- * JSON. Determinista (sin Math.random). Uso: node scripts/generate_demo_trace.js
+ * SPEC 0044 — generates assets/traces/demo_gasolina.json: SYNTHETIC trace (no real
+ * VIN or MAC) of a petrol engine going from idle to driving. Format
+ * ddc-trace v1 already parsed ({header, frames}) so Metro bundles it as
+ * JSON. Deterministic (no Math.random). Usage: node scripts/generate_demo_trace.js
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,23 +26,23 @@ push('open', '');
 push('drain', '');
 exchange('ATZ', 'ELM327 v1.5', 300);
 for (const at of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0', 'ATSH7E0']) exchange(at, 'OK');
-exchange('1003', '5003003201F4'); // DiagnosticSessionControl extended (positivo)
+exchange('1003', '5003003201F4'); // DiagnosticSessionControl extended (positive)
 
-// PIDs soportados en el bloque 01-20: 04 carga, 05 refrigerante, 0C rpm, 0D velocidad, 0F aire admisión, 11 acelerador.
+// PIDs supported in block 01-20: 04 load, 05 coolant, 0C rpm, 0D speed, 0F intake air, 11 throttle.
 const SUPPORTED = [0x04, 0x05, 0x0c, 0x0d, 0x0f, 0x11];
 let bitmap = 0;
 for (const pid of SUPPORTED) bitmap |= 1 << (32 - pid);
 exchange('0100', '4100' + (bitmap >>> 0).toString(16).toUpperCase().padStart(8, '0'), 80);
 
-// 60 ciclos de lectura: calentamiento + rampa de rpm/velocidad (curvas suaves deterministas).
+// 60 read cycles: warm-up + rpm/speed ramp (smooth deterministic curves).
 for (let i = 0; i < 60; i++) {
   const phase = i / 59;
   const rpm = Math.round(800 + 1800 * Math.sin(phase * Math.PI) ** 2);
   const speed = Math.round(70 * Math.sin(phase * Math.PI) ** 2);
-  const coolant = Math.round(60 + 30 * phase); // ºC
+  const coolant = Math.round(60 + 30 * phase); // deg C
   const load = Math.round(20 + 45 * Math.sin(phase * Math.PI) ** 2); // %
   const throttle = Math.round(12 + 30 * Math.sin(phase * Math.PI) ** 2); // %
-  const iat = 25 + (i % 3); // ºC
+  const iat = 25 + (i % 3); // deg C
   const raw = rpm * 4;
   exchange('010C', '410C' + h2(raw >> 8) + h2(raw & 0xff));
   exchange('010D', '410D' + h2(speed));
@@ -60,7 +60,7 @@ const trace = {
     startedAt: null,
     appVersion: 'synthetic',
     adapter: {},
-    note: 'Traza sintética de demo (gasolina). Sin datos de vehículo real.'
+    note: 'Synthetic demo trace (petrol). No real vehicle data.'
   },
   frames
 };

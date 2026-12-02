@@ -21,7 +21,7 @@ function fakeStack(reply: (hex: string) => { ecu: string | null; data: Buffer }[
 describe('connectWithStages (UI paso 5a)', () => {
   beforeEach(() => mockEstablish.mockReset());
 
-  it('recorre las ocho etapas en orden y termina en lectura disponible', async () => {
+  it('goes through the eight stages in order and ends with reading available', async () => {
     const stack = fakeStack((h) => (h === '0100' ? [{ ecu: '7E8', data: Buffer.from('410018000000', 'hex') }] : []));
     mockEstablish.mockImplementation(async (_a: string, _f: unknown, onStage: (s: string) => void) => {
       onStage('adapter_found');
@@ -40,7 +40,7 @@ describe('connectWithStages (UI paso 5a)', () => {
     expect(seen[seen.length - 1].detail).toMatch(/datos estándar/);
   });
 
-  it('si la ECU no responde: fallo en «ECU detectada», libera el adaptador y relanza', async () => {
+  it('if the ECU does not respond: failure at «ECU detectada», releases the adapter and rethrows', async () => {
     const stack = fakeStack(() => []);
     mockEstablish.mockImplementation(async (_a: string, _f: unknown, onStage: (s: string) => void) => {
       onStage('adapter_connected');
@@ -54,7 +54,7 @@ describe('connectWithStages (UI paso 5a)', () => {
     expect(stack.connector.disconnect).toHaveBeenCalled();
   });
 
-  it('si falla la conexión con el adaptador: el fallo queda en la etapa alcanzada', async () => {
+  it('if the connection to the adapter fails: the failure stays at the stage reached', async () => {
     mockEstablish.mockImplementation(async (_a: string, _f: unknown, onStage: (s: string) => void) => {
       onStage('adapter_found');
       onStage('connecting');

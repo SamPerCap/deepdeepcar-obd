@@ -15,45 +15,45 @@ import {
 
 describe('raw_read_codec (SPEC 0033)', () => {
   describe('buildMode01Request / buildUdsReadRequest', () => {
-    it('construye [0x01, pid] y [0x22, hi, lo]', () => {
+    it('builds [0x01, pid] and [0x22, hi, lo]', () => {
       expect([...buildMode01Request(0x0c)]).toEqual([0x01, 0x0c]);
       expect([...buildUdsReadRequest(0xab, 0xcd)]).toEqual([0x22, 0xab, 0xcd]);
     });
   });
 
   describe('parseMode01Response', () => {
-    it('devuelve los data bytes de una respuesta válida', () => {
+    it('returns the data bytes of a valid response', () => {
       expect([...parseMode01Response(Buffer.from([0x41, 0x0c, 0x1a, 0xf8]), 0x0c)]).toEqual([0x1a, 0xf8]);
     });
 
-    it('lanza ProtocolError con eco de PID distinto', () => {
+    it('throws ProtocolError on a different PID echo', () => {
       expect(() => parseMode01Response(Buffer.from([0x41, 0x0b, 0x12]), 0x0c)).toThrow(ProtocolError);
     });
 
-    it('lanza ProtocolError con longitud corta (sin data bytes)', () => {
+    it('throws ProtocolError on short length (no data bytes)', () => {
       expect(() => parseMode01Response(Buffer.from([0x41, 0x0c]), 0x0c)).toThrow(ProtocolError);
     });
 
-    it('lanza ProtocolError con servicio no-41 (negativa 7F)', () => {
+    it('throws ProtocolError on a non-41 service (negative 7F)', () => {
       expect(() => parseMode01Response(Buffer.from([0x7f, 0x01, 0x12]), 0x0c)).toThrow(ProtocolError);
     });
   });
 
   describe('didToBytes', () => {
-    it('convierte el hex4 a sus dos bytes', () => {
+    it('converts the hex4 to its two bytes', () => {
       expect(didToBytes('ABCD')).toEqual([0xab, 0xcd]);
       expect(didToBytes('0091')).toEqual([0x00, 0x91]);
     });
   });
 
   describe('parseUdsReadResponse', () => {
-    it('devuelve el payload de una respuesta 0x62 con eco correcto', () => {
+    it('returns the payload of a 0x62 response with a correct echo', () => {
       expect([...parseUdsReadResponse(Buffer.from([0x62, 0xab, 0xcd, 0x01, 0x02]), 0xab, 0xcd)]).toEqual([
         0x01, 0x02
       ]);
     });
 
-    it('lanza UDSNegativeResponseError con NRC en una 7F', () => {
+    it('throws UDSNegativeResponseError with the NRC on a 7F', () => {
       expect.assertions(2);
       try {
         parseUdsReadResponse(Buffer.from([0x7f, 0x22, 0x31]), 0xab, 0xcd);
@@ -63,11 +63,11 @@ describe('raw_read_codec (SPEC 0033)', () => {
       }
     });
 
-    it('lanza ProtocolError con eco de DID distinto', () => {
+    it('throws ProtocolError on a different DID echo', () => {
       expect(() => parseUdsReadResponse(Buffer.from([0x62, 0x00, 0x93, 0x18]), 0xab, 0xcd)).toThrow(ProtocolError);
     });
 
-    it('lanza ProtocolError sin payload (62 AB CD)', () => {
+    it('throws ProtocolError without payload (62 AB CD)', () => {
       expect(() => parseUdsReadResponse(Buffer.from([0x62, 0xab, 0xcd]), 0xab, 0xcd)).toThrow(ProtocolError);
     });
   });

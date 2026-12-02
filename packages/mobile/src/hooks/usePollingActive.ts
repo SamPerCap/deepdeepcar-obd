@@ -3,9 +3,9 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 
 /**
- * true solo si la pantalla tiene el foco de navegación Y la app está en primer plano (R3,
- * auditoría 2026-11-29): las pantallas tapadas por otra o con la app en segundo plano no deben
- * competir por el canal ELM327. Fuera de un navegador (tests de pantalla sueltos) se asume foco.
+ * true only if the screen has navigation focus AND the app is in the foreground (R3,
+ * audit 2026-11-29): screens covered by another one or with the app in the background must not
+ * compete for the ELM327 channel. Outside a navigator (standalone screen tests) focus is assumed.
  */
 export function usePollingActive(): boolean {
   const navigation = useContext(NavigationContext);

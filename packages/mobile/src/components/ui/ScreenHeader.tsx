@@ -8,17 +8,17 @@ import type { IconName } from './icons';
 export interface ScreenHeaderProps {
   title: string;
   icon: IconName;
-  /** Línea pequeña sobre el título (p. ej. la marca en Inicio). */
+  /** Small line above the title (e.g. the brand on Home). */
   eyebrow?: string;
   eyebrowTestID?: string;
-  /** Contenido a la derecha (estado de conexión, DEMO). */
+  /** Content on the right (connection state, DEMO). */
   right?: React.ReactNode;
   testID?: string;
 }
 
 /**
- * UI paso 7 — identidad de pestaña: icono de acento + título grande arriba de
- * cada pestaña, idéntico en las cinco, para saber dónde estás sin leer.
+ * UI step 7 — tab identity: accent icon + large title at the top of
+ * each tab, identical in all five, so you know where you are without reading.
  */
 export function ScreenHeader({ title, icon, eyebrow, eyebrowTestID, right, testID = 'screen-header' }: ScreenHeaderProps): React.JSX.Element {
   return (

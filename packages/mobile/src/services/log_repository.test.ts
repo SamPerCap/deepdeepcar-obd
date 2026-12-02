@@ -177,7 +177,7 @@ describe('enqueueLog / flushLogs (R1 batching, R2 periodic purge)', () => {
   const inserts = () => mockExecCalls.filter((c) => c.sql.startsWith('INSERT INTO app_logs'));
 
   beforeAll(async () => {
-    await initConnectionTables(); // migraciones ya aplicadas: el resto de casos no ve DDL
+    await initConnectionTables(); // migrations already applied: the other cases see no DDL
   });
   afterEach(() => jest.useRealTimers());
 
@@ -185,7 +185,7 @@ describe('enqueueLog / flushLogs (R1 batching, R2 periodic purge)', () => {
     for (let i = 0; i < LOG_BATCH_SIZE - 1; i++) enqueueLog(entry(i));
     expect(mockExecCalls).toHaveLength(0);
     enqueueLog(entry(99));
-    await flushLogs(); // espera al vuelco ya lanzado (buffer vacío -> no-op)
+    await flushLogs(); // waits for the flush already started (empty buffer -> no-op)
     await new Promise((r) => setImmediate(r));
     expect(inserts()).toHaveLength(LOG_BATCH_SIZE);
     expect(inserts()[0].params).toEqual(['debug', 't', 'm0', null, 0]);
@@ -226,7 +226,7 @@ describe('enqueueLog / flushLogs (R1 batching, R2 periodic purge)', () => {
       await flushLogs();
     }
     const deletesBefore = mockExecCalls.filter((c) => c.sql.includes('DELETE FROM app_logs')).length;
-    expect(deletesBefore).toBe(0); // 20 lotes de 24 = 480 < 500
+    expect(deletesBefore).toBe(0); // 20 batches of 24 = 480 < 500
     for (let i = 0; i < 20; i++) enqueueLog(entry(i));
     await flushLogs();
     expect(mockExecCalls.filter((c) => c.sql.includes('DELETE FROM app_logs'))).toHaveLength(2);

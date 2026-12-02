@@ -23,13 +23,13 @@
  * "Registros" link navigates to 'Logs'. All previous assertions preserved
  * unchanged.
  *
- * SPEC 0034 (contract §8.5) — el bloque `SensorMenu` se sustituye por el
- * panel "Sensores del vehículo" respaldado por `useIdentifiedCatalog`
- * (mockeado, igual patrón que usePinnedWidgets/useLiveReadings). Los pins y
- * testIDs de grid pasan a refs canónicas ('DID:0093'…). El botón de
- * diagnóstico cambia de texto (RF6, mismo testID/navegación). Se eliminan
- * los 2 casos de SensorMenu (componente borrado, navegación por-sensor
- * diferida a SPEC 0035); el resto de SPEC 0025/0026/0028/0029 se conserva.
+ * SPEC 0034 (contract §8.5) — the `SensorMenu` block is replaced by the
+ * "Sensores del vehículo" panel backed by `useIdentifiedCatalog`
+ * (mocked, same pattern as usePinnedWidgets/useLiveReadings). Grid pins and
+ * testIDs move to canonical refs ('DID:0093'...). The diagnostic
+ * button changes text (RF6, same testID/navigation). The 2 SensorMenu cases
+ * are removed (component deleted, per-sensor navigation deferred to
+ * SPEC 0035); the rest of SPEC 0025/0026/0028/0029 is kept.
  */
 const mockReconnect = jest.fn();
 jest.mock('@/hooks/useConnection', () => ({
@@ -73,7 +73,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
-  if (!definition) throw new Error(`fixture: ${kind}:${code} no está en el catálogo 0032`);
+  if (!definition) throw new Error(`fixture: ${kind}:${code} is not in catalog 0032`);
   return {
     kind,
     code,
@@ -185,8 +185,8 @@ describe('HomeScreen (SPEC 0025)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Devices');
   });
 
-  describe('bloque C (auditoría 2026-11-29)', () => {
-    it('U1: no muestra un coche fijo ni «Todo en rango» sin haber leído', () => {
+  describe('block C (audit 2026-11-29)', () => {
+    it('U1: does not show a fixed car nor «Todo en rango» without having read', () => {
       render(<HomeScreen />);
       expect(screen.queryByText('Seat Ibiza 6F')).toBeNull();
       expect(screen.queryByText(/Todo en rango/)).toBeNull();
@@ -196,7 +196,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.queryByTestId('vehicle-wireframe-image')).toBeNull();
     });
 
-    it('U1: refleja el VIN, el testigo y las averías leídas', () => {
+    it('U1: reflects the VIN, the warning light and the faults read', () => {
       useHealthReportStore.getState().setQuickRead({ milOn: true, vin: 'VSSZZZ6JZHR000001' });
       useHealthReportStore.getState().set('dtc', {
         dtcs: [{ code: 'P0301', system: 'P', generic: true, status: 'stored', description: 'Fallo de encendido cilindro 1', severity: 'high', known: true }],
@@ -210,7 +210,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-faults-title').props.children).toBe('1 avería confirmada');
     });
 
-    it('U1: tarjetas de salud con lectura real (PID 42 / PID 05)', () => {
+    it('U1: health cards with real reading (PID 42 / PID 05)', () => {
       mockReadings = {
         'PID:42': { did: 'PID:42', value: 14.2, unit: 'V', withinRange: true, range: [0, 65.535] },
         'PID:05': { did: 'PID:05', value: 121, unit: '°C', withinRange: true, range: [-40, 215] }
@@ -220,14 +220,14 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('health-card-coolant-status').props.children).toBe('✕ Problema');
     });
 
-    it('P1-12: sin «Probar conexión» ni «Borrar códigos DTC» en Home', () => {
+    it('P1-12: no «Probar conexión» nor «Borrar códigos DTC» on Home', () => {
       render(<HomeScreen />);
       expect(screen.queryByTestId('home-diagnostic-button')).toBeNull();
       expect(screen.queryByTestId('home-action-clear-dtc')).toBeNull();
       expect(screen.queryByText(/Borrar códigos/)).toBeNull();
     });
 
-    it('U2: conectado, «Leer averías» lanza la lectura rápida en un toque', async () => {
+    it('U2: when connected, «Leer averías» launches the quick read in one tap', async () => {
       mockQuickRead.mockResolvedValue(undefined);
       useDeviceStore.setState({ connectionStatus: 'connected' });
       render(<HomeScreen />);
@@ -237,7 +237,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(mockQuickRead).toHaveBeenCalledTimes(1);
     });
 
-    it('U2/U4: un fallo de lectura se muestra humanizado, no en crudo', async () => {
+    it('U2/U4: a read failure is shown humanized, not raw', async () => {
       mockQuickRead.mockRejectedValue(new Error('ELM327: NO DATA'));
       useDeviceStore.setState({ connectionStatus: 'connected' });
       render(<HomeScreen />);
@@ -247,7 +247,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-error').props.children).toMatch(/no devolvió datos/);
     });
 
-    it('U2: chequeo y segunda mano a un toque llevan a Salud', () => {
+    it('U2: check and used-car are one tap away and lead to Health', () => {
       useDeviceStore.setState({ connectionStatus: 'connected' });
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
@@ -257,12 +257,12 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'Health');
     });
 
-    it('paso 2: la barra inferior la pone el navegador, no Home', () => {
+    it('step 2: the bottom bar is provided by the navigator, not Home', () => {
       render(<HomeScreen navigation={makeNavigation()} />);
       expect(screen.queryByTestId('main-nav')).toBeNull();
     });
 
-    it('U3: sin adaptador, «Probar sin adaptador» conecta la demo', async () => {
+    it('U3: without an adapter, «Probar sin adaptador» connects the demo', async () => {
       mockConnectOffline.mockResolvedValue(undefined);
       render(<HomeScreen />);
       await act(async () => {
@@ -271,7 +271,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(mockConnectOffline).toHaveBeenCalledWith('DEMO', 'Demo (replay)');
     });
 
-    it('U3: los escenarios del simulador están a un toque desde Home', async () => {
+    it('U3: simulator scenarios are one tap away from Home', async () => {
       mockConnectOffline.mockResolvedValue(undefined);
       render(<HomeScreen />);
       fireEvent.press(screen.getByTestId('home-toggle-sim'));
@@ -283,7 +283,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(mockConnectOffline.mock.calls[0][0]).toMatch(/^SIM:/);
     });
 
-    it('U3: distintivo DEMO en la cabecera durante una sesión offline', () => {
+    it('U3: DEMO badge in the header during an offline session', () => {
       useDeviceStore.setState({ connectionStatus: 'connected', offlineDemo: true });
       render(<HomeScreen />);
       expect(screen.getByTestId('demo-badge')).toBeTruthy();
@@ -292,7 +292,7 @@ describe('HomeScreen (SPEC 0025)', () => {
   });
 
   describe('telemetry widget grid (SPEC 0026 RF5)', () => {
-    it('mounts the grid with the 3 pinned sensors (refs canónicas, SPEC 0034)', () => {
+    it('mounts the grid with the 3 pinned sensors (canonical refs, SPEC 0034)', () => {
       render(<HomeScreen />);
 
       expect(screen.getByTestId('telemetry-widget-grid')).toBeTruthy();
@@ -311,8 +311,8 @@ describe('HomeScreen (SPEC 0025)', () => {
     });
   });
 
-  describe('catálogo de sensores en Home (SPEC 0034 RF3)', () => {
-    it('muestra el contador de sensores identificados y el aviso de descubrimiento en fallback (CA2)', () => {
+  describe('sensor catalog on Home (SPEC 0034 RF3)', () => {
+    it('shows the identified sensors counter and the discovery notice in fallback (CA2)', () => {
       render(<HomeScreen />);
 
       expect(screen.getByTestId('home-sensor-catalog')).toBeTruthy();
@@ -320,7 +320,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-discovery-notice')).toBeTruthy();
     });
 
-    it('oculta el aviso cuando el catálogo viene de un descubrimiento real', () => {
+    it('hides the notice when the catalog comes from a real discovery', () => {
       mockCatalog = { sensors: [identifiedFixture('PID', '0C')], source: 'discovery', ready: true };
       render(<HomeScreen />);
 
@@ -328,7 +328,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-sensor-catalog-count').props.children).toBe(1);
     });
 
-    it('el botón destacado navega a TelemetryAdvanced', () => {
+    it('the featured button navigates to TelemetryAdvanced', () => {
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
 
@@ -337,7 +337,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(navigation.navigate).toHaveBeenCalledWith('TelemetryAdvanced');
     });
 
-    it('CA3: un PID estándar anclado renderiza su widget con lectura viva (mockeada)', () => {
+    it('CA3: a pinned standard PID renders its widget with a live (mocked) reading', () => {
       mockPinned = ['PID:0C'];
       mockReadings = { 'PID:0C': { did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] } };
       render(<HomeScreen />);
@@ -347,8 +347,8 @@ describe('HomeScreen (SPEC 0025)', () => {
     });
   });
 
-  describe('etapas de conexión (UI paso 5a)', () => {
-    it('mientras conecta muestra la secuencia con la etapa en curso', () => {
+  describe('connection stages (UI step 5a)', () => {
+    it('while connecting shows the sequence with the stage in progress', () => {
       useDeviceStore.setState({ connectionStatus: 'connecting', connectionProgress: { stage: 'protocol', failure: null } });
       render(<HomeScreen />);
       expect(screen.getByTestId('connection-stages')).toBeTruthy();
@@ -357,7 +357,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.queryByTestId('connection-retry')).toBeNull();
     });
 
-    it('si falla: último paso correcto, causa clara y Reintentar repite el último intento', () => {
+    it('on failure: last correct step, clear cause and Reintentar repeats the last attempt', () => {
       render(<HomeScreen />);
       fireEvent.press(screen.getByTestId('home-action-try-demo'));
       expect(mockConnectOffline).toHaveBeenCalledTimes(1);
@@ -370,7 +370,7 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(mockConnectOffline).toHaveBeenCalledTimes(2);
     });
 
-    it('conectado sin fallo: la tarjeta desaparece', () => {
+    it('connected without failure: the card disappears', () => {
       useDeviceStore.setState({ connectionStatus: 'connected', connectionProgress: { stage: 'ready', failure: null } });
       render(<HomeScreen />);
       expect(screen.queryByTestId('connection-stages')).toBeNull();

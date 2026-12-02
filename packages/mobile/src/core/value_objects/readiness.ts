@@ -1,7 +1,7 @@
 /**
- * SPEC 0047 — estado de los monitores OBD (modo 01 PID 01 "desde borrado" y PID 41 "este ciclo").
- * Layout SAE J1979: A = MIL (bit 7) + nº DTC (bits 0-6); B = continuos (bits 0-2 soportado,
- * 4-6 incompleto) + bit 3 encendido por compresión; C = no continuos soportados; D = incompletos.
+ * SPEC 0047 — OBD monitor status (mode 01 PID 01 "since clear" and PID 41 "this cycle").
+ * SAE J1979 layout: A = MIL (bit 7) + DTC count (bits 0-6); B = continuous (bits 0-2 supported,
+ * 4-6 incomplete) + bit 3 compression ignition; C = non-continuous supported; D = incomplete.
  */
 
 export type MonitorId =
@@ -30,10 +30,10 @@ export interface MonitorState {
 
 export interface ReadinessStatus {
   readonly milOn: boolean;
-  /** Nº de DTC confirmados según la ECU (solo PID 01; null en PID 41). */
+  /** Number of confirmed DTCs according to the ECU (PID 01 only; null in PID 41). */
   readonly dtcCount: number | null;
   readonly compressionIgnition: boolean;
-  /** Solo los monitores SOPORTADOS por el coche. */
+  /** Only the monitors SUPPORTED by the car. */
   readonly monitors: readonly MonitorState[];
 }
 
@@ -60,7 +60,7 @@ export const MONITOR_LABEL: Readonly<Record<MonitorId, string>> = {
   pmFilter: 'Filtro de partículas'
 };
 
-/** Decodifica los 4 bytes de datos (sin `41 01`). `sinceClear` = PID 01 (true) o PID 41 (false). */
+/** Decodes the 4 data bytes (without `41 01`). `sinceClear` = PID 01 (true) or PID 41 (false). */
 export function decodeReadiness(data: Buffer, sinceClear: boolean): ReadinessStatus {
   if (data.length < 4) throw new Error(`Readiness needs 4 data bytes, got ${data.length}`);
   const [a, b, c, d] = data;
@@ -81,7 +81,7 @@ export function decodeReadiness(data: Buffer, sinceClear: boolean): ReadinessSta
   };
 }
 
-/** Inversa (para tests): construye los 4 bytes desde un estado. */
+/** Inverse (for tests): builds the 4 bytes from a state. */
 export function encodeReadiness(status: ReadinessStatus): Buffer {
   let a = (status.milOn ? 0x80 : 0) | ((status.dtcCount ?? 0) & 0x7f);
   let b = status.compressionIgnition ? 0x08 : 0;

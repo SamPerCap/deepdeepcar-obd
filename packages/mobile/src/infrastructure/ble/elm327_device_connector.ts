@@ -15,22 +15,22 @@ import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
 export interface Elm327ConnectorOptions {
-  header: string; // ATSH físico (UDS, ECU de motor), hex sin 'AT', p. ej. '7E0'
-  /** P1-1: cabecera funcional (broadcast) para los modos OBD 01/02/03/07/09; responden todas las ECU. */
+  header: string; // physical ATSH (UDS, engine ECU), hex without 'AT', e.g. '7E0'
+  /** P1-1: functional header (broadcast) for OBD modes 01/02/03/07/09; all ECUs respond. */
   functionalHeader?: string;
   initSequence: readonly string[]; // AT cmds WITHOUT trailing CR; connector appends CR
-  drainQuietMs: number; // ventana de silencio para drain() (SPEC 0037)
+  drainQuietMs: number; // quiet window for drain() (SPEC 0037)
   drainMaxMs: number; // cap total de drain() (SPEC 0037)
-  maxRetries?: number; // SPEC 0045: reintentos tras timeout/respuesta corrupta (defecto 1)
-  resetTimeoutMs?: number; // P1-3: timeout propio de ATZ (los clones tardan en reiniciar)
-  optionalInitCommands?: readonly string[]; // P1-3: si fallan (clon que no los soporta, traza antigua) se sigue
+  maxRetries?: number; // SPEC 0045: retries after timeout/corrupt response (default 1)
+  resetTimeoutMs?: number; // P1-3: dedicated ATZ timeout (clones are slow to reset)
+  optionalInitCommands?: readonly string[]; // P1-3: if they fail (clone that does not support them, old trace) carry on
 }
 
 export const DEFAULT_ELM327_OPTIONS: Elm327ConnectorOptions = {
   header: '7E0',
   functionalHeader: '7DF',
-  // P1-3: ATAT1 = timing adaptativo (espera a la ECU lenta sin disparar NO DATA antes de tiempo).
-  // P1-1: ATH1 = cabeceras CAN en la respuesta, para saber qué ECU contestó.
+  // P1-3: ATAT1 = adaptive timing (waits for a slow ECU without triggering NO DATA too early).
+  // P1-1: ATH1 = CAN headers in the response, to know which ECU answered.
   initSequence: ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATAT1', 'ATSP0'],
   drainQuietMs: 60,
   drainMaxMs: 500,
@@ -39,13 +39,13 @@ export const DEFAULT_ELM327_OPTIONS: Elm327ConnectorOptions = {
   optionalInitCommands: ['ATAT1', 'ATH1']
 };
 
-/** P1-1: servicios OBD (SAE J1979) que se piden en broadcast; el resto (UDS 10/22/3E/19) va a la ECU física. */
+/** P1-1: OBD services (SAE J1979) requested via broadcast; the rest (UDS 10/22/3E/19) go to the physical ECU. */
 const FUNCTIONAL_SERVICES = new Set([0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a]);
 
-/** SPEC 0045 RF5: solo se reintenta lo transitorio; NO DATA, '?' o un NRC son respuestas definitivas. */
+/** SPEC 0045 RF5: only transient failures are retried; NO DATA, '?' or an NRC are final responses. */
 function isRetryable(error: unknown): boolean {
   if (error instanceof TimeoutError) return true;
-  // P1-2: BUS BUSY es transitorio (bus ocupado); el resto de tokens de error son definitivos.
+  // P1-2: BUS BUSY is transient (bus busy); the remaining error tokens are final.
   return error instanceof Elm327Error && /unparseable|empty response|incomplete multi-frame|BUS BUSY/.test(error.message);
 }
 
@@ -62,9 +62,9 @@ function isRetryable(error: unknown): boolean {
  */
 export class Elm327DeviceConnector implements IDeviceConnector {
   private connected = false;
-  /** Cabecera ATSH vigente en el adaptador (evita repetir ATSH en cada petición). */
+  /** ATSH header currently set on the adapter (avoids repeating ATSH on every request). */
   private currentHeader: string | null = null;
-  /** false si el adaptador o la traza rechazó el ATSH funcional: todo va a la cabecera física. */
+  /** false if the adapter or trace rejected the functional ATSH: everything goes to the physical header. */
   private functionalUsable = true;
 
   constructor(
@@ -77,8 +77,8 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   }
 
   /**
-   * Auditoría C2: avisa del corte del enlace (no del disconnect() pedido). Marca el
-   * connector como desconectado antes de avisar. No-op si el pipe no lo soporta.
+   * Audit C2: reports a link drop (not a requested disconnect()). Marks the
+   * connector as disconnected before notifying. No-op if the pipe does not support it.
    */
   onLinkLost(listener: (error: Error) => void): () => void {
     return (
@@ -91,7 +91,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
 
   async connect(address: string): Promise<void> {
     await this.pipe.open(address);
-    await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // RF1: limpia sobrante de sesión previa
+    await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // RF1: clears leftovers from a previous session
     this.currentHeader = null;
     this.functionalUsable = this.options.functionalHeader !== undefined;
     for (const cmd of this.options.initSequence) {
@@ -117,16 +117,16 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   }
 
   /**
-   * SPEC 0046: todas las respuestas (una por ECU / mensaje multi-frame). Mismos
-   * reintentos que send(); usado por modos 03/07 que pueden traer varias líneas.
+   * SPEC 0046: all responses (one per ECU / multi-frame message). Same
+   * retries as send(); used by modes 03/07 which can return several lines.
    */
   async sendAll(data: Buffer): Promise<Buffer[]> {
     return (await this.sendAllEcu(data)).map((m) => m.data);
   }
 
   /**
-   * P1-1: como sendAll pero con la ECU que respondió (CAN-ID, o null si el adaptador no da
-   * cabeceras). Los modos OBD van en broadcast (7DF); UDS a la ECU física (7E0).
+   * P1-1: like sendAll but with the ECU that answered (CAN-ID, or null if the adapter gives no
+   * headers). OBD modes go via broadcast (7DF); UDS to the physical ECU (7E0).
    */
   async sendAllEcu(data: Buffer): Promise<EcuMessage[]> {
     if (!this.connected) {
@@ -139,7 +139,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (attempt > 0) {
         logWarn('elm327_connector', 'retrying request', { request: data.toString('hex'), attempt, ...errorMeta(lastError) });
-        await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // descarta la respuesta tardía
+        await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // discards the late response
       }
       try {
         return await this.sendOnce(data, requestLine);
@@ -151,7 +151,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     throw lastError;
   }
 
-  /** P1-1: cambia la cabecera solo si hace falta; un ATSH funcional rechazado se desactiva para la sesión. */
+  /** P1-1: changes the header only when needed; a rejected functional ATSH is disabled for the session. */
   private async selectHeader(service: number): Promise<void> {
     const functional = this.options.functionalHeader;
     const target = functional !== undefined && this.functionalUsable && FUNCTIONAL_SERVICES.has(service) ? functional : this.options.header;
@@ -177,15 +177,15 @@ export class Elm327DeviceConnector implements IDeviceConnector {
       logInfo('elm327_connector', 'status echo OK; drain and resend once', { request: data.toString('hex') });
       raw = await this.pipe.writeAndRead(requestLine); // re-emite UNA vez
       if (isStatusEcho(raw.toString('ascii'))) {
-        // SPEC 0045: el resync de 0037 ya se gastó; no es transitorio, no se reintenta.
+        // SPEC 0045: the 0037 resync is already spent; not transient, not retried.
         logWarn('elm327_connector', 'persistent status echo after resync', { request: data.toString('hex') });
         throw new Elm327Error('ELM327: persistent status echo (OK) after resync.');
       }
     }
     try {
-      return parseElm327Messages(raw.toString('ascii')); // sigue no-hex -> lanza (CA3); P1-1: CAN-ID si hay cabeceras
+      return parseElm327Messages(raw.toString('ascii')); // still non-hex -> throws (CA3); P1-1: CAN-ID if there are headers
     } catch (error) {
-      // SPEC 0054 RF3: NO DATA es una respuesta legítima de la ECU (PID no soportado), no un fallo.
+      // SPEC 0054 RF3: NO DATA is a legitimate ECU response (unsupported PID), not a failure.
       const level = /NO DATA/.test(raw.toString('ascii').toUpperCase()) ? logInfo : logWarn;
       level('elm327_connector', 'response rejected by codec', {
         request: data.toString('hex'),

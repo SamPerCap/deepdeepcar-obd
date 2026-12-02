@@ -1,79 +1,79 @@
 # PROJECT_DEFINITION — Coche OBD II Scanner
 
-**Versión**: 1.0  
-**Fecha**: 2026-07-02  
-**Status**: APPROVED (histórico — ver aviso de superación abajo)
+**Version**: 1.0  
+**Date**: 2026-07-02  
+**Status**: APPROVED (historical — see the supersession notice below)
 
 ---
 
-> ⚠️ **Superado parcialmente (2026-07-21)**: este documento describe el diseño original — backend como hub central, mobile como "thin client" HTTP (§3.4), dashboard web como parte del alcance futuro (§1). El usuario ha decidido desde entonces que **el único producto es la app Android nativa**, sin backend desplegado ni dashboard web (ver `CLAUDE.md` header y `specs/ANDROID_MOBILE_ROADMAP.md`). Se mantiene este documento como registro histórico de las decisiones de stack (TypeScript vs C#, Clean Architecture, DIP) que **siguen vigentes** — solo la topología backend↔mobile↔web (§3.4, §5, §8 Docker/PostgreSQL como servicio) ha cambiado: el backend hoy es fuente de lógica que se copia a mobile, no un servicio corriendo.
+> ⚠️ **Partially superseded (2026-07-21)**: this document describes the original design — backend as central hub, mobile as an HTTP "thin client" (§3.4), web dashboard as part of the future scope (§1). The user has since decided that **the only product is the native Android app**, with no deployed backend and no web dashboard (see the `CLAUDE.md` header and `specs/ANDROID_MOBILE_ROADMAP.md`). This document is kept as a historical record of the stack decisions (TypeScript vs C#, Clean Architecture, DIP), which **remain in force** — only the backend↔mobile↔web topology (§3.4, §5, §8 Docker/PostgreSQL as a service) has changed: today the backend is a source of logic that gets copied into mobile, not a running service.
 
 ---
 
-## 1. Visión del Proyecto
+## 1. Project Vision
 
-**Misión**: Crear una plataforma universal de diagnóstico OBD II que democratice el acceso a datos de vehículos, permitiendo:
-- ✅ Lectura de sensores en tiempo real (presión, corriente, temperatura)
-- ✅ Análisis de fallas (DTCs) con árbol de decisión inteligente
-- ✅ Diagnóstico profundo HVAC (CE 561/2006 compliance no aplica, pero arquitectura extensible)
-- ✅ Uso desde Android, sin necesidad de software privado (VW, Bosch)
+**Mission**: Build a universal OBD II diagnostic platform that democratizes access to vehicle data, enabling:
+- ✅ Real-time sensor reading (pressure, current, temperature)
+- ✅ Fault analysis (DTCs) with a smart decision tree
+- ✅ Deep HVAC diagnostics (EC 561/2006 compliance does not apply, but the architecture is extensible)
+- ✅ Use from Android, with no need for proprietary software (VW, Bosch)
 
-**Alcance MVP** (Fase 1):
-- Backend API REST (Node.js + Express)
-- Conexión Vgate iCar Pro (Bluetooth 4.0)
-- Lectura sensores HVAC Seat Ibiza MQB A0
-- APK Android básica (React Native + Expo)
-- Persistencia PostgreSQL
+**MVP scope** (Phase 1):
+- REST API backend (Node.js + Express)
+- Vgate iCar Pro connection (Bluetooth 4.0)
+- HVAC sensor reading on Seat Ibiza MQB A0
+- Basic Android APK (React Native + Expo)
+- PostgreSQL persistence
 
-**Alcance Futuro** (Fase 2+):
-- Soporte multi-OEM (Bosch, Delphi)
-- UI web avanzada (dashboard, históricos)
-- Análisis predictivo (ML)
-- Integración CAN directo (no solo OBD)
+**Future scope** (Phase 2+):
+- Multi-OEM support (Bosch, Delphi)
+- Advanced web UI (dashboard, history)
+- Predictive analysis (ML)
+- Direct CAN integration (not just OBD)
 
 ---
 
-## 2. Stack Técnico Justificado
+## 2. Justified Technical Stack
 
-### ¿Por qué TypeScript (NO C# .NET)?
+### Why TypeScript (NOT C# .NET)?
 
-| Criterio | TypeScript | C# .NET | Ganador |
+| Criterion | TypeScript | C# .NET | Winner |
 |----------|-----------|---------|---------|
-| **OBD II maduro** | ✅ python-obd equivalente | ❌ Pocas librerías | **TS** |
-| **Exportable Android** | ✅ React Native native | ❌ MAUI, Xamarin deprecated | **TS** |
-| **Un solo lenguaje** | ✅ Backend + mobile | ❌ 2 lenguajes | **TS** |
-| **UDS/CAN puro** | ✅ Fácil implementar | ✅ Fácil implementar | TIE |
-| **BLE libraries** | ✅ react-native-ble-plx | ⚠️ Menos maduro | **TS** |
-| **Curva aprendizaje** | ✅ JS con tipos | ⚠️ Más verboso | **TS** |
-| **Producción crítica** | ⚠️ Node.js, pero serverless ready | ✅ .NET robusto | TIE |
+| **Mature OBD II** | ✅ python-obd equivalent | ❌ Few libraries | **TS** |
+| **Android export** | ✅ React Native native | ❌ MAUI, Xamarin deprecated | **TS** |
+| **Single language** | ✅ Backend + mobile | ❌ 2 languages | **TS** |
+| **Pure UDS/CAN** | ✅ Easy to implement | ✅ Easy to implement | TIE |
+| **BLE libraries** | ✅ react-native-ble-plx | ⚠️ Less mature | **TS** |
+| **Learning curve** | ✅ JS with types | ⚠️ More verbose | **TS** |
+| **Mission-critical production** | ⚠️ Node.js, but serverless ready | ✅ Robust .NET | TIE |
 
-**Decisión**: TypeScript gana en flexibilidad, exportabilidad y madurez de librerías OBD II.
+**Decision**: TypeScript wins on flexibility, exportability and OBD II library maturity.
 
-### ¿Por qué Monorepo (Lerna + Yarn Workspaces)?
+### Why a Monorepo (Lerna + Yarn Workspaces)?
 
 ```
-Ventajas:
-✅ Código compartido (DTOs, types) sin publicar a npm
-✅ Sincronización de versiones automática
-✅ CI/CD unificado (una repo = un flujo)
-✅ Refactor cross-package fácil
-✅ DevX: un npm install, todos los packages listos
+Advantages:
+✅ Shared code (DTOs, types) without publishing to npm
+✅ Automatic version synchronization
+✅ Unified CI/CD (one repo = one flow)
+✅ Easy cross-package refactoring
+✅ DevX: one npm install, all packages ready
 
-Alternativas rechazadas:
-❌ Separate repos: duplicación de DTOs, CI complicado
-❌ npm packages privados: overhead de versionado
+Rejected alternatives:
+❌ Separate repos: DTO duplication, complicated CI
+❌ Private npm packages: versioning overhead
 ```
 
 ---
 
-## 3. Decisiones Arquitectónicas
+## 3. Architectural Decisions
 
 ### 3.1 Clean Architecture + DDD
 
-**Por qué**:
-- ✅ Domain logic separada de infraestructura (cambiamos BLE → serial sin tocar core)
-- ✅ Testeable (mocks de interfaces)
-- ✅ Escalable (agregar OEM es agregar un adapter)
+**Why**:
+- ✅ Domain logic separated from infrastructure (we switch BLE → serial without touching core)
+- ✅ Testable (interface mocks)
+- ✅ Scalable (adding an OEM means adding an adapter)
 
 **Layers**:
 ```
@@ -107,32 +107,32 @@ class ScanService {
   }
 }
 
-// Inyectamos en DI container
+// Inject into the DI container
 container.bind<IDeviceConnector>('DeviceConnector')
-  .to(BLEConnection)  // O SerialConnection
+  .to(BLEConnection)  // Or SerialConnection
 ```
 
-**Ventaja**: Si mañana VGate cambia protocolo, solo reemplazamos `BLEConnection`, no `ScanService`.
+**Advantage**: if VGate changes its protocol tomorrow, we only replace `BLEConnection`, not `ScanService`.
 
 ### 3.3 Database: PostgreSQL (Backend) + SQLite (Mobile)
 
-| Aspecto | PostgreSQL | SQLite | Decisión |
+| Aspect | PostgreSQL | SQLite | Decision |
 |--------|-----------|--------|----------|
-| **Backend** | ✅ Escalable, relaciones complejas | ❌ Single-file | **PostgreSQL** |
-| **Mobile** | ⚠️ Requiere server | ✅ Embebida, offline-first | **SQLite** |
+| **Backend** | ✅ Scalable, complex relations | ❌ Single-file | **PostgreSQL** |
+| **Mobile** | ⚠️ Requires a server | ✅ Embedded, offline-first | **SQLite** |
 
 ```
 Backend: PostgreSQL
-  ├─ Almacena históricos, configuración, usuarios
+  ├─ Stores history, configuration, users
   └─ TypeORM migrations
   
 Mobile: SQLite (react-native-sqlite-storage)
-  ├─ Cache local de sensores
-  ├─ Históricos offline
-  └─ Sincronización a PostgreSQL vía API
+  ├─ Local sensor cache
+  ├─ Offline history
+  └─ Sync to PostgreSQL via API
 ```
 
-### 3.4 Comunicación Backend ↔ Mobile
+### 3.4 Backend ↔ Mobile Communication
 
 ```
 Mobile (React Native)
@@ -144,16 +144,16 @@ Device (Vgate iCar Pro)
 Vehicle (Seat Ibiza)
 ```
 
-**Por qué NO hacer mobile conecte directo a BLE**:
-- ❌ Lógica duplicada (UDS protocol en backend + mobile)
-- ❌ Difícil mantener sincronización
-- ✅ Centralizar lógica en backend, mobile es thin client
+**Why NOT have mobile connect directly over BLE**:
+- ❌ Duplicated logic (UDS protocol in backend + mobile)
+- ❌ Hard to keep in sync
+- ✅ Centralize logic in the backend, mobile is a thin client
 
 ---
 
-## 4. Mappeo de Requisitos Técnicos
+## 4. Technical Requirements Mapping
 
-### Conexión Física (Vgate iCar Pro)
+### Physical Connection (Vgate iCar Pro)
 
 ```typescript
 // infrastructure/ble_connection.ts
@@ -162,45 +162,45 @@ interface BLEConfig {
   serviceUUID: string     // BLE service UUID
   rxCharacteristic: string
   txCharacteristic: string
-  baudRate: 500           // kbps para CAN
+  baudRate: 500           // kbps for CAN
 }
 
 class BLEConnection implements IDeviceConnector {
   async connect(address: string): Promise<void>
-  async send(data: Buffer): Promise<Buffer>  // Para UDS frames
+  async send(data: Buffer): Promise<Buffer>  // For UDS frames
   async disconnect(): Promise<void>
 }
 ```
 
-### Protocolo UDS (ISO 14229)
+### UDS Protocol (ISO 14229)
 
 ```typescript
 // infrastructure/uds_handler.ts
 class UDSHandler implements IProtocolHandler {
-  // Envía: 10 03 (extended diagnostic session)
+  // Sends: 10 03 (extended diagnostic session)
   async openExtendedSession(): Promise<void>
   
-  // Lee sensor: IDE00193 (presión refrigerante)
+  // Reads sensor: IDE00193 (refrigerant pressure)
   async readDataByIdentifier(did: string): Promise<Buffer>
   
-  // Maneja errores: 7F 22 31, 4E 4F 20 44
+  // Handles errors: 7F 22 31, 4E 4F 20 44
   async handleNegativeResponse(response: Buffer): Promise<void>
 }
 ```
 
-### Conversión de Valores (ODX)
+### Value Conversion (ODX)
 
 ```typescript
 // infrastructure/odx_translator.ts
 class ODXTranslator {
-  // Mapeo: IDE00193 → presión en bar
+  // Mapping: IDE00193 → pressure in bar
   private formulas = {
     IDE00193: (bytes: Buffer) => {
-      // Fórmula: (byte[0] * 0.5) + 0 = presión en bar
+      // Formula: (byte[0] * 0.5) + 0 = pressure in bar
       return (bytes[0] * 0.5)
     },
     IDE00201: (bytes: Buffer) => {
-      // Fórmula: byte[0] = corriente en mA
+      // Formula: byte[0] = current in mA
       return bytes[0]
     }
   }
@@ -211,16 +211,16 @@ class ODXTranslator {
 }
 ```
 
-### Árbol de Decisión (HVAC Diagnostics)
+### Decision Tree (HVAC Diagnostics)
 
 ```typescript
 // application/services/hvac_analyzer.ts
 class HVACAnalyzer {
-  analyze(presion: number, corriente: number, estado: boolean): DiagnosticResult {
-    // Lógica: Si P < 2 → fuga, Si P > 25 → fallo ventilador, etc.
-    if (presion < 2) return { fault: 'LEAK_DETECTED', severity: 'HIGH' }
-    if (presion > 25) return { fault: 'FAN_FAILURE', severity: 'CRITICAL' }
-    if (estado && corriente === 0) return { fault: 'VALVE_STUCK', severity: 'MEDIUM' }
+  analyze(pressure: number, current: number, state: boolean): DiagnosticResult {
+    // Logic: if P < 2 → leak, if P > 25 → fan failure, etc.
+    if (pressure < 2) return { fault: 'LEAK_DETECTED', severity: 'HIGH' }
+    if (pressure > 25) return { fault: 'FAN_FAILURE', severity: 'CRITICAL' }
+    if (state && current === 0) return { fault: 'VALVE_STUCK', severity: 'MEDIUM' }
     return { fault: 'HEALTHY', severity: 'NONE' }
   }
 }
@@ -228,27 +228,27 @@ class HVACAnalyzer {
 
 ---
 
-## 5. API REST (Backend)
+## 5. REST API (Backend)
 
-### Endpoints Principales
+### Main Endpoints
 
 ```
-GET    /api/devices              ← Dispositivos emparejados
-POST   /api/devices/:id/connect  ← Conectar Vgate
-GET    /api/devices/:id/sensors  ← Listar sensores disponibles
-GET    /api/sensors/:id/readings ← Lectura en tiempo real
-GET    /api/diagnostics          ← Histórico de fallas
-POST   /api/diagnostics/scan     ← Iniciar escaneo completo
+GET    /api/devices              ← Paired devices
+POST   /api/devices/:id/connect  ← Connect Vgate
+GET    /api/devices/:id/sensors  ← List available sensors
+GET    /api/sensors/:id/readings ← Real-time reading
+GET    /api/diagnostics          ← Fault history
+POST   /api/diagnostics/scan     ← Start a full scan
 ```
 
-### Ejemplo Response
+### Example Response
 
 ```json
 GET /api/sensors/IDE00193/readings
 
 {
   "sensor_id": "IDE00193",
-  "name": "Presión Refrigerante",
+  "name": "Refrigerant Pressure",
   "value": 12.5,
   "unit": "bar",
   "timestamp": "2026-07-02T10:30:45Z",
@@ -261,39 +261,39 @@ GET /api/sensors/IDE00193/readings
 
 ## 6. Mobile App (React Native + Expo)
 
-### Screens Principales
+### Main Screens
 
 ```
 HomeScreen
-  ├─ Estado de conexión
-  ├─ Botón "Escanear"
-  └─ Últimas lecturas
+  ├─ Connection status
+  ├─ "Escanear" (Scan) button
+  └─ Latest readings
 
 DevicesScreen
-  ├─ Lista de VGates emparejados
-  ├─ Búsqueda BLE
-  └─ Historial de conexiones
+  ├─ List of paired VGates
+  ├─ BLE search
+  └─ Connection history
 
 SensorScreen
-  ├─ Gráficos en tiempo real (presión, corriente)
-  ├─ Alertas HVAC
-  └─ Históricos (último 1h)
+  ├─ Real-time charts (pressure, current)
+  ├─ HVAC alerts
+  └─ History (last 1h)
 
 DiagnosticsScreen
-  ├─ DTCs encontrados
-  ├─ Árbol de decisión visual
-  └─ Recomendaciones de reparación
+  ├─ DTCs found
+  ├─ Visual decision tree
+  └─ Repair recommendations
 ```
 
-### Exportación a APK
+### APK Export
 
 ```bash
-# Desarrollo (Expo Go)
+# Development (Expo Go)
 cd packages/mobile && npm start
 
-# Producción (EAS Build → APK)
+# Production (EAS Build → APK)
 cd packages/mobile && eas build --platform android
-# Genera: coche-app.apk (instalable en cualquier Android)
+# Produces: coche-app.apk (installable on any Android)
 ```
 
 ---
@@ -395,7 +395,7 @@ services:
 # Via EAS (Expo cloud build)
 eas build --platform android
 
-# Output: coche-app.apk (distributable a Play Store o APK directo)
+# Output: coche-app.apk (distributable to the Play Store or as a direct APK)
 ```
 
 ---
@@ -406,7 +406,7 @@ eas build --platform android
 
 ```typescript
 // Core values (NO PII)
-- Sensor readings (presión, corriente) ✅ Safe to store
+- Sensor readings (pressure, current) ✅ Safe to store
 - Vehicle identifiers (VIN, license plate) ⚠️ Encrypt at rest
 - Device logs (timestamps) ✅ Safe
 
@@ -419,56 +419,56 @@ eas build --platform android
 ### Privacy
 
 ```typescript
-// No enviamos a terceros sin consentimiento
-// Históricos locales por defecto
-// Cloud sync es opt-in (future)
+// We do not send data to third parties without consent
+// Local history by default
+// Cloud sync is opt-in (future)
 ```
 
 ---
 
 ## 10. Success Criteria (MVP)
 
-- [ ] Backend conecta Vgate iCar Pro vía BLE
-- [ ] Lee sensor IDE00193 (presión) correctamente
-- [ ] Interpreta códigos UDS (10 03, 7F 22 31, etc.)
-- [ ] Android APK instalable en cualquier teléfono
-- [ ] Mobile muestra gráfico de presión en tiempo real
-- [ ] Tests > 80% cobertura (backend)
-- [ ] Documentación web completa
+- [ ] Backend connects to the Vgate iCar Pro over BLE
+- [ ] Reads sensor IDE00193 (pressure) correctly
+- [ ] Interprets UDS codes (10 03, 7F 22 31, etc.)
+- [ ] Android APK installable on any phone
+- [ ] Mobile shows a real-time pressure chart
+- [ ] Tests > 80% coverage (backend)
+- [ ] Complete web documentation
 
 ---
 
-## 11. Timeline (Indicativo)
+## 11. Timeline (Indicative)
 
 ```
-Semana 1:
-  - SPEC 0001: Scaffolding (estructura + DI)
+Week 1:
+  - SPEC 0001: Scaffolding (structure + DI)
   - SPEC 0002: BLE Connection Manager
 
-Semana 2:
+Week 2:
   - SPEC 0003: UDS Protocol Handler
   - SPEC 0004: ODX Translator
 
-Semana 3:
+Week 3:
   - SPEC 0005: Sensor Data Service
   - SPEC 0006: HVAC Analyzer
 
-Semana 4:
+Week 4:
   - SPEC 0007: React Native App Scaffold
   - SPEC 0008: Sensor UI Components
 
-Semana 5:
+Week 5:
   - SPEC 0009: API Integration (mobile ↔ backend)
-  - Testing & Bug fixes
+  - Testing & bug fixes
 
-Semana 6:
+Week 6:
   - SPEC 0010: APK Build & Distribution
   - Production deployment
 ```
 
 ---
 
-## 12. Referencias & Recursos
+## 12. References & Resources
 
 - **CAN Bus**: ISO 15765-4, 15765-2
 - **UDS Protocol**: ISO 14229-1 (Diagnostic Services)
@@ -481,5 +481,5 @@ Semana 6:
 
 ---
 
-**Aprobado por**: LLM Orchestration System  
-**Próximo documento**: SPEC 0001: ArchitectureFoundation
+**Approved by**: LLM Orchestration System  
+**Next document**: SPEC 0001: ArchitectureFoundation

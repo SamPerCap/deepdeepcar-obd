@@ -1,50 +1,50 @@
 # SPEC: UDS Protocol Handler (ISO 14229) — Sensor Reading
 
-## Objetivo
-Implementar handler para protocolo UDS (Unified Diagnostic Services) que permita leer datos de sensores del vehículo (presión HVAC, temperatura, corriente, etc.) desde el dispositivo Vgate iCar Pro conectado.
+## Objective
+Implement a handler for the UDS (Unified Diagnostic Services) protocol that allows reading vehicle sensor data (HVAC pressure, temperature, current, etc.) from the connected Vgate iCar Pro device.
 
-## Problema/Contexto
-Con BLE conectado (SPEC 0002), necesitamos leer datos reales del vehículo. UDS es el estándar ISO 14229 que usan los OBD II modernos para comunicación diagnóstica. Sin este handler:
-- No podemos enviar comandos al vehículo
-- No podemos leer sensores (presión AC, temperatura, etc.)
-- Los datos crudos del bus CAN no significan nada (bytes sin contexto)
+## Problem/Context
+With BLE connected (SPEC 0002), we need to read real data from the vehicle. UDS is the ISO 14229 standard used by modern OBD II systems for diagnostic communication. Without this handler:
+- We cannot send commands to the vehicle
+- We cannot read sensors (AC pressure, temperature, etc.)
+- Raw CAN bus data means nothing (bytes without context)
 
-El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00193 vía UDS.
+The user story asks to "see AC pressure in real time" — this requires reading IDE00193 via UDS.
 
-## Requisitos Funcionales
+## Functional Requirements
 
-- [x] RF1: Abrir sesión UDS (comando 10 03) — `UDSHandler.openSession('extended')`
-- [x] RF2: Validar respuesta (esperado: 50 03) — `UDSResponse.parse()` + `assertPositive()`
-- [x] RF3: Leer sensor por identificador (ReadDataByIdentifier, 22 xx xx) — `UDSHandler.readDataByIdentifier(did)`
-- [x] RF4: Manejar errores UDS (7F 22 31 = Request Out Of Range) — `UDSNegativeResponseError` con NRC mapping
-- [x] RF5: Cerrar sesión UDS (10 01) — `UDSHandler.closeSession()` idempotente
-- [x] RF6: Timeout en cada comando (máx 1000ms) — `sendWithTimeout()` con Promise.race
-- [x] RF7: Retry automático si timeout (máx 2 intentos) — `withRetry()` solo en `TimeoutError`
-- [x] RF8: Enviar comandos vía BLE (ByteArray → BLE → vehículo) — `IDeviceConnector` inyectado
+- [x] FR1: Open a UDS session (command 10 03) — `UDSHandler.openSession('extended')`
+- [x] FR2: Validate the response (expected: 50 03) — `UDSResponse.parse()` + `assertPositive()`
+- [x] FR3: Read a sensor by identifier (ReadDataByIdentifier, 22 xx xx) — `UDSHandler.readDataByIdentifier(did)`
+- [x] FR4: Handle UDS errors (7F 22 31 = Request Out Of Range) — `UDSNegativeResponseError` with NRC mapping
+- [x] FR5: Close the UDS session (10 01) — idempotent `UDSHandler.closeSession()`
+- [x] FR6: Timeout on every command (max 1000ms) — `sendWithTimeout()` with Promise.race
+- [x] FR7: Automatic retry on timeout (max 2 attempts) — `withRetry()` only on `TimeoutError`
+- [x] FR8: Send commands via BLE (ByteArray → BLE → vehicle) — injected `IDeviceConnector`
 
-## Requisitos No-Funcionales
+## Non-Functional Requirements
 
-- Latencia: Lectura individual < 200ms (incluye timeout)
-- Confiabilidad: 95%+ de lecturas exitosas (sin retry)
-- Escalabilidad: Soportar 50+ sensores diferentes (DID list)
+- Latency: Individual read < 200ms (includes timeout)
+- Reliability: 95%+ successful reads (without retry)
+- Scalability: Support 50+ different sensors (DID list)
 - Compliance: ISO 14229-1 (UDS standard)
 
-## Criterios de Aceptación
+## Acceptance Criteria
 
-- [x] CA1: openExtendedSession() envía 10 03 y obtiene respuesta 50 03 — ✅ tests/unit/uds_handler.test.ts
-- [x] CA2: readDataByIdentifier('IDE00193') retorna Buffer crudos (ej: [0x18]) — ✅ tests/unit/uds_handler.test.ts
-- [x] CA3: Timeout después de 1000ms → lanza error — ✅ tests/unit/uds_handler.test.ts (fake timers)
-- [x] CA4: Error 7F 22 31 → throw UDSError("Request Out Of Range") — ✅ `UDSNegativeResponseError.message = nrcMessage(0x31)`
-- [x] CA5: closeSession() envía 10 01 — ✅ tests/unit/uds_handler.test.ts (idempotent)
-- [x] CA6: Múltiples lecturas consecutivas funcionan sin desconexión — ✅ tests/integration/sensors_route.test.ts
-- [x] CA7: Tests cubren: éxito, timeout, error negativo, retry — ✅ 235 backend tests (61 nuevos); todas las clases 80%+ coverage
+- [x] AC1: openExtendedSession() sends 10 03 and gets response 50 03 — ✅ tests/unit/uds_handler.test.ts
+- [x] AC2: readDataByIdentifier('IDE00193') returns raw Buffer (e.g.: [0x18]) — ✅ tests/unit/uds_handler.test.ts
+- [x] AC3: Timeout after 1000ms → throws error — ✅ tests/unit/uds_handler.test.ts (fake timers)
+- [x] AC4: Error 7F 22 31 → throw UDSError("Request Out Of Range") — ✅ `UDSNegativeResponseError.message = nrcMessage(0x31)`
+- [x] AC5: closeSession() sends 10 01 — ✅ tests/unit/uds_handler.test.ts (idempotent)
+- [x] AC6: Multiple consecutive reads work without disconnection — ✅ tests/integration/sensors_route.test.ts
+- [x] AC7: Tests cover: success, timeout, negative error, retry — ✅ 235 backend tests (61 new); all classes 80%+ coverage
 
-## Restricciones Arquitectónicas
+## Architectural Constraints
 
-- **SOLID**: IProtocolHandler interface (Core) + UDSHandler implementación (Infrastructure)
-- **Clean Arch**: Services inyectan IProtocolHandler, no crean UDSHandler() directamente
-- **Error handling**: Custom exceptions (UDSError, TimeoutError) en Core
-- **No hardcoding**: DIDs (sensor IDs) vienen de configuración o DB, no constantes en código
+- **SOLID**: IProtocolHandler interface (Core) + UDSHandler implementation (Infrastructure)
+- **Clean Arch**: Services inject IProtocolHandler, they do not create UDSHandler() directly
+- **Error handling**: Custom exceptions (UDSError, TimeoutError) in Core
+- **No hardcoding**: DIDs (sensor IDs) come from configuration or DB, not constants in code
 
 ## Domain Entities & Value Objects
 
@@ -54,10 +54,10 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
   - validates hex format
 
 - `UDSResponse` (response parser)
-  - serviceId (number: 0x50 para lectura exitosa)
-  - dataBytes (Buffer: datos puros)
-  - isNegative (boolean: si service ID = 0x7F)
-  - errorCode (number: si negativo)
+  - serviceId (number: 0x50 for a successful read)
+  - dataBytes (Buffer: pure data)
+  - isNegative (boolean: if service ID = 0x7F)
+  - errorCode (number: if negative)
 
 ### Exceptions (Core)
 - `UDSError` extends Error
@@ -70,11 +70,11 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
 ## Services Involved
 
 ### Backend
-- `UDSHandler` (infrastructure) → maneja protocolo
+- `UDSHandler` (infrastructure) → handles the protocol
   - openSession(sessionType): Promise<void>
   - readDataByIdentifier(did): Promise<Buffer>
   - closeSession(): Promise<void>
-- `SensorReadingService` (application) → orquesta UDS + parsing
+- `SensorReadingService` (application) → orchestrates UDS + parsing
   - readSensor(did): Promise<SensorReading>
 
 ### Interfaces (Core)
@@ -85,11 +85,11 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
 
 ## Business Rules
 
-- BR1: Sesión extendida (10 03) requerida para acceso a datos vivos
-- BR2: Comando no puede enviarse sin sesión abierta
-- BR3: Si timeout en command, cerrar sesión y reconectar
-- BR4: DIDs válidos solo en MQB A0 (Seat Ibiza 6F) — documentar
-- BR5: Respuesta 7F → error específico según error code (22 31, etc.)
+- BR1: Extended session (10 03) required for access to live data
+- BR2: A command cannot be sent without an open session
+- BR3: If a command times out, close the session and reconnect
+- BR4: DIDs valid only on MQB A0 (Seat Ibiza 6F) — document
+- BR5: A 7F response → specific error according to the error code (22 31, etc.)
 
 ## Data Flow
 
@@ -104,21 +104,21 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
 │ ┌───────────────────────────────────────────┐   │
 │ │ UDSHandler.openSession('extended')        │   │
 │ │ ├─ send([0x10, 0x03])                    │   │
-│ │ ├─ esperar respuesta 50 03(timeout 1s)  │   │
-│ │ └─ Retry x2 si timeout                    │   │
+│ │ ├─ wait for response 50 03 (timeout 1s)  │   │
+│ │ └─ Retry x2 on timeout                    │   │
 │ └───────────────────────────────────────────┘   │
 │            ↓                                    │
 │ ┌───────────────────────────────────────────┐   │
 │ │ UDSHandler.readDataByIdentifier('IDE00193')│   │
 │ │ ├─ send([0x22, 0x00, 0x93])              │   │
-│ │ ├─ esperar [0x62, 0x00, 0x93, <data>]   │   │
+│ │ ├─ wait for [0x62, 0x00, 0x93, <data>]   │   │
 │ │ └─ timeout 1s                             │   │
 │ └───────────────────────────────────────────┘   │
 │            ↓ Buffer: [0x18]                     │
 │ ┌───────────────────────────────────────────┐   │
 │ │ UDSHandler.closeSession()                 │   │
 │ │ ├─ send([0x10, 0x01])                    │   │
-│ │ └─ esp respuesta 50 01                    │   │
+│ │ └─ wait for response 50 01                │   │
 │ └───────────────────────────────────────────┘   │
 │            ↓ Raw bytes                          │
 │ ┌───────────────────────────────────────────┐   │
@@ -126,7 +126,7 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
 │ │ ├─ translate('IDE00193', [0x18])         │   │
 │ │ └─ → 12.0 bar                            │   │
 │ └───────────────────────────────────────────┘   │
-│            ↓ Valor legible                     │
+│            ↓ Human-readable value               │
 │ ┌───────────────────────────────────────────┐   │
 │ │ HTTP Response:                            │   │
 │ │ { value: 12.0, unit: 'bar', did: '...' }│   │
@@ -138,22 +138,22 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
               Seat Ibiza (ECU)
 ```
 
-## Archivos Afectados (Plan vs. Delivery Real)
+## Affected Files (Plan vs. Actual Delivery)
 
-### Core — Creados/Modificados
-- ✅ `packages/backend/src/core/interfaces/did_codec.ts` (NEW — no previsto en SPEC)
-- ✅ `packages/backend/src/core/constants/uds_nrc.ts` (NEW — separa core/infra limpiamente)
+### Core — Created/Modified
+- ✅ `packages/backend/src/core/interfaces/did_codec.ts` (NEW — not planned in the SPEC)
+- ✅ `packages/backend/src/core/constants/uds_nrc.ts` (NEW — cleanly separates core/infra)
 - ✅ `packages/backend/src/core/value_objects/uds_response.ts` (NEW)
 - ✅ `packages/backend/src/core/exceptions/uds_error.ts` (NEW — base + UDSNegativeResponseError + UnexpectedResponseError + SessionNotOpenError + UnknownDidError)
 - ✅ `packages/backend/src/core/exceptions/timeout_error.ts` (NEW)
-- ✅ `packages/backend/src/core/exceptions/protocol_error.ts` (MODIFIED — añade `statusCode = 502`)
-- ✅ `packages/backend/src/core/exceptions/connection_error.ts` (MODIFIED — añade `statusCode = 503`)
+- ✅ `packages/backend/src/core/exceptions/protocol_error.ts` (MODIFIED — adds `statusCode = 502`)
+- ✅ `packages/backend/src/core/exceptions/connection_error.ts` (MODIFIED — adds `statusCode = 503`)
 
 ### Infrastructure
 - ✅ `packages/backend/src/infrastructure/uds_constants.ts` (NEW — UDS_SERVICE, UDS_SESSION_SUBFUNCTION, UDS_POSITIVE_RESPONSE)
 - ✅ `packages/backend/src/infrastructure/did_codec.ts` (NEW — MapDidCodec + defaultDidMap)
-- ✅ `packages/backend/src/infrastructure/uds_handler.ts` (NEW — era "update" en SPEC pero clase inexistente)
-- ✅ `packages/backend/src/infrastructure/ble_connection.ts` (MODIFIED — JSDoc clarification, sin cambio funcional)
+- ✅ `packages/backend/src/infrastructure/uds_handler.ts` (NEW — was "update" in the SPEC but the class did not exist)
+- ✅ `packages/backend/src/infrastructure/ble_connection.ts` (MODIFIED — JSDoc clarification, no functional change)
 
 ### Application
 - ✅ `packages/backend/src/application/services/sensor_reading_service.ts` (NEW)
@@ -164,59 +164,59 @@ El user story pide "ver presión AC en tiempo real" — esto requiere leer IDE00
 ### DI & Entrypoint
 - ✅ `packages/backend/src/di_container.ts` (MODIFIED — +2 TYPES, +3 bindings)
 - ✅ `packages/backend/src/main.ts` (MODIFIED — register sensors router)
-- ✅ `packages/backend/src/di_types.ts` (NEW — no previsto en SPEC; rompía circular import risk, evitado via patrón actual)
+- ✅ `packages/backend/src/di_types.ts` (NEW — not planned in the SPEC; it removed the circular import risk, avoided via the current pattern)
 
-## Tests Requeridos
+## Required Tests
 
 ### Unit Tests
-- [ ] DiagnosticIdentifier validation → rechaza ID inválido
-- [ ] UDSHandler.openSession() → envía 10 03, valida respuesta 50 03
-- [ ] UDSHandler.readDataByIdentifier() → envía 22 xx xx, retorna buffer
-- [ ] UDSHandler con timeout → retry x2, luego error
-- [ ] UDSResponse parsing → identifica error 7F 22 31
-- [ ] TimeoutError → custom exception con mensaje claro
-- [ ] closeSession() → envía 10 01
+- [ ] DiagnosticIdentifier validation → rejects an invalid ID
+- [ ] UDSHandler.openSession() → sends 10 03, validates response 50 03
+- [ ] UDSHandler.readDataByIdentifier() → sends 22 xx xx, returns buffer
+- [ ] UDSHandler with timeout → retry x2, then error
+- [ ] UDSResponse parsing → identifies error 7F 22 31
+- [ ] TimeoutError → custom exception with a clear message
+- [ ] closeSession() → sends 10 01
 
 ### Integration Tests
-- [ ] Mock BLE: enviar UDS completo (open → read → close)
-- [ ] Múltiples lecturas → reutiliza sesión sin reabrir
-- [ ] Timeout en open → no intenta read
+- [ ] Mock BLE: send a full UDS exchange (open → read → close)
+- [ ] Multiple reads → reuses the session without reopening
+- [ ] Timeout on open → does not attempt read
 
 ### Mock BLE Responses
 ```typescript
 // tests/mocks/ble_responses.ts
 export const UDS_RESPONSES = {
   OPEN_SESSION: Buffer.from([0x50, 0x03]),
-  IDE00193_RESPONSE: Buffer.from([0x62, 0x00, 0x93, 0x18]),  // presión
-  IDE00201_RESPONSE: Buffer.from([0x62, 0x00, 0x01, 0x32]),  // corriente
+  IDE00193_RESPONSE: Buffer.from([0x62, 0x00, 0x93, 0x18]),  // pressure
+  IDE00201_RESPONSE: Buffer.from([0x62, 0x00, 0x01, 0x32]),  // current
   CLOSE_SESSION: Buffer.from([0x50, 0x01]),
   ERROR_OUT_OF_RANGE: Buffer.from([0x7F, 0x22, 0x31]),
 }
 ```
 
-## Esfuerzo Estimado
-- [X] M (1-2 días)
-- [ ] L (3-5 días)
+## Estimated Effort
+- [X] M (1-2 days)
+- [ ] L (3-5 days)
 
-**Wall-clock agentes esperado**: ~120-150 minutos
+**Expected agent wall-clock**: ~120-150 minutes
 
 ---
 
-## Notas Técnicas
+## Technical Notes
 
 ### UDS Command Structure
 
 ```typescript
 // Example: Open Extended Session
-// Comando: 10 03
+// Command: 10 03
 // [0x10] = Service ID (DiagnosticSessionControl)
 // [0x03] = Extended Session subfunction
 
-// Respuesta esperada: 50 03
+// Expected response: 50 03
 // [0x50] = Service ID + 0x40 (0x10 + 0x40 = positive response)
-// [0x03] = Echo de subfunction
+// [0x03] = Echo of subfunction
 
-// Lectura de sensor: 22 xx xx
+// Sensor read: 22 xx xx
 // [0x22] = ReadDataByIdentifier
 // [0xF1, 0x90] = DID IDE00193 (hex)
 // Response: 62 F1 90 <data>
@@ -250,86 +250,86 @@ async function readWithRetry(did: string, maxRetries = 2): Promise<Buffer> {
 }
 ```
 
-## Decisiones de Diseño
+## Design Decisions
 
-- **Timeout 1000ms**: Estándar para diagnóstica automotriz
-- **Retry x2**: Recupera de falsos timeouts de red sin exceso de latencia
-- **closeSession en error**: Evita estado inconsistente (sesión abierta + error)
-- **Exceptions personalizadas**: Permite manejo específico en Application layer
-- **DID en config, no código**: Futuro: leer de DB o archivo ODX
+- **1000ms timeout**: Standard for automotive diagnostics
+- **Retry x2**: Recovers from false network timeouts without excess latency
+- **closeSession on error**: Avoids inconsistent state (open session + error)
+- **Custom exceptions**: Allows specific handling in the Application layer
+- **DID in config, not code**: Future: read from DB or ODX file
 
-## Reconciliación con el delivery real
+## Reconciliation with the actual delivery
 
-### Desviaciones documentadas de la SPEC original
+### Documented deviations from the original SPEC
 
-**1. Archivo `uds_handler.ts` — Clasificación: WAS "update", BECAME "new"**
-- SPEC decía: `packages/backend/src/infrastructure/uds_handler.ts` (update: implement full protocol)
-- Realidad: clase no existía, fue creada desde cero (NEW)
-- Impacto: ninguno funcional; los contratos de D1..D16 del diseño cumplen exactamente
+**1. File `uds_handler.ts` — Classification: WAS "update", BECAME "new"**
+- SPEC said: `packages/backend/src/infrastructure/uds_handler.ts` (update: implement full protocol)
+- Reality: the class did not exist, it was created from scratch (NEW)
+- Impact: none functionally; the D1..D16 design contracts are met exactly
 
-**2. Archivos `di_types.ts` — CREADO DURANTE IMPLEMENTACIÓN sin estar planeado**
-- SPEC no lo mencionaba; surgió como patrón defensivo para evitar circular import risk entre `di_container.ts` e `uds_handler.ts`/`sensor_reading_service.ts`
-- Impacto: mínimo; patrón ya usado en el proyecto (ej. ODXTranslator). Se evaluó y se decidió mantenerlo en `di_container.ts` directamente con `TYPES` como objeto módulo (Inversify + Jest lo toleran). Si Dev optó por `di_types.ts`, es válido.
+**2. File `di_types.ts` — CREATED DURING IMPLEMENTATION without being planned**
+- The SPEC did not mention it; it emerged as a defensive pattern to avoid the circular import risk between `di_container.ts` and `uds_handler.ts`/`sensor_reading_service.ts`
+- Impact: minimal; pattern already used in the project (e.g. ODXTranslator). It was evaluated and decided to keep it in `di_container.ts` directly with `TYPES` as a module object (Inversify + Jest tolerate it). If Dev opted for `di_types.ts`, it is valid.
 
-**3. Exceptions modificadas — `protocol_error.ts` y `connection_error.ts`**
-- SPEC no las mencionaba como archivos a modificar; sí mencionaba "custom exceptions (UDSError, TimeoutError) en Core" como NEW
-- Realidad: `ProtocolError` y `ConnectionError` ya existían; se añadieron `statusCode` propiedades para que el middleware HTTP genérico mapee códigos automáticamente (D10)
-- Impacto: backward-compatible; solo suma propiedades
+**3. Modified exceptions — `protocol_error.ts` and `connection_error.ts`**
+- The SPEC did not mention them as files to modify; it did mention "custom exceptions (UDSError, TimeoutError) in Core" as NEW
+- Reality: `ProtocolError` and `ConnectionError` already existed; `statusCode` properties were added so the generic HTTP middleware maps codes automatically (D10)
+- Impact: backward-compatible; it only adds properties
 
-**4. Constantes UDS split en 2 archivos — `core/constants/uds_nrc.ts` + `infrastructure/uds_constants.ts`**
-- SPEC mencionaba un solo archivo `infrastructure/uds_constants.ts`
-- Realidad: `nrcMessage`/`UDS_NRC_MESSAGES` se movió a `core/constants/uds_nrc.ts` para que `uds_error.ts` (core) no dependa de infraestructura (violaba Clean Arch)
-- Impacto: mejora arquitectónica; `UDS_SERVICE`/`UDS_POSITIVE_RESPONSE` quedan en infra (correcto)
+**4. UDS constants split into 2 files — `core/constants/uds_nrc.ts` + `infrastructure/uds_constants.ts`**
+- The SPEC mentioned a single file `infrastructure/uds_constants.ts`
+- Reality: `nrcMessage`/`UDS_NRC_MESSAGES` was moved to `core/constants/uds_nrc.ts` so that `uds_error.ts` (core) does not depend on infrastructure (it violated Clean Arch)
+- Impact: architectural improvement; `UDS_SERVICE`/`UDS_POSITIVE_RESPONSE` stay in infra (correct)
 
-**5. Convención de mapeo DID → bytes — RESUELTO EN DISEÑO**
-- SPEC contenía 3 fuentes incompatibles: Data Flow `[0x22,0x00,0x93]`, Notas Técnicas `[0xF1,0x90]`, Mocks `[0x62,0x00,0x93,0x18]`
-- Resolución (D2): ganó `[0x00,0x93]` (coherente con Data Flow + Mocks, que son el oráculo de tests)
-- Implementación: `MapDidCodec` inyectable con mapa de configuración (D2/D3) — no derivable aritméticamente
-- Impacto: ninguno; SPEC ya documentaba el conflicto; la nota `[0xF1,0x90]` se descartó explícitamente
+**5. DID → bytes mapping convention — RESOLVED IN DESIGN**
+- The SPEC contained 3 incompatible sources: Data Flow `[0x22,0x00,0x93]`, Technical Notes `[0xF1,0x90]`, Mocks `[0x62,0x00,0x93,0x18]`
+- Resolution (D2): `[0x00,0x93]` won (consistent with Data Flow + Mocks, which are the test oracle)
+- Implementation: injectable `MapDidCodec` with a configuration map (D2/D3) — not arithmetically derivable
+- Impact: none; the SPEC already documented the conflict; the `[0xF1,0x90]` note was explicitly discarded
 
-**6. Stub BLE en producción — COMPORTAMIENTO ESPERADO**
-- SPEC asume: "DI resuelve TYPES.DeviceConnector → BLEConnection"
-- Realidad: BLE sigue siendo stub; `GET /api/sensors/:id/readings` → `ConnectionError` → HTTP 503
-- Impacto: documentado y esperado; cuando BLE real aterrice, no cambia `UDSHandler` (depende de `IDeviceConnector` inyectado)
+**6. BLE stub in production — EXPECTED BEHAVIOR**
+- The SPEC assumes: "DI resolves TYPES.DeviceConnector → BLEConnection"
+- Reality: BLE is still a stub; `GET /api/sensors/:id/readings` → `ConnectionError` → HTTP 503
+- Impact: documented and expected; when real BLE lands, `UDSHandler` does not change (it depends on the injected `IDeviceConnector`)
 
-### Desviaciones de esfuerzo/timeline
-- Estimado: M (1-2 días), ~120-150 min de wall-clock de agentes
-- Delivery: 235/235 backend tests verdes (61 nuevos), 42/42 mobile tests verdes, 277 total
-- Wall-clock: medido por orquestador (no disponible en este consolidado)
-- Conclusión: Entrega completada; todas las ACs se verifican
+### Effort/timeline deviations
+- Estimated: M (1-2 days), ~120-150 min of agent wall-clock
+- Delivery: 235/235 backend tests green (61 new), 42/42 mobile tests green, 277 total
+- Wall-clock: measured by the orchestrator (not available in this consolidation)
+- Conclusion: Delivery completed; all ACs are verified
 
 ---
 
 ## Retrospective
 
-_(Completada por Agente Retrospective post-implementación)_
+_(Completed by the Retrospective Agent after implementation)_
 
-### Qué salió mal
-- **La suite no salió verde a la primera tras el paralelo Tests+Dev**: 3 iteraciones (174 pass + 7 suites rotas → 218/230 → 235/235). A diferencia de SPEC 0004, la causa NO fue desajuste de contratos entre Tests y Dev — ambos coincidieron en firmas, mensajes de error, semántica de retry (`maxAttempts=2`) y `subarray(3)` sin fricción. La causa real fue infraestructura de DI (Inversify):
-  1. Import circular `di_container.ts` ↔ `uds_handler.ts` — riesgo que el propio diseño del Arquitecto (D15) ya había anticipado con un plan B explícito ("probar primero tal cual; si falla, extraer TYPES a `di_types.ts`"). Se materializó como esperado y costó 1 iteración completa antes de aplicar el plan B ya prescrito.
-  2. Inversify 6 exige decorador en **todo** argumento de constructor de una clase `@injectable`: el 3er parámetro `options` sin decorar rompía el planner en tiempo de resolución. `@optional()` no fue suficiente — hizo falta `@unmanaged()`. Esto costó 2 iteraciones adicionales de prueba y error.
-- **Gap de diseño detectado por Tests (señal positiva de adversarialidad)**: D10 exigía que `InvalidDiagnosticIdentifierError` mapeara a HTTP 400, pero `parse_error.ts` no estaba en la lista de archivos a modificar del diseño del Arquitecto. El orquestador lo corrigió (statusCode=400) antes de correr la suite completa, evitando que Review lo encontrara más tarde.
-- **Docs (Haiku) entregó 6 de 8 tareas, con las 2 restantes reportadas de forma ambigua u omitida**: una quedó como "verificar después" sin cerrarse, y la actualización de `SKILLS.md` ni siquiera se mencionó en su informe final. El orquestador lo detectó por verificación directa (grep) contra el disco, no porque Docs lo señalara. El reenvío del encargo a Docs murió por límite de sesión de la cuenta en el resume (0 tokens) — el orquestador completó las 2 tareas inline (skill `uds-protocol-handler` en SKILLS.md + 2 snippets en QUICK_REFERENCE.md) en vez de relanzar un tercer intento, aplicando la lección de SPEC 0004 de "verificar disco antes de relanzar".
-- **Límite de sesión de la cuenta golpeó de nuevo** (2ª feature consecutiva tras 0004), esta vez en el resume de Docs. Sin pérdida real: las 2 tareas pendientes eran pequeñas y se completaron inline sin necesidad de reconstruir contexto de agente.
-- **Patrón Docs invertido respecto a SPEC 0004**: en 0004, Docs se excedió de alcance (escribió la entrada de retrospectiva ajena a su rol). En 0003, Docs entregó de menos (2 de 8 tareas sin cerrar, una sin mencionar). Dos features consecutivas con Docs fallando en direcciones opuestas del mismo problema: calibrar el alcance exacto de sus tareas y verificar que las completó.
+### What went wrong
+- **The suite did not go green on the first try after the parallel Tests+Dev run**: 3 iterations (174 pass + 7 broken suites → 218/230 → 235/235). Unlike SPEC 0004, the cause was NOT a contract mismatch between Tests and Dev — both agreed on signatures, error messages, retry semantics (`maxAttempts=2`) and `subarray(3)` without friction. The real cause was DI infrastructure (Inversify):
+  1. Circular import `di_container.ts` ↔ `uds_handler.ts` — a risk that the Architect's own design (D15) had already anticipated with an explicit plan B ("try as is first; if it fails, extract TYPES to `di_types.ts`"). It materialized as expected and cost 1 full iteration before applying the already-prescribed plan B.
+  2. Inversify 6 requires a decorator on **every** constructor argument of an `@injectable` class: the undecorated 3rd parameter `options` broke the planner at resolution time. `@optional()` was not enough — `@unmanaged()` was needed. This cost 2 additional trial-and-error iterations.
+- **Design gap detected by Tests (positive sign of adversariality)**: D10 required `InvalidDiagnosticIdentifierError` to map to HTTP 400, but `parse_error.ts` was not on the list of files to modify in the Architect's design. The orchestrator fixed it (statusCode=400) before running the full suite, preventing Review from finding it later.
+- **Docs (Haiku) delivered 6 of 8 tasks, with the remaining 2 reported ambiguously or omitted**: one was left as "verify later" without being closed, and the `SKILLS.md` update was not even mentioned in its final report. The orchestrator detected it by direct verification (grep) against the disk, not because Docs flagged it. Resending the assignment to Docs died from the account session limit on resume (0 tokens) — the orchestrator completed the 2 tasks inline (skill `uds-protocol-handler` in SKILLS.md + 2 snippets in QUICK_REFERENCE.md) instead of relaunching a third attempt, applying the lesson from SPEC 0004 of "verify disk before relaunching".
+- **The account session limit hit again** (2nd consecutive feature after 0004), this time on the Docs resume. No real loss: the 2 pending tasks were small and were completed inline without having to rebuild agent context.
+- **Docs pattern inverted relative to SPEC 0004**: in 0004, Docs overreached its scope (it wrote the retrospective entry outside its role). In 0003, Docs under-delivered (2 of 8 tasks not closed, one unmentioned). Two consecutive features with Docs failing in opposite directions of the same problem: calibrate the exact scope of its tasks and verify it completed them.
 
-### Qué se puede mejorar/optimizar
-- **Aplicar el plan B de un riesgo de diseño ya identificado cuando su coste de entrada es trivial**: D15 ya preveía el import circular `di_container`↔`uds_handler` y ya prescribía la solución (extraer `di_types.ts`), pero el proceso instruía "probar primero tal cual". Cuando el plan B cuesta un archivo nuevo y trivial (no una reestructuración), probar primero el camino que el propio diseño marcó como probable de fallar solo añade una iteración sin aportar información nueva — el diseño ya tenía la certeza suficiente. Aplicado como nota en CLAUDE.md (ver abajo).
-- **Checklist verificable para Docs, no solo lista de tareas**: Docs (Haiku) recibió 8 tareas y entregó 6 completas + 2 en estado ambiguo. Un prompt con checklist numerado que exija auto-verificación por ítem ("no reportes un ítem como completado sin evidencia de grep/lectura del archivo resultante") habría detectado el gap antes de que el orquestador tuviera que hacerlo por su cuenta. Alternativa a evaluar si el patrón se repite en la próxima feature: partir el encargo de Docs en 2 tandas más pequeñas en vez de 8 tareas de una vez.
-- **Reconciliación previa a la orquestación siguió pagando dividendos**: detectar `uds_handler.ts` como inexistente (pese a estar marcado "update"), BLE aún stub, y la contradicción de 3 fuentes de mapeo DID→bytes (Data Flow `[0x22,0x00,0x93]` vs Notas Técnicas `[0xF1,0x90]` vs Mocks) ANTES de orquestar evitó que cualquiera de esos 3 gaps se descubriera a mitad de diseño o implementación (contraste con SPEC 0016 de BetterBus, donde un gap equivalente solo se detectó en la fase de diseño del Arquitecto). El Arquitecto resolvió la contradicción en D2 (gana Data Flow/mocks) con `DidCodec` inyectable en vez de codificación aritmética — decisión limpia y ya verificada por tests.
+### What can be improved/optimized
+- **Apply plan B of an already-identified design risk when its upfront cost is trivial**: D15 already foresaw the circular import `di_container`↔`uds_handler` and already prescribed the solution (extract `di_types.ts`), but the process instructed "try as is first". When plan B costs one new trivial file (not a restructuring), trying first the path that the design itself flagged as likely to fail only adds an iteration without providing new information — the design already had enough certainty. Applied as a note in CLAUDE.md (see below).
+- **Verifiable checklist for Docs, not just a task list**: Docs (Haiku) received 8 tasks and delivered 6 complete + 2 in an ambiguous state. A prompt with a numbered checklist that demands self-verification per item ("do not report an item as complete without grep/file-read evidence of the resulting file") would have detected the gap before the orchestrator had to do it on its own. Alternative to evaluate if the pattern repeats in the next feature: split the Docs assignment into 2 smaller batches instead of 8 tasks at once.
+- **Pre-orchestration reconciliation kept paying dividends**: detecting `uds_handler.ts` as non-existent (despite being marked "update"), BLE still a stub, and the contradiction among 3 DID→bytes mapping sources (Data Flow `[0x22,0x00,0x93]` vs Technical Notes `[0xF1,0x90]` vs Mocks) BEFORE orchestrating prevented any of those 3 gaps from being discovered mid-design or implementation (in contrast to BetterBus SPEC 0016, where an equivalent gap was only detected in the Architect's design phase). The Architect resolved the contradiction in D2 (Data Flow/mocks win) with an injectable `DidCodec` instead of arithmetic encoding — a clean decision already verified by tests.
 
-### Precisión de estimación
-- Estimado: M (1-2 días persona) / ~120-150 min wall-clock de agentes.
-- Real: **~17 min de wall-clock de agentes activos sumados** (Arquitecto ~4.8 + Tests ~2.4 + Dev ~3.3 en paralelo con Tests + Review ~1.2 + Docs ~5.0, más un resume fallido de Docs de ~5.7 min con 0 tokens útiles por límite de sesión), más ~10-15 min de verificación/fixes del orquestador (3 iteraciones de suite + fixes de DI + tareas de Docs completadas inline).
-- Desviación: **significativa, ~5x por debajo del estimado** — el tercer datapoint consecutivo muy por debajo del rango estimado (0001: ~100 min real vs ~90-120 estimado, alineado; 0004: ~28 min vs 100-120 estimado, ~4x por debajo; 0003: ~17 min vs 120-150 estimado, ~5x por debajo). A diferencia de 0004 (cero iteraciones rojo→verde), en 0003 SÍ hubo 3 iteraciones de suite — y aun así el wall-clock activo de agentes quedó muy por debajo del estimado, lo que sugiere que la fricción de DI/Inversify se resuelve rápido en términos de wall-clock (los fixes fueron pequeños y localizados) aunque cueste iteraciones. Con 3 datapoints (1 alineado, 2 muy por debajo) empieza a acumularse evidencia de que el rango de wall-clock del template está sistemáticamente inflado para features de tamaño M con diseño de Arquitecto detallado — pero se mantiene la recomendación de 0004 de esperar a 4-5 datapoints antes de recalibrar la sección "Esfuerzo Estimado" por defecto. Se actualiza la nota de calibración en CLAUDE.md §4.1 con este tercer dato.
+### Estimation accuracy
+- Estimated: M (1-2 person-days) / ~120-150 min agent wall-clock.
+- Actual: **~17 min of summed active agent wall-clock** (Architect ~4.8 + Tests ~2.4 + Dev ~3.3 in parallel with Tests + Review ~1.2 + Docs ~5.0, plus a failed Docs resume of ~5.7 min with 0 useful tokens due to the session limit), plus ~10-15 min of orchestrator verification/fixes (3 suite iterations + DI fixes + Docs tasks completed inline).
+- Deviation: **significant, ~5x below the estimate** — the third consecutive datapoint well below the estimated range (0001: ~100 min actual vs ~90-120 estimated, aligned; 0004: ~28 min vs 100-120 estimated, ~4x below; 0003: ~17 min vs 120-150 estimated, ~5x below). Unlike 0004 (zero red→green iterations), in 0003 there WERE 3 suite iterations — and even so the active agent wall-clock stayed far below the estimate, which suggests that DI/Inversify friction resolves quickly in wall-clock terms (the fixes were small and localized) even if it costs iterations. With 3 datapoints (1 aligned, 2 far below), evidence begins to accumulate that the template's wall-clock range is systematically inflated for M-size features with a detailed Architect design — but the 0004 recommendation to wait for 4-5 datapoints before recalibrating the default "Estimated Effort" section is kept. The calibration note in CLAUDE.md §4.1 is updated with this third datapoint.
 
-### Patrones para skill reutilizable
-1. `uds-protocol-handler`: patrón completo openSession→readDataByIdentifier→closeSession con timeout+retry sobre `IDeviceConnector` inyectado — documentado en `docs/SKILLS.md` (tarea de Docs completada inline por el orquestador).
-2. `di-circular-import-extraction`: patrón de proceso (no solo de código) — cuando el diseño anticipa un riesgo de import circular en DI con un plan B ya definido y de coste trivial (archivo nuevo tipo `di_types.ts`), aplicar el plan B de entrada en vez de probar primero el camino con riesgo conocido. Candidato a nombrarse explícitamente en el workflow (aplicado abajo).
-3. `unmanaged-constructor-args-inversify`: cuando una clase `@injectable()` tiene parámetros de constructor que no son dependencias inyectadas (ej. `options` de configuración), decorarlos con `@unmanaged()` en vez de `@optional()` — Inversify 6 exige decorador en todo argumento, y `@optional()` no cubre el caso de "este argumento nunca se inyecta". Reutilizable para cualquier clase de infraestructura con opciones de configuración inyectada por constructor.
+### Patterns for a reusable skill
+1. `uds-protocol-handler`: complete openSession→readDataByIdentifier→closeSession pattern with timeout+retry over an injected `IDeviceConnector` — documented in `docs/SKILLS.md` (Docs task completed inline by the orchestrator).
+2. `di-circular-import-extraction`: a process pattern (not just a code one) — when the design anticipates a circular import risk in DI with an already-defined plan B of trivial cost (new file like `di_types.ts`), apply plan B up front instead of trying the known-risky path first. Candidate to be named explicitly in the workflow (applied below).
+3. `unmanaged-constructor-args-inversify`: when an `@injectable()` class has constructor parameters that are not injected dependencies (e.g. configuration `options`), decorate them with `@unmanaged()` instead of `@optional()` — Inversify 6 requires a decorator on every argument, and `@optional()` does not cover the case of "this argument is never injected". Reusable for any infrastructure class with configuration options injected via constructor.
 
-### Acción sobre CLAUDE.md / templates
-- ✅ **Aplicado** — §4.1: tercer datapoint de calibración de wall-clock (0003: ~17 min real vs ~120-150 estimado, ~5x por debajo), evaluando si ya procede recalibrar (se mantiene la recomendación de esperar a 4-5 datapoints, pero se documenta la tendencia).
-- ✅ **Aplicado** — §4.2: nota sobre aplicar el plan B de un riesgo de diseño ya identificado cuando su coste de entrada es trivial, en vez de "probar primero" el camino que el propio diseño marcó como probable de fallar.
-- ✅ **Aplicado** — §4.2 (bajo el Agente Docs): nota sobre checklist verificable para Docs — no reportar tareas como completadas sin evidencia directa (grep/lectura), dado el patrón de 2 features consecutivas con Docs fallando en direcciones opuestas (excedido en 0004, corto en 0003).
-- ⚠️ **Señalado, NO aplicado (alto impacto, pendiente de confirmación del usuario, ya preguntado en el chat)**: la tabla §8 de CLAUDE.md sigue listando `claude-fable-5` para el Arquitecto pese al feedback del usuario tras SPEC 0004; esta orquestación (0003) ya usó `claude-opus-4-8` en la práctica. La tabla necesita actualizarse para reflejar la realidad, pero es un cambio de asignación de modelo que corresponde confirmar al usuario explícitamente, no aplicarlo unilateralmente aquí.
+### Action on CLAUDE.md / templates
+- ✅ **Applied** — §4.1: third wall-clock calibration datapoint (0003: ~17 min actual vs ~120-150 estimated, ~5x below), evaluating whether recalibration is now due (the recommendation to wait for 4-5 datapoints is kept, but the trend is documented).
+- ✅ **Applied** — §4.2: note on applying plan B of an already-identified design risk when its upfront cost is trivial, instead of "trying first" the path the design itself flagged as likely to fail.
+- ✅ **Applied** — §4.2 (under the Docs Agent): note on a verifiable checklist for Docs — do not report tasks as complete without direct evidence (grep/read), given the pattern of 2 consecutive features with Docs failing in opposite directions (overreached in 0004, fell short in 0003).
+- ⚠️ **Flagged, NOT applied (high impact, pending user confirmation, already asked in the chat)**: the CLAUDE.md §8 table still lists `claude-fable-5` for the Architect despite the user's feedback after SPEC 0004; this orchestration (0003) already used `claude-opus-4-8` in practice. The table needs updating to reflect reality, but it is a model-assignment change that the user must confirm explicitly, not apply unilaterally here.

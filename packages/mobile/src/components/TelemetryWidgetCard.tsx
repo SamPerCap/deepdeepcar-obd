@@ -28,9 +28,9 @@ interface WidgetBodyProps {
 }
 
 /**
- * Cuerpo por vizKind. Estado no-data (reading null): cada viz muestra '—', NO
- * un valor inventado — antes el gauge caía a `meta.min` y el boolean a 0, que
- * se veían como lecturas reales con el dispositivo desconectado.
+ * Body per vizKind. No-data state (reading null): each viz shows '—', NOT
+ * an invented value — before, the gauge fell back to `meta.min` and the boolean to 0, which
+ * looked like real readings with the device disconnected.
  */
 function WidgetBody({ meta, reading, history }: WidgetBodyProps): React.JSX.Element {
   if (meta.vizKind === 'gauge') {
@@ -58,7 +58,7 @@ function WidgetBody({ meta, reading, history }: WidgetBodyProps): React.JSX.Elem
   return <BooleanIndicator value={reading ? reading.value : null} label={meta.name} />;
 }
 
-/** Tarjeta de un widget de telemetría: cabecera (nombre + desanclar) + viz por tipo. */
+/** Telemetry widget card: header (name + unpin) + viz by type. */
 export function TelemetryWidgetCard({
   testID,
   meta,

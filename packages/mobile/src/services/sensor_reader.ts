@@ -19,7 +19,7 @@ import {
   didToBytes
 } from '@/infrastructure/raw_read_codec';
 
-/** Error reconocible cuando no hay sesión UDS viva. Los consumidores lo mapean a "desconectado". */
+/** Recognisable error when there is no live UDS session. Consumers map it to "disconnected". */
 export class NoActiveSessionError extends Error {
   constructor() {
     super('No hay sesión de conexión activa. Conecta un dispositivo antes de leer sensores.');
@@ -28,13 +28,13 @@ export class NoActiveSessionError extends Error {
   }
 }
 
-/** Referencia genérica de código legible en vivo (RF3): PID Mode 01 o DID UDS. */
+/** Generic reference of a code readable live (RF3): PID Mode 01 or UDS DID. */
 export interface CodeRef {
   readonly kind: CodeKind;
   readonly code: string;
 }
 
-/** Forma string canónica de un CodeRef: 'PID:0C' / 'DID:0093' (== sensorKey de 0032). */
+/** Canonical string form of a CodeRef: 'PID:0C' / 'DID:0093' (== sensorKey of 0032). */
 export function refKey(ref: CodeRef): string {
   return sensorKey(ref.kind, ref.code);
 }
@@ -52,14 +52,14 @@ export function parseRefString(ref: string): CodeRef | null {
 }
 
 /**
- * Mutex de transporte (SPEC 0033 §2): el pipe BLE solo admite UNA
- * writeAndRead en vuelo (react_native_ble_byte_pipe.ts:29,40) y el connector
- * no encola — dos send() solapados se corrompen mutuamente. TODA operación
- * de transporte de este módulo pasa por aquí, serializando también entre
- * hooks/pantallas montados a la vez. Un fallo no rompe la cadena.
- * Exportado (Review 0033) para que discovery_runner serialice también los
- * escáneres de discovery contra este mismo mutex — los escáneres no conocen
- * la cola (decisión DRY §0.6); discovery_runner envuelve lo que les inyecta.
+ * Transport mutex (SPEC 0033 §2): the BLE pipe only admits ONE
+ * writeAndRead in flight (react_native_ble_byte_pipe.ts:29,40) and the connector
+ * does not queue — two overlapping send() corrupt each other. EVERY transport
+ * operation of this module goes through here, also serialising between
+ * hooks/screens mounted at the same time. A failure does not break the chain.
+ * Exported (Review 0033) so discovery_runner also serialises the
+ * discovery scanners against this same mutex — the scanners do not know
+ * the queue (DRY decision §0.6); discovery_runner wraps what it injects into them.
  */
 export type TransportPriority = 'alert' | 'interactive' | 'live';
 const PRIORITY_RANK: Readonly<Record<TransportPriority, number>> = { alert: 0, interactive: 1, live: 2 };
@@ -72,9 +72,9 @@ interface PendingOp {
 }
 
 /**
- * Auditoría P1-4 — cola con prioridad: alertas (y TesterPresent) > interactivo (chequeos,
- * DTC, discovery) > en vivo (telemetría). FIFO dentro de cada nivel; una sola operación en
- * vuelo; la que ya corre nunca se interrumpe. Un fallo no rompe la cola.
+ * Audit P1-4 — priority queue: alerts (and TesterPresent) > interactive (checks,
+ * DTC, discovery) > live (telemetry). FIFO within each level; a single operation in
+ * flight; the one already running is never interrupted. A failure does not break the queue.
  */
 const pendingOps: PendingOp[] = [];
 let opRunning = false;
@@ -110,14 +110,14 @@ export function enqueueTransportOp<T>(op: () => Promise<T>, priority: TransportP
     let i = pendingOps.length;
     while (i > 0 && pendingOps[i - 1].rank > entry.rank) i--;
     pendingOps.splice(i, 0, entry);
-    // Arranque diferido (microtarea), como la cola anterior: lo encolado en el mismo tick se ordena por prioridad.
+    // Deferred start (microtask), like the previous queue: what is queued in the same tick is ordered by priority.
     void Promise.resolve().then(pumpTransportQueue);
   });
 }
 
 /**
- * Auditoría P1-4 — tras un corte del enlace, las operaciones aún no iniciadas se rechazan
- * (apuntaban a la sesión muerta) en vez de quedar huérfanas; la que está en vuelo la rechaza el pipe.
+ * Audit P1-4 — after a link drop, operations not yet started are rejected
+ * (they targeted the dead session) instead of being orphaned; the one in flight is rejected by the pipe.
  */
 export function cancelPendingTransportOps(error: Error): void {
   const dropped = pendingOps.splice(0, pendingOps.length);
@@ -126,18 +126,18 @@ export function cancelPendingTransportOps(error: Error): void {
 }
 
 /**
- * Punto único de acceso al transporte para features nuevas (ARCHITECTURE_REVIEW P2, SPEC 0046):
- * toma la sesión activa y ejecuta `fn` DENTRO del mutex. Todo lo que hace `fn` sobre el stack
- * queda serializado con lecturas en vivo y discovery. No anidar: `fn` no debe llamar a
- * enqueueTransportOp/withTransport (deadlock: la cola espera a la operación que la contiene).
- * @throws NoActiveSessionError sin sesión.
+ * Single access point to the transport for new features (ARCHITECTURE_REVIEW P2, SPEC 0046):
+ * takes the active session and runs `fn` INSIDE the mutex. Everything `fn` does on the stack
+ * is serialised with live reads and discovery. Do not nest: `fn` must not call
+ * enqueueTransportOp/withTransport (deadlock: the queue waits for the operation that contains it).
+ * @throws NoActiveSessionError without a session.
  */
 export function withTransport<T>(fn: (session: VgateStack) => Promise<T>, priority: TransportPriority = 'interactive'): Promise<T> {
   const session = requireSession();
   return enqueueTransportOp(() => fn(session), priority);
 }
 
-/** Traductor sobre TODO el catálogo 0032, claves sensorKey ('PID:0C', 'DID:0093'). */
+/** Translator over the WHOLE 0032 catalog, sensorKey keys ('PID:0C', 'DID:0093'). */
 let catalogTranslator: ODXTranslator | null = null;
 function getCatalogTranslator(): ODXTranslator {
   if (!catalogTranslator) {
@@ -159,12 +159,12 @@ function requireSession(): VgateStack {
 }
 
 /**
- * Códigos que la ECU de esta sesión ha rechazado (NRC 0x31 «Request Out Of Range» o NO DATA).
- * Se recuerdan por sesión (WeakMap: al reconectar empieza limpio) y no se vuelven a pedir al bus.
+ * Codes that this session's ECU has rejected (NRC 0x31 «Request Out Of Range» or NO DATA).
+ * They are remembered per session (WeakMap: on reconnect it starts clean) and are not requested from the bus again.
  */
 const unsupportedBySession = new WeakMap<VgateStack, Set<string>>();
 
-/** El código no existe en esta centralita: no se vuelve a sondear hasta la próxima conexión. */
+/** The code does not exist on this ECU: it is not probed again until the next connection. */
 export class CodeNotSupportedError extends ProtocolError {
   constructor(key: string, cause?: unknown) {
     super(`La centralita no ofrece ${key}.`, cause);
@@ -173,7 +173,7 @@ export class CodeNotSupportedError extends ProtocolError {
   }
 }
 
-/** NRC 0x31 o NO DATA: respuestas definitivas de «este código no existe aquí». */
+/** NRC 0x31 or NO DATA: definitive answers meaning «this code does not exist here». */
 export function isUnsupportedResponse(error: unknown): boolean {
   if (error instanceof UDSNegativeResponseError) return error.errorCode === 0x31;
   return error instanceof Elm327Error && /NO DATA/i.test(error.message);
@@ -204,7 +204,7 @@ async function readDidBytes(session: VgateStack, code: string, odxId: string | u
   return parseUdsReadResponse(resp, hi, lo);
 }
 
-/** DTO raw (RF4): payload hex + longitud, sin unidad ni rango — la UI (0034) decide cómo mostrarlo. */
+/** Raw DTO (RF4): hex payload + length, without unit or range — the UI (0034) decides how to show it. */
 function rawDto(did: string, data: Buffer): SensorReadingResponseDTO {
   return {
     did,
@@ -212,18 +212,18 @@ function rawDto(did: string, data: Buffer): SensorReadingResponseDTO {
     unit: '',
     withinRange: true,
     range: [0, 0],
-    // Bytes a mano: en Hermes `data` puede ser un Uint8Array y toString('hex') daría '0,7,10'.
+    // Bytes by hand: in Hermes `data` may be a Uint8Array and toString('hex') would give '0,7,10'.
     rawHex: Array.from(data, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase()
   };
 }
 
 /**
- * Lee cualquier código identificado o SUPPORTED sobre la sesión activa (RF3):
- * PID → Mode 01 crudo (mismo camino que ObdPidScanner); DID de catálogo VAG →
- * UDSHandler vía odxId (equivalente byte a byte a readSensor, CA2); DID raw →
- * UDS 0x22 crudo. Decodifica por el catálogo 0032; sin entrada → DTO raw.
- * @throws NoActiveSessionError sin sesión; ProtocolError/Elm327Error/
- *   UDSNegativeResponseError/InvalidSensorDataError en respuestas malformadas.
+ * Reads any identified or SUPPORTED code over the active session (RF3):
+ * PID → raw Mode 01 (same path as ObdPidScanner); VAG catalog DID →
+ * UDSHandler via odxId (byte-for-byte equivalent to readSensor, CA2); raw DID →
+ * raw UDS 0x22. Decodes by the 0032 catalog; without an entry → raw DTO.
+ * @throws NoActiveSessionError without a session; ProtocolError/Elm327Error/
+ *   UDSNegativeResponseError/InvalidSensorDataError on malformed responses.
  */
 export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> {
   const session = requireSession();
@@ -244,7 +244,7 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
       set.add(key);
       unsupportedBySession.set(session, set);
     }
-    // SPEC 0054 RF4: el error sube igual; aquí solo queda el contexto de qué se leía.
+    // SPEC 0054 RF4: the error propagates anyway; only the context of what was being read stays here.
     logWarn('sensor_reader', 'readCode failed', {
       kind: ref.kind,
       code: ref.code,
@@ -262,8 +262,8 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
 }
 
 /**
- * SPEC 0046: decodifica datos de un PID modo 01 ya leídos (p. ej. del freeze frame de modo 02, que
- * comparte formato) con el catálogo. null si el PID no está en catálogo o los datos no encajan.
+ * SPEC 0046: decodes data of an already-read mode 01 PID (e.g. from the mode 02 freeze frame, which
+ * shares the format) with the catalog. null if the PID is not in the catalog or the data do not fit.
  */
 export function decodePidData(code: string, data: Buffer): { name: string; value: number; unit: string } | null {
   const key = refKey({ kind: 'PID', code });
@@ -278,9 +278,9 @@ export function decodePidData(code: string, data: Buffer): { name: string; value
 }
 
 /**
- * Default del hook (RF5). Auditoría P1-9: un único camino de lectura — ref canónica → readCode;
- * odxId legado ('IDE00193', pins pre-0034) → su ref canónica del catálogo VAG → readCode.
- * @throws ProtocolError si la ref no es canónica ni un odxId conocido.
+ * Hook default (RF5). Audit P1-9: a single read path — canonical ref → readCode;
+ * legacy odxId ('IDE00193', pre-0034 pins) → its canonical ref of the VAG catalog → readCode.
+ * @throws ProtocolError if the ref is neither canonical nor a known odxId.
  */
 export async function readCodeByRef(ref: string): Promise<SensorReadingResponseDTO> {
   const parsed = parseRefString(ref) ?? legacyRef(ref);

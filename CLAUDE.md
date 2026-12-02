@@ -2,108 +2,109 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-# DeepDeepCar — OBD II Scanner (app Android, TypeScript)
+# DeepDeepCar — OBD II Scanner (Android app, TypeScript)
 
-Las reglas transversales (flujo de trabajo, git, modelos, contrato del mapa) llegan desde `~/.claude/CLAUDE.md`. Aquí solo lo específico de DeepDeepCar. Evidencia y narrativa de cada regla: `docs/LESSONS.md §N`.
+Cross-cutting rules (workflow, git, models, map contract) come from `~/.claude/CLAUDE.md`. Only DeepDeepCar-specific rules are kept here. Evidence and narrative for each rule: `docs/LESSONS.md §N`.
 
-⚠️ **Git**: este proyecto tiene override de commit — ver «Desviaciones de las reglas globales» al final.
+⚠️ **Git**: this project has a commit override — see "Deviations from the global rules" at the end.
 
-**Mapa**: `.claude/PROJECT_MAP.md` (tabla de enrutado; léelo antes de abrir código). El escáner no indexa TS: el mapa se mantiene a mano al cerrar cada tarea. Deuda: `.claude/ARCHITECTURE_REVIEW.md`.
+**Map**: `.claude/PROJECT_MAP.md` (routing table; read it before opening code). The scanner does not index TS: the map is maintained by hand when closing each task. Debt: `.claude/ARCHITECTURE_REVIEW.md`.
 
-## Historia y decisiones vigentes
+## History and current decisions
 
-- **2026-07-10** — renombrado de "Coche" a "DeepDeepCar" (carpeta, repo GitHub y scope npm `@deepdeepcar/*`).
-- **2026-07-11** — **npm** es el gestor oficial (antes Yarn Berry): `corepack`/Yarn requieren admin en `C:\Program Files\nodejs\`, no disponible en las sesiones de agente. `package-lock.json` se commitea.
-- **2026-07-21** — **pivote a Android APK exclusivo** (`packages/mobile` es el único producto). Nada se sirve por navegador/LAN, pero todo lo construido para el track web (SPECs 0012-0021: sistema de diseño Revlink, tokens, topnav, widgets anclables, vista avanzada, ajustes/discovery) se **porta** a Android. `packages/backend/src` queda congelado como fuente de lógica de dominio (UDS/ELM327, ODX, discovery, `CodeDiscoveryService`) que se **copia** a `packages/mobile/src` bajo demanda (patrón SPEC 0024); no se despliega. El discovery corre on-device, sin HTTP. Plan vigente: `specs/ANDROID_MOBILE_ROADMAP.md`. `PROJECT_DEFINITION.md` (v1.0) es el diseño original ya superado.
-- **2026-07-22** — producto redefinido como telemetría genérica: descubre on-device los PIDs/DIDs que la centralita soporta, los identifica contra un catálogo offline empaquetado (SAE J1979 + entradas curadas por OEM, SPEC 0032 y ampliaciones 0040-0043) y muestra telemetría en vivo. VAG (Seat Ibiza 6F) es el primer catálogo curado, no el objetivo.
+- **2026-07-10** — renamed from "Coche" to "DeepDeepCar" (folder, GitHub repo and npm scope `@deepdeepcar/*`).
+- **2026-07-11** — **npm** is the official package manager (previously Yarn Berry): `corepack`/Yarn require admin rights in `C:\Program Files\nodejs\`, not available in agent sessions. `package-lock.json` is committed.
+- **2026-07-21** — **pivot to Android APK only** (`packages/mobile` is the only product). Nothing is served over browser/LAN, but everything built for the web track (SPECs 0012-0021: Revlink design system, tokens, topnav, pinnable widgets, advanced view, settings/discovery) is **ported** to Android. `packages/backend/src` stays frozen as a source of domain logic (UDS/ELM327, ODX, discovery, `CodeDiscoveryService`) that is **copied** into `packages/mobile/src` on demand (SPEC 0024 pattern); it is not deployed. Discovery runs on-device, with no HTTP. Current plan: `specs/ANDROID_MOBILE_ROADMAP.md`. `PROJECT_DEFINITION.md` (v1.0) is the original design, now superseded.
+- **2026-07-22** — product redefined as generic telemetry: it discovers on-device the PIDs/DIDs the ECU supports, identifies them against a bundled offline catalog (SAE J1979 + OEM-curated entries, SPEC 0032 and extensions 0040-0043) and shows live telemetry. VAG (Seat Ibiza 6F) is the first curated catalog, not the target.
 
-**Hardware**: Vgate iCar Pro (BLE 4.0, `react-native-ble-plx`); fallback ELM327 serial.
+**Hardware**: Vgate iCar Pro (BLE 4.0, `react-native-ble-plx`); ELM327 serial fallback.
 
-**Web de docs**: `docs/index.html` se actualiza según la regla global. Toda mención de un tag HTML en prosa debe ir escapada (`&lt;tag&gt;`): un `<title>`/`<script>` literal sin cierre silencia el resto del documento sin error; verificar con `document.querySelectorAll('section').length` en navegador real (§23).
+**Docs site**: `docs/index.html` is updated according to the global rule. Any mention of an HTML tag in prose must be escaped (`&lt;tag&gt;`): a literal unclosed `<title>`/`<script>` silently swallows the rest of the document without an error; verify with `document.querySelectorAll('section').length` in a real browser (§23).
 
-## Comandos
+## Commands
 
-Desde la raíz (workspaces npm: `backend`, `mobile`, `shared`):
+From the root (npm workspaces: `backend`, `mobile`, `shared`):
 
 ```bash
 npm install
 npm run test:mobile          # = npm run test --workspace @deepdeepcar/mobile
 npm run test:backend
-npm run type-check           # tsc --noEmit en mobile + shared (backend: type-check:backend)
-npm run lint                 # ESLint en mobile, --max-warnings 0 (CI: .github/workflows/ci.yml)
+npm run type-check           # tsc --noEmit in mobile + shared (backend: type-check:backend)
+npm run lint                 # ESLint in mobile, --max-warnings 0 (CI: .github/workflows/ci.yml)
 npm run dev:mobile           # expo start
 npm run android --workspace @deepdeepcar/mobile   # expo run:android
 ```
 
-**Scripts PowerShell** (`scripts/`, desde la raíz; fuerzan JDK 17 y recrean `local.properties`, §38): `.\scripts\check.ps1 [-Backend] [-Bundle] [-Fast]` (type-check + lint + tests con umbral de cobertura), `.\scripts\build-apk.ps1 [-Debug] [-Prebuild] [-Install]` (APK a `dist\DeepDeepCar-<versión>-<sha>-<variante>.apk`), `.\scripts\dev.ps1 [-Avd X] [-MetroOnly]` (`expo run:android` en móvil USB o emulador; sin Expo Go por el módulo nativo BLE).
+**PowerShell scripts** (`scripts/`, from the root; they force JDK 17 and recreate `local.properties`, §38): `.\scripts\check.ps1 [-Backend] [-Bundle] [-Fast]` (type-check + lint + tests with coverage threshold), `.\scripts\build-apk.ps1 [-Debug] [-Prebuild] [-Install]` (APK to `dist\DeepDeepCar-<version>-<sha>-<variant>.apk`), `.\scripts\dev.ps1 [-Avd X] [-MetroOnly]` (`expo run:android` on a USB phone or emulator; no Expo Go because of the native BLE module).
 
-`npm run build --workspace @deepdeepcar/mobile` es `expo export` (bundle JS), **no** genera un APK. El APK sale de `expo prebuild --platform android --clean` + `gradlew assembleDebug|assembleRelease` en `packages/mobile/android` (o `eas build --platform android`).
+`npm run build --workspace @deepdeepcar/mobile` is `expo export` (JS bundle), it does **not** produce an APK. The APK comes from `expo prebuild --platform android --clean` + `gradlew assembleDebug|assembleRelease` in `packages/mobile/android` (or `eas build --platform android`).
 
-**Tests en Windows + Git Bash**: el shim de `npx jest` falla; invoca el binario por ruta desde el cwd de cada package, y córrelos por separado (§1):
+**Tests on Windows + Git Bash**: the `npx jest` shim fails; invoke the binary by path from each package's cwd, and run them separately (§1):
 
 ```bash
 cd packages/mobile  && ../../node_modules/.bin/jest.cmd --silent
 cd packages/backend && ../../node_modules/.bin/jest.cmd --silent
-# un solo test:
-cd packages/mobile && ../../node_modules/.bin/jest.cmd src/hooks/useConnection.test.ts -t "nombre del test"
+# a single test:
+cd packages/mobile && ../../node_modules/.bin/jest.cmd src/hooks/useConnection.test.ts -t "test name"
 ```
 
-Los tests de mobile son Jest + `@testing-library/react-native`, colocados junto al fuente (`Foo.tsx` + `Foo.test.tsx`).
+Mobile tests are Jest + `@testing-library/react-native`, colocated next to the source (`Foo.tsx` + `Foo.test.tsx`).
 
-## Arquitectura de `packages/mobile/src`
+## Architecture of `packages/mobile/src`
 
-Clean Architecture; las dependencias apuntan hacia `core/`.
+Clean Architecture; dependencies point toward `core/`.
 
-- `core/` — dominio puro: `value_objects/` (p. ej. `sensor_definition`), `interfaces/` (puertos como `code_catalog_repository`), `constants/`, `exceptions/`.
-- `application/services/` — casos de uso; `code_discovery_service.ts` es el discovery portado del backend.
-- `infrastructure/` — adaptadores: `ble/`, escáneres OBD/UDS (`obd_pid_scanner.ts`, …), codecs de DID, fórmulas ODX (`odx_formula_loader`/`odx_translator`), y el **catálogo empaquetado** (`obd_standard_catalog.json` + `sensor_catalog_loader.ts`/`sensor_catalog_schema.ts`, validado con zod).
-- `services/` — wiring de sesión/dispositivo (`connection_session.ts`, `ble_scanner`, `ble_permissions`, `device_repository`).
-- `db/` — SQLite vía `expo-sqlite` (`schema.ts`, `database.ts`).
-- `store/` — zustand (`device_store`, `widget_store`). `hooks/` — puente React (`useConnection`, `useLiveReadings`, `useIdentifiedCatalog`, `useAutoRefresh`).
-- `lib/` — lógica pura de presentación (identificación de códigos, vistas de log/discovery). `theme/tokens.ts` — tokens Revlink. `config/` — opciones de discovery.
+- `core/` — pure domain: `value_objects/` (e.g. `sensor_definition`), `interfaces/` (ports such as `code_catalog_repository`), `constants/`, `exceptions/`.
+- `application/services/` — use cases; `code_discovery_service.ts` is the discovery ported from the backend.
+- `infrastructure/` — adapters: `ble/`, OBD/UDS scanners (`obd_pid_scanner.ts`, …), DID codecs, ODX formulas (`odx_formula_loader`/`odx_translator`), and the **bundled catalog** (`obd_standard_catalog.json` + `sensor_catalog_loader.ts`/`sensor_catalog_schema.ts`, validated with zod).
+- `services/` — session/device wiring (`connection_session.ts`, `ble_scanner`, `ble_permissions`, `device_repository`).
+- `db/` — SQLite via `expo-sqlite` (`schema.ts`, `database.ts`).
+- `store/` — zustand (`device_store`, `widget_store`). `hooks/` — React bridge (`useConnection`, `useLiveReadings`, `useIdentifiedCatalog`, `useAutoRefresh`).
+- `lib/` — pure presentation logic (code identification, log/discovery views). `theme/tokens.ts` — Revlink tokens. `config/` — discovery options.
 - `screens/` + `navigation/RootNavigator.tsx` + `components/` — UI.
 
-`packages/shared` contiene tipos/DTOs compartidos; `packages/backend` es solo referencia (ver pivote).
+`packages/shared` contains shared types/DTOs; `packages/backend` is reference only (see pivot).
 
-## Convenciones
+## Conventions
 
-- Ficheros `snake_case.ts` (componentes/pantallas React en `PascalCase.tsx`), clases PascalCase, constantes UPPER_SNAKE_CASE.
-- Commits: `[SPEC NNNN] …`, `[DOCS NNNN] …`, `[FIX] …`, `[MOBILE] …`.
+- Files are `snake_case.ts` (React components/screens in `PascalCase.tsx`), classes PascalCase, constants UPPER_SNAKE_CASE.
+- Commits: `[SPEC NNNN] …`, `[DOCS NNNN] …`, `[FIX] …`, `[MOBILE] …`, `[REFACTOR] …`.
+- Language: code, comments, docs and commit messages are in English; only the app's user-facing UI text stays in Spanish.
 
-## Flujo de SPECs
+## SPEC workflow
 
-- SPECs en `specs/{backlog,active,completed}/NNNN_*.md`, tamaño S/M (horas a 1-2 días), con "Esfuerzo Estimado"; validar con `/prompt-score` (≥7/10) antes de implementar.
-- **Sanity check obligatorio**: confirma que `specs/{backlog,active}/<NNNN>_*` existe aquí y que el título encaja; BetterBus numera de forma independiente (§9).
-- **SPEC spike/hardware**: separa en `## Reconciliación de alcance` lo determinista (se implementa headless) de lo que requiere hardware (diferido, confirmado con el usuario); la SPEC queda parcial en `active/` (§8).
-- Propuesta pendiente de confirmar: diffear "Archivos Afectados" contra el árbol real antes de mover a `completed/` (§6).
+- SPECs live in `specs/{backlog,active,completed}/NNNN_*.md` (the folder names stay in use for the SPEC flow), size S/M (hours to 1-2 days), with "Estimated Effort"; validate with `/prompt-score` (≥7/10) before implementing.
+- **Mandatory sanity check**: confirm that `specs/{backlog,active}/<NNNN>_*` exists here and that the title fits; BetterBus numbers independently (§9).
+- **Spike/hardware SPEC**: separate in `## Scope reconciliation` what is deterministic (implemented headless) from what requires hardware (deferred, confirmed with the user); the SPEC stays partial in `active/` (§8).
+- Pending proposal to confirm: diff "Affected Files" against the real tree before moving to `completed/` (§6).
 
-### Diseño
-- Ejemplos hand-computed usados como oráculo de tests: calcúlalos programáticamente (§14).
-- Al cambiar una función/módulo compartido, grepea **todos** sus llamadores en `src/` y sus tests (§35, §36); si introduces un mutex/cola sobre un recurso inyectado por DI, grepea también a quien sostiene referencias directas al recurso (§44); si cambias el **contenido** de una constante compartida, revisa tests con literales hardcodeados de ella (§45).
-- Funciones de housekeeping (purga/retención): el diseño fija su call-site de producción (§36).
-- Si el diseño ya prescribe una mitigación barata para un riesgo concreto, aplícala de entrada (§4).
+### Design
+- Hand-computed examples used as test oracles: compute them programmatically (§14).
+- When changing a shared function/module, grep **all** its callers in `src/` and their tests (§35, §36); if you introduce a mutex/queue over a DI-injected resource, also grep whoever holds direct references to the resource (§44); if you change the **content** of a shared constant, check tests with hardcoded literals of it (§45).
+- Housekeeping functions (purge/retention): the design fixes their production call-site (§36).
+- If the design already prescribes a cheap mitigation for a concrete risk, apply it from the start (§4).
 
-### Tests y review
-- CAs de runtime UI (rendimiento por frame, aspecto, dispositivo real) se marcan "**verificación manual del usuario**" desde el principio (§7).
-- jsdom + ts-jest transformando `.js`: tsconfig dedicado en disco, no inline (§11).
-- `/code-review` de wiring IO (loops, timers, conexiones, charts): apuntar a fugas y limpieza en desmontaje (§12).
+### Tests and review
+- UI runtime ACs (per-frame performance, look, real device) are marked "**manual user verification**" from the start (§7).
+- jsdom + ts-jest transforming `.js`: dedicated tsconfig on disk, not inline (§11).
+- `/code-review` of IO wiring (loops, timers, connections, charts): look for leaks and cleanup on unmount (§12).
 
-### Build Android
-- Tras `expo prebuild --clean`, recrea `packages/mobile/android/local.properties` con `sdk.dir=<ruta con />` antes de Gradle (síntomas engañosos si falta). En builds en background tubeados, mira `${PIPESTATUS[0]}` (§38).
+### Android build
+- After `expo prebuild --clean`, recreate `packages/mobile/android/local.properties` with `sdk.dir=<path with />` before Gradle (misleading symptoms if missing). In piped background builds, check `${PIPESTATUS[0]}` (§38).
 
-### Ficheros
-- Tras un `mv`/rename hecho por un agente, verifica el destino; si "desaparece", inventaría el directorio de origen (§46).
+### Files
+- After a `mv`/rename done by an agent, verify the destination; if it "disappears", inventory the source directory (§46).
 
-### Documentación al cerrar
-- Features-delta: fila en la tabla de la SPEC padre de `index.html`, no sección+nav propios. Verifica `index.html` en navegador real (Mermaid v11, §10).
-- Marca `[x]` solo lo verificado por tests; **nunca** `[x]` una CA que diga "verificación manual del usuario" sin esa verificación real (§32).
-- `PROJECT_METADATA.json`: conteo de tests por fuente sin doble conteo (§15), `coverage_percent` de un `jest --coverage` real (§26), y rollups (`specs.total`, `code.total_tests`) comprobados con `node -e` (§36).
+### Documentation on close
+- Delta features: a row in the parent SPEC's table in `index.html`, not their own section+nav. Verify `index.html` in a real browser (Mermaid v11, §10).
+- Mark `[x]` only what is verified by tests; **never** `[x]` an AC that says "manual user verification" without that real verification (§32).
+- `PROJECT_METADATA.json`: test count per source without double counting (§15), `coverage_percent` from a real `jest --coverage` (§26), and rollups (`specs.total`, `code.total_tests`) checked with `node -e` (§36).
 
-Contexto rápido adicional: `docs/CLAUDE_DIGEST.md`.
+Additional quick context: `docs/CLAUDE_DIGEST.md`.
 
-## Desviaciones de las reglas globales
+## Deviations from the global rules
 
-- **Git — override deliberado del usuario (2026-07-10)**: en DeepDeepCar (y BetterBus) Claude SÍ puede hacer `git commit`/push sin confirmación por paso. No aplica a otros proyectos.
-  - Se mantienen las salvaguardas: revisar `git status`/`git diff`, listar ficheros explícitos, nada de `--no-verify`/`--amend`/`push --force` salvo petición explícita.
-  - Verificar `git rev-parse --is-inside-work-tree` antes; si no hay `.git`, avisar al usuario.
-  - **Solo la sesión principal, tras su propia verificación; nunca subagentes** (incidente SPEC 0027, commit `8aa454c`; §33).
+- **Git — deliberate user override (2026-07-10)**: in DeepDeepCar (and BetterBus) Claude MAY run `git commit`/push without per-step confirmation. Does not apply to other projects.
+  - Safeguards remain: review `git status`/`git diff`, list explicit files, no `--no-verify`/`--amend`/`push --force` unless explicitly requested.
+  - Verify `git rev-parse --is-inside-work-tree` first; if there is no `.git`, warn the user.
+  - **Main session only, after its own verification; never subagents** (SPEC 0027 incident, commit `8aa454c`; §33).

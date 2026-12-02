@@ -1,88 +1,88 @@
-# SPEC: Local Data Persistence (SQLite) — persistencia offline de lecturas
+# SPEC: Local Data Persistence (SQLite) — offline persistence of readings
 
-## Objetivo
-Guardar en SQLite local (mobile) el historial de lecturas de sensores para análisis offline: el Dashboard persiste cada lectura, el gráfico de historial puede leerse desde disco (sobrevive a cerrar la app), y un cleanup elimina registros de más de 7 días.
+## Objective
+Save the sensor reading history in local SQLite (mobile) for offline analysis: the Dashboard persists every reading, the history chart can be read from disk (survives closing the app), and a cleanup deletes records older than 7 days.
 
-## Problema/Contexto
-El Dashboard (SPEC 0006) muestra datos en tiempo real con un buffer en memoria de 100 puntos que se pierde al cerrar la app. El usuario quiere historial persistente para diagnosticar ("la presión bajó hace 30 min"), incluso sin internet.
+## Problem/Context
+The Dashboard (SPEC 0006) shows real-time data with an in-memory buffer of 100 points that is lost when the app is closed. The user wants a persistent history to diagnose ("the pressure dropped 30 min ago"), even without internet.
 
-## Reconciliación con el dominio actual (añadida en validación, 2026-07-04)
-**Estado real verificado:**
-- `package.json` de mobile tenía `sqlite3` (módulo **de Node.js**, NO funciona en React Native/dispositivo). Se sustituye por **`expo-sqlite`** (nativo de Expo SDK 49, funciona en Expo Go). `react-native-sqlite-storage` (que pedía la SPEC) se descarta (requiere native linking, rompe Expo Go). TypeORM se descarta (pesado en RN).
-- No existe `storage.ts` ni `db/` en mobile — todo nuevo.
-- El backend solo tiene `GET /api/sensors/:id/readings` (leer del dispositivo). **NO existe endpoint para recibir/almacenar lecturas** → el sync (RF3/RF4) no tiene destino.
-- El Dashboard (0006) tiene `DashboardScreen` con `refresh()` que hace `setHistory(pushReading(...))` (buffer en memoria) — aquí se engancha la persistencia.
+## Reconciliation with the current domain (added during validation, 2026-07-04)
+**Verified actual state:**
+- Mobile's `package.json` had `sqlite3` (a **Node.js** module, it does NOT work in React Native/on a device). It is replaced with **`expo-sqlite`** (native to Expo SDK 49, works in Expo Go). `react-native-sqlite-storage` (which the SPEC asked for) is discarded (requires native linking, breaks Expo Go). TypeORM is discarded (heavy in RN).
+- `storage.ts` and `db/` do not exist in mobile — everything is new.
+- The backend only has `GET /api/sensors/:id/readings` (read from the device). There is **NO endpoint to receive/store readings** → the sync (FR3/FR4) has no destination.
+- The Dashboard (0006) has `DashboardScreen` with `refresh()` that does `setHistory(pushReading(...))` (in-memory buffer) — this is where persistence hooks in.
 
-**Decisiones de alcance confirmadas (2026-07-04, recomendación del orquestador alineada con la prioridad del usuario: robustez + sencillez + ahorro):**
-1. **Librería: `expo-sqlite`** (ya instalado por el orquestador). Wrapper fino + funciones puras; sin TypeORM. Se quita `sqlite3` del package.json.
-2. **Sync backend DIFERIDO**: RF3 (sincronizar) y RF4 (synced/unsynced) se difieren a una SPEC futura porque requieren un endpoint de ingesta backend que no existe. 0007 = persistencia local + lectura offline + cleanup. NO scope creep.
-3. **Retención: 7 días por timestamp** (cleanup borra registros con `timestamp` > 7 días, ejecutado al arrancar la app). Se ignora el "4320 registros @ 500ms" de la SPEC original por incoherente.
-4. **Prioridad**: robustez + sencillez + documentación; tests ligeros (smoke + funciones puras). La lógica testeable (mapeo de filas, política de retención) va en funciones puras `lib/`, aislada del módulo nativo `expo-sqlite` (que se mockea en tests) — mismo patrón que 0006.
+**Scope decisions confirmed (2026-07-04, orchestrator recommendation aligned with the user's priority: robustness + simplicity + savings):**
+1. **Library: `expo-sqlite`** (already installed by the orchestrator). Thin wrapper + pure functions; no TypeORM. `sqlite3` is removed from package.json.
+2. **Backend sync DEFERRED**: FR3 (sync) and FR4 (synced/unsynced) are deferred to a future SPEC because they require a backend ingestion endpoint that does not exist. 0007 = local persistence + offline read + cleanup. NO scope creep.
+3. **Retention: 7 days by timestamp** (cleanup deletes records with `timestamp` > 7 days old, run at app startup). The "4320 records @ 500ms" from the original SPEC is ignored as incoherent.
+4. **Priority**: robustness + simplicity + documentation; light tests (smoke + pure functions). The testable logic (row mapping, retention policy) goes in pure `lib/` functions, isolated from the native `expo-sqlite` module (which is mocked in tests) — same pattern as 0006.
 
-## Requisitos Funcionales (reencauzados)
-- [x] RF1: Persistir cada lectura de sensor en SQLite (`did`, `value`, `unit`, `timestamp`).
-- [x] RF2: Leer el historial reciente desde SQLite (para el gráfico offline), ordenado por timestamp.
-- [x] RF3: Cleanup: eliminar registros con más de 7 días, ejecutado al iniciar la app.
-- [ ] RF4 (DIFERIDO): sincronización con backend (synced/unsynced) — SPEC futura (requiere endpoint de ingesta backend; no existe aún).
+## Functional Requirements (redirected)
+- [x] FR1: Persist every sensor reading in SQLite (`did`, `value`, `unit`, `timestamp`).
+- [x] FR2: Read the recent history from SQLite (for the offline chart), ordered by timestamp.
+- [x] FR3: Cleanup: delete records older than 7 days, run at app startup.
+- [ ] FR4 (DEFERRED): synchronization with the backend (synced/unsynced) — future SPEC (requires a backend ingestion endpoint; it does not exist yet).
 
-## Criterios de Aceptación
-- [x] CA1: `DashboardScreen` persiste cada lectura recibida en SQLite (vía el servicio de storage).
-- [x] CA2: El historial puede leerse desde SQLite tras reiniciar la app (offline funciona) — el gráfico se alimenta del historial persistido.
-- [x] CA3: El cleanup elimina registros >7 días y conserva los recientes (función pura de retención verificable + integración con la tabla).
-- [x] CA4: La app no crashea si SQLite falla (errores de storage capturados; el dashboard sigue funcionando en memoria).
-- [ ] CA5: (runtime, manual) sin impacto perceptible en el rendimiento de la UI — verificación manual del usuario en Expo (no automatizable).
+## Acceptance Criteria
+- [x] AC1: `DashboardScreen` persists every received reading in SQLite (via the storage service).
+- [x] AC2: The history can be read from SQLite after restarting the app (offline works) — the chart is fed from the persisted history.
+- [x] AC3: The cleanup deletes records >7 days old and keeps the recent ones (verifiable pure retention function + integration with the table).
+- [x] AC4: The app does not crash if SQLite fails (storage errors are caught; the dashboard keeps working in memory).
+- [ ] AC5: (runtime, manual) no perceptible impact on UI performance — manual user verification in Expo (not automatable).
 
-## Restricciones Arquitectónicas
-- SRP/Clean: `services/storage.ts` (wrapper `expo-sqlite`, abre/crea DB, ejecuta SQL), `db/schema.ts` (DDL de la tabla + versión), `lib/reading_retention.ts` (funciones puras: filtro de retención, mapeo fila↔DTO). El Dashboard llama al storage; los componentes de presentación no saben de SQLite.
-- Robustez: toda operación de storage en try/catch → nunca crashea la UI (CA4); si la DB falla, el dashboard degrada a solo-memoria.
-- Tipos: reutilizar `SensorReadingResponseDTO` (shared) para el valor; una fila persistida añade `timestamp` (y un `id` autoincremental). Definir `PersistedReading` si hace falta.
-- Sin `any`; funciones ≤20 líneas; imports `@/`; JSDoc en cada pieza (documentación = prioridad del usuario).
+## Architectural Constraints
+- SRP/Clean: `services/storage.ts` (`expo-sqlite` wrapper, opens/creates the DB, executes SQL), `db/schema.ts` (table DDL + version), `lib/reading_retention.ts` (pure functions: retention filter, row↔DTO mapping). The Dashboard calls storage; presentation components know nothing about SQLite.
+- Robustness: every storage operation in try/catch → never crashes the UI (AC4); if the DB fails, the dashboard degrades to memory-only.
+- Types: reuse `SensorReadingResponseDTO` (shared) for the value; a persisted row adds `timestamp` (and an autoincrement `id`). Define `PersistedReading` if needed.
+- No `any`; functions ≤20 lines; `@/` imports; JSDoc on every piece (documentation = user priority).
 
-## Esquema de datos (propuesto)
-Tabla `sensor_readings`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `did TEXT`, `value REAL`, `unit TEXT`, `timestamp INTEGER` (epoch ms). Índice por `timestamp` para el cleanup y la lectura ordenada.
+## Data schema (proposed)
+Table `sensor_readings`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `did TEXT`, `value REAL`, `unit TEXT`, `timestamp INTEGER` (epoch ms). Index on `timestamp` for the cleanup and the ordered read.
 
-## Archivos Afectados
-- `packages/mobile/package.json` — `sqlite3` → `expo-sqlite` (ya hecho por el orquestador)
-- `packages/mobile/src/db/schema.ts` (new) — DDL + versión de esquema
-- `packages/mobile/src/services/storage.ts` (new) — wrapper expo-sqlite: init, insertReading, getRecentReadings, deleteOlderThan
-- `packages/mobile/src/lib/reading_retention.ts` (new) — funciones puras: `isExpired(ts, now, days)`, `rowToReading` / `readingToRow`
-- `packages/mobile/src/screens/DashboardScreen.tsx` (modificar) — en `refresh()` persistir la lectura; al montar, cargar historial desde SQLite y correr cleanup
-- (opcional) `packages/mobile/src/hooks/useSensorHistory.ts` — si conviene encapsular carga+persistencia (el Arquitecto decide; preferir sencillez)
+## Affected Files
+- `packages/mobile/package.json` — `sqlite3` → `expo-sqlite` (already done by the orchestrator)
+- `packages/mobile/src/db/schema.ts` (new) — DDL + schema version
+- `packages/mobile/src/services/storage.ts` (new) — expo-sqlite wrapper: init, insertReading, getRecentReadings, deleteOlderThan
+- `packages/mobile/src/lib/reading_retention.ts` (new) — pure functions: `isExpired(ts, now, days)`, `rowToReading` / `readingToRow`
+- `packages/mobile/src/screens/DashboardScreen.tsx` (modify) — in `refresh()` persist the reading; on mount, load history from SQLite and run cleanup
+- (optional) `packages/mobile/src/hooks/useSensorHistory.ts` — if it makes sense to encapsulate load+persistence (the Architect decides; prefer simplicity)
 
-## Tests Requeridos (ligeros — prioridad del usuario)
-- `lib/reading_retention.ts`: funciones puras (isExpired en/ fuera de ventana; mapeo fila↔DTO) — sin mocks.
-- `services/storage.ts`: smoke con `expo-sqlite` mockeado (init crea tabla; insert→getRecent devuelve lo insertado; deleteOlderThan filtra). Mock del módulo nativo.
-- `DashboardScreen`: smoke — persiste al recibir lectura (spy sobre storage.insertReading), no crashea si storage lanza (CA4).
-- Regresión: los tests mobile existentes (59) siguen verdes.
+## Required Tests (light — user priority)
+- `lib/reading_retention.ts`: pure functions (isExpired inside/outside the window; row↔DTO mapping) — no mocks.
+- `services/storage.ts`: smoke with `expo-sqlite` mocked (init creates the table; insert→getRecent returns what was inserted; deleteOlderThan filters). Mock of the native module.
+- `DashboardScreen`: smoke — persists on receiving a reading (spy on storage.insertReading), does not crash if storage throws (AC4).
+- Regression: the existing mobile tests (59) stay green.
 
-## Restricción de entorno
-- Instalar deps con `corepack yarn install` desde PowerShell (`yarn` no está en PATH; ver QUICK_REFERENCE).
+## Environment constraint
+- Install deps with `corepack yarn install` from PowerShell (`yarn` is not in PATH; see QUICK_REFERENCE).
 
-## Esfuerzo Estimado
-- [X] S (con sync diferido)
-- Wall-clock agentes esperado: ~40-70 min nominal; real probable ~10-20 min de agente activo (nota §4.1: ~3-5x menos).
+## Estimated Effort
+- [X] S (with sync deferred)
+- Expected agent wall-clock: ~40-70 min nominal; probable actual ~10-20 min of active agent time (note §4.1: ~3-5x less).
 
 ## Retrospective — SPEC 0007
 
-_(Última feature del backlog: la completa Fase 1, 7/7 SPECs. Retrospective ejecutada inline por el orquestador para conservar presupuesto de sesión, igual que Review; mismo alcance.)_
+_(Last feature of the backlog: it completes Phase 1, 7/7 SPECs. Retrospective executed inline by the orchestrator to conserve session budget, same as Review; same scope.)_
 
-### Qué salió mal
-- **1 test rojo** (`storage.test.ts`): la factory de `jest.mock('expo-sqlite', ...)` del diseño referenciaba variables de módulo (`execCalls`/`failNext`/`nextResult`) — jest hoistea `jest.mock` al top y **prohíbe referenciar variables fuera de scope salvo las prefijadas con `mock`**. Fix: renombrar a `mockExecCalls`/`mockFailNext`/`mockNextResult`. Fallo del mock prescrito por el Arquitecto, no del código de producción. Lección → QUICK_REFERENCE.
-- **prompt-score 4.5/10**: la SPEC de backlog asumía `react-native-sqlite-storage`+TypeORM y tenía `sqlite3` (módulo de Node, inservible en RN) instalado; RF3 "sync" sin endpoint destino; RF2 con math incoherente. El Paso 1 lo cazó; se reencauzó (expo-sqlite, sync diferido, retención 7d). El usuario no respondió a la pregunta de alcance → se procedió con las recomendaciones (documentado), coherente con su patrón de delegar en criterio + prioridad robustez/ahorro.
+### What went wrong
+- **1 red test** (`storage.test.ts`): the `jest.mock('expo-sqlite', ...)` factory from the design referenced module variables (`execCalls`/`failNext`/`nextResult`) — jest hoists `jest.mock` to the top and **forbids referencing out-of-scope variables except those prefixed with `mock`**. Fix: rename to `mockExecCalls`/`mockFailNext`/`mockNextResult`. A failure of the mock prescribed by the Architect, not of the production code. Lesson → QUICK_REFERENCE.
+- **prompt-score 4.5/10**: the backlog SPEC assumed `react-native-sqlite-storage`+TypeORM and had `sqlite3` (a Node module, useless in RN) installed; FR3 "sync" without a destination endpoint; FR2 with incoherent math. Step 1 caught it; it was redirected (expo-sqlite, sync deferred, 7d retention). The user did not answer the scope question → proceeded with the recommendations (documented), consistent with their pattern of delegating judgment + priority on robustness/savings.
 
-### Qué salió bien
-- **Contratos exactos + mock prescrito**: pese al 1 rojo (mecánico), Dev tuvo cero desviaciones y el diseño incluía el mock de expo-sqlite y el wiring de 4 líneas al Dashboard sin romper 0006.
-- **Robustez (CA4) sólida**: toda IO de SQLite en `execAsync` que propaga; `useSensorHistory` degrada a `[]` si la DB falla; `persist` fire-and-forget que nunca lanza → la UI nunca crashea. Review inline lo verificó.
-- **Coverage gate respetado**: el Arquitecto detectó el `coverageThreshold` 80% y prescribió testear `storage.ts` con mock (no solo las puras) → la suite pasó el gate.
-- **Ahorro de consumo**: Review y Retrospective se hicieron inline (no como agentes Sonnet), a petición del usuario (preocupación por el límite de 5h).
+### What went well
+- **Exact contracts + prescribed mock**: despite the 1 red (mechanical), Dev had zero deviations and the design included the expo-sqlite mock and the 4-line wiring into the Dashboard without breaking 0006.
+- **Solid robustness (AC4)**: all SQLite IO in `execAsync` that propagates; `useSensorHistory` degrades to `[]` if the DB fails; fire-and-forget `persist` that never throws → the UI never crashes. Inline Review verified it.
+- **Coverage gate respected**: the Architect detected the 80% `coverageThreshold` and prescribed testing `storage.ts` with a mock (not just the pure ones) → the suite passed the gate.
+- **Consumption savings**: Review and Retrospective were done inline (not as Sonnet agents), at the user's request (concern about the 5h limit).
 
-### Precisión de estimación (6º datapoint)
-- Estimado: S / ~40-70 min (o ~10-20 real) — Real: ~19 min de agentes activos (Architect ~8.5, Dev ~6.2, Docs ~3.3). Coherente con el patrón (estimado nominal ~3-4x por encima del agente-activo).
+### Estimation accuracy (6th datapoint)
+- Estimated: S / ~40-70 min (or ~10-20 actual) — Actual: ~19 min of active agents (Architect ~8.5, Dev ~6.2, Docs ~3.3). Consistent with the pattern (nominal estimate ~3-4x above active agent time).
 
-### Patrones para skill reutilizable
-- `local-sqlite-persistence` (en SKILLS.md): `execAsync` (Promise sobre el callback API de expo-sqlite) + funciones puras de retención/mapeo aisladas del módulo nativo (testeables sin mock) + hook resiliente que degrada a memoria.
+### Patterns for a reusable skill
+- `local-sqlite-persistence` (in SKILLS.md): `execAsync` (Promise over the expo-sqlite callback API) + pure retention/mapping functions isolated from the native module (testable without mocks) + resilient hook that degrades to memory.
 
-### Acción sobre CLAUDE.md / templates
-- §4.1: 6º datapoint de wall-clock.
-- QUICK_REFERENCE: regla de `jest.mock()` hoisting (solo variables `mock*` en la factory) + nota de que `coverageThreshold` obliga a cubrir wrappers de módulos nativos con mock.
-- Hito: backlog vacío (7/7). Próximo trabajo = nuevas SPECs (ej. el sync backend diferido de RF4) o el `.git init` pendiente (ver cabecera CLAUDE.md).
+### Action on CLAUDE.md / templates
+- §4.1: 6th wall-clock datapoint.
+- QUICK_REFERENCE: `jest.mock()` hoisting rule (only `mock*` variables in the factory) + note that `coverageThreshold` forces covering native-module wrappers with a mock.
+- Milestone: empty backlog (7/7). Next work = new SPECs (e.g. the deferred backend sync of FR4) or the pending `.git init` (see CLAUDE.md header).

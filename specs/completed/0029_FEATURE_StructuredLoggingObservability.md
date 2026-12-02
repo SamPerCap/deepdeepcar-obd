@@ -1,67 +1,67 @@
-# SPEC: Logging estructurado on-device + visor/exportador de registros
+# SPEC: On-device structured logging + log viewer/exporter
 
-## Objetivo
-Añadir un logger estructurado (niveles debug/info/warn/error, etiquetado por subsistema) que persiste en SQLite y sustituye el `console.warn` ad-hoc existente, más una pantalla "Registros" (nueva entrada del menú de `AppHeader`) donde el usuario puede ver y compartir los últimos eventos de la app tras probarla en un dispositivo real — sin depender de un cable/Metro conectado.
+## Objective
+Add a structured logger (debug/info/warn/error levels, tagged by subsystem) that persists to SQLite and replaces the existing ad-hoc `console.warn`, plus a "Registros" (Logs) screen (new entry in the `AppHeader` menu) where the user can view and share the app's latest events after trying it on a real device — without depending on a connected cable/Metro.
 
-## Problema/Contexto
-Tras completar SPECs 0024-0027, la app corre standalone en un teléfono real sin backend ni consola de desarrollo adjunta. Cuando el usuario la pruebe (conexión BLE, lecturas UDS, descubrimiento de PIDs), cualquier fallo hoy es invisible salvo que esté conectado por USB con `adb logcat`/Metro — inviable para uso normal. Verificado en código real (no supuesto):
+## Problem/Context
+After completing SPECs 0024-0027, the app runs standalone on a real phone with no backend or attached development console. When the user tests it (BLE connection, UDS readings, PID discovery), any failure is currently invisible unless connected over USB with `adb logcat`/Metro — unviable for normal use. Verified in real code (not assumed):
 
-- Grep de `console.log`/`console.warn`/`console.error` en `packages/mobile/src` da exactamente 2 resultados: `src/hooks/useSensorHistory.ts:14` y `src/services/widget_repository.ts:8`, ambos con el mismo patrón `console.warn(\`[<módulo>] ${op} failed; degrading to in-memory:\`, err)` — logging de fallback ad-hoc, no estructurado, no persistido, no visible fuera de una sesión de desarrollo.
-- No hay ninguna librería de logging en `package.json` (confirmado: sin winston/pino/loglevel/react-native-logs/sentry/bugsnag).
-- El patrón SQLite ya está maduro y es barato de replicar: `src/db/database.ts` (choke-point `execAsync()` sobre `expo-sqlite`, nunca traga errores), `src/db/schema.ts` (3 tablas `CREATE TABLE IF NOT EXISTS` idempotentes ya existentes: `sensor_readings`, `paired_devices`, `pinned_widgets`).
-- `expo-file-system` no es dependencia. El `Share` de `react-native` (núcleo, sin dependencia nueva) **no se usa en ningún sitio hoy** — es la vía más barata para "compartir registros" sin añadir `expo-sharing`/`expo-file-system`.
-- Hallazgo ya trackeado y sin corregir (`docs/LESSONS.md §31`): `useConnection.ts`'s `reconnect()` no tiene guarda de exclusión mutua contra el auto-reconnect de montaje — exactamente el tipo de fallo silencioso en tiempo real que este logger debe hacer visible (dos intentos de conexión BLE solapados dejarían rastro en los registros una vez este SPEC exista, incluso antes de que se corrija el bug en sí).
+- A grep of `console.log`/`console.warn`/`console.error` in `packages/mobile/src` yields exactly 2 results: `src/hooks/useSensorHistory.ts:14` and `src/services/widget_repository.ts:8`, both with the same pattern `console.warn(\`[<module>] ${op} failed; degrading to in-memory:\`, err)` — ad-hoc fallback logging, unstructured, not persisted, not visible outside a development session.
+- There is no logging library in `package.json` (confirmed: no winston/pino/loglevel/react-native-logs/sentry/bugsnag).
+- The SQLite pattern is already mature and cheap to replicate: `src/db/database.ts` (`execAsync()` choke-point over `expo-sqlite`, never swallows errors), `src/db/schema.ts` (3 already existing idempotent `CREATE TABLE IF NOT EXISTS` tables: `sensor_readings`, `paired_devices`, `pinned_widgets`).
+- `expo-file-system` is not a dependency. `react-native`'s `Share` (core, no new dependency) **is not used anywhere today** — it is the cheapest way to "share logs" without adding `expo-sharing`/`expo-file-system`.
+- Already tracked and unfixed finding (`docs/LESSONS.md §31`): `useConnection.ts`'s `reconnect()` has no mutual-exclusion guard against the mount auto-reconnect — exactly the kind of silent real-time failure this logger must make visible (two overlapping BLE connection attempts would leave a trace in the logs once this SPEC exists, even before the bug itself is fixed).
 
-## Requisitos Funcionales
-- [x] RF1: Módulo `src/lib/logger.ts` con `logDebug(tag, message, meta?)` / `logInfo(...)` / `logWarn(...)` / `logError(...)` (firma común: `tag: string`, `message: string`, `meta?: Record<string, unknown>`). Cada llamada es fire-and-forget hacia SQLite (nunca lanza — mismo patrón de resiliencia que `useSensorHistory.persist()`) y además espeja a `console.*` cuando `__DEV__` es verdadero (conveniencia de desarrollo, no sustituye la persistencia).
-- [x] RF2: Nueva tabla SQLite `app_logs` (`id, level, tag, message, meta` JSON-serializado nullable, `timestamp` epoch ms) + índice por `timestamp`, mismo patrón idempotente que `db/schema.ts`. Retención: purga entradas de más de 3 días **y** un tope duro de 5000 filas (lo que se alcance primero) — logs son de depuración activa, vida más corta que las lecturas de sensor (7 días).
-- [x] RF3: Servicio `log_repository.ts` (`insertLog`, `getRecentLogs(limit, levelFilter?)`, `purgeOld()`) sobre el mismo `execAsync()` de `db/database.ts` — sin introducir un segundo motor de persistencia.
-- [x] RF4: Instrumentar con el logger los puntos de fallo/decisión ya identificados (sustituyendo los 2 `console.warn` existentes y añadiendo cobertura donde hoy no hay ninguna): `connection_session.ts` (intento de conexión, éxito, fallo de `connect`/`openSession`, desconexión de limpieza), `useConnection.ts` (auto-reconnect de montaje, reconnect manual, resultado), `ble_scanner.ts` (inicio/fin de escaneo, dispositivo encontrado, error), ~~`sensor_reader.ts` (lectura fallida, `NoActiveSessionError`), `useLiveReadings.ts` (fallo de tick de polling), `device_repository.ts`~~/`widget_repository.ts`/`database.ts` (sustituye los `console.warn` actuales por `logWarn`). **Nota de reconciliación de alcance (decisión del Arquitecto, vinculante — ver contrato §3):** `sensor_reader.ts`, `useLiveReadings.ts` y `device_repository.ts` quedaron explícitamente **fuera** — instrumentar los caminos de polling de alta frecuencia (~1×/s) desalojaría con la purga de 5000 filas las entradas WARN/ERROR que la feature existe para conservar; `device_repository.ts` propaga sus fallos, ya cubiertos un nivel arriba en `useConnection`. Los 3 subsistemas de evento discreto sí quedaron completamente instrumentados. Misma nota que CA4.
-- [x] RF5: Nueva pantalla `LogsScreen.tsx` (registrada en `RootStackParamList`/`RootNavigator` como ruta `Logs`, nueva entrada real "Registros" en el menú de `AppHeader` — extensión del menú existente, mismo patrón usado para activar "Telemetría avanzada" en SPEC 0026): lista de los últimos registros (orden cronológico inverso), chips de filtro por nivel (Todos/Debug/Info/Warn/Error), cada fila muestra timestamp/tag/mensaje.
-- [x] RF6: Botón "Compartir registros" en `LogsScreen` — usa `Share.share({ message: <texto plano de los registros visibles/filtrados> })` (API núcleo de React Native, sin dependencia nueva) para que el usuario pueda enviar los logs sin necesitar acceso ADB.
+## Functional Requirements
+- [x] FR1: Module `src/lib/logger.ts` with `logDebug(tag, message, meta?)` / `logInfo(...)` / `logWarn(...)` / `logError(...)` (common signature: `tag: string`, `message: string`, `meta?: Record<string, unknown>`). Each call is fire-and-forget towards SQLite (never throws — same resilience pattern as `useSensorHistory.persist()`) and also mirrors to `console.*` when `__DEV__` is true (development convenience, does not replace persistence).
+- [x] FR2: New SQLite table `app_logs` (`id, level, tag, message, meta` nullable JSON-serialized, `timestamp` epoch ms) + index on `timestamp`, same idempotent pattern as `db/schema.ts`. Retention: purges entries older than 3 days **and** a hard cap of 5000 rows (whichever is reached first) — logs are for active debugging, shorter-lived than sensor readings (7 days).
+- [x] FR3: Service `log_repository.ts` (`insertLog`, `getRecentLogs(limit, levelFilter?)`, `purgeOld()`) over the same `execAsync()` of `db/database.ts` — without introducing a second persistence engine.
+- [x] FR4: Instrument with the logger the already identified failure/decision points (replacing the 2 existing `console.warn` and adding coverage where there is none today): `connection_session.ts` (connection attempt, success, `connect`/`openSession` failure, cleanup disconnect), `useConnection.ts` (mount auto-reconnect, manual reconnect, result), `ble_scanner.ts` (scan start/end, device found, error), ~~`sensor_reader.ts` (failed read, `NoActiveSessionError`), `useLiveReadings.ts` (polling tick failure), `device_repository.ts`~~/`widget_repository.ts`/`database.ts` (replaces the current `console.warn` with `logWarn`). **Scope reconciliation note (Architect decision, binding — see contract §3):** `sensor_reader.ts`, `useLiveReadings.ts` and `device_repository.ts` were explicitly left **out** — instrumenting the high-frequency polling paths (~1×/s) would evict, through the 5000-row purge, the WARN/ERROR entries the feature exists to preserve; `device_repository.ts` propagates its failures, already covered one level up in `useConnection`. The 3 discrete-event subsystems were fully instrumented. Same note as AC4.
+- [x] FR5: New screen `LogsScreen.tsx` (registered in `RootStackParamList`/`RootNavigator` as route `Logs`, new real "Registros" entry in the `AppHeader` menu — extension of the existing menu, same pattern used to activate "Telemetría avanzada" (Advanced telemetry) in SPEC 0026): list of the latest logs (reverse chronological order), level filter chips (Todos/Debug/Info/Warn/Error), each row shows timestamp/tag/message.
+- [x] FR6: "Compartir registros" (Share logs) button in `LogsScreen` — uses `Share.share({ message: <plain text of the visible/filtered logs> })` (React Native core API, no new dependency) so the user can send the logs without needing ADB access.
 
-## Requisitos No-Funcionales
-- Cero dependencias nuevas: reutiliza `expo-sqlite` (ya presente) y `Share` de `react-native` (núcleo) — no se añade `expo-file-system`/`expo-sharing`/ninguna librería de logging de terceros.
-- El logger nunca puede ser la causa de un crash ni de una fuga de recursos — toda escritura es fire-and-forget con captura de errores interna.
-- Aplica los tokens Revlink desde el diseño inicial de `LogsScreen.tsx` (misma lección que SPEC 0028: no crear una pantalla más con paleta antigua).
-- Sin `any`, funciones ≤20 líneas, tipos estrictos.
-- No rompe ningún test existente (279 tests hoy).
-- El `meta` adjunto a cada log nunca debe incluir datos sensibles more allá de lo que ya se maneja en la app (direcciones BLE, DIDs, códigos de error) — no hay PII de usuario en esta app, así que no aplica una restricción adicional de redacción.
+## Non-Functional Requirements
+- Zero new dependencies: reuses `expo-sqlite` (already present) and `Share` from `react-native` (core) — no `expo-file-system`/`expo-sharing`/any third-party logging library is added.
+- The logger can never be the cause of a crash or a resource leak — every write is fire-and-forget with internal error capture.
+- Applies the Revlink tokens from the initial design of `LogsScreen.tsx` (same lesson as SPEC 0028: do not create one more screen with the old palette).
+- No `any`, functions ≤20 lines, strict types.
+- Does not break any existing test (279 tests today).
+- The `meta` attached to each log must never include sensitive data beyond what is already handled in the app (BLE addresses, DIDs, error codes) — there is no user PII in this app, so no additional redaction restriction applies.
 
-## Criterios de Aceptación
-- [x] CA1: `logDebug/logInfo/logWarn/logError` persisten una fila en `app_logs` con nivel/tag/mensaje/meta correctos (test unit contra el mock de `expo-sqlite` ya establecido en SPEC 0026).
-- [x] CA2: Una fallo interno del propio logger (p. ej. SQL falla) nunca propaga una excepción al llamador — test que fuerza el fallo del mock SQL y confirma que la llamada a `logError(...)` no lanza.
-- [x] CA3: `purgeOld()` elimina entradas de más de 3 días y respeta el tope de 5000 filas (test unit sobre la query de purga, oráculos exactos de corte).
-- [x] CA4: `connection_session.ts`/`useConnection.ts`/`ble_scanner.ts`/`sensor_reader.ts` emiten al menos un log en sus caminos de éxito y de fallo (test que espía el logger y confirma la llamada, sin acoplar el test al texto exacto del mensaje salvo donde el CA lo pida explícitamente). **Nota de reconciliación de alcance**: se instrumentaron 3 subsistemas de evento discreto (`connection_session`, `useConnection`, `ble_scanner`); `sensor_reader` y `useLiveReadings` excluidas por riesgo de desalojo de purga en polling de alta frecuencia (~1×/s). Decisión documentada en el contrato §3; RF6 (pantalla + botón Compartir) valida el objetivo de visibilidad sin overhead de almacenamiento.
-- [x] CA5: `LogsScreen` lista los registros más recientes primero; el filtro por nivel oculta los que no coinciden (test unit sobre la función de filtro pura).
-- [x] CA6: El enlace "Registros" del menú de `AppHeader` navega a `LogsScreen` (test de navegación, mismo patrón que CA7 de SPEC 0026/0028).
-- [x] CA7: "Compartir registros" invoca `Share.share()` con un texto que contiene las entradas actualmente visibles/filtradas (test con mock de `Share`).
-- [x] CA8: Los tests existentes (279 antes de esta SPEC) siguen verdes.
-- [ ] CA9 (manual): en un dispositivo real, tras usar la app (conectar, escanear sensores, un fallo de conexión provocado), la pantalla de Registros muestra esos eventos con timestamps coherentes — **verificación manual del usuario, no bloquea el resto.**
+## Acceptance Criteria
+- [x] AC1: `logDebug/logInfo/logWarn/logError` persist a row in `app_logs` with correct level/tag/message/meta (unit test against the `expo-sqlite` mock already established in SPEC 0026).
+- [x] AC2: An internal failure of the logger itself (e.g. SQL fails) never propagates an exception to the caller — test that forces the SQL mock to fail and confirms the call to `logError(...)` does not throw.
+- [x] AC3: `purgeOld()` removes entries older than 3 days and respects the 5000-row cap (unit test on the purge query, exact cut-off oracles).
+- [x] AC4: `connection_session.ts`/`useConnection.ts`/`ble_scanner.ts`/`sensor_reader.ts` emit at least one log in their success and failure paths (test that spies on the logger and confirms the call, without coupling the test to the exact message text except where the AC explicitly asks for it). **Scope reconciliation note**: 3 discrete-event subsystems were instrumented (`connection_session`, `useConnection`, `ble_scanner`); `sensor_reader` and `useLiveReadings` excluded due to purge-eviction risk in high-frequency polling (~1×/s). Decision documented in contract §3; FR6 (screen + Share button) validates the visibility goal without storage overhead.
+- [x] AC5: `LogsScreen` lists the most recent records first; the level filter hides those that do not match (unit test on the pure filter function).
+- [x] AC6: The "Registros" link in the `AppHeader` menu navigates to `LogsScreen` (navigation test, same pattern as AC7 of SPEC 0026/0028).
+- [x] AC7: "Compartir registros" invokes `Share.share()` with a text containing the currently visible/filtered entries (test with a `Share` mock).
+- [x] AC8: Existing tests (279 before this SPEC) remain green.
+- [ ] AC9 (manual): on a real device, after using the app (connecting, scanning sensors, a provoked connection failure), the Logs screen shows those events with coherent timestamps — **manual verification by the user, does not block the rest.**
 
-## Restricciones Arquitectónicas
-- Cero lógica de dominio nueva más allá del propio logging — el logger es infraestructura transversal, no reinterpreta reglas de negocio.
-- SRP: `logger.ts` (API pública fire-and-forget) separado de `log_repository.ts` (persistencia SQLite) separado de `LogsScreen.tsx` (presentación).
-- OCP: añadir un nuevo subsistema instrumentado (tag nuevo) no debe requerir tocar `logger.ts`/`log_repository.ts` — solo añadir llamadas `logX(tag, ...)` donde corresponda.
-- No introduce un segundo motor de persistencia (reutiliza `expo-sqlite`/`db/database.ts`) ni una librería de compartir nueva (reutiliza `Share` núcleo).
+## Architectural Constraints
+- Zero new domain logic beyond logging itself — the logger is cross-cutting infrastructure, it does not reinterpret business rules.
+- SRP: `logger.ts` (public fire-and-forget API) separate from `log_repository.ts` (SQLite persistence) separate from `LogsScreen.tsx` (presentation).
+- OCP: adding a new instrumented subsystem (new tag) must not require touching `logger.ts`/`log_repository.ts` — only adding `logX(tag, ...)` calls where appropriate.
+- Does not introduce a second persistence engine (reuses `expo-sqlite`/`db/database.ts`) nor a new sharing library (reuses core `Share`).
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/lib/logger.ts` (NUEVO)
-- `packages/mobile/src/services/log_repository.ts` (NUEVO)
-- `packages/mobile/src/db/schema.ts` (MODIFICADO — tabla `app_logs`)
-- `packages/mobile/src/screens/LogsScreen.tsx` (NUEVO)
-- `packages/mobile/src/components/AppHeader.tsx` (MODIFICADO — nueva entrada real "Registros")
-- `packages/mobile/src/navigation/{types,RootNavigator}.tsx` (MODIFICADOS — nueva ruta `Logs`)
-- `packages/mobile/src/services/connection_session.ts`, `hooks/useConnection.ts`, `services/ble_scanner.ts`, `services/sensor_reader.ts`, `hooks/useLiveReadings.ts`, `services/device_repository.ts`, `services/widget_repository.ts`, `db/database.ts` (MODIFICADOS — instrumentación, sustituye los 2 `console.warn` existentes)
-- Tests co-localizados para cada archivo nuevo/modificado
+## Affected Files (planned)
+- `packages/mobile/src/lib/logger.ts` (NEW)
+- `packages/mobile/src/services/log_repository.ts` (NEW)
+- `packages/mobile/src/db/schema.ts` (MODIFIED — `app_logs` table)
+- `packages/mobile/src/screens/LogsScreen.tsx` (NEW)
+- `packages/mobile/src/components/AppHeader.tsx` (MODIFIED — new real "Registros" entry)
+- `packages/mobile/src/navigation/{types,RootNavigator}.tsx` (MODIFIED — new `Logs` route)
+- `packages/mobile/src/services/connection_session.ts`, `hooks/useConnection.ts`, `services/ble_scanner.ts`, `services/sensor_reader.ts`, `hooks/useLiveReadings.ts`, `services/device_repository.ts`, `services/widget_repository.ts`, `db/database.ts` (MODIFIED — instrumentation, replaces the 2 existing `console.warn`)
+- Co-located tests for each new/modified file
 
-## Dependencias / orden
-- Depende de: SPEC 0026 (patrón SQLite `db/database.ts`, para no reinventar el choke-point de queries).
-- Sin dependencia de orden estricta con SPEC 0028 — orquestables en cualquier orden. Recomendado orquestar esta SPEC **antes** que 0028, para que el flujo de discovery quede instrumentado desde su propia implementación en vez de añadir logging después.
-- No bloquea nada del roadmap original; es una capacidad transversal solicitada explícitamente por el usuario para la fase de pruebas/iteración post-implementación.
+## Dependencies / order
+- Depends on: SPEC 0026 (SQLite pattern `db/database.ts`, to avoid reinventing the query choke-point).
+- No strict ordering dependency with SPEC 0028 — orchestratable in any order. It is recommended to orchestrate this SPEC **before** 0028, so the discovery flow is instrumented from its own implementation instead of adding logging afterwards.
+- Blocks nothing in the original roadmap; it is a cross-cutting capability explicitly requested by the user for the post-implementation testing/iteration phase.
 
-## Esfuerzo Estimado
-- [X] M (1-2 días). Wall-clock agentes esperado: ~70-100 min nominal (~14-20 min real según calibración histórica) — el logger/repositorio/pantalla son pequeños; el grueso del esfuerzo es la instrumentación distribuida en ~7 archivos existentes.
+## Estimated Effort
+- [X] M (1-2 days). Expected agent wall-clock: ~70-100 min nominal (~14-20 min real according to historical calibration) — the logger/repository/screen are small; the bulk of the effort is the instrumentation distributed across ~7 existing files.
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 9 (objetivo de una frase, motivado por una necesidad explícita del usuario para la fase de pruebas) · Especificidad 8 (firma exacta del logger, esquema SQLite exacto, lista cerrada de archivos a instrumentar) · Contexto 9 (verificado: estado actual del logging ad-hoc, ausencia de dependencias, referencia cruzada al bug ya trackeado en LESSONS §31 como ejemplo de por qué esto hace falta) · Accionabilidad 9 (sin decisiones abiertas, cero dependencias nuevas ya decidido) · Alcance 8 (M acotado, un solo propósito transversal, lista cerrada de puntos de instrumentación). **Score ≈ 8.6/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 9 (one-sentence objective, motivated by an explicit user need for the testing phase) · Specificity 8 (exact logger signature, exact SQLite schema, closed list of files to instrument) · Context 9 (verified: current state of ad-hoc logging, absence of dependencies, cross-reference to the already tracked bug in LESSONS §31 as an example of why this is needed) · Actionability 9 (no open decisions, zero new dependencies already decided) · Scope 8 (bounded M, a single cross-cutting purpose, closed list of instrumentation points). **Score ≈ 8.6/10 → PASSES.**

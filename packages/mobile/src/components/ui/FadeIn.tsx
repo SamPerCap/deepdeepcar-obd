@@ -4,14 +4,14 @@ import { motion, easeOut } from '@/theme/motion';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export type FadeInProps = ViewProps & {
-  /** Desde dónde entra: 'below' sube (resultados), 'above' baja (banner superior). */
+  /** Where it enters from: 'below' rises (results), 'above' drops (top banner). */
   from?: 'below' | 'above';
 };
 
 /**
- * Entrada de bloques poco frecuentes (auditoría UI 2026-12, #5): opacidad 0->1
- * y 8 dp de desplazamiento en 220 ms con ease-out, en hilo nativo. Con «Quitar
- * animaciones» solo opacidad. No usar en lecturas en vivo ni listas largas.
+ * Entrance for infrequent blocks (UI audit 2026-12, #5): opacity 0->1
+ * and 8 dp of displacement in 220 ms with ease-out, on the native thread. With «Quitar
+ * animaciones» opacity only. Do not use on live readings or long lists.
  */
 export function FadeIn({ from = 'below', style, children, ...rest }: FadeInProps): React.JSX.Element {
   const reduced = useReducedMotion();

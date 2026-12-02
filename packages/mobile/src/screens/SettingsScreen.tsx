@@ -23,10 +23,10 @@ import { Card } from '@/components/ui/Card';
 import { MoreInfo } from '@/components/ui/MoreInfo';
 import { Collapsible, Group, ListRow } from '@/components/ui/SettingsGroup';
 
-/** ECU objetivo por defecto de la app mono-vehículo (coincide con DEFAULT_ECU_ADDRESS del servicio). */
+/** Default target ECU of the single-vehicle app (matches the service's DEFAULT_ECU_ADDRESS). */
 const DEFAULT_ECU = '7E0';
 
-/** Color del chip de estado por CodeStatus (tokens Revlink, sin hex crudos). */
+/** Status chip color per CodeStatus (Revlink tokens, no raw hex). */
 function statusChipColor(status: CodeStatus): string {
   if (status === 'SUPPORTED') return colors.success;
   if (status === 'LOCKED') return colors.warn;
@@ -34,7 +34,7 @@ function statusChipColor(status: CodeStatus): string {
   return colors.muted;
 }
 
-/** Una fila de resultado: etiqueta + nombre de sensor (si hay) + chip de estado. */
+/** One result row: label + sensor name (if any) + status chip. */
 function ResultRow({ code }: { code: DiscoveredCode }): React.JSX.Element {
   const base = `settings-result-${code.kind}-${code.id}`;
   const name = sensorNameForCode(code);
@@ -56,10 +56,10 @@ function ResultRow({ code }: { code: DiscoveredCode }): React.JSX.Element {
 }
 
 /**
- * Pantalla de Ajustes (SPEC 0028): dispara un descubrimiento on-device de
- * PIDs/DIDs sobre la sesión BLE+UDS activa (SPEC 0026), muestra progreso en
- * vivo, lista de resultados y copia del reporte JSON. Presentación pura sobre
- * `runDiscovery`/`discovery_repository`; `navigation` opcional para tests.
+ * Settings screen (SPEC 0028): triggers an on-device discovery of
+ * PIDs/DIDs over the active BLE+UDS session (SPEC 0026), shows live
+ * progress, a results list and copies the JSON report. Pure presentation over
+ * `runDiscovery`/`discovery_repository`; optional `navigation` for tests.
  */
 export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.Element {
   const navigation = props?.navigation;
@@ -99,7 +99,7 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
       if (isMountedRef.current) setReport(result);
     } catch (e) {
       logWarn('settings', 'discovery failed', errorMeta(e));
-      if (isMountedRef.current) setError(humanizeError(e)); // U4/U7: nada de mensajes técnicos en pantalla
+      if (isMountedRef.current) setError(humanizeError(e)); // U4/U7: no technical messages on screen
     } finally {
       if (isMountedRef.current) setRunning(false);
     }

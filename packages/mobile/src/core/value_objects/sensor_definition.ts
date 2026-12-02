@@ -1,34 +1,34 @@
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import type { ThresholdBands } from '@/core/value_objects/threshold_bands';
 
-/** Umbrales del catálogo: bandas fijas o del perfil de tensión (P1-5). `basis` = criterio o fuente. */
+/** Catalog thresholds: fixed bands or from the voltage profile (Audit P1-5). `basis` = criterion or source. */
 export type CatalogThresholds = (ThresholdBands & { readonly basis: string }) | { readonly profile: 'voltage'; readonly basis: string };
 
-/** Origen de la entrada del catálogo (RF1). */
+/** Origin of the catalog entry (RF1). */
 export type SensorSource = 'obd_standard' | 'vag_curated';
 
-/** Forma de render prevista (misma unión literal que VizKind de sensor_display_catalog). */
+/** Intended render form (same literal union as VizKind of sensor_display_catalog). */
 export type SensorVizKind = 'line' | 'gauge' | 'boolean';
 
-/** Lineal por bytes estilo SAE J1979: raw = big-endian(bytes) → raw * mul / div + offset. */
+/** Linear over bytes, SAE J1979 style: raw = big-endian(bytes) → raw * mul / div + offset. */
 export interface BytesLinearDecode {
   readonly type: 'BYTES_LINEAR';
-  /** Nº de bytes big-endian esperados (1..4). */
+  /** Number of big-endian bytes expected (1..4). */
   readonly bytes: number;
   readonly mul: number;
-  /** Nunca 0 (validado por el esquema Zod del catálogo). */
+  /** Never 0 (validated by the catalog Zod schema). */
   readonly div: number;
   readonly offset: number;
 }
 
-/** Lineal 1-byte scale/offset — compatible con las fórmulas ODX LINEAR actuales. */
+/** Linear 1-byte scale/offset — compatible with the current ODX LINEAR formulas. */
 export interface ScaleOffsetDecode {
   readonly type: 'LINEAR';
   readonly scale: number;
   readonly offset: number;
 }
 
-/** Bit aislado del byte 0 — compatible con las fórmulas ODX BITFIELD actuales. */
+/** Isolated bit of byte 0 — compatible with the current ODX BITFIELD formulas. */
 export interface BitfieldDecode {
   readonly type: 'BITFIELD';
   /** 0..7. */
@@ -38,9 +38,9 @@ export interface BitfieldDecode {
 export type SensorDecodeSpec = BytesLinearDecode | ScaleOffsetDecode | BitfieldDecode;
 
 /**
- * Entrada del catálogo de identificación empaquetado (RF1). `code` usa EXACTAMENTE
- * el formato de DiscoveredCode.id (hex mayúsculas sin 0x: PID 2 chars, DID 4 chars)
- * para que el cruce de identifyCodes sea un lookup directo.
+ * Entry of the bundled identification catalog (RF1). `code` uses EXACTLY
+ * the format of DiscoveredCode.id (uppercase hex without 0x: PID 2 chars, DID 4 chars)
+ * so the identifyCodes join is a direct lookup.
  */
 export interface SensorDefinition {
   readonly kind: CodeKind;
@@ -49,20 +49,20 @@ export interface SensorDefinition {
   readonly unit: string;
   readonly decode: SensorDecodeSpec;
   readonly category: string;
-  /** Requeridos salvo decode BITFIELD (el esquema lo fuerza). */
+  /** Required except BITFIELD decode (the schema enforces it). */
   readonly min?: number;
   readonly max?: number;
   readonly vizKind: SensorVizKind;
   readonly decimals: number;
   readonly source: SensorSource;
-  /** Etiqueta ODX legada ('IDE00193') — solo entradas VAG. Clave del mapa de
-   * loadOdxFormulas() y `did` de los derivados retro-compat (RF5). */
+  /** Legacy ODX label ('IDE00193') — VAG entries only. Key of the map of
+   * loadOdxFormulas() and `did` of the backward-compatible derived entries (RF5). */
   readonly odxId?: string;
-  /** Sin umbrales → el estado de la lectura es «No disponible», nunca «Correcto». */
+  /** No thresholds → the reading status is «No disponible», never «Correcto». */
   readonly thresholds?: CatalogThresholds;
 }
 
-/** Clave canónica de cruce del catálogo: 'PID:0C', 'DID:0093'. */
+/** Canonical catalog join key: 'PID:0C', 'DID:0093'. */
 export function sensorKey(kind: CodeKind, code: string): string {
   return `${kind}:${code}`;
 }
@@ -70,10 +70,10 @@ export function sensorKey(kind: CodeKind, code: string): string {
 const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)$/;
 
 /**
- * Inversa de sensorKey (SPEC 0034): 'PID:0C' → { kind: 'PID', code: '0C' };
- * cualquier otro string (p. ej. el odxId legado 'IDE00193') → null.
- * Nota: duplica deliberadamente el patrón de parseRefString (sensor_reader,
- * 0033) para no invertir la dependencia core←services; mantener en sync.
+ * Inverse of sensorKey (SPEC 0034): 'PID:0C' → { kind: 'PID', code: '0C' };
+ * any other string (e.g. the legacy odxId 'IDE00193') → null.
+ * Note: deliberately duplicates the parseRefString pattern (sensor_reader,
+ * 0033) so as not to invert the core←services dependency; keep in sync.
  */
 export function parseSensorKey(key: string): { kind: CodeKind; code: string } | null {
   const match = SENSOR_KEY_PATTERN.exec(key);

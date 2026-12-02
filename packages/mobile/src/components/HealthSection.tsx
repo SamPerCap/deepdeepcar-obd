@@ -7,8 +7,8 @@ import { cardStyle } from '@/components/ui/Card';
 import { statusA11yLabel, type StatusBadge } from '@/lib/status_badge';
 
 /**
- * Tarjeta común de las secciones de la pantalla de salud (SPEC 0046+). UI paso 7: título de
- * tarjeta (18, negrita), una línea corta (`summary`) y el descargo plegado en «Más info».
+ * Common card for the health screen sections (SPEC 0046+). UI step 7: card title
+ * (18, bold), one short line (`summary`) and the disclaimer folded into «Más info».
  */
 export function HealthSection(props: {
   testID: string;
@@ -52,8 +52,8 @@ export function HealthSection(props: {
 }
 
 /**
- * Fila de estado (auditoría U6): icono + palabra + color, nunca solo color, y
- * `accessibilityLabel` completo para TalkBack.
+ * Status row (audit U6): icon + word + color, never color alone, and a full
+ * `accessibilityLabel` for TalkBack.
  */
 export function StatusRow(props: { testID?: string; label: string; detail?: string; badge: StatusBadge }): React.JSX.Element {
   const { badge } = props;
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center'
   },
-  // P1-13: deshabilitado con colores propios, no con opacidad 0,5 (ilegible al sol).
+  // P1-13: disabled with its own colors, not 0.5 opacity (unreadable in sunlight).
   buttonDisabled: { backgroundColor: colors.surface2, borderColor: colors.borderStrong },
   buttonLabel: { color: colors.accent, fontFamily: fonts.mono, fontSize: typography.body },
   buttonLabelDisabled: { color: colors.muted },

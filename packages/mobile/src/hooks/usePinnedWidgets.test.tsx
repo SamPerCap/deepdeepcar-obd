@@ -46,9 +46,9 @@ describe('usePinnedWidgets (SPEC 0026 §7.3)', () => {
     const { result } = renderHook(() => usePinnedWidgets());
     await waitFor(() => expect(result.current.ready).toBe(true));
 
-    // SPEC 0034: DEFAULT_PINNED ya no contiene 'IDE00193' (refs canónicas), así que
-    // se fija un estado bajo el cap con el pin presente para ejercitar el camino de unpin
-    // de verdad (no el no-op de límite alcanzado).
+    // SPEC 0034: DEFAULT_PINNED no longer contains 'IDE00193' (canonical refs), so
+    // a state under the cap with the pin present is set to exercise the real unpin
+    // path (not the limit-reached no-op).
     act(() => {
       useWidgetStore.setState({ pinned: ['IDE00193', 'DID:0001'] });
     });

@@ -10,7 +10,7 @@
  * DiagnosticProbeScreen.test.tsx/HomeScreen.test.tsx.
  */
 const mockRunDiscovery = jest.fn();
-// SPEC 0044: sección de grabación (SQLite + expo-sharing) fuera del alcance de estos tests.
+// SPEC 0044: recording section (SQLite + expo-sharing) is out of scope for these tests.
 jest.mock('@/components/RecordingSettingsSection', () => ({ RecordingSettingsSection: () => null }));
 
 jest.mock('@/services/discovery_runner', () => ({
@@ -39,7 +39,7 @@ import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { humanizeError } from '@/lib/humanize_error';
 import { useDrivingStore } from '@/store/driving_store';
 
-/** U7: la lista técnica vive en Opciones avanzadas; espera al resumen y la abre. */
+/** U7: the technical list lives in Opciones avanzadas; waits for the summary and opens it. */
 async function openAdvanced(): Promise<void> {
   await waitFor(() => expect(screen.getByTestId('settings-discovery-summary')).toBeTruthy());
   fireEvent.press(screen.getByTestId('settings-advanced-toggle'));
@@ -193,8 +193,8 @@ describe('SettingsScreen (SPEC 0028)', () => {
     });
   });
 
-  describe('auditoría U7/P1-17: sin jerga y bloqueado en marcha', () => {
-    it('lo técnico está oculto hasta abrir Opciones avanzadas', () => {
+  describe('Audit U7/P1-17: no jargon and blocked while driving', () => {
+    it('technical content is hidden until Opciones avanzadas is opened', () => {
       render(<SettingsScreen />);
       expect(screen.queryByTestId('settings-advanced')).toBeNull();
       expect(screen.getByText('Detectar sensores de mi coche')).toBeTruthy();
@@ -202,7 +202,7 @@ describe('SettingsScreen (SPEC 0028)', () => {
       expect(screen.getByTestId('settings-advanced')).toBeTruthy();
     });
 
-    it('paso 2: Dispositivos arriba y Registros/Diagnóstico BLE en «Desarrollador»', () => {
+    it('step 2: Dispositivos on top and Registros/Diagnóstico BLE under «Desarrollador»', () => {
       const navigation = { navigate: jest.fn() } as unknown as NonNullable<React.ComponentProps<typeof SettingsScreen>>['navigation'];
       render(<SettingsScreen navigation={navigation} />);
       fireEvent.press(screen.getByTestId('settings-open-devices'));
@@ -213,7 +213,7 @@ describe('SettingsScreen (SPEC 0028)', () => {
       expect((navigation as unknown as { navigate: jest.Mock }).navigate.mock.calls).toEqual([['Devices'], ['Logs'], ['Diagnostic']]);
     });
 
-    it('en marcha no deja lanzar la detección', () => {
+    it('while driving does not allow launching detection', () => {
       useDeviceStore.setState({ activeSession: fakeSession, connectionStatus: 'connected' });
       useDrivingStore.getState().updateSpeed(50);
       render(<SettingsScreen />);

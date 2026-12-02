@@ -66,20 +66,20 @@ describe('selectPipeFactory (SPEC 0044)', () => {
     expect((await selectPipeFactory('AA'))(createReal)).toBe(real);
   });
 
-  it('SIM:<escenario> usa el simulador sin crear el pipe real', async () => {
+  it('SIM:<scenario> uses the simulator without creating the real pipe', async () => {
     const pipe = (await selectPipeFactory(simAddress('mil_on')))(createReal);
     expect(pipe).toBeInstanceOf(SimulatedEcuPipe);
     expect(createReal).not.toHaveBeenCalled();
   });
 
-  it('SIM con grabación activa: graba el simulador', async () => {
+  it('SIM with recording active: records the simulator', async () => {
     mockRepo.getRecordingEnabled.mockResolvedValue(true);
     const pipe = (await selectPipeFactory(simAddress('healthy')))(createReal);
     expect(pipe).toBeInstanceOf(RecordingBleBytePipe);
     expect(createReal).not.toHaveBeenCalled();
   });
 
-  it('scenarioFromAddress rechaza escenarios desconocidos y direcciones reales', () => {
+  it('scenarioFromAddress rejects unknown scenarios and real addresses', () => {
     expect(scenarioFromAddress('SIM:healthy')).toBe('healthy');
     expect(scenarioFromAddress('SIM:nope')).toBeNull();
     expect(scenarioFromAddress('AA:BB:CC:DD:EE:FF')).toBeNull();

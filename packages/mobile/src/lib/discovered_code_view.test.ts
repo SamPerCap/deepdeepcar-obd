@@ -64,12 +64,12 @@ describe('STATUS_LABELS', () => {
 });
 
 describe('sampleBytesHex (SPEC 0034)', () => {
-  it('formatea bytes como pares hex mayúsculas separados por espacio', () => {
+  it('formats bytes as uppercase hex pairs separated by a space', () => {
     expect(sampleBytesHex([0x1a, 0xf8])).toBe('1A F8');
     expect(sampleBytesHex([0x05])).toBe('05');
   });
 
-  it('devuelve el guion largo para un payload vacío', () => {
+  it('returns the em dash for an empty payload', () => {
     expect(sampleBytesHex([])).toBe('—');
   });
 });

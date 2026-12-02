@@ -1,7 +1,7 @@
 /**
- * Permisos de runtime BLE: el manifest declara BLUETOOTH_SCAN/CONNECT, pero
- * Android 12+ exige pedirlos en runtime y `react-native-ble-plx` no lo hace.
- * `PermissionsAndroid` se mockea entero (API nativa, no ejercitable headless).
+ * BLE runtime permissions: the manifest declares BLUETOOTH_SCAN/CONNECT, but
+ * Android 12+ requires requesting them at runtime and `react-native-ble-plx` does not.
+ * `PermissionsAndroid` is mocked entirely (native API, not exercisable headless).
  */
 jest.mock('@/lib/logger', () => ({
   logDebug: jest.fn(),
@@ -23,17 +23,17 @@ const CONNECT = PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT;
 const FINE_LOCATION = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
 const { GRANTED, DENIED, NEVER_ASK_AGAIN } = PermissionsAndroid.RESULTS;
 
-/** Fija el API level que verá el módulo (Platform.Version es de solo lectura en tipos). */
+/** Sets the API level the module will see (Platform.Version is read-only in the types). */
 function setApiLevel(level: number): void {
   Object.defineProperty(Platform, 'Version', { value: level, configurable: true });
 }
 
-describe('requiredBlePermissions (por versión de Android)', () => {
-  it('pide los permisos "Nearby devices" en Android 12+ (API 31)', () => {
+describe('requiredBlePermissions (by Android version)', () => {
+  it('requests the "Nearby devices" permissions on Android 12+ (API 31)', () => {
     expect(requiredBlePermissions(ANDROID_12_API_LEVEL)).toEqual([SCAN, CONNECT, FINE_LOCATION, PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION]);
   });
 
-  it('pide ubicación fina por debajo de Android 12', () => {
+  it('requests fine location below Android 12', () => {
     expect(requiredBlePermissions(30)).toEqual([FINE_LOCATION]);
   });
 });
@@ -52,7 +52,7 @@ describe('ensureBlePermissions', () => {
     requestMultiple.mockRestore();
   });
 
-  it('concede cuando el usuario acepta todos los permisos', async () => {
+  it('grants when the user accepts all permissions', async () => {
     requestMultiple.mockResolvedValue({ [SCAN]: GRANTED, [CONNECT]: GRANTED, [FINE_LOCATION]: GRANTED, [PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION]: GRANTED });
 
     const result = await ensureBlePermissions();
@@ -62,7 +62,7 @@ describe('ensureBlePermissions', () => {
     expect(requestMultiple).toHaveBeenCalledWith([SCAN, CONNECT, FINE_LOCATION, PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION]);
   });
 
-  it('deniega con mensaje accionable cuando el usuario rechaza uno', async () => {
+  it('denies with an actionable message when the user rejects one', async () => {
     requestMultiple.mockResolvedValue({ [SCAN]: GRANTED, [CONNECT]: DENIED });
 
     const result = await ensureBlePermissions();
@@ -71,7 +71,7 @@ describe('ensureBlePermissions', () => {
     expect(result.message).toContain('inténtalo de nuevo');
   });
 
-  it('indica cómo desbloquear en Ajustes cuando el permiso quedó bloqueado (never_ask_again)', async () => {
+  it('explains how to unblock in Settings when the permission got blocked (never_ask_again)', async () => {
     requestMultiple.mockResolvedValue({ [SCAN]: NEVER_ASK_AGAIN, [CONNECT]: GRANTED });
 
     const result = await ensureBlePermissions();
@@ -80,7 +80,7 @@ describe('ensureBlePermissions', () => {
     expect(result.message).toContain('Ajustes de Android');
   });
 
-  it('no revienta si la solicitud nativa lanza — devuelve denegado con mensaje', async () => {
+  it('does not blow up if the native request throws — returns denied with a message', async () => {
     requestMultiple.mockRejectedValue(new Error('native failure'));
 
     const result = await ensureBlePermissions();
@@ -89,7 +89,7 @@ describe('ensureBlePermissions', () => {
     expect(result.message).toBe('No se pudieron solicitar los permisos de Bluetooth.');
   });
 
-  it('usa ubicación fina en Android 11 (API 30)', async () => {
+  it('uses fine location on Android 11 (API 30)', async () => {
     setApiLevel(30);
     requestMultiple.mockResolvedValue({ [FINE_LOCATION]: GRANTED });
 
@@ -99,7 +99,7 @@ describe('ensureBlePermissions', () => {
     expect(requestMultiple).toHaveBeenCalledWith([FINE_LOCATION]);
   });
 
-  it('no pide nada fuera de Android (producto Android-only)', async () => {
+  it('requests nothing outside Android (Android-only product)', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
 
     const result = await ensureBlePermissions();
@@ -122,17 +122,17 @@ describe('openLocationSettings', () => {
     sendIntent.mockRestore();
   });
 
-  it('abre los ajustes de ubicación del sistema vía intent', async () => {
+  it('opens the system location settings via intent', async () => {
     await expect(openLocationSettings()).resolves.toBe(true);
     expect(sendIntent).toHaveBeenCalledWith('android.settings.LOCATION_SOURCE_SETTINGS');
   });
 
-  it('devuelve false si el deep-link falla', async () => {
+  it('returns false if the deep link fails', async () => {
     sendIntent.mockRejectedValue(new Error('no activity found'));
     await expect(openLocationSettings()).resolves.toBe(false);
   });
 
-  it('no hace nada fuera de Android', async () => {
+  it('does nothing outside Android', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
     await expect(openLocationSettings()).resolves.toBe(false);
     expect(sendIntent).not.toHaveBeenCalled();

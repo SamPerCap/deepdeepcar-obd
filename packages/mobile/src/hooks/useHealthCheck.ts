@@ -13,7 +13,7 @@ import { humanizeError } from '@/lib/humanize_error';
 import { logError } from '@/lib/logger';
 import { saveHealthCheckEvent } from '@/services/history_repository';
 
-/** SPEC 0049: 60 muestras a 1 s; cada una toma el mutex por separado. */
+/** SPEC 0049: 60 samples at 1 s; each one takes the mutex separately. */
 export const HEALTH_SAMPLE_COUNT = 60;
 export const HEALTH_SAMPLE_INTERVAL_MS = 1000;
 
@@ -32,10 +32,10 @@ export interface HealthCheckState {
 }
 
 /**
- * Orquestación del chequeo guiado (SPEC 0049 + U5, sacada de HealthScreen por
- * P1-10): muestreo con un mutex por muestra, evaluación con el perfil de
- * tensión, guardado en informe y línea base, keep-awake mientras mide,
- * vibración en ARRANCA AHORA, cancelación y aborto si se pierde la conexión.
+ * Guided check orchestration (SPEC 0049 + U5, extracted from HealthScreen by
+ * P1-10): sampling with one mutex per sample, evaluation with the voltage
+ * profile, saving to report and baseline, keep-awake while measuring,
+ * vibration at START NOW, cancellation and abort if the connection is lost.
  */
 export function useHealthCheck(connected: boolean): HealthCheckState {
   const [progress, setProgress] = useState<number | null>(null);
@@ -51,7 +51,7 @@ export function useHealthCheck(connected: boolean): HealthCheckState {
     const pending = timers.current;
     const run = runId;
     return () => {
-      // Desmontaje: corta el bucle de muestreo y los sleeps pendientes (sin fugas, §12).
+      // Unmount: stops the sampling loop and pending sleeps (no leaks, §12).
       unmounted.current = true;
       run.current++;
       pending.forEach(clearTimeout);
@@ -80,7 +80,7 @@ export function useHealthCheck(connected: boolean): HealthCheckState {
     setResult(null);
     setError(null);
     setNotice(null);
-    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined); // si falla, el chequeo sigue
+    activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => undefined); // if it fails, the check continues
     collectHealthSamples(HEALTH_SAMPLE_COUNT, HEALTH_SAMPLE_INTERVAL_MS, {
       withTransport: (fn) => withTransport((s) => fn(s.connector)),
       sleep: (ms) =>
@@ -104,8 +104,8 @@ export function useHealthCheck(connected: boolean): HealthCheckState {
         const evaluated = evaluateHealth(samples, currentVoltageProfile());
         setResult(evaluated);
         useHealthReportStore.getState().set('health', evaluated);
-        void saveHealthCheckEvent(evaluated); // UI paso 3: Historial
-        void saveBaselinePoints(baselinePointsFrom(evaluated)); // SPEC 0052: un punto por chequeo
+        void saveHealthCheckEvent(evaluated); // UI step 3: History
+        void saveBaselinePoints(baselinePointsFrom(evaluated)); // SPEC 0052: one point per check
         hapticSuccess();
       })
       .catch((e: unknown) => {

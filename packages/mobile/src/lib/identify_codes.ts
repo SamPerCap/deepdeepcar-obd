@@ -5,12 +5,12 @@ import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { catalogIndex, loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 import { codeLabel } from '@/lib/discovered_code_view';
 
-/** Campos comunes de una entrada identificada (RF4). */
+/** Common fields of an identified entry (RF4). */
 export interface IdentifiedSensorBase {
   readonly kind: CodeKind;
   readonly code: string;
   readonly ecuAddress: string;
-  /** Etiqueta técnica existente: 'PID 0C' / 'IDE0093' (codeLabel). */
+  /** Existing technical label: 'PID 0C' / 'IDE0093' (codeLabel). */
   readonly label: string;
   readonly payloadLength: number;
   readonly sampleBytes: readonly number[];
@@ -28,10 +28,10 @@ export interface UnidentifiedSensor extends IdentifiedSensorBase {
 export type IdentifiedSensor = IdentifiedKnownSensor | UnidentifiedSensor;
 
 /**
- * Cruza los códigos descubiertos contra el catálogo empaquetado (RF4).
- * Pura y sin IO: los llamadores le pasan las filas de discovery_repository;
- * `index` es inyectable para tests (por defecto, el índice del catálogo real).
- * Solo status 'SUPPORTED' produce entrada; el orden de entrada se preserva.
+ * Matches the discovered codes against the bundled catalog (RF4).
+ * Pure and IO-free: callers pass it the discovery_repository rows;
+ * `index` is injectable for tests (by default, the real catalog index).
+ * Only status 'SUPPORTED' produces an entry; the input order is preserved.
  */
 export function identifyCodes(
   discovered: readonly DiscoveredCode[],
@@ -56,21 +56,21 @@ export function identifyCodes(
   return out;
 }
 
-/** Type guard para narrowing en pantallas (SPEC 0034). */
+/** Type guard for narrowing in screens (SPEC 0034). */
 export function isIdentified(s: IdentifiedSensor): s is IdentifiedKnownSensor {
   return s.identified;
 }
 
-/** Etiqueta técnica sin DiscoveredCode (mismo formato que codeLabel: 'PID 0C' / 'IDE0093'). */
+/** Technical label without DiscoveredCode (same format as codeLabel: 'PID 0C' / 'IDE0093'). */
 function syntheticLabel(kind: CodeKind, code: string): string {
   return kind === 'PID' ? `PID ${code}` : `IDE${code}`;
 }
 
 /**
- * Fallback de RF1 (SPEC 0034): el catálogo VAG curado como sensores
- * identificados sintéticos cuando no hay descubrimiento persistido.
- * Identidades, no lecturas: payloadLength 0 y sampleBytes [] — el catálogo
- * curado NUNCA inventa datos (regla 0025).
+ * RF1 fallback (SPEC 0034): the curated VAG catalog as synthetic
+ * identified sensors when there is no persisted discovery.
+ * Identities, not readings: payloadLength 0 and sampleBytes [] — the curated
+ * catalog NEVER invents data (rule 0025).
  */
 export function fallbackVagSensors(ecuAddress: string = '7E0'): IdentifiedKnownSensor[] {
   return loadVagCatalog().map((definition) => ({

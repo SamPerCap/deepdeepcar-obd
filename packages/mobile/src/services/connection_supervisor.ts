@@ -5,18 +5,18 @@ import { errorMeta } from '@/lib/error_meta';
 import { logError, logInfo, logWarn } from '@/lib/logger';
 
 /**
- * Auditoría 2026-11-29 C2 — vigila la sesión activa del store. Cuando el pipe
- * avisa de un corte del enlace (no un disconnect pedido): para el keep-alive
- * UDS, limpia la sesión, pone el estado en «connecting» y reconecta con
- * backoff. Si se agotan los intentos, «disconnected». Todo queda en el log.
+ * Audit 2026-11-29 C2 — watches the store's active session. When the pipe
+ * reports a link drop (not a requested disconnect): stops the UDS
+ * keep-alive, clears the session, sets the state to «connecting» and reconnects with
+ * backoff. If the attempts run out, «disconnected». Everything is logged.
  *
- * Se engancha por suscripción al store, así los tres sitios que conectan
- * (useConnection, DevicesScreen, ajustes de grabación) no cambian.
+ * It hooks in by subscribing to the store, so the three places that connect
+ * (useConnection, DevicesScreen, recording settings) do not change.
  */
 export interface SupervisorDeps {
   reconnect: (address: string) => Promise<VgateStack>;
   sleep: (ms: number) => Promise<void>;
-  /** Espera antes de cada intento; su longitud es el número de intentos. */
+  /** Wait before each attempt; its length is the number of attempts. */
   backoffMs: readonly number[];
 }
 
@@ -25,12 +25,12 @@ export const DEFAULT_BACKOFF_MS: readonly number[] = [1000, 2000, 4000, 8000, 16
 let unsubscribeStore: (() => void) | null = null;
 let watched: { stack: VgateStack; stop: () => void } | null = null;
 let deps: SupervisorDeps | null = null;
-/** Generación de reconexión: una conexión manual o un stop invalidan el bucle en curso. */
+/** Reconnection generation: a manual connection or a stop invalidates the loop in progress. */
 let generation = 0;
 
 function defaultDeps(): SupervisorDeps {
   return {
-    // require perezoso: connection_session importa este módulo (evita el ciclo en la carga).
+    // lazy require: connection_session imports this module (avoids the load cycle).
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     reconnect: (address) => require('@/services/connection_session').establishSession(address),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -38,7 +38,7 @@ function defaultDeps(): SupervisorDeps {
   };
 }
 
-/** Arranca el supervisor una sola vez (idempotente). `overrides` solo para tests. */
+/** Starts the supervisor only once (idempotent). `overrides` only for tests. */
 export function ensureConnectionSupervisor(overrides?: Partial<SupervisorDeps>): void {
   if (overrides) deps = { ...defaultDeps(), ...overrides };
   if (unsubscribeStore) return;
@@ -62,8 +62,8 @@ function watch(stack: VgateStack | null): void {
   watched?.stop();
   watched = null;
   if (!stack) return;
-  if (typeof stack.connector.onLinkLost !== 'function') return; // dobles de test sin enlace
-  generation++; // una sesión nueva cancela cualquier reconexión pendiente
+  if (typeof stack.connector.onLinkLost !== 'function') return; // test doubles without a link
+  generation++; // a new session cancels any pending reconnection
   const stop = stack.connector.onLinkLost((error) => void onLinkLost(stack, error));
   watched = { stack, stop };
 }
@@ -75,7 +75,7 @@ async function onLinkLost(stack: VgateStack, error: Error): Promise<void> {
   watched = null;
   stack.handler.dispose?.();
   store.setActiveSession(null);
-  cancelPendingTransportOps(error); // P1-4: sin operaciones huérfanas contra la sesión muerta
+  cancelPendingTransportOps(error); // P1-4: no orphan operations against the dead session
   const address = stack.address;
   logWarn('connection_supervisor', 'link lost; session cleared', { address, ...errorMeta(error) });
   if (!address || !deps) {
@@ -90,7 +90,7 @@ async function reconnectWithBackoff(address: string, d: SupervisorDeps): Promise
   const myGeneration = ++generation;
   for (let attempt = 0; attempt < d.backoffMs.length; attempt++) {
     await d.sleep(d.backoffMs[attempt]);
-    if (myGeneration !== generation) return; // otra conexión tomó el relevo
+    if (myGeneration !== generation) return; // another connection took over
     logInfo('connection_supervisor', 'reconnect attempt', { address, attempt: attempt + 1, of: d.backoffMs.length });
     try {
       const stack = await d.reconnect(address);

@@ -1,8 +1,8 @@
 /**
- * TelemetryWidgetCard — estado SIN DATO por vizKind. Regresión del bug
- * reportado: el widget de "Presión Refrigerante HVAC" (gauge, min 5) mostraba
- * "5 bar" con el dispositivo desconectado (reading null), porque el gauge caía
- * a `meta.min`. Ahora cada viz muestra '—' sin inventar un número.
+ * TelemetryWidgetCard — NO-DATA state per vizKind. Regression for the reported
+ * bug: the "Presión Refrigerante HVAC" widget (gauge, min 5) showed
+ * "5 bar" with the device disconnected (reading null), because the gauge fell back
+ * to `meta.min`. Now each viz shows '—' without inventing a number.
  */
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
@@ -11,15 +11,15 @@ import { TelemetryWidgetCard } from './TelemetryWidgetCard';
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 
-/** Meta real del sensor HVAC de presión (gauge, min 5, max 16) — el del bug. */
+/** Real meta of the HVAC pressure sensor (gauge, min 5, max 16) — the one from the bug. */
 const hvacGaugeMeta = getDisplayMeta('DID:0093');
-/** Meta real del compresor (boolean). */
+/** Real meta of the compressor (boolean). */
 const compressorMeta = getDisplayMeta('DID:0002');
 
-describe('TelemetryWidgetCard — estado sin dato (reading null)', () => {
-  it('el gauge HVAC sin lectura muestra "—", NO "5" ni "5 bar"', () => {
+describe('TelemetryWidgetCard — no-data state (reading null)', () => {
+  it('the HVAC gauge without a reading shows "—", NOT "5" or "5 bar"', () => {
     if (!hvacGaugeMeta || hvacGaugeMeta.vizKind !== 'gauge') {
-      throw new Error('fixture inválido: DID:0093 debe resolver a un gauge');
+      throw new Error('invalid fixture: DID:0093 must resolve to a gauge');
     }
     render(<TelemetryWidgetCard testID="w" meta={hvacGaugeMeta} reading={null} />);
 
@@ -28,8 +28,8 @@ describe('TelemetryWidgetCard — estado sin dato (reading null)', () => {
     expect(value).not.toHaveTextContent('5');
   });
 
-  it('el gauge HVAC con lectura real sí muestra el número', () => {
-    if (!hvacGaugeMeta) throw new Error('fixture inválido');
+  it('the HVAC gauge with a real reading does show the number', () => {
+    if (!hvacGaugeMeta) throw new Error('invalid fixture');
     const reading: SensorReadingResponseDTO = {
       did: 'DID:0093',
       value: 9,
@@ -42,9 +42,9 @@ describe('TelemetryWidgetCard — estado sin dato (reading null)', () => {
     expect(screen.getByTestId('gauge-value')).toHaveTextContent('9 bar');
   });
 
-  it('el boolean del compresor sin lectura muestra "—", NO "OFF"', () => {
+  it('the compressor boolean without a reading shows "—", NOT "OFF"', () => {
     if (!compressorMeta || compressorMeta.vizKind !== 'boolean') {
-      throw new Error('fixture inválido: DID:0002 debe resolver a un boolean');
+      throw new Error('invalid fixture: DID:0002 must resolve to a boolean');
     }
     render(<TelemetryWidgetCard testID="w" meta={compressorMeta} reading={null} />);
 
@@ -53,14 +53,14 @@ describe('TelemetryWidgetCard — estado sin dato (reading null)', () => {
 });
 
 /**
- * SPEC 0035 (contract §5, §6) — `onOpen` (aditivo): la tarjeta envuelve el
- * cuerpo en un Pressable `${testID}-open` que abre el detalle (Dashboard)
- * SOLO cuando se pasa `onOpen`. Los casos previos (sin `onOpen`) no lo
- * ejercitan y siguen verdes sin cambios.
+ * SPEC 0035 (contract §5, §6) — `onOpen` (additive): the card wraps the
+ * body in a `${testID}-open` Pressable that opens the detail (Dashboard)
+ * ONLY when `onOpen` is passed. The previous cases (without `onOpen`) do not
+ * exercise it and stay green unchanged.
  */
 describe('TelemetryWidgetCard — onOpen (SPEC 0035 RF4)', () => {
   it('pressing the card body calls onOpen once when provided', () => {
-    if (!hvacGaugeMeta) throw new Error('fixture inválido: DID:0093 debe resolver a un gauge');
+    if (!hvacGaugeMeta) throw new Error('invalid fixture: DID:0093 must resolve to a gauge');
     const onOpen = jest.fn();
     render(<TelemetryWidgetCard testID="w" meta={hvacGaugeMeta} reading={null} onOpen={onOpen} />);
 
@@ -70,10 +70,10 @@ describe('TelemetryWidgetCard — onOpen (SPEC 0035 RF4)', () => {
   });
 });
 
-describe('TelemetryWidgetCard — serie con tiempo (UI paso 8 restos)', () => {
-  it('un corte de conexión en la serie del widget de línea se dibuja como hueco (dos tramos)', () => {
+describe('TelemetryWidgetCard — timed series (UI step 8 leftovers)', () => {
+  it('a connection drop in the line widget series is drawn as a gap (two segments)', () => {
     const meta = getDisplayMeta('PID:05');
-    if (!meta || meta.vizKind !== 'line') throw new Error('fixture inválido: PID:05 debe ser línea');
+    if (!meta || meta.vizKind !== 'line') throw new Error('invalid fixture: PID:05 must be a line');
     const series = [0, 500, 1000, 1500, 60_000, 60_500, 61_000].map((tMs, i) => ({ tMs, value: 85 + i }));
     const reading: SensorReadingResponseDTO = { did: 'PID:05', value: 91, unit: '°C', withinRange: true, range: [-40, 215] };
     const { toJSON } = render(<TelemetryWidgetCard testID="w" meta={meta} reading={reading} history={series} />);

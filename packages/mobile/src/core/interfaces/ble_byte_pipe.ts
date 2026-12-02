@@ -10,19 +10,19 @@ export interface BleBytePipe {
   open(address: string): Promise<void>;
   close(): Promise<void>; // idempotent
   isOpen(): boolean;
-  /** raw ELM327 wire bytes incl trailing '>'. `timeoutMs` opcional sustituye al timeout por defecto (ATZ lento, P1-3). */
+  /** raw ELM327 wire bytes incl trailing '>'. Optional `timeoutMs` replaces the default timeout (slow ATZ, Audit P1-3). */
   writeAndRead(data: Buffer, timeoutMs?: number): Promise<Buffer>;
   /**
-   * Auditoría C2: avisa cuando el enlace se cae SIN que lo pida close() (corte BLE,
-   * adaptador desenchufado). Devuelve la función para darse de baja. Opcional:
-   * los pipes sin enlace físico (replay) no lo implementan.
+   * Audit C2: notifies when the link drops WITHOUT close() being asked for (BLE cut,
+   * adapter unplugged). Returns the function to unsubscribe. Optional:
+   * pipes without a physical link (replay) do not implement it.
    */
   onDisconnected?(listener: (error: Error) => void): () => void;
   /**
-   * Descarta cualquier byte buffereado/entrante hasta que el canal quede en
-   * silencio `quietMs` ms, o hasta `maxMs` ms totales (lo que ocurra antes).
-   * Nunca lanza. No-op si no está abierto. Limpia salida sobrante del ELM327
-   * al (re)conectar para evitar el desync de respuestas (SPEC 0037).
+   * Discards any buffered/incoming byte until the channel stays
+   * silent for `quietMs` ms, or until `maxMs` ms in total (whichever comes first).
+   * Never throws. No-op if not open. Clears leftover ELM327 output
+   * on (re)connect to avoid response desync (SPEC 0037).
    */
   drain(quietMs: number, maxMs: number): Promise<void>;
 }

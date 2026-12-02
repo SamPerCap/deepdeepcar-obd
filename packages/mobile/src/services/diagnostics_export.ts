@@ -21,7 +21,7 @@ export interface DiagnosticsBundle {
   trace: { recordingId: number; trace: SessionTrace } | null;
 }
 
-/** SPEC 0054 RF8 — puro: logs + traza, ambos anonimizados. Logs en orden cronológico. */
+/** SPEC 0054 RF8 — pure: logs + trace, both anonymised. Logs in chronological order. */
 export function buildDiagnosticsBundle(
   logs: readonly StoredLogEntry[],
   trace: { recordingId: number; trace: SessionTrace } | null,
@@ -30,7 +30,7 @@ export function buildDiagnosticsBundle(
   return {
     format: BUNDLE_FORMAT,
     version: BUNDLE_VERSION,
-    exportedAt: now.toISOString().slice(0, 10), // solo día: la hora exacta no aporta y localiza
+    exportedAt: now.toISOString().slice(0, 10), // day only: the exact time adds nothing and locates
     appVersion: APP_VERSION,
     logs: anonymizeLogs([...logs].reverse()),
     trace: trace ? { recordingId: trace.recordingId, trace: anonymizeTrace(trace.trace) } : null
@@ -39,7 +39,7 @@ export function buildDiagnosticsBundle(
 
 const EXPORT_DIR = `${FileSystem.cacheDirectory}diagnostics/`;
 
-/** Exporta todos los logs retenidos + la última grabación (si hay) y abre compartir. */
+/** Exports all retained logs + the last recording (if any) and opens the share sheet. */
 export async function exportDiagnosticsBundle(): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing not available on this device');
   const logs = await getRecentLogs(LOG_MAX_ROWS);

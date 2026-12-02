@@ -1,4 +1,4 @@
-/** SPEC 0049 — chequeo de salud guiado. Oráculos calculados desde HEALTH_THRESHOLDS y desde los propios datos. */
+/** SPEC 0049 — guided health check. Oracles computed from HEALTH_THRESHOLDS and from the data itself. */
 const mockLogDecision = jest.fn();
 jest.mock('@/lib/logger', () => ({
   logDebug: jest.fn(),
@@ -19,7 +19,7 @@ const many = (n: number, p: Partial<HealthSample>): HealthSample[] => Array.from
 const traffic = (samples: HealthSample[], id: string): string | undefined => evaluateHealth(samples).checks.find((c) => c.id === id)?.traffic;
 const eps = 0.01;
 
-describe('batería en reposo', () => {
+describe('resting battery', () => {
   it.each([
     [T.restVoltGreen, 'green'],
     [T.restVoltGreen - eps, 'amber'],
@@ -29,17 +29,17 @@ describe('batería en reposo', () => {
     expect(traffic(many(T.minSamples, { rpm: 0, voltage: v }), 'batteryRest')).toBe(expected);
   });
 
-  it('usa la mediana: un pico aislado no cambia el veredicto', () => {
+  it('uses the median: an isolated spike does not change the verdict', () => {
     const s = [...many(4, { rpm: 0, voltage: 12.6 }), sample({ rpm: 0, voltage: 9 })];
     expect(traffic(s, 'batteryRest')).toBe('green');
   });
 
-  it('menos de minSamples con motor parado → gris', () => {
+  it('fewer than minSamples with the engine stopped → grey', () => {
     expect(traffic(many(T.minSamples - 1, { rpm: 0, voltage: 12.6 }), 'batteryRest')).toBe('grey');
   });
 });
 
-describe('carga del alternador', () => {
+describe('alternator charging', () => {
   it.each([
     [T.chargeVoltMin, 'green'],
     [T.chargeVoltMax, 'green'],
@@ -52,22 +52,22 @@ describe('carga del alternador', () => {
   });
 });
 
-describe('termostato', () => {
-  it('alcanza temperatura → verde aunque lleve poco', () => {
+describe('thermostat', () => {
+  it('reaches temperature → green even with little run time', () => {
     expect(traffic(many(3, { coolantC: T.thermostatGreenC, runTimeS: 60 }), 'thermostat')).toBe('green');
   });
-  it('frío con poco tiempo → gris; frío tras el tiempo → ámbar/rojo', () => {
+  it('cold with little time → grey; cold after the time → amber/red', () => {
     expect(traffic(many(3, { coolantC: 60, runTimeS: T.thermostatWarmS - 1 }), 'thermostat')).toBe('grey');
     expect(traffic(many(3, { coolantC: T.thermostatAmberC, runTimeS: T.thermostatWarmS }), 'thermostat')).toBe('amber');
     expect(traffic(many(3, { coolantC: T.thermostatAmberC - 1, runTimeS: T.thermostatWarmS }), 'thermostat')).toBe('red');
   });
-  it('sobrecalentamiento → rojo', () => {
+  it('overheating → red', () => {
     expect(traffic(many(3, { coolantC: T.overheatC }), 'thermostat')).toBe('red');
   });
 });
 
 describe('fuel trims', () => {
-  it('propiedad: el semáforo depende solo de |media(stft+ltft)| frente a los umbrales', () => {
+  it('property: the traffic light depends only on |mean(stft+ltft)| against the thresholds', () => {
     fc.assert(
       fc.property(fc.array(fc.tuple(fc.integer({ min: -30, max: 30 }), fc.integer({ min: -30, max: 30 })), { minLength: T.minSamples, maxLength: 20 }), (pairs) => {
         const s = pairs.map(([st, lt]) => sample({ rpm: 800, coolantC: 90, stft: st, ltft: lt }));
@@ -77,31 +77,31 @@ describe('fuel trims', () => {
       })
     );
   });
-  it('motor frío no cuenta', () => {
+  it('cold engine does not count', () => {
     expect(traffic(many(5, { rpm: 800, coolantC: T.trimWarmC - 1, stft: 25, ltft: 10 }), 'fuelTrim')).toBe('grey');
   });
 });
 
 describe('evaluateHealth', () => {
-  it('registra 4 decisiones y el veredicto es el peor', () => {
+  it('records 4 decisions and the verdict is the worst one', () => {
     mockLogDecision.mockClear();
     const s = [...many(3, { rpm: 0, voltage: 11.5 }), ...many(3, { rpm: 800, voltage: 14, coolantC: 90, stft: 1, ltft: 2 })];
     const r = evaluateHealth(s);
     expect(r.verdict).toBe('red');
     expect(mockLogDecision).toHaveBeenCalledTimes(4);
   });
-  it('UI paso 5b: comprobaciones correctas + alguna sin datos → veredicto no disponible, nunca correcto', () => {
+  it('UI step 5b: correct checks + one without data → verdict unavailable, never correct', () => {
     const r = evaluateHealth(many(3, { rpm: 0, voltage: 12.7 }));
     expect(r.checks.find((c) => c.id === 'batteryRest')?.traffic).toBe('green');
     expect(r.checks.filter((c) => c.traffic === 'grey').length).toBeGreaterThan(0);
     expect(r.verdict).toBe('grey');
   });
-  it('UI paso 5b: sin ninguna muestra → no disponible', () => {
+  it('UI step 5b: no sample at all → unavailable', () => {
     expect(evaluateHealth([]).verdict).toBe('grey');
   });
 });
 
-describe('muestreo', () => {
+describe('sampling', () => {
   function requester(): ObdRequester & { sent: string[] } {
     const sent: string[] = [];
     return {
@@ -116,12 +116,12 @@ describe('muestreo', () => {
     };
   }
 
-  it('decodifica una muestra con las fórmulas J1979', async () => {
+  it('decodes a sample with the J1979 formulas', async () => {
     const s = await readHealthSample(requester(), 0);
     expect(s).toEqual({ tMs: 0, rpm: (0x0c * 256 + 0x80) / 4, voltage: (0x37 * 256 + 0x6e) / 1000, coolantC: 130 - 40, stft: 0, ltft: ((138 - 128) * 100) / 128, runTimeS: null });
   });
 
-  it('un mutex por muestra, deja de pedir PIDs NO DATA y se detiene al cancelar', async () => {
+  it('one mutex per sample, stops asking for NO DATA PIDs and stops on cancel', async () => {
     const r = requester();
     let calls = 0;
     let cancelled = false;
@@ -139,6 +139,6 @@ describe('muestreo', () => {
     });
     expect(samples).toHaveLength(3);
     expect(calls).toBe(3);
-    expect(r.sent.filter((x) => x === '011f')).toHaveLength(1); // NO DATA solo se pide una vez
+    expect(r.sent.filter((x) => x === '011f')).toHaveLength(1); // NO DATA is only requested once
   });
 });

@@ -17,9 +17,9 @@ export type RootStackParamList = {
   Logs: undefined;
   Health: undefined;
   History: undefined;
-  /** UI paso 3: detalle de una entrada del Historial (grabación, chequeo, averías o informe). */
+  /** UI step 3: detail of a History entry (recording, check, faults or report). */
   HistoryDetail: { kind: HistoryKind; id: number };
-  /** UI paso 4: Explorador de PIDs/DIDs (producto; DiagnosticProbe sigue en Desarrollador). */
+  /** UI step 4: PID/DID Explorer (product; DiagnosticProbe remains under Developer). */
   Explorer: undefined;
 };
 
@@ -44,14 +44,14 @@ export type SettingsScreenProps = NativeStackScreenProps<RootStackParamList, 'Se
 /** Typed props for the Logs screen (navigation + route, no params). */
 export type LogsScreenProps = NativeStackScreenProps<RootStackParamList, 'Logs'>;
 
-/** Typed props for the car health screen (SPEC 0046+: DTC, pre-ITV, segunda mano, chequeo). */
+/** Typed props for the car health screen (SPEC 0046+: DTC, pre-ITV, used car, check). */
 export type HealthScreenProps = NativeStackScreenProps<RootStackParamList, 'Health'>;
 
-/** Typed props for the History tab (evolución de UI, paso 3). */
+/** Typed props for the History tab (UI evolution, step 3). */
 export type HistoryScreenProps = NativeStackScreenProps<RootStackParamList, 'History'>;
 
-/** Typed props for the History detail screen (UI paso 3). */
+/** Typed props for the History detail screen (UI step 3). */
 export type HistoryDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'HistoryDetail'>;
 
-/** Typed props for the PID/DID explorer (UI paso 4). */
+/** Typed props for the PID/DID explorer (UI step 4). */
 export type ExplorerScreenProps = NativeStackScreenProps<RootStackParamList, 'Explorer'>;

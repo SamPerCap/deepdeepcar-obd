@@ -1,103 +1,103 @@
 # SPEC: Diagnostic Code Discovery — PID/DID Scanner + Persistent Catalog
 
-> **Estado: PARCIAL (núcleo determinista completado 2026-07-08; RF-HW diferidos a sesión con hardware).**
+> **Status: PARTIAL (deterministic core completed 2026-07-08; RF-HW deferred to a hardware session).**
 
-## Objetivo
-Descubrir automáticamente qué códigos de diagnóstico (PIDs OBD-II estándar y DIDs UDS propietarios VAG) responde la centralita del Seat Ibiza, clasificar cada respuesta y persistir el resultado en un catálogo reutilizable por vehículo y ECU — reemplazando el mapa de DIDs hardcodeado actual (`MapDidCodec` con 2 entradas) por un catálogo descubierto.
+## Objective
+Automatically discover which diagnostic codes (standard OBD-II PIDs and proprietary VAG UDS DIDs) the Seat Ibiza's ECU responds to, classify each response and persist the result in a catalog reusable per vehicle and ECU — replacing the current hardcoded DID map (`MapDidCodec` with 2 entries) with a discovered catalog.
 
-## Problema/Contexto
-Hoy el sistema solo sabe leer los DIDs que un humano metió a mano en `defaultDidMap()` (`IDE00193`, `IDE00201`). Eso tiene dos límites graves:
+## Problem/Context
+Today the system only knows how to read the DIDs a human entered by hand in `defaultDidMap()` (`IDE00193`, `IDE00201`). This has two serious limits:
 
-1. **Los PIDs OBD-II estándar (SAE J1979)** están definidos por norma, pero **no todos los soporta cada ECU** — hay que preguntarle al coche cuáles responde (bitmask de soporte en PID `0x00`/`0x20`/`0x40`…).
-2. **Los DIDs propietarios VAG** (bloques de medición reales del Ibiza: presión HVAC, corriente compresor, etc.) **no son públicos ni derivables** — el propio SPEC 0003 (D2) ya documentó que el mapa `string→bytes` no es aritmético. La única forma fiable de saber qué DIDs existen en esta ECU es **barrer el rango con `0x22` y registrar cuáles devuelven respuesta positiva `0x62`**.
+1. **Standard OBD-II PIDs (SAE J1979)** are defined by the standard, but **not every ECU supports all of them** — the car has to be asked which ones it answers (support bitmask in PID `0x00`/`0x20`/`0x40`…).
+2. **Proprietary VAG DIDs** (the Ibiza's real measuring blocks: HVAC pressure, compressor current, etc.) **are neither public nor derivable** — SPEC 0003 itself (D2) already documented that the `string→bytes` map is not arithmetic. The only reliable way to know which DIDs exist on this ECU is to **sweep the range with `0x22` and record which ones return a positive `0x62` response**.
 
-Sin un descubridor + catálogo:
-- Cada DID nuevo exige editar código y recompilar (viola la meta de escalabilidad de 0004 RF8).
-- No sabemos qué datos ofrece realmente un vehículo concreto hasta probarlo a mano.
-- No hay forma de arrancar el soporte de un OEM/modelo nuevo sin ingeniería inversa manual.
+Without a discoverer + catalog:
+- Every new DID requires editing code and recompiling (violates 0004 RF8's scalability goal).
+- We do not know what data a specific vehicle really offers until we try it by hand.
+- There is no way to bootstrap support for a new OEM/model without manual reverse engineering.
 
-Este es el paso que convierte "leer los 2 sensores que conocemos" en "inventariar todo lo que la centralita expone".
+This is the step that turns "read the 2 sensors we know" into "inventory everything the ECU exposes".
 
-## Reconciliación de alcance (spike hardware vs. núcleo determinista)
+## Scope reconciliation (hardware spike vs. deterministic core)
 
-Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo determinista"), esta SPEC separa explícitamente lo testeable headless de lo que exige un coche real. **Solo se orquesta la porción determinista.** La SPEC queda en `specs/active/` como **parcial** hasta una sesión con hardware.
+Following CLAUDE.md §4.2 ("spike/hardware SPEC → orchestrate only the deterministic core"), this SPEC explicitly separates what is testable headless from what requires a real car. **Only the deterministic portion is orchestrated.** The SPEC stays in `specs/active/` as **partial** until a hardware session.
 
-### DENTRO de alcance (determinista, testeable con `IDeviceConnector`/`IProtocolHandler` mockeados)
-- Lógica de barrido de PIDs OBD-II (construcción de tramas Mode 01, seguimiento de bitmask de continuación).
-- Lógica de barrido de DIDs UDS (iteración de rango, envío `22 hi lo`, clasificación de respuesta por `0x62`/`0x7F`/timeout).
-- Clasificación y modelado de resultados (`DiscoveredCode`).
-- Persistencia del catálogo (repositorio + merge idempotente entre escaneos).
-- Pacing/cancelación del escaneo (delay configurable, un request en vuelo a la vez, abort).
-- Emisión de progreso (eventos scanned/total/found) para futura UI.
+### IN scope (deterministic, testable with mocked `IDeviceConnector`/`IProtocolHandler`)
+- OBD-II PID sweep logic (building Mode 01 frames, tracking the continuation bitmask).
+- UDS DID sweep logic (range iteration, sending `22 hi lo`, response classification by `0x62`/`0x7F`/timeout).
+- Classification and modeling of results (`DiscoveredCode`).
+- Catalog persistence (repository + idempotent merge between scans).
+- Scan pacing/cancellation (configurable delay, one request in flight at a time, abort).
+- Progress emission (scanned/total/found events) for a future UI.
 
-### FUERA de alcance (diferido a sesión con hardware — Vgate iCar Pro + Ibiza 6F)
-- Ejecución real del escaneo sobre el coche y validación de que los DIDs descubiertos coinciden con la realidad.
-- Confirmación del comportamiento ISO-TP multiframe del ELM327/Vgate (auto-reensamblado vs. crudo) — depende del firmware físico. La lógica de reensamblado, si hiciera falta, se especifica aparte.
-- **Mapeo semántico** DID→significado (qué sensor es cada DID descubierto) — requiere ODX real o correlación empírica con el vehículo.
-- `SecurityAccess` (`0x27`) para desbloquear DIDs que devuelvan NRC `0x33` (se **registran como "existe-pero-bloqueado"**, no se desbloquean).
-- Barrido multi-ECU por direccionamiento CAN (0x7E0–0x7E7). Este núcleo escanea **la ECU actualmente conectada**; `ecuAddress` se modela como campo del catálogo para cuando el transporte soporte direccionamiento.
+### OUT of scope (deferred to a hardware session — Vgate iCar Pro + Ibiza 6F)
+- Real execution of the scan on the car and validation that the discovered DIDs match reality.
+- Confirmation of the ELM327/Vgate's ISO-TP multiframe behavior (auto-reassembly vs. raw) — depends on the physical firmware. The reassembly logic, if needed, is specified separately.
+- **Semantic mapping** DID→meaning (which sensor each discovered DID is) — requires real ODX or empirical correlation with the vehicle.
+- `SecurityAccess` (`0x27`) to unlock DIDs that return NRC `0x33` (they are **recorded as "exists-but-locked"**, not unlocked).
+- Multi-ECU sweep by CAN addressing (0x7E0–0x7E7). This core scans **the currently connected ECU**; `ecuAddress` is modeled as a catalog field for when the transport supports addressing.
 
-## Requisitos Funcionales
+## Functional Requirements
 
-### Núcleo determinista (a implementar)
-- [x] RF1: Escanear soporte de PIDs OBD-II Mode 01 — enviar `01 00`, parsear el bitmask de 32 bits, y seguir los PIDs de continuación (`0x20`, `0x40`, `0x60`, `0x80`, `0xA0`, `0xC0`) hasta que el bit de continuación sea 0 — `ObdPidScanner.scanSupportedPids(): Promise<number[]>` ✓ verificado
-- [x] RF2: Escanear un rango de DIDs UDS — para cada DID en `[start, end]`, enviar `22 hi lo` y clasificar la respuesta — `UdsDidScanner.scanRange(start, end): Promise<DiscoveredCode[]>` ✓ verificado
-- [x] RF3: Clasificar respuesta de DID: positiva `0x62` → `SUPPORTED` (capturar longitud + bytes de muestra); NRC `0x31` (requestOutOfRange) → `NOT_SUPPORTED`; NRC `0x33` (securityAccessDenied) → `LOCKED`; otro NRC → `NEGATIVE` (guardar el NRC); timeout → `INCONCLUSIVE` ✓ verificado
-- [x] RF4: Modelar cada hallazgo como `DiscoveredCode` VO inmutable `{ kind, id, ecuAddress, status, payloadLength?, sampleBytes?, nrc? }` ✓ verificado
-- [x] RF5: Persistir el catálogo por `(vehicleId, ecuAddress)` — `ICodeCatalogRepository.save()` / `load()` ✓ verificado
-- [x] RF6: Merge idempotente al re-escanear — union por `id`; un hallazgo `SUPPORTED` nunca es degradado a `NOT_SUPPORTED` por un `INCONCLUSIVE` posterior (los timeouts no borran conocimiento confirmado) ✓ verificado
-- [x] RF7: Pacing configurable — delay mínimo entre requests y **un solo request en vuelo** (el bus es serie); rango de DIDs configurable (no hardcodear 0x0000–0xFFFF) ✓ verificado
-- [x] RF8: Cancelación cooperativa — un escaneo largo se puede abortar (`AbortSignal`), devolviendo lo descubierto hasta el momento ✓ verificado
-- [x] RF9: Emitir progreso — callback/evento `{ scanned, total, found }` por cada N códigos, para consumo futuro de UI ✓ verificado
-- [x] RF10: Orquestar escaneo completo (PIDs + DIDs) y persistir — `CodeDiscoveryService.discover(options): Promise<DiscoveryReport>` ✓ verificado
+### Deterministic core (to implement)
+- [x] RF1: Scan OBD-II Mode 01 PID support — send `01 00`, parse the 32-bit bitmask, and follow the continuation PIDs (`0x20`, `0x40`, `0x60`, `0x80`, `0xA0`, `0xC0`) until the continuation bit is 0 — `ObdPidScanner.scanSupportedPids(): Promise<number[]>` ✓ verified
+- [x] RF2: Scan a range of UDS DIDs — for each DID in `[start, end]`, send `22 hi lo` and classify the response — `UdsDidScanner.scanRange(start, end): Promise<DiscoveredCode[]>` ✓ verified
+- [x] RF3: Classify DID response: positive `0x62` → `SUPPORTED` (capture length + sample bytes); NRC `0x31` (requestOutOfRange) → `NOT_SUPPORTED`; NRC `0x33` (securityAccessDenied) → `LOCKED`; other NRC → `NEGATIVE` (store the NRC); timeout → `INCONCLUSIVE` ✓ verified
+- [x] RF4: Model each finding as an immutable `DiscoveredCode` VO `{ kind, id, ecuAddress, status, payloadLength?, sampleBytes?, nrc? }` ✓ verified
+- [x] RF5: Persist the catalog per `(vehicleId, ecuAddress)` — `ICodeCatalogRepository.save()` / `load()` ✓ verified
+- [x] RF6: Idempotent merge on re-scan — union by `id`; a `SUPPORTED` finding is never downgraded to `NOT_SUPPORTED` by a later `INCONCLUSIVE` (timeouts do not erase confirmed knowledge) ✓ verified
+- [x] RF7: Configurable pacing — minimum delay between requests and **a single request in flight** (the bus is serial); configurable DID range (do not hardcode 0x0000–0xFFFF) ✓ verified
+- [x] RF8: Cooperative cancellation — a long scan can be aborted (`AbortSignal`), returning what was discovered so far ✓ verified
+- [x] RF9: Emit progress — callback/event `{ scanned, total, found }` every N codes, for future UI consumption ✓ verified
+- [x] RF10: Orchestrate a full scan (PIDs + DIDs) and persist — `CodeDiscoveryService.discover(options): Promise<DiscoveryReport>` ✓ verified
 
-### Diferido a hardware (documentado, NO implementado ahora)
-- [ ] RF-HW1: Ejecutar `discover()` real contra Vgate + Ibiza y validar el catálogo resultante — **deferred to hardware session**
-- [ ] RF-HW2: Confirmar reensamblado ISO-TP multiframe del transporte físico — **deferred to hardware session**
-- [ ] RF-HW3: Mapeo semántico DID→sensor (poblar `odx_formulas.json` desde el catálogo) — **deferred to hardware session**
+### Deferred to hardware (documented, NOT implemented now)
+- [ ] RF-HW1: Run a real `discover()` against Vgate + Ibiza and validate the resulting catalog — **deferred to hardware session**
+- [ ] RF-HW2: Confirm ISO-TP multiframe reassembly of the physical transport — **deferred to hardware session**
+- [ ] RF-HW3: Semantic DID→sensor mapping (populate `odx_formulas.json` from the catalog) — **deferred to hardware session**
 
-> **Nota sesión hardware 2026-07-30**: el usuario ejecutó el descubrimiento **en la app Android** (el puerto móvil de `CodeDiscoveryService`, SPECs 0028/0036) y detectó **muchos** sensores sin abortar → RF-HW1 (correr `discover()` real y obtener un catálogo) queda **fuertemente validado por proxy** vía el puerto móvil (esta SPEC 0017 es la del backend, congelado). PERO: **RF-HW2** (reensamblado multi-frame ISO-TP) **no se ejercitó** (sigue fuera de alcance del codec — feature futura, ver nota de 0038) y **RF-HW3** (mapeo semántico DID→valor) **queda sin validar**: el usuario observó que algunos valores en vivo se muestran **distintos a la pantalla del coche**, lo que apunta justo a un decodificado/escalado o mapeo por afinar. Por eso la SPEC **no se cierra**. Concern registrado como observación 2026-07-30 (candidato a SPEC de verificación de decodificado).
+> **Hardware session note 2026-07-30**: the user ran discovery **in the Android app** (the mobile port of `CodeDiscoveryService`, SPECs 0028/0036) and detected **many** sensors without aborting → RF-HW1 (run a real `discover()` and obtain a catalog) is **strongly validated by proxy** via the mobile port (this SPEC 0017 is the backend one, frozen). BUT: **RF-HW2** (ISO-TP multi-frame reassembly) **was not exercised** (still out of the codec's scope — future feature, see note in 0038) and **RF-HW3** (semantic DID→value mapping) **remains unvalidated**: the user observed that some live values are shown **differently from the car's display**, which points precisely to decoding/scaling or mapping to be tuned. That is why the SPEC is **not closed**. Concern recorded as an observation 2026-07-30 (candidate for a decoding verification SPEC).
 
-## Requisitos No-Funcionales
-- **Seguridad de bus**: nunca más de un request en vuelo; delay por defecto ≥ 30ms entre requests para no saturar el CAN/ELM327
-- **Determinismo**: toda la lógica de escaneo/clasificación/merge testeable sin hardware, con `IDeviceConnector`/`IProtocolHandler` mockeados
-- **Escalabilidad**: soportar rangos de miles de DIDs sin cargar todo en memoria de golpe (streaming de resultados vía callback de progreso)
+## Non-Functional Requirements
+- **Bus safety**: never more than one request in flight; default delay ≥ 30ms between requests so as not to saturate the CAN/ELM327
+- **Determinism**: all scan/classification/merge logic testable without hardware, with mocked `IDeviceConnector`/`IProtocolHandler`
+- **Scalability**: support ranges of thousands of DIDs without loading everything into memory at once (streaming results via progress callback)
 - **Compliance**: SAE J1979 (Mode 01 PID support), ISO 14229-1 (UDS `0x22`/NRC)
-- **Idempotencia**: re-escanear no corrompe ni pierde el catálogo previo
-- **Config-driven**: rango de escaneo, delay, y ruta de persistencia vienen de configuración, no de constantes en código
+- **Idempotency**: re-scanning does not corrupt or lose the previous catalog
+- **Config-driven**: scan range, delay, and persistence path come from configuration, not from constants in code
 
-## Criterios de Aceptación
-- [x] CA1: `scanSupportedPids()` con respuesta `41 00 BE 1F A8 13` → devuelve la lista de PIDs cuyos bits están a 1, e incluye seguir a `01 20` porque el bit de continuación (PID 0x20) está a 1 — ✓ verificado con mock
-- [x] CA2: `scanRange(0x0090, 0x0093)` con un DID que responde `62 00 93 18` → un `DiscoveredCode { kind:'DID', id:'0093', status:'SUPPORTED', payloadLength:1, sampleBytes:[0x18] }` — ✓ verificado
-- [x] CA3: DID que responde `7F 22 31` → `DiscoveredCode { status:'NOT_SUPPORTED' }` — ✓ verificado
-- [x] CA4: DID que responde `7F 22 33` → `DiscoveredCode { status:'LOCKED', nrc:0x33 }` — ✓ verificado
-- [x] CA5: DID que hace timeout → `DiscoveredCode { status:'INCONCLUSIVE' }`, y el escaneo continúa con el siguiente DID (no aborta) — ✓ verificado
-- [x] CA6: Merge — escaneo 1 marca `0093` como `SUPPORTED`; escaneo 2 lo devuelve `INCONCLUSIVE` (timeout) → el catálogo persiste `SUPPORTED` (RF6) — ✓ verificado
-- [x] CA7: `AbortSignal.abort()` a mitad de escaneo → `scanRange` resuelve con los códigos descubiertos hasta ese punto, sin lanzar — ✓ verificado
-- [x] CA8: Pacing — con delay=30ms configurado, los envíos al connector respetan el intervalo mínimo (verificado con fake timers) y nunca hay 2 requests solapados — ✓ verificado
-- [x] CA9: Persistencia — `save()` seguido de `load()` para el mismo `(vehicleId, ecuAddress)` devuelve un catálogo equivalente (round-trip) — ✓ verificado
-- [x] CA10: Tests cubren éxito, cada rama de clasificación, merge, cancelación y round-trip de persistencia; coverage ≥80% en las clases nuevas — ✓ 99% statements, 100% branches/functions
+## Acceptance Criteria
+- [x] CA1: `scanSupportedPids()` with response `41 00 BE 1F A8 13` → returns the list of PIDs whose bits are 1, and includes following to `01 20` because the continuation bit (PID 0x20) is 1 — ✓ verified with mock
+- [x] CA2: `scanRange(0x0090, 0x0093)` with a DID that responds `62 00 93 18` → a `DiscoveredCode { kind:'DID', id:'0093', status:'SUPPORTED', payloadLength:1, sampleBytes:[0x18] }` — ✓ verified
+- [x] CA3: DID that responds `7F 22 31` → `DiscoveredCode { status:'NOT_SUPPORTED' }` — ✓ verified
+- [x] CA4: DID that responds `7F 22 33` → `DiscoveredCode { status:'LOCKED', nrc:0x33 }` — ✓ verified
+- [x] CA5: DID that times out → `DiscoveredCode { status:'INCONCLUSIVE' }`, and the scan continues with the next DID (does not abort) — ✓ verified
+- [x] CA6: Merge — scan 1 marks `0093` as `SUPPORTED`; scan 2 returns it as `INCONCLUSIVE` (timeout) → the catalog keeps `SUPPORTED` (RF6) — ✓ verified
+- [x] CA7: `AbortSignal.abort()` mid-scan → `scanRange` resolves with the codes discovered up to that point, without throwing — ✓ verified
+- [x] CA8: Pacing — with delay=30ms configured, sends to the connector respect the minimum interval (verified with fake timers) and there are never 2 overlapping requests — ✓ verified
+- [x] CA9: Persistence — `save()` followed by `load()` for the same `(vehicleId, ecuAddress)` returns an equivalent catalog (round-trip) — ✓ verified
+- [x] CA10: Tests cover success, each classification branch, merge, cancellation and persistence round-trip; coverage ≥80% in the new classes — ✓ 99% statements, 100% branches/functions
 
-## Restricciones Arquitectónicas
-- **SOLID / ISP**: interfaces mínimas y separadas — `IObdPidScanner`, `IUdsDidScanner`, `ICodeCatalogRepository` (Core), implementaciones en Infrastructure
-- **Clean Arch**: `CodeDiscoveryService` (Application) inyecta las interfaces; no crea escáneres ni repos con `new`
-- **DI**: reutilizar el patrón Inversify existente (`di_container.ts`, `TYPES`); cuidado con args de constructor no inyectados → `@unmanaged()` (lección SPEC 0003)
-- **Reutilización**: el `UdsDidScanner` consume el `IProtocolHandler` existente para `readDataByIdentifier`; el `ObdPidScanner` consume `IDeviceConnector` directamente (Mode 01 no es UDS `0x22`) — NO duplicar la lógica de timeout/retry de `UDSHandler`
-- **OCP**: añadir un tipo de código o una nueva estrategia de clasificación no debe requerir tocar el orquestador
-- **No hardcoding**: rango de DIDs y delay en config
+## Architectural Constraints
+- **SOLID / ISP**: minimal, separate interfaces — `IObdPidScanner`, `IUdsDidScanner`, `ICodeCatalogRepository` (Core), implementations in Infrastructure
+- **Clean Arch**: `CodeDiscoveryService` (Application) injects the interfaces; it does not create scanners or repos with `new`
+- **DI**: reuse the existing Inversify pattern (`di_container.ts`, `TYPES`); beware of non-injected constructor args → `@unmanaged()` (SPEC 0003 lesson)
+- **Reuse**: `UdsDidScanner` consumes the existing `IProtocolHandler` for `readDataByIdentifier`; `ObdPidScanner` consumes `IDeviceConnector` directly (Mode 01 is not UDS `0x22`) — do NOT duplicate `UDSHandler`'s timeout/retry logic
+- **OCP**: adding a code type or a new classification strategy must not require touching the orchestrator
+- **No hardcoding**: DID range and delay in config
 
 ## Domain Entities & Value Objects
 
 ### Value Objects (Core)
 - `DiscoveredCode`
   - `kind`: `'PID' | 'DID'`
-  - `id`: string (ej. `'0C'` para PID RPM, `'0093'` para DID)
-  - `ecuAddress`: string (ej. `'7E0'`; por defecto la ECU conectada)
+  - `id`: string (e.g. `'0C'` for the RPM PID, `'0093'` for a DID)
+  - `ecuAddress`: string (e.g. `'7E0'`; by default the connected ECU)
   - `status`: `'SUPPORTED' | 'NOT_SUPPORTED' | 'LOCKED' | 'NEGATIVE' | 'INCONCLUSIVE'`
-  - `payloadLength?`: number (si SUPPORTED)
-  - `sampleBytes?`: number[] (primera respuesta capturada, para inspección)
-  - `nrc?`: number (si NEGATIVE/LOCKED)
-  - valida formato de `id` (hex) y coherencia (`payloadLength` solo si SUPPORTED)
+  - `payloadLength?`: number (if SUPPORTED)
+  - `sampleBytes?`: number[] (first captured response, for inspection)
+  - `nrc?`: number (if NEGATIVE/LOCKED)
+  - validates the `id` format (hex) and coherence (`payloadLength` only if SUPPORTED)
 
 - `DiscoveryReport`
   - `vehicleId`, `ecuAddress`
@@ -112,17 +112,17 @@ Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo
   - `signal?`: AbortSignal
 
 ### Exceptions (Core)
-- reutilizar `TimeoutError`, `UDSNegativeResponseError`, `ProtocolError` existentes; **no** crear nuevas salvo `CatalogPersistenceError` si el repo lo requiere
+- reuse existing `TimeoutError`, `UDSNegativeResponseError`, `ProtocolError`; **do not** create new ones except `CatalogPersistenceError` if the repo requires it
 
 ## Services Involved
 
 ### Infrastructure
-- `ObdPidScanner implements IObdPidScanner` — Mode 01 support bitmask sobre `IDeviceConnector`
-- `UdsDidScanner implements IUdsDidScanner` — barrido `0x22` sobre `IProtocolHandler` + clasificación de respuesta
-- `FileCodeCatalogRepository implements ICodeCatalogRepository` — persistencia JSON (patrón `odx_formulas.json` / loader fail-fast de 0004), con path por `(vehicleId, ecuAddress)`
+- `ObdPidScanner implements IObdPidScanner` — Mode 01 support bitmask over `IDeviceConnector`
+- `UdsDidScanner implements IUdsDidScanner` — `0x22` sweep over `IProtocolHandler` + response classification
+- `FileCodeCatalogRepository implements ICodeCatalogRepository` — JSON persistence (`odx_formulas.json` pattern / 0004's fail-fast loader), with path per `(vehicleId, ecuAddress)`
 
 ### Application
-- `CodeDiscoveryService` — orquesta PID scan + DID scan, aplica pacing/cancelación, hace merge y persiste; emite progreso
+- `CodeDiscoveryService` — orchestrates PID scan + DID scan, applies pacing/cancellation, merges and persists; emits progress
 
 ### Interfaces (Core)
 - `IObdPidScanner { scanSupportedPids(signal?): Promise<number[]> }`
@@ -130,12 +130,12 @@ Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo
 - `ICodeCatalogRepository { save(report): Promise<void>; load(vehicleId, ecuAddress): Promise<DiscoveryReport | null> }`
 
 ## Business Rules
-- BR1: **Un solo request en vuelo** — el bus diagnóstico es serie; nunca paralelizar envíos
-- BR2: Un `SUPPORTED` confirmado no se degrada por un `INCONCLUSIVE` posterior (RF6) — los timeouts son ruido, no evidencia de ausencia
-- BR3: NRC `0x31` (requestOutOfRange) es la señal canónica de "DID no existe" en VAG UDS
-- BR4: NRC `0x33` (securityAccessDenied) significa "existe pero bloqueado" — es información valiosa, se cataloga como `LOCKED`
-- BR5: Un timeout NO aborta el escaneo — se registra `INCONCLUSIVE` y se continúa (BR3 de 0003 dice "cerrar sesión y reconectar" en timeout de una lectura puntual; aquí, en barrido masivo, se prioriza continuar)
-- BR6: El rango de DIDs se acota por configuración; barrer 0x0000–0xFFFF completo (65536 requests × 30ms ≈ 33 min) es una decisión explícita del operador, no el default
+- BR1: **A single request in flight** — the diagnostic bus is serial; never parallelize sends
+- BR2: A confirmed `SUPPORTED` is not downgraded by a later `INCONCLUSIVE` (RF6) — timeouts are noise, not evidence of absence
+- BR3: NRC `0x31` (requestOutOfRange) is the canonical "DID does not exist" signal in VAG UDS
+- BR4: NRC `0x33` (securityAccessDenied) means "exists but locked" — it is valuable information, cataloged as `LOCKED`
+- BR5: A timeout does NOT abort the scan — `INCONCLUSIVE` is recorded and it continues (0003's BR3 says "close session and reconnect" on a timeout of a one-off read; here, in a mass sweep, continuing is prioritized)
+- BR6: The DID range is bounded by configuration; sweeping the whole 0x0000–0xFFFF (65536 requests × 30ms ≈ 33 min) is an explicit operator decision, not the default
 
 ## Data Flow
 
@@ -143,30 +143,30 @@ Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo
 ┌──────────────────────────────────────────────────────────┐
 │ Application: CodeDiscoveryService.discover(options)        │
 │                                                            │
-│  1. (si includePidScan) ObdPidScanner.scanSupportedPids() │
+│  1. (if includePidScan) ObdPidScanner.scanSupportedPids() │
 │     ├─ send [0x01,0x00] → resp [0x41,0x00, BE,1F,A8,13]  │
-│     ├─ parse bitmask → PIDs 0x01..0x20 soportados         │
-│     └─ si bit 0x20 set → send [0x01,0x20] → repetir       │
-│                    ↓ number[] de PIDs                      │
+│     ├─ parse bitmask → PIDs 0x01..0x20 supported          │
+│     └─ if bit 0x20 set → send [0x01,0x20] → repeat        │
+│                    ↓ number[] of PIDs                      │
 │  2. UdsDidScanner.scanRange(start, end, {delay, signal})  │
-│     └─ por cada DID:                                       │
+│     └─ for each DID:                                       │
 │        ├─ IProtocolHandler.readDataByIdentifier(did)     │
 │        ├─ 62 xx xx <data> → SUPPORTED (len, sample)      │
 │        ├─ 7F 22 31       → NOT_SUPPORTED                  │
 │        ├─ 7F 22 33       → LOCKED                         │
-│        ├─ timeout        → INCONCLUSIVE (continúa)       │
+│        ├─ timeout        → INCONCLUSIVE (continues)      │
 │        ├─ emit progress {scanned,total,found}            │
 │        └─ await delay(delayMs)  ← pacing                  │
 │                    ↓ DiscoveredCode[]                     │
-│  3. merge(catálogo previo, hallazgos)  ← RF6/BR2         │
+│  3. merge(previous catalog, findings)  ← RF6/BR2         │
 │                    ↓ DiscoveryReport                      │
 │  4. ICodeCatalogRepository.save(report)                  │
 └──────────────────────────────────────────────────────────┘
-                    ↓ UDS/OBD over BLE (diferido a HW)
+                    ↓ UDS/OBD over BLE (deferred to HW)
               Vgate iCar Pro → CAN → Seat Ibiza (ECU 7E0)
 ```
 
-## Archivos Afectados (plan; reconciliar contra disco antes de orquestar)
+## Affected Files (plan; reconcile against disk before orchestrating)
 
 ### Core
 - `packages/backend/src/core/value_objects/discovered_code.ts` (NEW)
@@ -174,7 +174,7 @@ Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo
 - `packages/backend/src/core/interfaces/obd_pid_scanner.ts` (NEW)
 - `packages/backend/src/core/interfaces/uds_did_scanner.ts` (NEW)
 - `packages/backend/src/core/interfaces/code_catalog_repository.ts` (NEW)
-- `packages/backend/src/core/exceptions/catalog_persistence_error.ts` (NEW, si aplica)
+- `packages/backend/src/core/exceptions/catalog_persistence_error.ts` (NEW, if applicable)
 
 ### Infrastructure
 - `packages/backend/src/infrastructure/obd_pid_scanner.ts` (NEW)
@@ -185,26 +185,26 @@ Siguiendo CLAUDE.md §4.2 ("SPEC de spike/hardware → orquestar solo el núcleo
 - `packages/backend/src/application/services/code_discovery_service.ts` (NEW)
 
 ### DI & Config
-- `packages/backend/src/di_container.ts` (MODIFIED — nuevos TYPES + bindings)
+- `packages/backend/src/di_container.ts` (MODIFIED — new TYPES + bindings)
 - `packages/backend/src/config.ts` (MODIFIED — `DiscoveryOptions` defaults)
 
-### Nota de integración
-- El `MapDidCodec`/`defaultDidMap()` actual (`did_codec.ts`) **no se borra** en esta SPEC; se mantiene como fallback. La sustitución del mapa hardcodeado por el catálogo descubierto es un paso posterior (requiere el mapeo semántico RF-HW3).
+### Integration note
+- The current `MapDidCodec`/`defaultDidMap()` (`did_codec.ts`) is **not deleted** in this SPEC; it is kept as a fallback. Replacing the hardcoded map with the discovered catalog is a later step (requires the RF-HW3 semantic mapping).
 
-## Tests Requeridos
+## Required Tests
 
 ### Unit Tests
-- [ ] `ObdPidScanner`: bitmask parsing (todos-a-1, todos-a-0, mixto), seguimiento de continuación, corte cuando bit de continuación = 0
-- [ ] `UdsDidScanner`: cada rama de clasificación (SUPPORTED/NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE)
-- [ ] `UdsDidScanner`: pacing con fake timers (respeta delayMs, sin solapamiento)
-- [ ] `UdsDidScanner`: cancelación por AbortSignal a mitad de rango
-- [ ] `DiscoveredCode`: validación de formato hex y coherencia payloadLength/status
-- [ ] merge idempotente: SUPPORTED no degradado por INCONCLUSIVE (RF6/BR2)
-- [ ] `FileCodeCatalogRepository`: round-trip save/load; load de inexistente → null
+- [ ] `ObdPidScanner`: bitmask parsing (all-1, all-0, mixed), continuation tracking, cut-off when the continuation bit = 0
+- [ ] `UdsDidScanner`: each classification branch (SUPPORTED/NOT_SUPPORTED/LOCKED/NEGATIVE/INCONCLUSIVE)
+- [ ] `UdsDidScanner`: pacing with fake timers (respects delayMs, no overlap)
+- [ ] `UdsDidScanner`: cancellation by AbortSignal mid-range
+- [ ] `DiscoveredCode`: validation of hex format and payloadLength/status coherence
+- [ ] idempotent merge: SUPPORTED not downgraded by INCONCLUSIVE (RF6/BR2)
+- [ ] `FileCodeCatalogRepository`: save/load round-trip; load of nonexistent → null
 
 ### Integration Tests
-- [ ] `CodeDiscoveryService.discover()` con `IDeviceConnector`/`IProtocolHandler` mockeados: PID scan + DID scan + merge + persist end-to-end
-- [ ] Re-escaneo: segundo `discover()` mergea sobre el catálogo del primero sin pérdida
+- [ ] `CodeDiscoveryService.discover()` with mocked `IDeviceConnector`/`IProtocolHandler`: PID scan + DID scan + merge + persist end-to-end
+- [ ] Re-scan: second `discover()` merges onto the first's catalog without loss
 
 ### Mock Responses
 ```typescript
@@ -215,83 +215,83 @@ export const DID_OUT_OF_RANGE= Buffer.from([0x7F, 0x22, 0x31]);
 export const DID_LOCKED      = Buffer.from([0x7F, 0x22, 0x33]);
 ```
 
-## Esfuerzo Estimado
-- [X] M (1-2 días) — solo el núcleo determinista
-- [ ] L (3-5 días)
+## Estimated Effort
+- [X] M (1-2 days) — deterministic core only
+- [ ] L (3-5 days)
 
-**Wall-clock agentes esperado**: ~110-140 minutos (calibrar: histórico reciente ~4-5x por debajo del rango, ver CLAUDE.md §4.1 y `docs/LESSONS.md §2`)
+**Expected agent wall-clock**: ~110-140 minutes (calibrate: recent history ~4-5x below the range, see CLAUDE.md §4.1 and `docs/LESSONS.md §2`)
 
-**Nota**: la porción de hardware (RF-HW1..3) NO cuenta en esta estimación — es una sesión posterior con el coche.
+**Note**: the hardware portion (RF-HW1..3) does NOT count in this estimate — it is a later session with the car.
 
 ---
 
-## Notas Técnicas
+## Technical Notes
 
 ### OBD-II Mode 01 — PID support bitmask
 ```
 Request : 01 00
 Response: 41 00 BE 1F A8 13
           │  │  └────┬────┘
-          │  │       └ 4 bytes = 32 bits, uno por PID 0x01..0x20
+          │  │       └ 4 bytes = 32 bits, one per PID 0x01..0x20
           │  └ echo PID 0x00
-          └ 0x40 + 0x01 (positive response de Mode 01)
+          └ 0x40 + 0x01 (positive response of Mode 01)
 
-Bit más significativo del byte 1 = PID 0x01. Si el bit de PID 0x20 está a 1,
-la ECU soporta más PIDs → repetir con "01 20", luego "01 40", etc.
+Most significant bit of byte 1 = PID 0x01. If the bit for PID 0x20 is 1,
+the ECU supports more PIDs → repeat with "01 20", then "01 40", etc.
 ```
 
-### UDS ReadDataByIdentifier — clasificación
+### UDS ReadDataByIdentifier — classification
 ```
 22 00 93            → request DID 0x0093
 62 00 93 18         → SUPPORTED (payload 1 byte: 0x18)
 7F 22 31            → NOT_SUPPORTED (requestOutOfRange)
 7F 22 33            → LOCKED (securityAccessDenied)
-(sin respuesta)     → INCONCLUSIVE (timeout)
+(no response)       → INCONCLUSIVE (timeout)
 ```
 
-### Por qué barrido y no lista fija
-El mapeo DID→bytes no es aritmético (SPEC 0003 D2) y VAG no publica el catálogo. El barrido con clasificación por NRC es el método estándar de la comunidad (VCDS/OpenOBD) para inventariar una ECU desconocida. El mapeo semántico (qué mide cada DID descubierto) es un problema aparte, diferido a hardware + ODX.
+### Why a sweep and not a fixed list
+The DID→bytes mapping is not arithmetic (SPEC 0003 D2) and VAG does not publish the catalog. Sweeping with NRC classification is the community's standard method (VCDS/OpenOBD) for inventorying an unknown ECU. Semantic mapping (what each discovered DID measures) is a separate problem, deferred to hardware + ODX.
 
-## Decisiones de Diseño
-- **PID scan vía `IDeviceConnector` directo**: Mode 01 no es UDS; reutilizar `IProtocolHandler` obligaría a forzar semántica de sesión que Mode 01 no tiene
-- **DID scan vía `IProtocolHandler`**: reutiliza timeout/retry/NRC parsing ya probados de `UDSHandler` (no reinventar)
-- **Timeout = INCONCLUSIVE, no error**: en barrido masivo, abortar por un timeout perdería todo el progreso
-- **Merge conservador (BR2)**: el conocimiento confirmado gana al ruido; permite escaneos incrementales
-- **Persistencia JSON primero**: sigue el patrón `odx_formulas.json`; migrable a SQLite (SPEC 0007) sin cambiar la interfaz `ICodeCatalogRepository`
-- **`ecuAddress` en el modelo desde ya**: aunque el transporte actual sea mono-ECU, evita una migración de esquema cuando llegue el multi-ECU
+## Design Decisions
+- **PID scan via `IDeviceConnector` directly**: Mode 01 is not UDS; reusing `IProtocolHandler` would force session semantics that Mode 01 does not have
+- **DID scan via `IProtocolHandler`**: reuses the already proven timeout/retry/NRC parsing of `UDSHandler` (do not reinvent)
+- **Timeout = INCONCLUSIVE, not error**: in a mass sweep, aborting on a timeout would lose all progress
+- **Conservative merge (BR2)**: confirmed knowledge wins over noise; allows incremental scans
+- **JSON persistence first**: follows the `odx_formulas.json` pattern; migratable to SQLite (SPEC 0007) without changing the `ICodeCatalogRepository` interface
+- **`ecuAddress` in the model from the start**: even though the current transport is single-ECU, it avoids a schema migration when multi-ECU arrives
 
-## Roadmap Futuro
-- **Fase HW**: ejecutar el escaneo real, validar contra el Ibiza, confirmar ISO-TP multiframe
-- **Mapeo semántico**: correlacionar DIDs descubiertos con ODX/label files → poblar `odx_formulas.json` automáticamente
-- **SecurityAccess**: desbloquear DIDs `LOCKED` vía `0x27` (requiere seed/key del OEM)
-- **Multi-ECU**: barrer 0x7E0–0x7E7 cuando el transporte soporte direccionamiento
-- **UI de catálogo**: pantalla que muestre el inventario descubierto (consume RF9 progreso)
+## Future Roadmap
+- **HW phase**: run the real scan, validate against the Ibiza, confirm ISO-TP multiframe
+- **Semantic mapping**: correlate discovered DIDs with ODX/label files → populate `odx_formulas.json` automatically
+- **SecurityAccess**: unlock `LOCKED` DIDs via `0x27` (requires the OEM's seed/key)
+- **Multi-ECU**: sweep 0x7E0–0x7E7 when the transport supports addressing
+- **Catalog UI**: screen showing the discovered inventory (consumes RF9 progress)
 
 ---
 
-## Prompt-Score (autoevaluación spec-writer)
+## Prompt-Score (spec-writer self-evaluation)
 
-- **Claridad: 9/10** — objetivo en una frase, separación núcleo/hardware explícita, cada RF con firma
-- **Especificidad: 9/10** — contratos exactos (VOs, interfaces, clasificación por NRC), mocks concretos, CAs verificables
-- **Contexto: 9/10** — enlaza con 0003/0004 reales verificados en disco, explica por qué barrido vs. lista
-- **Accionabilidad: 8/10** — orquestable headless tal cual; la parte HW queda claramente diferida
-- **Alcance: 8/10** — M acotado al núcleo determinista; riesgo de crecer si se cuela el mapeo semántico (mitigado por la sección de Reconciliación)
+- **Clarity: 9/10** — objective in one sentence, explicit core/hardware separation, each RF with a signature
+- **Specificity: 9/10** — exact contracts (VOs, interfaces, classification by NRC), concrete mocks, verifiable ACs
+- **Context: 9/10** — links to the real 0003/0004 verified on disk, explains why sweep vs. list
+- **Actionability: 8/10** — orchestrable headless as is; the HW part is clearly deferred
+- **Scope: 8/10** — M bounded to the deterministic core; risk of growing if semantic mapping slips in (mitigated by the Reconciliation section)
 
-**Score global: 8.6/10 → PASA (≥7)**
+**Overall score: 8.6/10 → PASS (≥7)**
 
 ---
 
 ## Retrospective
 
-**Tier**: full 5+1 (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → Retrospective Sonnet), solo sobre el núcleo determinista (RF1-RF10/CA1-CA10). La sección "Reconciliación de alcance" ya venía resuelta al entrar a orquestar — cero rondas de ida y vuelta con el usuario para descopar RF-HW1..3.
+**Tier**: full 5+1 (Architect Opus → Tests Sonnet ∥ Dev Opus → Review Sonnet → Docs Haiku → Retrospective Sonnet), only on the deterministic core (RF1-RF10/CA1-CA10). The "Scope reconciliation" section was already resolved on entering orchestration — zero round trips with the user to descope RF-HW1..3.
 
-**Qué salió bien**: el patrón "contratos exactos = verde a la primera" (el Architect persistió el contrato completo a `docs/design/0017_design.md`, Tests∥Dev sobre `tests/` vs `src/` disjuntos) volvió a funcionar — Dev reportó cero desviaciones y typecheck limpio. Review, dirigido a wiring/correctitud, cazó una fuga de inmutabilidad en `DiscoveredCode` (constructor no copiaba `sampleBytes` defensivamente) sin instrucción adicional específica.
+**What went well**: the "exact contracts = green on the first try" pattern (the Architect persisted the full contract to `docs/design/0017_design.md`, Tests∥Dev on disjoint `tests/` vs `src/`) worked again — Dev reported zero deviations and a clean typecheck. Review, aimed at wiring/correctness, caught an immutability leak in `DiscoveredCode` (the constructor did not defensively copy `sampleBytes`) without any specific additional instruction.
 
-**Qué no salió bien (3 fricciones, detalle en `docs/RETROSPECTIVE.md` entrada 0017 y `docs/LESSONS.md`)**:
-1. Un worked example hand-computed en el contrato (`0x1F → 6 PIDs`, cálculo incorrecto; `0x1F` tiene 5 bits a 1) fue transcrito por Tests como oráculo, produciendo 2 tests rojos pese a que la fórmula normativa y la implementación de Dev eran correctas. Un 3er test falló por un mock de continuación mal formado (echo `0x00` en vez de `0x20`). Corregido en tests + en el propio design doc. → `docs/LESSONS.md §14`.
-2. Docs (Haiku) produjo stats duplicadas/adivinadas en `PROJECT_METADATA.json` (`tests_backend: 492` confundiendo project-node con package-combinado; `total_tests: 584` en vez de 590) por no habérsele pasado el desglose por-jest-project ya calculado — corregido por el orquestador vía `jest --selectProjects`. → `docs/LESSONS.md §15`.
-3. (Menor, sin nueva regla) Review confirmó que el enfoque en wiring/correctitud (§12) también atrapa gaps de VO clásicos. → `docs/LESSONS.md §16`.
+**What did not go well (3 frictions, detail in `docs/RETROSPECTIVE.md` entry 0017 and `docs/LESSONS.md`)**:
+1. A hand-computed worked example in the contract (`0x1F → 6 PIDs`, incorrect calculation; `0x1F` has 5 bits set) was transcribed by Tests as an oracle, producing 2 red tests even though the normative formula and Dev's implementation were correct. A 3rd test failed due to a malformed continuation mock (echo `0x00` instead of `0x20`). Fixed in tests + in the design doc itself. → `docs/LESSONS.md §14`.
+2. Docs (Haiku) produced duplicated/guessed stats in `PROJECT_METADATA.json` (`tests_backend: 492` confusing project-node with package-combined; `total_tests: 584` instead of 590) because it was not given the already-computed per-jest-project breakdown — corrected by the orchestrator via `jest --selectProjects`. → `docs/LESSONS.md §15`.
+3. (Minor, no new rule) Review confirmed that the focus on wiring/correctness (§12) also catches classic VO gaps. → `docs/LESSONS.md §16`.
 
-**Wall-clock**: estimado ~110-140 min (núcleo determinista) vs. real ~12 min de agentes-activos de ingeniería (Architect+Tests∥Dev+Review) — dentro del patrón ~4-5x por debajo. Docs fue un outlier de ~22 min, casi igualando el estimado completo por sí solo, y fue también la fuente de la fricción #2.
+**Wall-clock**: estimated ~110-140 min (deterministic core) vs. actual ~12 min of active engineering agents (Architect+Tests∥Dev+Review) — within the ~4-5x-below pattern. Docs was an outlier of ~22 min, nearly matching the whole estimate by itself, and was also the source of friction #2.
 
-**Recordatorio de estado**: esta SPEC queda **PARCIAL** en `specs/active/`, NO se mueve a `completed/`. RF-HW1 (ejecución real Vgate+Ibiza), RF-HW2 (confirmar ISO-TP multiframe) y RF-HW3 (mapeo semántico DID→sensor) siguen pendientes de una sesión con hardware real.
+**Status reminder**: this SPEC stays **PARTIAL** in `specs/active/`, it is NOT moved to `completed/`. RF-HW1 (real Vgate+Ibiza execution), RF-HW2 (confirm ISO-TP multiframe) and RF-HW3 (semantic DID→sensor mapping) remain pending a session with real hardware.

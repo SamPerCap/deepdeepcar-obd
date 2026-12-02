@@ -42,8 +42,8 @@ export interface BatchStatement {
 }
 
 /**
- * Ejecuta varias sentencias en UNA transacción (R1: el logger agrupa inserciones). Resuelve al
- * completar la última; rechaza en el primer error (la transacción hace rollback).
+ * Runs several statements in ONE transaction (R1: the logger groups inserts). Resolves when the
+ * last one completes; rejects on the first error (the transaction rolls back).
  */
 export function execBatchAsync(statements: readonly BatchStatement[]): Promise<void> {
   if (statements.length === 0) return Promise.resolve();
@@ -77,15 +77,15 @@ async function runMigrations(): Promise<void> {
   const row = res.rows._array[0] as { user_version?: number } | undefined;
   const current = row?.user_version ?? 0;
   for (const m of pendingMigrations(current)) {
-    // DDL + sello de versión en la misma transacción: o se aplica entera o no se aplica.
+    // DDL + version seal in the same transaction: it is applied entirely or not at all.
     await execBatchAsync([...m.statements.map((sql) => ({ sql })), { sql: `PRAGMA user_version = ${m.version}` }]);
   }
 }
 
 /**
- * Aplica las migraciones pendientes (`db/migrations.ts`, `PRAGMA user_version`). Memoizada: la
- * primera llamada del proceso hace el trabajo y el resto reutilizan la misma promesa (R1, antes
- * eran 11 transacciones por llamada). Si falla, la siguiente llamada reintenta. Llamar antes de leer.
+ * Applies the pending migrations (`db/migrations.ts`, `PRAGMA user_version`). Memoised: the
+ * first call in the process does the work and the rest reuse the same promise (R1, before
+ * it was 11 transactions per call). If it fails, the next call retries. Call before reading.
  */
 export function initConnectionTables(): Promise<void> {
   if (!initPromise) {
@@ -97,7 +97,7 @@ export function initConnectionTables(): Promise<void> {
   return initPromise;
 }
 
-/** Solo tests: olvida la inicialización memoizada. */
+/** Tests only: forgets the memoised initialisation. */
 export function resetConnectionTablesForTests(): void {
   initPromise = null;
 }

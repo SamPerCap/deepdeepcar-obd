@@ -1,66 +1,66 @@
 # SPEC: Device Management API & Persistence
 
-## Objetivo
-Completar la API REST de gestión de dispositivos: recuperar un device por id, actualizarlo (nombre + favorito), eliminarlo, y reconectar por id — sobre la base ya creada en SPEC 0002.
+## Objective
+Complete the device management REST API: retrieve a device by id, update it (name + favorite), delete it, and reconnect by id — on top of the base created in SPEC 0002.
 
-## Problema/Contexto
-SPEC 0002 dejó `POST /api/devices`, `GET /api/devices` (lista ordenada por `lastConnected` DESC) y `POST /api/devices/reconnect` (por address) funcionando y testeados, con `DeviceService` sobre `IDeviceRepository` (implementación por defecto `InMemoryDeviceRepository`). Falta la superficie CRUD por `:id` para que el cliente pueda ver el detalle de un device, renombrarlo/marcarlo favorito, borrarlo y reconectar por id.
+## Problem/Context
+SPEC 0002 left `POST /api/devices`, `GET /api/devices` (list ordered by `lastConnected` DESC) and `POST /api/devices/reconnect` (by address) working and tested, with `DeviceService` on top of `IDeviceRepository` (default implementation `InMemoryDeviceRepository`). What is missing is the CRUD surface by `:id` so the client can see a device's detail, rename it/mark it as favorite, delete it, and reconnect by id.
 
-## Reconciliación con el dominio actual (añadida en la validación, 2026-07-04)
-**Ya implementado en SPEC 0002 — NO reimplementar:**
-- RF1 `POST /api/devices` → `DeviceService.createDevice` (CA1 201, CA2 409 duplicado) ✅
-- RF2 `GET /api/devices` → `DeviceService.getDevices` ordenado por `lastConnected` DESC (CA3) ✅
-- `POST /api/devices/reconnect` (por address en body) + `DeviceService.reconnect` ✅ — se CONSERVA por retrocompatibilidad (sus tests de 0002 siguen verdes).
+## Reconciliation with the current domain (added during validation, 2026-07-04)
+**Already implemented in SPEC 0002 — DO NOT reimplement:**
+- FR1 `POST /api/devices` → `DeviceService.createDevice` (AC1 201, AC2 409 duplicate) ✅
+- FR2 `GET /api/devices` → `DeviceService.getDevices` ordered by `lastConnected` DESC (AC3) ✅
+- `POST /api/devices/reconnect` (by address in body) + `DeviceService.reconnect` ✅ — KEPT for backward compatibility (its 0002 tests stay green).
 
-**Delta real de 0005 (lo único a construir):**
-- RF3 `GET /api/devices/:id` — requiere `IDeviceRepository.findById` (no existe).
-- RF4 `PUT /api/devices/:id` — nombre (usa `Device.rename()` existente) + **`isFavorite`** (concepto nuevo).
-- RF5 `DELETE /api/devices/:id` — requiere `IDeviceRepository.delete` (no existe).
-- RF6 `POST /api/devices/:id/reconnect` — variante por id (además de la de address existente).
+**Real delta of 0005 (the only thing to build):**
+- FR3 `GET /api/devices/:id` — requires `IDeviceRepository.findById` (does not exist).
+- FR4 `PUT /api/devices/:id` — name (uses the existing `Device.rename()`) + **`isFavorite`** (new concept).
+- FR5 `DELETE /api/devices/:id` — requires `IDeviceRepository.delete` (does not exist).
+- FR6 `POST /api/devices/:id/reconnect` — by-id variant (in addition to the existing by-address one).
 
-**Decisiones de alcance confirmadas con el usuario (2026-07-04):**
-1. **Repositorio**: se mantiene `InMemoryDeviceRepository` como binding por defecto (tests sin Postgres). El delta = extender `IDeviceRepository` + su impl in-memory con `findById`/`delete`. El adaptador TypeORM real se DIFIERE a su propia SPEC futura.
-2. **Favorito**: se añade `isFavorite: boolean` (default `false`) a la entidad `Device`, al `DeviceDTO` (paquete `shared`) y al `PUT`. Como el default es in-memory, **no hay migración de BD** en esta SPEC; se documenta que la columna llega cuando aterrice el repo TypeORM.
-3. **Reconnect**: se añade la ruta por `:id` y se conserva la existente por address.
+**Scope decisions confirmed with the user (2026-07-04):**
+1. **Repository**: `InMemoryDeviceRepository` is kept as the default binding (tests without Postgres). The delta = extend `IDeviceRepository` + its in-memory impl with `findById`/`delete`. The real TypeORM adapter is DEFERRED to its own future SPEC.
+2. **Favorite**: `isFavorite: boolean` (default `false`) is added to the `Device` entity, to the `DeviceDTO` (`shared` package) and to the `PUT`. Since the default is in-memory, **there is no DB migration** in this SPEC; it is documented that the column arrives when the TypeORM repo lands.
+3. **Reconnect**: the by-`:id` route is added and the existing by-address one is kept.
 
-## Requisitos Funcionales
-- [x] RF1: POST /api/devices (ya en 0002)
-- [x] RF2: GET /api/devices ordenado por lastConnected DESC (ya en 0002)
-- [x] RF3: GET /api/devices/:id → device específico (404 si no existe)
-- [x] RF4: PUT /api/devices/:id → actualizar name y/o isFavorite
-- [x] RF5: DELETE /api/devices/:id → eliminar device (204)
-- [x] RF6: POST /api/devices/:id/reconnect → actualizar lastConnected (por id)
+## Functional Requirements
+- [x] FR1: POST /api/devices (already in 0002)
+- [x] FR2: GET /api/devices ordered by lastConnected DESC (already in 0002)
+- [x] FR3: GET /api/devices/:id → specific device (404 if it does not exist)
+- [x] FR4: PUT /api/devices/:id → update name and/or isFavorite
+- [x] FR5: DELETE /api/devices/:id → delete device (204)
+- [x] FR6: POST /api/devices/:id/reconnect → update lastConnected (by id)
 
-## Requisitos No-Funcionales
-- Consistencia: mismos patrones que 0002 (router factory con servicio inyectable, errores tipados con `statusCode` mapeados por el middleware existente, DTO en respuestas — nunca la entidad de dominio).
-- Testabilidad: sin dependencia de Postgres (repo in-memory).
-- Retrocompatibilidad: la ruta `POST /api/devices/reconnect` (address) y sus tests de 0002 siguen intactos.
+## Non-Functional Requirements
+- Consistency: same patterns as 0002 (router factory with injectable service, typed errors with `statusCode` mapped by the existing middleware, DTO in responses — never the domain entity).
+- Testability: no dependency on Postgres (in-memory repo).
+- Backward compatibility: the `POST /api/devices/reconnect` route (address) and its 0002 tests stay intact.
 
-## Criterios de Aceptación
-- [x] CA1: `GET /api/devices/:id` con id existente → 200 + `DeviceDTO`
-- [x] CA2: `GET /api/devices/:id` con id inexistente → 404 `{error}`
-- [x] CA3: `PUT /api/devices/:id` con `{name}` → 200, nombre actualizado
-- [x] CA4: `PUT /api/devices/:id` con `{isFavorite:true}` → 200, favorito actualizado
-- [x] CA5: `PUT /api/devices/:id` con payload inválido (name vacío) → 400
-- [x] CA6: `DELETE /api/devices/:id` existente → 204 sin body; segundo GET → 404
-- [x] CA7: `DELETE /api/devices/:id` inexistente → 404
-- [x] CA8: `POST /api/devices/:id/reconnect` → 200, `lastConnected` avanza y `status='connected'`
-- [x] CA9: los tests de 0002 (POST/GET/reconnect-by-address) siguen verdes sin cambios
+## Acceptance Criteria
+- [x] AC1: `GET /api/devices/:id` with an existing id → 200 + `DeviceDTO`
+- [x] AC2: `GET /api/devices/:id` with a non-existent id → 404 `{error}`
+- [x] AC3: `PUT /api/devices/:id` with `{name}` → 200, name updated
+- [x] AC4: `PUT /api/devices/:id` with `{isFavorite:true}` → 200, favorite updated
+- [x] AC5: `PUT /api/devices/:id` with an invalid payload (empty name) → 400
+- [x] AC6: `DELETE /api/devices/:id` existing → 204 with no body; second GET → 404
+- [x] AC7: `DELETE /api/devices/:id` non-existent → 404
+- [x] AC8: `POST /api/devices/:id/reconnect` → 200, `lastConnected` advances and `status='connected'`
+- [x] AC9: the 0002 tests (POST/GET/reconnect-by-address) stay green with no changes
 
-## Restricciones Arquitectónicas
-- SOLID: `DeviceService` recibe `IDeviceRepository` (DIP); añadir favorito no cambia la firma del repo salvo los 2 métodos nuevos (findById/delete).
-- Clean Arch: `isFavorite` es estado de dominio → vive en la entidad `Device` (core); el DTO (shared) lo expone; la ruta (api) solo traduce HTTP.
-- Errores: reutilizar `DeviceNotFoundError` (404) e `InvalidDevicePayloadError` (400) de `core/exceptions/device_errors.ts`. Verificar que llevan `statusCode`; si no, añadirlo (precedente: `parse_error.ts` en 0003).
-- No romper 0002: rutas y tests existentes intactos.
+## Architectural Constraints
+- SOLID: `DeviceService` receives `IDeviceRepository` (DIP); adding favorite does not change the repo signature except for the 2 new methods (findById/delete).
+- Clean Arch: `isFavorite` is domain state → it lives in the `Device` entity (core); the DTO (shared) exposes it; the route (api) only translates HTTP.
+- Errors: reuse `DeviceNotFoundError` (404) and `InvalidDevicePayloadError` (400) from `core/exceptions/device_errors.ts`. Verify that they carry `statusCode`; if not, add it (precedent: `parse_error.ts` in 0003).
+- Do not break 0002: existing routes and tests intact.
 
 ## Domain Entities & Value Objects
-- `Device` (MODIFICAR): añadir `_isFavorite: boolean` (default false en `create`), getter `isFavorite`, método `setFavorite(value: boolean)` (o incluir en un `update`). `rename()` ya existe.
-- `DeviceDTO` (MODIFICAR en `packages/shared`): añadir `isFavorite: boolean`.
+- `Device` (MODIFY): add `_isFavorite: boolean` (default false in `create`), getter `isFavorite`, method `setFavorite(value: boolean)` (or include it in an `update`). `rename()` already exists.
+- `DeviceDTO` (MODIFY in `packages/shared`): add `isFavorite: boolean`.
 
 ## Services Involved
-- `DeviceService` (MODIFICAR): añadir `getDevice(id)`, `updateDevice(id, {name?, isFavorite?})`, `deleteDevice(id)`, `reconnectById(id)`. `toDTO` incluye `isFavorite`.
-- `IDeviceRepository` (MODIFICAR): añadir `findById(id): Promise<Device|null>` y `delete(id): Promise<void>`.
-- `InMemoryDeviceRepository` (MODIFICAR): implementar `findById`/`delete` (indexar también por id, manteniendo el orden por lastConnected en findAll).
+- `DeviceService` (MODIFY): add `getDevice(id)`, `updateDevice(id, {name?, isFavorite?})`, `deleteDevice(id)`, `reconnectById(id)`. `toDTO` includes `isFavorite`.
+- `IDeviceRepository` (MODIFY): add `findById(id): Promise<Device|null>` and `delete(id): Promise<void>`.
+- `InMemoryDeviceRepository` (MODIFY): implement `findById`/`delete` (also index by id, keeping the lastConnected ordering in findAll).
 
 ## Data Flow
 ```
@@ -70,51 +70,51 @@ DELETE /api/devices/:id         → DeviceService.deleteDevice(id)   → repo.fi
 POST /api/devices/:id/reconnect → DeviceService.reconnectById(id)  → repo.findById + markConnected + save → 200 DTO | 404
 ```
 
-## Archivos Afectados
-- `packages/shared/src/dto.ts` (o donde viva `DeviceDTO`) — add `isFavorite`
+## Affected Files
+- `packages/shared/src/dto.ts` (or wherever `DeviceDTO` lives) — add `isFavorite`
 - `packages/backend/src/core/entities/device.ts` — add favorite state
 - `packages/backend/src/core/interfaces/device_repository.ts` — add findById/delete
-- `packages/backend/src/core/exceptions/device_errors.ts` — verificar/añadir statusCode (404/409/400)
+- `packages/backend/src/core/exceptions/device_errors.ts` — verify/add statusCode (404/409/400)
 - `packages/backend/src/infrastructure/repositories/in_memory_device_repository.ts` — impl findById/delete
 - `packages/backend/src/application/services/device_service.ts` — add getDevice/updateDevice/deleteDevice/reconnectById
 - `packages/backend/src/api/routes/devices.ts` — add GET/:id, PUT/:id, DELETE/:id, POST/:id/reconnect
 
-## Tests Requeridos
-- Unit `DeviceService`: getDevice (ok/404), updateDevice (name, isFavorite, payload inválido→400, id inexistente→404), deleteDevice (ok/404), reconnectById (ok, avanza lastConnected/404).
-- Unit `InMemoryDeviceRepository`: findById (hit/miss), delete (elimina, findAll ya no lo devuelve), findAll sigue ordenando por lastConnected DESC.
-- Unit `Device`: setFavorite/estado inicial isFavorite=false.
-- Integration `devices.ts` (supertest, patrón existente): CA1-CA8 vía HTTP con `DeviceService` sobre `InMemoryDeviceRepository`.
-- Regresión: los tests existentes de 0002 (`devices_endpoint.test.ts`) pasan sin modificarse (CA9).
+## Required Tests
+- Unit `DeviceService`: getDevice (ok/404), updateDevice (name, isFavorite, invalid payload→400, non-existent id→404), deleteDevice (ok/404), reconnectById (ok, advances lastConnected/404).
+- Unit `InMemoryDeviceRepository`: findById (hit/miss), delete (removes, findAll no longer returns it), findAll still orders by lastConnected DESC.
+- Unit `Device`: setFavorite/initial state isFavorite=false.
+- Integration `devices.ts` (supertest, existing pattern): AC1-AC8 via HTTP with `DeviceService` on top of `InMemoryDeviceRepository`.
+- Regression: the existing 0002 tests (`devices_endpoint.test.ts`) pass without modification (AC9).
 
-## Esfuerzo Estimado
-- [X] S (horas)
-- Wall-clock agentes esperado: ~40-70 min (delta pequeño, sin DB, contratos claros).
+## Estimated Effort
+- [X] S (hours)
+- Expected agent wall-clock: ~40-70 min (small delta, no DB, clear contracts).
 
 ## Retrospective
-_(Completada por Agente Retrospective post-implementación)_
+_(Completed by the Retrospective Agent after implementation)_
 
-**Secuencia y modelos**: Sync-Check (nuevo, Paso 0) → Architect (Opus 4.8) → Tests (Sonnet 5) + Dev (Opus 4.8) en paralelo → verificación del orquestador → Review (Sonnet 5) → Docs (Haiku 4.5) → Retrospective (Sonnet 5). Orquestador: Fable 5 (solo main loop). Wall-clock agentes ≈ Architect ~2.7min + Tests ~1.2min + Dev ~1.2min (paralelo) + Review ~1.3min + Docs ~2.8min → ~9 min de agentes activos + fixes menores del orquestador.
+**Sequence and models**: Sync-Check (new, Step 0) → Architect (Opus 4.8) → Tests (Sonnet 5) + Dev (Opus 4.8) in parallel → orchestrator verification → Review (Sonnet 5) → Docs (Haiku 4.5) → Retrospective (Sonnet 5). Orchestrator: Fable 5 (main loop only). Agent wall-clock ≈ Architect ~2.7min + Tests ~1.2min + Dev ~1.2min (parallel) + Review ~1.3min + Docs ~2.8min → ~9 min of active agents + minor orchestrator fixes.
 
-### Qué salió mal
-- **Un test rojo por flakiness de timing no mitigada**: `in_memory_device_repository.test.ts` (ordering DESC) usó `new Date()` real en 3 llamadas a `markConnected()` que cayeron en el mismo milisegundo, haciendo el orden no determinista. El diseño del Arquitecto (§5) ya anticipaba explícitamente este riesgo y prescribía fake timers como mitigación — Tests no la aplicó. El orquestador lo corrigió con `jest.useFakeTimers()` + `setSystemTime()`. Es la misma familia de lección que "aplicar el plan B ya prescrito" (SPEC 0003, sobre DI), pero aplicada a mitigaciones de flakiness: cuando el diseño marca un riesgo temporal con solución ya indicada, Tests debe aplicarla proactivamente, no dejar el timing al azar.
-- **SPEC de backlog delgada y parcialmente redundante con trabajo ya completado**: 0005 tal cual escrita puntuó 5.5/10 en prompt-score porque RF1/RF2/RF6-parcial ya existían de 0002. Es un problema de autoría de SPEC en backlog, no de la orquestación en sí — el Paso 1 de reconciliación lo detectó antes de gastar agentes reconstruyendo código funcionando.
-- **Asimetría editorial en `docs/index.html`**: 0005 se plegó dentro de la tabla de "Especificaciones" sin sección/nav dedicada, mientras 0002/0003/0004 tienen cada una su propia sección + entrada en el nav lateral. Los datos son correctos, pero la convención quedó implícita y Docs (Haiku) improvisó sin criterio explícito.
+### What went wrong
+- **One red test due to unmitigated timing flakiness**: `in_memory_device_repository.test.ts` (DESC ordering) used a real `new Date()` in 3 calls to `markConnected()` that landed in the same millisecond, making the order non-deterministic. The Architect's design (§5) had explicitly anticipated this risk and prescribed fake timers as the mitigation — Tests did not apply it. The orchestrator fixed it with `jest.useFakeTimers()` + `setSystemTime()`. It is the same family of lesson as "apply the already-prescribed plan B" (SPEC 0003, about DI), but applied to flakiness mitigations: when the design flags a timing risk with a solution already indicated, Tests must apply it proactively, not leave timing to chance.
+- **Thin backlog SPEC, partially redundant with already-completed work**: 0005 as written scored 5.5/10 in prompt-score because FR1/FR2/FR6-partial already existed from 0002. It is a SPEC authoring problem in the backlog, not of the orchestration itself — the Step 1 reconciliation detected it before spending agents rebuilding working code.
+- **Editorial asymmetry in `docs/index.html`**: 0005 was folded into the "Specifications" table without a dedicated section/nav, while 0002/0003/0004 each have their own section + side nav entry. The data is correct, but the convention remained implicit and Docs (Haiku) improvised without an explicit criterion.
 
-### Qué se puede mejorar/optimizar
-- Prompt de Tests: añadir instrucción explícita de aplicar cualquier mitigación de flakiness que el diseño del Arquitecto prescriba (fake timers, seeds fijas, etc.) en vez de dejarlo a discreción del agente — ver acción aplicada abajo.
-- Antes de validar una SPEC de backlog con solapamiento probable con specs previas, sería útil un chequeo rápido (grep de nombres de rutas/servicios citados contra `specs/completed/`) para anticipar el score bajo antes de invocar `/prompt-score` — no se aplica automáticamente aquí por ser de impacto medio en el flujo de validación, se deja señalado.
-- Convención de `docs/index.html` para features-delta (que solo extienden una SPEC previa sin agregar superficie nueva grande): decidir explícitamente si merecen sección propia o alcanza con una fila en la tabla de especificaciones — ver acción aplicada abajo (se optó por: fila en tabla + mención en el nav de la sección padre, no sección independiente).
+### What can be improved/optimized
+- Tests prompt: add an explicit instruction to apply any flakiness mitigation that the Architect's design prescribes (fake timers, fixed seeds, etc.) instead of leaving it to the agent's discretion — see the action applied below.
+- Before validating a backlog SPEC with probable overlap with previous specs, a quick check would be useful (grep route/service names cited against `specs/completed/`) to anticipate the low score before invoking `/prompt-score` — not applied automatically here because it has a medium impact on the validation flow; flagged only.
+- `docs/index.html` convention for delta features (that only extend a previous SPEC without adding large new surface): decide explicitly whether they deserve their own section or whether a row in the specifications table is enough — see the action applied below (the choice was: row in the table + mention in the parent section's nav, not an independent section).
 
-### Precisión de estimación (4º datapoint)
-- Estimado: S (horas) / ~40-70 min wall-clock de agentes — **Real: ~9 min de agentes activos** (~5x por debajo).
-- Con este dato ya hay 4 datapoints acumulados: 0001 (~90-120 est. → ~100 real, alineado), 0004 (~100-120 est. → ~28 real, ~4x debajo), 0003 (~120-150 est. → ~17 real, ~5x debajo), 0005 (~40-70 est. → ~9 real, ~5x debajo). 3 de 4 consistentemente ~4-5x por debajo del rango estimado; solo 0001 (la primera feature, sin diseño de Arquitecto previo como referencia) quedó alineada. Se considera evidencia suficiente para matizar (no imponer como regla rígida) la guía de estimación de wall-clock — aplicado en CLAUDE.md §4.1 (ver "Acción sobre CLAUDE.md" abajo).
+### Estimation accuracy (4th datapoint)
+- Estimated: S (hours) / ~40-70 min agent wall-clock — **Actual: ~9 min of active agents** (~5x below).
+- With this datapoint there are now 4 accumulated datapoints: 0001 (~90-120 est. → ~100 actual, aligned), 0004 (~100-120 est. → ~28 actual, ~4x below), 0003 (~120-150 est. → ~17 actual, ~5x below), 0005 (~40-70 est. → ~9 actual, ~5x below). 3 of 4 consistently ~4-5x below the estimated range; only 0001 (the first feature, with no prior Architect design as a reference) was aligned. This is considered sufficient evidence to qualify (not impose as a rigid rule) the wall-clock estimation guidance — applied in CLAUDE.md §4.1 (see "Action on CLAUDE.md" below).
 
-### Patrones para skill reutilizable
-- `flakiness-mitigation-from-design`: cuando el Arquitecto anticipa un riesgo de no-determinismo temporal (timestamps que pueden empatar) y prescribe fake timers en el diseño, aplicarlo de entrada en el test correspondiente. Mismo principio que `di-circular-import-extraction` de SPEC 0003, generalizado a cualquier mitigación ya prescrita en el diseño (no solo DI).
-- Ninguno nuevo de dominio esta vez — RF3-RF6 son CRUD estándar sobre un patrón ya establecido en 0002 (`validate-before-persist-service`).
+### Patterns for a reusable skill
+- `flakiness-mitigation-from-design`: when the Architect anticipates a temporal non-determinism risk (timestamps that may tie) and prescribes fake timers in the design, apply it up front in the corresponding test. Same principle as `di-circular-import-extraction` from SPEC 0003, generalized to any mitigation already prescribed in the design (not just DI).
+- None new from the domain this time — FR3-FR6 are standard CRUD over a pattern already established in 0002 (`validate-before-persist-service`).
 
-### Acción sobre CLAUDE.md / templates
-- ✅ §4.1: matizada la nota de calibración de wall-clock con el 4º datapoint (ver diff en CLAUDE.md).
-- ✅ §4.2: añadida nota al patrón de Tests sobre aplicar mitigaciones de flakiness prescritas por el diseño.
-- ✅ §4.2 (Docs): añadida nota sobre convención de sección/nav para features-delta en `docs/index.html`.
-- Sin cambios de alto impacto propuestos esta vez (no se tocan modelos, agentes ni reglas de negocio).
+### Action on CLAUDE.md / templates
+- ✅ §4.1: wall-clock calibration note qualified with the 4th datapoint (see diff in CLAUDE.md).
+- ✅ §4.2: added a note to the Tests pattern about applying flakiness mitigations prescribed by the design.
+- ✅ §4.2 (Docs): added a note on the section/nav convention for delta features in `docs/index.html`.
+- No high-impact changes proposed this time (no models, agents or business rules are touched).

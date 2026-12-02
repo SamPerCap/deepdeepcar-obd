@@ -2,8 +2,8 @@ import { create } from 'zustand';
 import { nextDrivingState } from '@/lib/driving_mode';
 
 /**
- * Auditoría P1-17 — estado «en marcha». Lo alimenta el monitor de alertas con
- * la velocidad (PID 0D) en cada tick; se reinicia al desconectar.
+ * Audit P1-17 — «driving» state. Fed by the alert monitor with
+ * the speed (PID 0D) on every tick; reset on disconnect.
  */
 interface DrivingState {
   readonly driving: boolean;
@@ -19,5 +19,5 @@ export const useDrivingStore = create<DrivingState>((set) => ({
   reset: () => set({ driving: false, speedKmh: null })
 }));
 
-/** true si el coche va en marcha; las pantallas lo usan para limitar la interacción. */
+/** true if the car is driving; screens use it to limit interaction. */
 export const useDrivingMode = (): boolean => useDrivingStore((s) => s.driving);

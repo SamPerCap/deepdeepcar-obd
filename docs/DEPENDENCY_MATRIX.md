@@ -14,81 +14,81 @@ Tracks which SPECs depend on or block others.
 ## Current & Planned Dependencies
 
 ```
-0001 ArchitectureFoundation (foundation) — ✅ COMPLETADA
-    ├─ 0002 BLEConnectionManager (adapter) — ✅ COMPLETADA
-    │   ├─ 0003 UDSProtocolHandler (protocol) — ✅ COMPLETADA
-    │   ├─ 0004 SensorDataParser (uses readings) — ✅ COMPLETADA
-    │   └─ 0005 DeviceManagementAPI (CRUD by :id) — ✅ COMPLETADA
+0001 ArchitectureFoundation (foundation) — ✅ COMPLETED
+    ├─ 0002 BLEConnectionManager (adapter) — ✅ COMPLETED
+    │   ├─ 0003 UDSProtocolHandler (protocol) — ✅ COMPLETED
+    │   ├─ 0004 SensorDataParser (uses readings) — ✅ COMPLETED
+    │   └─ 0005 DeviceManagementAPI (CRUD by :id) — ✅ COMPLETED
     │
-    ├─ 0003 UDSProtocolHandler (protocol) — ✅ COMPLETADA (depends on 0002-BLE stub)
-    │   ├─ 0004 SensorDataParser — ✅ COMPLETADA (autocontenido, no espera a 0003)
-    │   └─ 0005 DeviceManagementAPI — ✅ COMPLETADA (extiende repos de 0002)
+    ├─ 0003 UDSProtocolHandler (protocol) — ✅ COMPLETED (depends on 0002-BLE stub)
+    │   ├─ 0004 SensorDataParser — ✅ COMPLETED (self-contained, does not wait for 0003)
+    │   └─ 0005 DeviceManagementAPI — ✅ COMPLETED (extends the repos of 0002)
     │
-    ├─ 0004 SensorDataParser (core logic) — ✅ COMPLETADA
-    │   └─ 0005 DeviceManagementAPI — ✅ COMPLETADA (no depende, coexiste)
+    ├─ 0004 SensorDataParser (core logic) — ✅ COMPLETED
+    │   └─ 0005 DeviceManagementAPI — ✅ COMPLETED (no depende, coexiste)
     │
-    ├─ 0005 DeviceManagementAPI (CRUD + isFavorite) — ✅ COMPLETADA
-    │   ├─ 0006 Real-time Dashboard — ✅ COMPLETADA (usó 0003 endpoint, no 0005 APIs)
-    │   └─ 0007 SQLite Sync (sincronizará devices locales) — ✅ COMPLETADA
+    ├─ 0005 DeviceManagementAPI (CRUD + isFavorite) — ✅ COMPLETED
+    │   ├─ 0006 Real-time Dashboard — ✅ COMPLETED (used the 0003 endpoint, not the 0005 APIs)
+    │   └─ 0007 SQLite Sync (will sync local devices) — ✅ COMPLETED
     │
-    ├─ 0006 Real-time Dashboard (mobile UI) — ✅ COMPLETADA
-    │   ├─ 0007 SQLite Sync (local device cache) — ✅ COMPLETADA
+    ├─ 0006 Real-time Dashboard (mobile UI) — ✅ COMPLETED
+    │   ├─ 0007 SQLite Sync (local device cache) — ✅ COMPLETED
     │   └─ Depends on 0003 endpoint (GET /api/sensors/:id/readings)
     │
-    ├─ 0007 SQLite Sync (local persistence) — ✅ COMPLETADA
-    │   ├─ Depends on 0006 Real-time Dashboard (integración en DashboardScreen)
-    │   ├─ Implementa: expo-sqlite wrapper, retention 7d, mobile-local persistence (NO backend sync — RF4 diferido)
-    │   └─ Próximo: backend ingesta endpoint para sync (futura SPEC)
+    ├─ 0007 SQLite Sync (local persistence) — ✅ COMPLETED
+    │   ├─ Depends on 0006 Real-time Dashboard (integration in DashboardScreen)
+    │   ├─ Implements: expo-sqlite wrapper, retention 7d, mobile-local persistence (NO backend sync — RF4 deferred)
+    │   └─ Next: backend ingestion endpoint for sync (future SPEC)
     │
-    ├─ 0008 Home Screen & Navigation (mobile UI shell) — ✅ COMPLETADA
+    ├─ 0008 Home Screen & Navigation (mobile UI shell) — ✅ COMPLETED
     │   ├─ Depends on 0006 Real-time Dashboard (DashboardScreen base)
-    │   ├─ Depends on 0007 SQLite Sync (DashboardScreen integración)
-    │   ├─ Implementa: React Navigation native stack, sensor_catalog, VehicleInfoCard, SensorMenu, BooleanIndicator, DashboardScreen parametrizado
-    │   ├─ Propone: 3D modelo diferido a SPEC 0009 (requiere expo-gl + asset .glb)
-    │   └─ Usa: HomeScreen shell, navegación entre screens, ramas LINEAR/BITFIELD en dashboard
+    │   ├─ Depends on 0007 SQLite Sync (DashboardScreen integration)
+    │   ├─ Implements: React Navigation native stack, sensor_catalog, VehicleInfoCard, SensorMenu, BooleanIndicator, parametrized DashboardScreen
+    │   ├─ Proposes: 3D model deferred to SPEC 0009 (requires expo-gl + .glb asset)
+    │   └─ Uses: HomeScreen shell, navigation between screens, LINEAR/BITFIELD branches in the dashboard
     │
-    ├─ 0009 Vehicle 3D Model (home screen) — ✅ COMPLETADA
+    ├─ 0009 Vehicle 3D Model (home screen) — ✅ COMPLETED
     │   ├─ Depends on 0008 Home Screen (VehicleInfoCard component)
-    │   ├─ Implementa: expo-gl + expo-three rendering, Seat Ibiza 3D, auto-rotation, fallback robusto, CC-BY-NC atribución
+    │   ├─ Implements: expo-gl + expo-three rendering, Seat Ibiza 3D, auto-rotation, robust fallback, CC-BY-NC attribution
     │   ├─ Asset: packages/mobile/assets/models/seat_ibiza_fr.glb (6.35 MB meshopt-optimized)
-    │   └─ Tests: 3 new (Vehicle3D smoke + fallback + atribución; 95→98 mobile total)
+    │   └─ Tests: 3 new (Vehicle3D smoke + fallback + attribution; 95→98 mobile total)
     │
     ├─ 0011 Vgate BLE Transport (ELM327) — ⏳ PARTIAL (core-delivered)
     │   ├─ Depends on 0010 Replay Harness (DI binding precedent) + 0003 UDSHandler (IDeviceConnector interface)
-    │   ├─ Alcance entregado: Elm327DeviceConnector + elm327_codec (deterministic, pure); BleBytePipe interface + tests con mocked pipe
-    │   ├─ Alcance diferido: concrete noble BLE pipe, DEVICE_CONNECTOR=ble binding, CA1/CA2 (hardware validation)
+    │   ├─ Delivered scope: Elm327DeviceConnector + elm327_codec (deterministic, pure); BleBytePipe interface + tests with a mocked pipe
+    │   ├─ Deferred scope: concrete noble BLE pipe, DEVICE_CONNECTOR=ble binding, AC1/AC2 (hardware validation)
     │   ├─ Coverage: 36 new tests (19 elm327_codec + 17 elm327_device_connector), 100% coverage on new files; 276→312 backend total
-    │   └─ Próximo: Hardware session para RF1, RF4, CA1, CA2 (escaneo/conexión real al Vgate, validación de lectura)
+    │   └─ Next: Hardware session for RF1, RF4, AC1, AC2 (real scan/connection to the Vgate, reading validation)
     │
-    ├─ 0013 Devices UI (web CRUD) — ✅ COMPLETADA
+    ├─ 0013 Devices UI (web CRUD) — ✅ COMPLETED
     │   ├─ Depends on 0012 Desktop Web Shell (jest jsdom project + hash routing base)
-    │   ├─ Alcance entregado: api_client.js (151 LOC, 8 methods, ApiError class), views/devices.js (197 LOC, render + delegated events), 18 web tests
-    │   ├─ Coverage: 18 new web tests (9 api_client fetch mocks CA1/CA5 + 9 views render jsdom CA2), 100% coverage on new files; 320→338 backend total
-    │   ├─ RF1-RF5 + CA1,CA2,CA5 automated; CA3,CA4,CA6 manual user verification (requires live backend)
-    │   ├─ Desbloqueará: SPEC 0014 (Telemetry view — reutiliza api_client.js), SPEC 0015 (Home view)
-    │   └─ Proporciona: api_client.js base (extended by 0014), fetch mock pattern para jsdom tests
+    │   ├─ Delivered scope: api_client.js (151 LOC, 8 methods, ApiError class), views/devices.js (197 LOC, render + delegated events), 18 web tests
+    │   ├─ Coverage: 18 new web tests (9 api_client fetch mocks AC1/AC5 + 9 views render jsdom AC2), 100% coverage on new files; 320→338 backend total
+    │   ├─ RF1-RF5 + AC1,AC2,AC5 automated; AC3,AC4,AC6 manual user verification (requires live backend)
+    │   ├─ Will unblock: SPEC 0014 (Telemetry view — reuses api_client.js), SPEC 0015 (Home view)
+    │   └─ Provides: api_client.js base (extended by 0014), fetch mock pattern for jsdom tests
     │
-    ├─ 0014 Live Sensor Dashboard (web polling + uPlot) — ✅ COMPLETADA
+    ├─ 0014 Live Sensor Dashboard (web polling + uPlot) — ✅ COMPLETED
     │   ├─ Depends on 0012 Desktop Web Shell (shell + jsdom project + hash routing)
     │   ├─ Depends on 0013 Devices UI (readSensor() extends api_client.js)
-    │   ├─ Depends on 0010 Replay Harness (para CA7 manual verify con datos guionizados)
-    │   ├─ Alcance entregado: sensor_catalog.js (20 LOC, 3 DIDs local mirror), polling.js (50 LOC, generic loop + pause/resume), chart.js wrapper (57 LOC, uPlot v1.6.31 abstraction), views/dashboard.js (240 LOC, gauge + chart render + viewmodel), readSensor(did) addition to api_client.js
-    │   ├─ Dependencia nueva: uPlot v1.6.31 vendored (40KB minified, self-hosted in public/js/vendor/ — primer drop-in moderno permitido)
-    │   ├─ Coverage: 27 new web tests (14 dashboard_viewmodel CA1/RF1/RF2 + 7 polling CA2-CA5/RF3-RF5 + 6 chart_window CA5/RF2b), 100% coverage on new files; 338→365 backend total, 6→6 jest web suites, 36→39 total suites
-    │   ├─ RF1-RF6 + CA1-CA5 automated; CA6-CA7 manual user verification (performance, live values, range bands)
-    │   ├─ **Known gap CA7:** uPlot range-band visual overlay NOT yet drawn (only gauge shows in/out range) — manual verify with live data
-    │   ├─ Proporciona: sensor_catalog.js para 0015 (Home view), polling + chart pattern para futuras telemetrías
+    │   ├─ Depends on 0010 Replay Harness (for AC7 manual verification with scripted data)
+    │   ├─ Delivered scope: sensor_catalog.js (20 LOC, 3 DIDs local mirror), polling.js (50 LOC, generic loop + pause/resume), chart.js wrapper (57 LOC, uPlot v1.6.31 abstraction), views/dashboard.js (240 LOC, gauge + chart render + viewmodel), readSensor(did) addition to api_client.js
+    │   ├─ New dependency: uPlot v1.6.31 vendored (40KB minified, self-hosted in public/js/vendor/ — first modern drop-in allowed)
+    │   ├─ Coverage: 27 new web tests (14 dashboard_viewmodel AC1/RF1/RF2 + 7 polling AC2-AC5/RF3-RF5 + 6 chart_window AC5/RF2b), 100% coverage on new files; 338→365 backend total, 6→6 jest web suites, 36→39 total suites
+    │   ├─ RF1-RF6 + AC1-AC5 automated; AC6-AC7 manual user verification (performance, live values, range bands)
+    │   ├─ **Known gap AC7:** uPlot range-band visual overlay NOT yet drawn (only gauge shows in/out range) — manual verify with live data
+    │   ├─ Provides: sensor_catalog.js for 0015 (Home view), polling + chart pattern for future telemetry views
     │
-    └─ 0015 Home / Vehicle Info + Sensor Menu (web desktop) — ✅ COMPLETADA
+    └─ 0015 Home / Vehicle Info + Sensor Menu (web desktop) — ✅ COMPLETED
         ├─ Depends on 0012 Desktop Web Shell (shell + jsdom project + chip `#vehicle-name`)
-        ├─ Depends on 0013 Devices UI (api_client.js reutilizado para GET /api/devices)
-        ├─ Depends on 0014 Live Sensor Dashboard (sensor_catalog.js reutilizado para menú)
-        ├─ Alcance entregado: vehicle_info.js (13 LOC, static data Seat Ibiza 6F MQB A0), views/home.js (funciones render puro: renderVehicleCard, renderSensorMenu, renderConnectionStatus, renderVehicle3dSlot, wireVehicleName, isAnyConnected), home section en index.html con #vehicle-3d-slot
-        ├─ Contrato para 0016: `#vehicle-3d-slot` (id/class congelados, no renombrar), `vehicle_info.js` fuente única de datos vehículo (marca/modelo/plataforma)
+        ├─ Depends on 0013 Devices UI (api_client.js reused for GET /api/devices)
+        ├─ Depends on 0014 Live Sensor Dashboard (sensor_catalog.js reused for the menu)
+        ├─ Delivered scope: vehicle_info.js (13 LOC, static data Seat Ibiza 6F MQB A0), views/home.js (pure render functions: renderVehicleCard, renderSensorMenu, renderConnectionStatus, renderVehicle3dSlot, wireVehicleName, isAnyConnected), home section in index.html con #vehicle-3d-slot
+        ├─ Contract for 0016: `#vehicle-3d-slot` (id/class frozen, do not rename), `vehicle_info.js` single source of vehicle data (make/model/platform)
         ├─ Coverage: 20 new web tests (1 new suite web_home_render.test.ts), 100% coverage on new files; 365→385 backend total, 39→40 total suites
-        ├─ RF1,RF2,RF4,RF6,RF8 + CA2,CA2b,CA2c,CA4 automated; CA1,CA3,CA5,CA6 + RF3,RF5,RF7 manual user verification (navigation, layout, visual)
-        ├─ **Web-data series 0012→0013→0014→0015 COMPLETADA** — Shell → CRUD → Polling/Chart → Home/Hub
-        └─ Proporciona: `#vehicle-3d-slot` + `vehicle_info.js` a SPEC 0016 (3D web viewer), patrón render puro + delegated events para futuras vistas web
+        ├─ RF1,RF2,RF4,RF6,RF8 + AC2,AC2b,AC2c,AC4 automated; AC1,AC3,AC5,AC6 + RF3,RF5,RF7 manual user verification (navigation, layout, visual)
+        ├─ **Web-data series 0012→0013→0014→0015 COMPLETED** — Shell → CRUD → Polling/Chart → Home/Hub
+        └─ Provides: `#vehicle-3d-slot` + `vehicle_info.js` to SPEC 0016 (3D web viewer), pure render + delegated events pattern for future web views
 ```
 
 ## Execution Order — Actual vs Recommended
@@ -103,28 +103,28 @@ Tracks which SPECs depend on or block others.
 **Actual execution**:
 1. ✅ 0001 — Architecture Foundation (2026-07-03)
 2. ✅ 0002 — BLE Connection (2026-07-03)
-3. ✅ 0004 — Sensor Data Parser (2026-07-03) ← **SALTÓ a 0004 antes de 0003**
+3. ✅ 0004 — Sensor Data Parser (2026-07-03) ← **JUMPED to 0004 before 0003**
 4. ✅ 0003 — UDS Protocol Handler (2026-07-03, completada post-0004)
 
-**Decisión de inversión de orden**: 0004 se implementó antes de 0003 porque:
-- ODXTranslator es autocontenido (did + Buffer → SensorValue)
-- SPEC 0003 lo consumirá vía ISensorParser cuando se implemente
-- No hay dependencia real en la otra dirección
-- Permite validar el patrón adaptador (estrategias, Zod, DI) en aislamiento
+**Order-inversion decision**: 0004 was implemented before 0003 because:
+- ODXTranslator is self-contained (did + Buffer → SensorValue)
+- SPEC 0003 will consume it via ISensorParser once implemented
+- There is no real dependency in the other direction
+- Allows validating the adapter pattern (strategies, Zod, DI) in isolation
 
-**Critical path actualizado** (fastest to MVP):
+**Updated critical path** (fastest to MVP):
 1. ✅ 0001 — Architecture Foundation
 2. ✅ 0002 — BLE Connection
-3. ✅ 0004 — Sensor Data Parser (implementado)
-4. ✅ 0003 — UDS Protocol Handler (completado)
+3. ✅ 0004 — Sensor Data Parser (implemented)
+4. ✅ 0003 — UDS Protocol Handler (completed)
 5. → 0005 — HVAC Diagnostics (optional for MVP v1)
 6. → 0006 — React Native Scaffold
 7. → 0008 — API Integration (backend-mobile)
 8. → 0009 — APK Build
 
 **Parallel opportunities** (unchanged):
-- 0002 (BLE) + 0003 (UDS) could have started in parallel after 0001, pero 0004 se hizo primero
-- 0006 (Mobile scaffold) puede empezar después de 0001 sin esperar backend features
+- 0002 (BLE) + 0003 (UDS) could have started in parallel after 0001, but 0004 was done first
+- 0006 (Mobile scaffold) can start after 0001 without waiting for backend features
 
 **Skip for MVP**:
 - 0005 (HVAC Diagnostics) — Phase 2 nice-to-have
@@ -136,27 +136,27 @@ Tracks which SPECs depend on or block others.
 
 | SPEC | Can Start After | Blocked Until | Status |
 |------|-----------------|---------------|--------|
-| 0001 | Immediately | - | ✅ COMPLETADA |
-| 0002 | 0001 | - | ✅ COMPLETADA |
-| 0003 | 0001 (or 0002) | - | ✅ COMPLETADA |
-| 0004 | 0001 (ideally 0002+0003, pero se hizo después de 0002) | - | ✅ COMPLETADA |
-| 0005 | 0002 (extiende InMemoryDeviceRepository) | 0002 complete | ✅ COMPLETADA |
-| 0006 | 0003 (usa GET /api/sensors/:id/readings) | 0003 complete | ✅ COMPLETADA |
-| 0007 | 0006 (integración en DashboardScreen) | 0006 complete | ✅ COMPLETADA |
-| 0008 | 0006 + 0007 (parametrización dashboard + navegación) | 0006, 0007 complete | ✅ COMPLETADA |
-| 0009 | 0008 (VehicleInfoCard component) | 0008 complete | ✅ COMPLETADA |
+| 0001 | Immediately | - | ✅ COMPLETED |
+| 0002 | 0001 | - | ✅ COMPLETED |
+| 0003 | 0001 (or 0002) | - | ✅ COMPLETED |
+| 0004 | 0001 (ideally 0002+0003, but done after 0002) | - | ✅ COMPLETED |
+| 0005 | 0002 (extends InMemoryDeviceRepository) | 0002 complete | ✅ COMPLETED |
+| 0006 | 0003 (uses GET /api/sensors/:id/readings) | 0003 complete | ✅ COMPLETED |
+| 0007 | 0006 (integration in DashboardScreen) | 0006 complete | ✅ COMPLETED |
+| 0008 | 0006 + 0007 (dashboard parametrization + navigation) | 0006, 0007 complete | ✅ COMPLETED |
+| 0009 | 0008 (VehicleInfoCard component) | 0008 complete | ✅ COMPLETED |
 | 0011 | 0010 + 0003 (replay harness precedent, IDeviceConnector interface) | 0010, 0003 complete | ⏳ PARTIAL (core-delivered: ELM327 codec + connector logic + 36 tests; deferred: noble BLE pipe, DEVICE_CONNECTOR binding, hardware CA) |
-| 0013 | 0012 (jest jsdom project + hash routing shell) | 0012 complete | ✅ COMPLETADA |
-| 0014 | 0012, 0013 (shell + jsdom project, api_client.js reutilizado) | 0012, 0013 complete | ✅ COMPLETADA |
-| 0015 | 0012, 0013, 0014 (shell + jsdom, api_client.js, sensor_catalog.js) | 0012, 0013, 0014 complete | ✅ COMPLETADA |
-| 0016 | 0015 (#vehicle-3d-slot + vehicle_info.js source) | 0015 complete | ⏳ BACKLOG (3D web viewer three.js, monta en #vehicle-3d-slot contrato) |
-| 0031 | 0025 (extiende hero design system), 0030 (empaquetado previo) | 0025, 0030 complete | ✅ COMPLETADA |
-| 0032 | 0017 (discovery persistence), 0028 (descubrimiento on-device) | 0017, 0028 complete | ✅ COMPLETADA |
-| 0033 | 0032 (catálogo empaquetado) | 0032 complete | ✅ COMPLETADA (CA6 hardware pendiente, no bloquea) |
-| 0034 | 0032, 0033 (serie redefinición telemetría genérica) | 0032, 0033 complete | ✅ COMPLETADA (RF5→0035; CA6/CA7 hardware/visual pendiente) |
-| 0035 | 0032, 0033, 0034 (Dashboard genérico, RF5 de 0034) | 0034 complete | ⏳ BACKLOG |
+| 0013 | 0012 (jest jsdom project + hash routing shell) | 0012 complete | ✅ COMPLETED |
+| 0014 | 0012, 0013 (shell + jsdom project, api_client.js reused) | 0012, 0013 complete | ✅ COMPLETED |
+| 0015 | 0012, 0013, 0014 (shell + jsdom, api_client.js, sensor_catalog.js) | 0012, 0013, 0014 complete | ✅ COMPLETED |
+| 0016 | 0015 (#vehicle-3d-slot + vehicle_info.js source) | 0015 complete | ⏳ BACKLOG (3D web viewer three.js, mounts in the #vehicle-3d-slot contract) |
+| 0031 | 0025 (extends hero design system), 0030 (prior packaging) | 0025, 0030 complete | ✅ COMPLETED |
+| 0032 | 0017 (discovery persistence), 0028 (on-device discovery) | 0017, 0028 complete | ✅ COMPLETED |
+| 0033 | 0032 (bundled catalog) | 0032 complete | ✅ COMPLETED (AC6 hardware pending, does not block) |
+| 0034 | 0032, 0033 (generic telemetry redefinition series) | 0032, 0033 complete | ✅ COMPLETED (RF5→0035; AC6/AC7 hardware/visual pending) |
+| 0035 | 0032, 0033, 0034 (generic Dashboard, RF5 of 0034) | 0034 complete | ⏳ BACKLOG |
 
-**Nota**: 0003 y 0004 no tienen dependencia mutua (0004 no espera 0003, es autocontenido); ahora ambas están completas y alimentan a 0005. 0009 depende de 0008 para integración en VehicleInfoCard. 0012/0013/0014/0015 forman la serie web-data — cada una reutiliza módulos de las anteriores. 0016 depende de 0015 para el contrato de slot + datos vehículo. 0031 revierte NFR portrait-only de 0025 y rehace hero wireframe como capa de fondo absoluta con paridad web; cierra todas las Fases (1-5) del roadmap mobile.
+**Note**: 0003 and 0004 have no mutual dependency (0004 does not wait for 0003, it is self-contained); both are now complete and feed 0005. 0009 depends on 0008 for integration in VehicleInfoCard. 0012/0013/0014/0015 form the web-data series — each one reuses modules from the previous ones. 0016 depends on 0015 for the slot contract + vehicle data. 0031 reverts the portrait-only NFR of 0025 and rebuilds the hero wireframe as an absolute background layer with web parity; it closes all Phases (1-5) of the mobile roadmap.
 
 ---
 
@@ -170,7 +170,7 @@ Tracks which SPECs depend on or block others.
 ---
 
 **Last Updated**: 2026-07-22 (after SPEC 0034)  
-**Maintained by**: Agente Docs (automatically after each orchestration)
+**Maintained by**: Docs Agent (automatically after each orchestration)
 
 ---
 
@@ -194,4 +194,4 @@ Tracks which SPECs depend on or block others.
 
 **Backlog**: 0016 (3D Web Viewer — three.js + #vehicle-3d-slot contract from 0015)  
 **Active**: SPEC 0011 (deterministic ELM327 codec + connector; hardware session pending)  
-**Next Phase**: SPEC 0016 (3D web viewer three.js, monta en #vehicle-3d-slot), then hardware session (0011 RF1/RF4/CA1/CA2)
+**Next Phase**: SPEC 0016 (3D web viewer three.js, mounts in #vehicle-3d-slot), then hardware session (0011 RF1/RF4/AC1/AC2)

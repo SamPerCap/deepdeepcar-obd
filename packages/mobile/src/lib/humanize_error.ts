@@ -1,6 +1,6 @@
 /**
- * Auditoría 2026-11-29, bloque C (U4): un único traductor de errores a texto con acción.
- * El detalle técnico va al log (`errorMeta`), nunca a la pantalla.
+ * Audit 2026-11-29, block C (U4): a single translator from errors to text with an action.
+ * The technical detail goes to the log (`errorMeta`), never to the screen.
  */
 const RULES: ReadonlyArray<{ test: (name: string, msg: string) => boolean; text: string }> = [
   { test: (n) => n === 'NoActiveSessionError', text: 'No hay adaptador conectado. Conéctalo y reintenta.' },

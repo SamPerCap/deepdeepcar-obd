@@ -11,8 +11,8 @@ import { MainNavBar } from '@/components/MainNavBar';
 
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: ({ children }: { children: React.ReactNode }) => children }));
 
-describe('componentes comunes (UI paso 7)', () => {
-  it('ScreenHeader: título grande con rol de cabecera', () => {
+describe('common components (UI step 7)', () => {
+  it('ScreenHeader: large title with header role', () => {
     render(<ScreenHeader testID="h" title="Ajustes" icon="settings" />);
     const title = screen.getByTestId('h-title');
     expect(title.props.children).toBe('Ajustes');
@@ -20,13 +20,13 @@ describe('componentes comunes (UI paso 7)', () => {
     expect(title).toHaveStyle({ fontSize: typography.screenTitle });
   });
 
-  it('SectionHeader: título de sección y línea opcional', () => {
+  it('SectionHeader: section title and optional line', () => {
     render(<SectionHeader title="Averías" icon="warning-outline" subtitle="Testigo y códigos" />);
     expect(screen.getByText('Averías')).toHaveStyle({ fontSize: typography.sectionTitle });
     expect(screen.getByText('Testigo y códigos')).toBeTruthy();
   });
 
-  it('MoreInfo: el texto largo está plegado hasta pulsar', () => {
+  it('MoreInfo: the long text is folded until pressed', () => {
     render(<MoreInfo testID="m">Explicación larga</MoreInfo>);
     expect(screen.queryByText('Explicación larga')).toBeNull();
     fireEvent.press(screen.getByTestId('m-toggle'));
@@ -34,7 +34,7 @@ describe('componentes comunes (UI paso 7)', () => {
     expect(screen.getByTestId('m-toggle')).toHaveStyle({ minHeight: touch.minTarget });
   });
 
-  it('Collapsible: solo monta el contenido abierto', () => {
+  it('Collapsible: only mounts the content when open', () => {
     render(
       <Collapsible toggleTestID="t" testID="b" title="Desarrollador" icon="code-slash-outline">
         <Text>dentro</Text>
@@ -46,7 +46,7 @@ describe('componentes comunes (UI paso 7)', () => {
     expect(screen.getByTestId('t').props.accessibilityState).toEqual({ expanded: true });
   });
 
-  it('ListRow: área táctil >= 48 dp', () => {
+  it('ListRow: touch area >= 48 dp', () => {
     const onPress = jest.fn();
     render(<ListRow testID="r" icon="list-outline" title="Fila" onPress={onPress} />);
     fireEvent.press(screen.getByTestId('r'));
@@ -54,7 +54,7 @@ describe('componentes comunes (UI paso 7)', () => {
     expect(screen.getByTestId('r')).toHaveStyle({ minHeight: 64 });
   });
 
-  it('MainNavBar: la pestaña activa lleva icono relleno; las demás, de contorno', () => {
+  it('MainNavBar: the active tab has a filled icon; the others, an outline', () => {
     render(<MainNavBar current="Health" onNavigate={jest.fn()} />);
     const iconName = (id: string): unknown => screen.UNSAFE_root.findAll((n: { props: Record<string, unknown> }) => n.props.testID === id && n.props.name !== undefined)[0]?.props.name;
     expect(iconName('main-nav-Health-icon')).toBe('medkit');

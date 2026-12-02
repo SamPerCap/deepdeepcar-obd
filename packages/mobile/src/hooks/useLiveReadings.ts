@@ -6,7 +6,7 @@ export interface LiveReadingsState {
   [ref: string]: SensorReadingResponseDTO | null;
 }
 
-/** Mapa inicial/no-data: cada ref → null. */
+/** Initial/no-data map: each ref → null. */
 function nullMap(refs: readonly string[]): LiveReadingsState {
   const map: LiveReadingsState = {};
   for (const ref of refs) {
@@ -16,15 +16,15 @@ function nullMap(refs: readonly string[]): LiveReadingsState {
 }
 
 /**
- * Sondea read(ref) para cada ref de `refs` cada `intervalMs` (default 1000).
- * `refs` admite refs canónicas ('PID:0C', 'DID:0093') y DIDs legados
- * ('IDE00193'): readCodeByRef despacha (RF5, SPEC 0033). El estado se clava
- * por el string de entrada. El tick es SECUENCIAL (el transporte ELM327 es
- * estrictamente request/response — contrato 0033 §2) y se SALTA si el
- * anterior sigue en vuelo (la cola no crece con lecturas lentas). Fallo o
- * falta de sesión → null (no-data). Limpia el intervalo al desmontar.
- * `read` inyectable para tests. `enabled=false` detiene el sondeo sin borrar
- * las últimas lecturas (R3: pantalla sin foco o app en segundo plano).
+ * Polls read(ref) for each ref in `refs` every `intervalMs` (default 1000).
+ * `refs` accepts canonical refs ('PID:0C', 'DID:0093') and legacy DIDs
+ * ('IDE00193'): readCodeByRef dispatches (RF5, SPEC 0033). State is keyed
+ * by the input string. The tick is SEQUENTIAL (the ELM327 transport is
+ * strictly request/response — contract 0033 §2) and is SKIPPED if the
+ * previous one is still in flight (the queue does not grow with slow reads). Failure or
+ * no session → null (no-data). Clears the interval on unmount.
+ * `read` is injectable for tests. `enabled=false` stops polling without clearing
+ * the last readings (R3: screen without focus or app in the background).
  */
 export function useLiveReadings(
   refs: readonly string[],

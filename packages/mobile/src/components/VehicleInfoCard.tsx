@@ -8,31 +8,31 @@ const WIREFRAME_IMAGE = require('../../assets/images/seat-ibiza-6f-wireframe.png
 export interface VehicleInfoCardProps {
   /** Vehicle make + model, e.g. 'Seat Ibiza 6F'. */
   vehicle: string;
-  /** Línea secundaria (p. ej. «Año modelo 2017 (según VIN)»). */
+  /** Secondary line (e.g. «Año modelo 2017 (según VIN)»). */
   platform: string;
-  /** Etiqueta del chip secundario. Por defecto «Plataforma». */
+  /** Secondary chip label. Defaults to «Plataforma». */
   platformLabel?: string;
-  /** Silueta wireframe de fondo (solo si encaja con el coche detectado). Por defecto true. */
+  /** Background wireframe silhouette (only if it matches the detected car). Defaults to true. */
   showWireframe?: boolean;
   /** Live connection status from the device store. */
   connectionStatus: ConnectionStatus;
 }
 
-/** Etiquetas del badge de enlace del hero (portadas de topnav.js HERO_BADGE_LABELS). */
+/** Hero link badge labels (ported from topnav.js HERO_BADGE_LABELS). */
 export const HERO_BADGE_LABELS: Record<ConnectionStatus, string> = {
   connected: 'Enlace activo',
   connecting: 'Sincronizando…',
   disconnected: 'Sin enlace',
 };
 
-/** Color del badge por estado. */
+/** Badge color per state. */
 export const HERO_BADGE_COLORS: Record<ConnectionStatus, string> = {
   connected: colors.success,
   connecting: colors.warn,
   disconnected: colors.muted,
 };
 
-/** Chip de meta (label + valor) reutilizado en la fila de meta del hero. */
+/** Meta chip (label + value) reused in the hero meta row. */
 function MetaChip({ label, value, valueTestID }: { label: string; value: string; valueTestID?: string }): React.JSX.Element {
   return (
     <View style={styles.chip}>
@@ -45,12 +45,12 @@ function MetaChip({ label, value, valueTestID }: { label: string; value: string;
 }
 
 /**
- * Hero del vehículo con paridad de composición web (SPEC 0031, porta
- * `.hero-widget`/`.hero-silhouette` de app.css:154-178): la silueta wireframe
- * es una capa de fondo absoluta a sangre completa (cover, opacity 0.65,
- * mirror+escala -1.6/1.6, pointerEvents none) pintada ANTES del badge, nombre
- * y meta-chips (orden de hijos = orden de pintado). Sustituye la caja de
- * imagen de 140px de SPEC 0025. Presentación pura.
+ * Vehicle hero with web composition parity (SPEC 0031, ports
+ * `.hero-widget`/`.hero-silhouette` from app.css:154-178): the wireframe silhouette
+ * is a full-bleed absolute background layer (cover, opacity 0.65,
+ * mirror+scale -1.6/1.6, pointerEvents none) painted BEFORE the badge, name
+ * and meta chips (children order = paint order). Replaces the 140px image
+ * box from SPEC 0025. Pure presentation.
  */
 export function VehicleInfoCard({ vehicle, platform, platformLabel = 'Plataforma', showWireframe = true, connectionStatus }: VehicleInfoCardProps): React.JSX.Element {
   return (
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   badge: {
-    // En flujo (no absolute): con fuente grande el contenido crece y lo pisaba (auditoria UI #7).
+    // In flow (not absolute): with a large font the content grows and used to overlap it (UI audit #7).
     alignSelf: 'flex-start',
     marginBottom: 'auto',
     flexDirection: 'row',

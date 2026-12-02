@@ -1,8 +1,8 @@
 /**
  * SPEC 0026 (§10, §10.1) — LineChart retheme: the polyline stroke moves from
  * the hardcoded '#2f6fed' to `colors.accent` (theme/tokens.ts). LineChart had
- * no dedicated test file before this SPEC (per contract: "LineChart no tiene
- * test hoy -> NUEVO").
+ * no dedicated test file before this SPEC (per contract: "LineChart has no
+ * test today -> NEW").
  */
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react-native';
@@ -41,44 +41,44 @@ describe('LineChart (SPEC 0026 RF7 — retheme)', () => {
   });
 });
 
-describe('LineChart (UI paso 8 — estados, huecos, escala estable, cursor)', () => {
+describe('LineChart (UI step 8 — states, gaps, stable scale, cursor)', () => {
   const svgTexts = (json: unknown): string[] =>
     (JSON.stringify(json).match(/"content":"[^"]*"/g) ?? []).map((m) => m.slice(11, -1));
   const svgPaths = (json: unknown): string[] =>
     (JSON.stringify(json).match(/"d":"[^"]*"/g) ?? []).map((m) => m.slice(5, -1));
 
-  it('sin datos: "Esperando datos" y ninguna ruta', () => {
+  it('no data: "Esperando datos" and no path', () => {
     const { toJSON } = render(<LineChart points={[]} width={300} />);
     expect(svgTexts(toJSON())).toContain('Esperando datos');
     expect(svgPaths(toJSON())).toHaveLength(0);
   });
 
-  it('NaN e Infinity no llegan nunca al SVG', () => {
+  it('NaN and Infinity never reach the SVG', () => {
     const { toJSON } = render(<LineChart points={[1, NaN, 3, Infinity, 5, 6]} width={300} />);
     expect(JSON.stringify(toJSON())).not.toMatch(/NaN|Infinity/);
   });
 
-  it('un solo punto se dibuja como marca, sin ruta', () => {
+  it('a single point is drawn as a mark, with no path', () => {
     const { toJSON } = render(<LineChart points={[7]} width={300} />);
     const s = JSON.stringify(toJSON());
     expect(s).toContain('"r":"3.5"');
     expect(svgPaths(JSON.parse(s))).toHaveLength(0);
   });
 
-  it('hueco temporal: dos tramos (dos M), no una recta que lo cruce', () => {
+  it('time gap: two segments (two M), not a straight line across it', () => {
     const series = [0, 250, 500, 750, 10_000, 10_250, 10_500].map((tMs, i) => ({ tMs, value: i }));
     const { toJSON } = render(<LineChart series={series} width={300} />);
     const line = svgPaths(toJSON()).find((d) => !d.endsWith('Z'))!;
     expect(line.match(/M/g)).toHaveLength(2);
   });
 
-  it('120 px con datos en 50..100: al menos 3 marcas en el eje', () => {
+  it('120 px with data in 50..100: at least 3 axis ticks', () => {
     const { toJSON } = render(<LineChart points={[52, 70, 88, 99]} width={300} height={120} />);
     const ticks = svgTexts(toJSON()).map(Number).filter(Number.isFinite);
     expect(ticks.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('marcas del eje Y redondas', () => {
+  it('round Y-axis ticks', () => {
     const { toJSON } = render(<LineChart points={[812, 840, 905, 950]} width={300} height={160} />);
     const ticks = svgTexts(toJSON()).map(Number);
     const step = ticks[1] - ticks[0];
@@ -88,7 +88,7 @@ describe('LineChart (UI paso 8 — estados, huecos, escala estable, cursor)', ()
     expect(Math.max(...ticks)).toBeGreaterThanOrEqual(950);
   });
 
-  it('el eje no salta con lecturas que caben en el rango (histeresis)', () => {
+  it('the axis does not jump with readings that fit in the range (hysteresis)', () => {
     const { rerender, toJSON } = render(<LineChart points={[800, 950]} width={300} height={160} />);
     const before = svgTexts(toJSON());
     rerender(<LineChart points={[800, 950, 900, 820]} width={300} height={160} />);
@@ -97,7 +97,7 @@ describe('LineChart (UI paso 8 — estados, huecos, escala estable, cursor)', ()
     expect(after).toEqual(before);
   });
 
-  it('interactivo: tocar muestra valor y unidad en el cursor', () => {
+  it('interactive: tapping shows value and unit at the cursor', () => {
     const { toJSON } = render(<LineChart points={[1, 2, 3, 4]} width={300} height={160} unit="V" interactive />);
     const touch = screen.getByTestId('line-chart-touch');
     fireEvent(touch, 'responderGrant', { nativeEvent: { locationX: 299 } });

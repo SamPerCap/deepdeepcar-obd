@@ -1,7 +1,7 @@
 /**
  * Shared DTOs consumed by both backend and mobile.
  * ZERO business logic lives here — only type/shape definitions
- * (CLAUDE.md restriction: "ZERO código de lógica en shared").
+ * (CLAUDE.md restriction: "ZERO logic code in shared").
  */
 
 export type ISO8601 = string;
@@ -45,9 +45,9 @@ export interface SensorReadingResponseDTO {
   withinRange: boolean;
   range: [number, number];
   /**
-   * SPEC 0033 (RF4): payload hex crudo (mayúsculas, sin separadores) para
-   * códigos SUPPORTED sin entrada de catálogo. Presente SOLO en lecturas raw
-   * (en ellas value = longitud del payload en bytes, unit = '', range = [0, 0]).
+   * SPEC 0033 (RF4): raw hex payload (uppercase, no separators) for
+   * SUPPORTED codes without a catalog entry. Present ONLY in raw readings
+   * (in them value = payload length in bytes, unit = '', range = [0, 0]).
    */
   rawHex?: string;
 }

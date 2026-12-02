@@ -1,9 +1,9 @@
 import { VOLTAGE_PROFILES, type VoltageProfile } from '@/core/constants/voltage_profiles';
 
 /**
- * SPEC 0050 — motor de alertas en vivo (puro). Cada regla tiene condición de
- * disparo, tiempo mínimo sostenido (anti-rebote), condición de rearme
- * (histéresis) y enfriamiento entre avisos. No conoce notificaciones ni BLE.
+ * SPEC 0050 — live alert engine (pure). Each rule has a trigger condition,
+ * a minimum sustained time (debounce), a re-arm condition
+ * (hysteresis) and a cooldown between alerts. It knows nothing about notifications or BLE.
  */
 
 export interface AlertInput {
@@ -29,19 +29,19 @@ interface AlertRule {
   readonly level: AlertLevel;
   readonly holdMs: number;
   readonly threshold: number;
-  /** Valor medido si la condición se cumple, null si no (o falta el dato). */
+  /** Measured value if the condition holds, null if not (or the data is missing). */
   readonly active: (i: AlertInput) => number | null;
-  /** true cuando el valor ha vuelto a la zona segura (histéresis) y la alerta puede rearmarse. */
+  /** true when the value is back in the safe zone (hysteresis) and the alert can re-arm. */
   readonly cleared: (i: AlertInput) => boolean;
   readonly message: (v: number) => { title: string; body: string };
 }
 
 const CONVENTIONAL = VOLTAGE_PROFILES.conventional;
 
-/** Umbrales fijos; los de tensión son los del perfil convencional (las reglas los toman del perfil, P1-5). */
+/** Fixed thresholds; the voltage ones are those of the conventional profile (rules take them from the profile, Audit P1-5). */
 export const ALERT_THRESHOLDS = {
-  overheatC: 108, // = dangerHigh del PID 05 en el catálogo (test de coherencia en alert_engine.test.ts)
-  overheatClearC: 105, // = warnHigh del PID 05
+  overheatC: 108, // = dangerHigh of PID 05 in the catalog (coherence test in alert_engine.test.ts)
+  overheatClearC: 105, // = warnHigh of PID 05
   lowVoltage: CONVENTIONAL.lowVoltage,
   lowVoltageClear: CONVENTIONAL.lowVoltageClear,
   highVoltage: CONVENTIONAL.highVoltage,
@@ -55,7 +55,7 @@ export const ALERT_THRESHOLDS = {
 const A = ALERT_THRESHOLDS;
 const running = (i: AlertInput): boolean => (i.rpm ?? 0) >= A.runningRpm;
 
-/** P1-5: reglas con los umbrales de tensión del perfil elegido. */
+/** Audit P1-5: rules with the voltage thresholds of the chosen profile. */
 export function buildAlertRules(p: VoltageProfile): readonly AlertRule[] {
   return [
   {
@@ -97,12 +97,12 @@ export function buildAlertRules(p: VoltageProfile): readonly AlertRule[] {
   ];
 }
 
-/** Reglas con el perfil convencional (compatibilidad SPEC 0050 y tests). */
+/** Rules with the conventional profile (SPEC 0050 compatibility and tests). */
 export const ALERT_RULES: readonly AlertRule[] = buildAlertRules(CONVENTIONAL);
 
 interface RuleState {
-  since: number | null; // desde cuándo se cumple la condición
-  armed: boolean; // false tras disparar, hasta que se limpie
+  since: number | null; // since when the condition has held
+  armed: boolean; // false after firing, until cleared
   lastFired: number;
 }
 

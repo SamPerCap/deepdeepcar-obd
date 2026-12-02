@@ -1,7 +1,7 @@
 /**
- * Conexión sin adaptador: demo (replay, `DEMO_ADDRESS`) o simulador (`SIM:<id>`).
- * Compartida por Home (bloque C, U3) y Ajustes (SPEC 0044). No toca el interruptor
- * «Modo demo»: el pipe se elige por dirección en `selectPipeFactory`.
+ * Connection without an adapter: demo (replay, `DEMO_ADDRESS`) or simulator (`SIM:<id>`).
+ * Shared by Home (block C, U3) and Settings (SPEC 0044). Does not touch the
+ * «Modo demo» switch: the pipe is chosen by address in `selectPipeFactory`.
  */
 import { useDeviceStore } from '@/store/device_store';
 import { connectWithStages } from '@/services/connection_flow';

@@ -24,22 +24,22 @@ npm run test:mobile          # Mobile only
 npm run type-check           # TypeScript strict mode
 ```
 
-> **⚠️ Windows/Git Bash gap (confirmado en retrospectivas de SPEC 0001 y 0002)**: `npx jest` invocado desde la raíz del monorepo (o incluso `yarn test:backend`/`yarn test:mobile` en algunos shells) puede fallar con
-> `Cannot find module '...\node_modules\node_modules\jest\bin\jest.js'` por un problema de resolución del shim `.bin/jest` en Windows/Git Bash, aunque el código y los tests sean correctos.
-> **Comando verificado que sí funciona** (invocación directa del binario, evita el shim):
+> **⚠️ Windows/Git Bash gap (confirmed in the retrospectives of SPEC 0001 and 0002)**: `npx jest` invoked from the monorepo root (or even `yarn test:backend`/`yarn test:mobile` in some shells) may fail with
+> `Cannot find module '...\node_modules\node_modules\jest\bin\jest.js'` because of a resolution problem with the `.bin/jest` shim on Windows/Git Bash, even though the code and the tests are correct.
+> **Verified command that does work** (direct invocation of the binary, bypasses the shim):
 > ```bash
 > cd packages/backend && ../../node_modules/.bin/jest.cmd --silent
 > cd packages/mobile  && ../../node_modules/.bin/jest.cmd --silent
 > ```
-> Usa esto para verificar tests de forma fiable en este entorno antes de asumir que un fallo de `npx jest`/`yarn test` es un fallo real de código.
+> Use this to verify tests reliably in this environment before assuming that an `npx jest`/`yarn test` failure is a real code failure.
 
-> **⚠️ `yarn` no está en el PATH (añadido tras SPEC 0006) — SUPERADO por la decisión de 2026-07-11**: ni el Bash tool ni PowerShell tenían `yarn` directo en este entorno, y `corepack enable` tampoco funciona sin permisos de administrador (confirmado en dos máquinas distintas). Por eso el proyecto adoptó **npm** como gestor oficial (ver cabecera de `CLAUDE.md`) — ya no hace falta instalar/activar yarn para nada.
+> **⚠️ `yarn` is not in the PATH (added after SPEC 0006) — SUPERSEDED by the 2026-07-11 decision**: neither the Bash tool nor PowerShell had `yarn` directly available in this environment, and `corepack enable` does not work either without administrator permissions (confirmed on two different machines). That is why the project adopted **npm** as the official package manager (see the header of `CLAUDE.md`) — there is no longer any need to install/activate yarn for anything.
 
-> **⚠️ Tests de hooks async + fake timers (añadido tras SPEC 0006)**: si un hook hace `await` dentro de un tick de `setInterval`/`setTimeout` (ej. un guard `inFlight` que se resetea en un `finally` async), usa **`await jest.advanceTimersByTimeAsync(ms)`** (no `advanceTimersByTime` síncrono) para que se drenen los microtasks entre ticks — si no, el 2º tick puede ver el estado async previo sin resolver. No es bug de producción (con timers reales el microtask siempre se drena); es un requisito del test.
+> **⚠️ Tests of async hooks + fake timers (added after SPEC 0006)**: if a hook does an `await` inside a `setInterval`/`setTimeout` tick (e.g. an `inFlight` guard that is reset in an async `finally`), use **`await jest.advanceTimersByTimeAsync(ms)`** (not the synchronous `advanceTimersByTime`) so that microtasks are drained between ticks — otherwise the 2nd tick may see the previous unresolved async state. This is not a production bug (with real timers the microtask is always drained); it is a test requirement.
 
-> **⚠️ `jest.mock()` hoisting — solo variables `mock*` en la factory (añadido tras SPEC 0007)**: `jest.mock('modulo', factory)` se hoistea al top del archivo, así que la factory **NO puede referenciar variables de módulo** salvo que su nombre empiece por `mock` (allowlist de jest). Si necesitas estado compartido para un mock (ej. capturar SQL ejecutado, forzar un error), nómbralo `mockExecCalls`, `mockFailNext`, etc. — si no, falla con `The module factory of jest.mock() is not allowed to reference any out-of-scope variables`.
+> **⚠️ `jest.mock()` hoisting — only `mock*` variables in the factory (added after SPEC 0007)**: `jest.mock('module', factory)` is hoisted to the top of the file, so the factory **CANNOT reference module variables** unless their name starts with `mock` (jest allowlist). If you need shared state for a mock (e.g. capturing executed SQL, forcing an error), name it `mockExecCalls`, `mockFailNext`, etc. — otherwise it fails with `The module factory of jest.mock() is not allowed to reference any out-of-scope variables`.
 
-> **⚠️ `coverageThreshold` global 80% (mobile) — cubre wrappers de módulos nativos (añadido tras SPEC 0007)**: jest mobile tiene un umbral de cobertura del 80%. Al añadir un servicio que envuelve un módulo nativo (ej. `storage.ts` sobre `expo-sqlite`), hay que testearlo con un **mock del módulo nativo** (no solo las funciones puras), o la suite falla por cobertura aunque todos los tests pasen. Mantén la lógica testeable en funciones puras `lib/` y mockea solo el wrapper.
+> **⚠️ Global `coverageThreshold` 80% (mobile) — covers native module wrappers (added after SPEC 0007)**: the mobile jest config has an 80% coverage threshold. When adding a service that wraps a native module (e.g. `storage.ts` over `expo-sqlite`), you must test it with a **mock of the native module** (not just the pure functions), or the suite fails on coverage even though all tests pass. Keep the logic testable in pure `lib/` functions and mock only the wrapper.
 
 ### Polling + Live Charts (SPEC 0014 — reusable patterns)
 
@@ -96,59 +96,59 @@ const vm = toSensorViewModel(entry, dto)
 // → { value: 12, unit: 'bar', range: [5, 16], fraction: 0.45, withinRange: true, status: 'ok', message: null }
 ```
 
-### Iterar protocolos SIN dongle (SPEC 0010 — replay harness)
+### Iterating on protocols WITHOUT a dongle (SPEC 0010 — replay harness)
 ```bash
-# Arranca el backend con el conector de replay: el pipeline HTTP→UDS→ODX
-# devuelve valores deterministas guionizados (no 503), ideal para iterar.
+# Start the backend with the replay connector: the HTTP→UDS→ODX pipeline
+# returns scripted deterministic values (no 503), ideal for iterating.
 cd packages/backend
 # PowerShell:  $env:DEVICE_CONNECTOR='replay'; npm run dev
-# Git Bash:    DEVICE_CONNECTOR=replay <arranque del backend>
+# Git Bash:    DEVICE_CONNECTOR=replay <backend start command>
 curl http://localhost:3000/api/sensors/IDE00193/readings
 # → 200 { did:'IDE00193', value:12, unit:'bar', withinRange:true, range:[5,16] }
-# Datos por DID en src/infrastructure/replay_seed.ts (edita ahí para probar valores).
-# Sin DEVICE_CONNECTOR (o =ble) → conector BLE real (hoy stub → 503).
+# Per-DID data in src/infrastructure/replay_seed.ts (edit it there to try values).
+# Without DEVICE_CONNECTOR (or =ble) → real BLE connector (today a stub → 503).
 ```
 
 ### ELM327 Codec & Transport (SPEC 0011 — core-delivered, hardware deferred)
 
-**Estado**: Núcleo determinístico completado (codec + connector logic + 36 tests, 100% coverage). Transporte noble BLE + hardware validation diferidos.
+**Status**: Deterministic core completed (codec + connector logic + 36 tests, 100% coverage). Noble BLE transport + hardware validation deferred.
 
 ```typescript
-// El codec ELM327 traduce bytes UDS ↔ comandos/respuestas ASCII-hex
-// Archivo: packages/backend/src/infrastructure/ble/elm327_codec.ts
+// The ELM327 codec translates UDS bytes ↔ ASCII-hex commands/responses
+// File: packages/backend/src/infrastructure/ble/elm327_codec.ts
 
 import { elm327Encode, elm327Decode } from '@/infrastructure/ble/elm327_codec'
 
-// Ejemplo: UDSHandler quiere enviar [0x22, 0x00, 0x93] (ReadDataByIdentifier para IDE00193)
+// Example: UDSHandler wants to send [0x22, 0x00, 0x93] (ReadDataByIdentifier for IDE00193)
 const udsBytes = Buffer.from([0x22, 0x00, 0x93])
 
-// Encode: genera secuencia de comandos ELM327
+// Encode: generates the sequence of ELM327 commands
 const commands = elm327Encode(udsBytes)
 // → ["ATZ", "ATE0", "ATSP6", "ATSH 7E8", "2200 93"]
 
-// El BleBytePipe (mockable interface) los envía al dongle y acumula respuestas:
+// The BleBytePipe (mockable interface) sends them to the dongle and accumulates responses:
 // "7E8 03 62 00 93 0C" (hex ASCII)
 
-// Decode: traduce de vuelta a bytes UDS
+// Decode: translates back to UDS bytes
 const responseBytes = elm327Decode("7E8 03 62 00 93 0C")
-// → Buffer([0x62, 0x00, 0x93, 0x0C]) — respuesta lista para UDSHandler
+// → Buffer([0x62, 0x00, 0x93, 0x0C]) — response ready for UDSHandler
 
-// Elm327DeviceConnector orquesta todo esto (connect, init ELM327, send, decode):
+// Elm327DeviceConnector orchestrates all of this (connect, init ELM327, send, decode):
 import { Elm327DeviceConnector } from '@/infrastructure/ble/elm327_device_connector'
 
-const connector = new Elm327DeviceConnector(mockBleBytePipe) // mockBleBytePipe para tests
+const connector = new Elm327DeviceConnector(mockBleBytePipe) // mockBleBytePipe for tests
 await connector.connect('00:11:22:33:44:55')  // Vgate MAC
-const response = await connector.send(udsBytes)  // Retorna Buffer decodificado
+const response = await connector.send(udsBytes)  // Returns decoded Buffer
 ```
 
 **Tests (36 total, 100% coverage)**:
-- `elm327_codec.test.ts` (19): encode/decode con múltiples casos, edge cases
-- `elm327_device_connector.test.ts` (17): init, send, disconnect, timeouts, errores
+- `elm327_codec.test.ts` (19): encode/decode with multiple cases, edge cases
+- `elm327_device_connector.test.ts` (17): init, send, disconnect, timeouts, errors
 
-**Próximo**:
-- Sesión hardware: impl. BleBytePipe concreto con `@abandonware/noble`
+**Next**:
+- Hardware session: concrete BleBytePipe impl. with `@abandonware/noble`
 - Binding en DI: `DEVICE_CONNECTOR=ble` → Elm327DeviceConnector
-- CA1/CA2 manual: lectura real del Vgate, estabilidad
+- Manual AC1/AC2: real Vgate reading, stability
 
 ### Production
 ```bash
@@ -170,7 +170,7 @@ npm run typeorm migration:run
 
 ## 🔄 Sensor Parser (ODX Translation) — SPEC 0004 Pattern
 
-### Obtener el Parser vía DI
+### Getting the Parser via DI
 
 ```typescript
 // packages/backend/src/api/routes/sensors.ts
@@ -190,8 +190,8 @@ router.get('/sensors/:did/read', async (req, res) => {
     res.json({
       value: sensorValue.value,
       unit: sensorValue.unit,
-      isInRange: sensorValue.isWithinRange(), // método, no propiedad
-      normalRange: sensorValue.normalRange // [min, max] tupla
+      isInRange: sensorValue.isWithinRange(), // method, not property
+      normalRange: sensorValue.normalRange // [min, max] tuple
     })
   } catch (error) {
     if (error instanceof ODXError) {
@@ -203,17 +203,17 @@ router.get('/sensors/:did/read', async (req, res) => {
 })
 ```
 
-### Agregar un Nuevo DID (Fórmula)
+### Adding a New DID (Formula)
 
 ```json
 // packages/backend/src/infrastructure/odx_formulas.json
-// Simplemente agregar entrada (no necesita recompile)
+// Just add an entry (no recompile needed)
 {
   "IDE00193": { ... },
   "IDE00201": { ... },
   "IDE00202": { ... },
   "IDE00NEW": {
-    "name": "Nueva Medida",
+    "name": "New Measurement",
     "type": "LINEAR",
     "scale": 1.5,
     "offset": 10,
@@ -223,13 +223,13 @@ router.get('/sensors/:did/read', async (req, res) => {
 }
 ```
 
-El `copy:assets` script en `package.json` lo copia a `dist/` en el build. ODXTranslator lo carga en runtime.
+The `copy:assets` script in `package.json` copies it to `dist/` at build time. ODXTranslator loads it at runtime.
 
-### Agregar un Nuevo Tipo de Fórmula
+### Adding a New Formula Type
 
 ```typescript
 // packages/backend/src/infrastructure/odx_formula_schema.ts
-// 1. Extender el esquema Zod discriminado
+// 1. Extend the discriminated Zod schema
 const lookupFormulaSchema = z.object({
   type: z.literal('LOOKUP'),
   table: z.record(z.string()), // {did: 'label', ...}
@@ -240,65 +240,65 @@ const lookupFormulaSchema = z.object({
 const odxFormulaSchema = z.discriminatedUnion('type', [
   linearFormulaSchema,
   bitfieldFormulaSchema,
-  lookupFormulaSchema // ← NUEVO
+  lookupFormulaSchema // ← NEW
 ])
 
-// 2. Agregar estrategia en odx_formula_strategies.ts
+// 2. Add a strategy in odx_formula_strategies.ts
 const strategies: Record<ODXFormulaType, FormulaStrategy> = {
   'LINEAR': new LinearStrategy(),
   'BITFIELD': new BitfieldStrategy(),
-  'LOOKUP': new LookupStrategy() // ← NUEVO
+  'LOOKUP': new LookupStrategy() // ← NEW
 }
 
-// El compilador TypeScript rechaza tipos faltantes (exhaustividad)
-// No compila hasta que ALL tipos tengan estrategia
+// The TypeScript compiler rejects missing types (exhaustiveness)
+// It will not compile until ALL types have a strategy
 ```
 
-Ventaja: **Exhaustividad garantizada en compile-time** (no se olvida un tipo).
+Advantage: **Compile-time exhaustiveness guaranteed** (no type gets forgotten).
 
 ---
 
 ## 🚌 UDS Protocol Handler — SPEC 0003 Pattern
 
-### Leer un sensor (endpoint real)
+### Reading a sensor (real endpoint)
 
 ```bash
-# GET /api/sensors/:id/readings — flujo completo open→read→parse→close
+# GET /api/sensors/:id/readings — full flow open→read→parse→close
 curl http://localhost:3000/api/sensors/IDE00193/readings
 # 200 → { "did": "IDE00193", "value": 12, "unit": "bar", "withinRange": true, "range": [5, 16] }
-# Con el BLE stub actual: 503 (ConnectionError) — esperado hasta el transporte real
-# Otros: 400 DID malformado | 404 DID sin mapeo | 502 NRC (ej. "Request Out Of Range") | 504 timeout
+# With the current BLE stub: 503 (ConnectionError) — expected until the real transport
+# Others: 400 malformed DID | 404 DID without mapping | 502 NRC (e.g. "Request Out Of Range") | 504 timeout
 ```
 
-### Agregar un DID nuevo (2 pasos, cero cambios en UDSHandler)
+### Adding a new DID (2 steps, zero changes in UDSHandler)
 
 ```typescript
-// 1. Mapeo DID → 2 bytes UDS
+// 1. DID → 2 UDS bytes mapping
 // packages/backend/src/infrastructure/did_codec.ts
 export function defaultDidMap(): ReadonlyMap<string, Buffer> {
   return new Map([
     ['IDE00193', Buffer.from([0x00, 0x93])],
     ['IDE00201', Buffer.from([0x00, 0x01])],
-    ['IDE00300', Buffer.from([0x03, 0x00])] // ← NUEVO
+    ['IDE00300', Buffer.from([0x03, 0x00])] // ← NEW
   ])
 }
-// 2. Su fórmula de traducción en infrastructure/odx_formulas.json (ver sección ODX arriba)
+// 2. Its translation formula in infrastructure/odx_formulas.json (see ODX section above)
 ```
 
-### Inversify 6 — parámetro de constructor NO inyectado
+### Inversify 6 — NOT-injected constructor parameter
 
 ```typescript
-// Toda clase @injectable() exige un decorador en CADA argumento del
-// constructor. Para opciones planas (no bindeadas al container):
+// Every @injectable() class requires a decorator on EVERY constructor
+// argument. For flat options (not bound to the container):
 constructor(
   @inject(TYPES.DeviceConnector) private readonly connector: IDeviceConnector,
   @inject(TYPES.DidCodec) private readonly codec: DidCodec,
-  @unmanaged() private readonly options: UDSHandlerOptions = DEFAULT_UDS_OPTIONS // ← @unmanaged + default TS
+  @unmanaged() private readonly options: UDSHandlerOptions = DEFAULT_UDS_OPTIONS // ← @unmanaged + TS default
 ) {}
 
-// Y OJO al import circular: las clases decoradas importan TYPES desde
-// '@/di_types' (NO '@/di_container') — el container importa esas clases
-// para bindearlas; el import inverso deja TYPES undefined al decorar.
+// And WATCH OUT for the circular import: decorated classes import TYPES from
+// '@/di_types' (NOT '@/di_container') — the container imports those classes
+// to bind them; the reverse import leaves TYPES undefined at decoration time.
 ```
 
 ---
@@ -332,22 +332,22 @@ constructor(
 
 ---
 
-## 🎨 Modelo 3D — Vehicle3D Component (SPEC 0009)
+## 🎨 3D Model — Vehicle3D Component (SPEC 0009)
 
-### Optimizar un GLB con meshopt
+### Optimizing a GLB with meshopt
 
 ```bash
 npm install -g @gltf-transform/core @gltf-transform/extensions gltf-transform
 
-# Comprimir: original.glb (45.83 MB) → optimized.glb (6.35 MB)
+# Compress: original.glb (45.83 MB) → optimized.glb (6.35 MB)
 gltf-transform optimize --compress meshopt --texture-size 512 \
   Assets/2022_seat_ibiza_fr.glb \
   packages/mobile/assets/models/seat_ibiza_fr.glb
 ```
 
-**Notas**: `--compress meshopt` aplica compresión geométrica (7x típico); `--texture-size 512` redimensiona texturas a 512px max. El decoder (MeshoptDecoder) viene dentro de `three`, sin dependencia extra.
+**Notes**: `--compress meshopt` applies geometric compression (typically 7x); `--texture-size 512` resizes textures to 512px max. The decoder (MeshoptDecoder) ships inside `three`, with no extra dependency.
 
-### Metro Configuration para GLB
+### Metro Configuration for GLB
 
 ```js
 // packages/mobile/metro.config.js (CREATE)
@@ -359,9 +359,9 @@ config.resolver.assetExts.push('glb', 'gltf', 'bin');
 module.exports = config;
 ```
 
-Sin esto, `require('...glb')` no resuelve y la carga falla. Reinicia Metro con `--clear` tras crear.
+Without this, `require('...glb')` does not resolve and loading fails. Restart Metro with `--clear` after creating it.
 
-### Mockear expo-gl en jest
+### Mocking expo-gl in jest
 
 ```js
 // packages/mobile/__mocks__/expo-gl.js (CREATE - global mock)
@@ -371,11 +371,11 @@ const { View } = require('react-native');
 exports.GLView = (props) => React.createElement(View, { testID: props.testID });
 ```
 
-Jest auto-descubre `__mocks__/` y lo aplica automáticamente. Vehicle3D monta sin GL real: queda en 'loading' → renderiza placeholder+atribución (CA3 verificada en tests).
+Jest auto-discovers `__mocks__/` and applies it automatically. Vehicle3D mounts without a real GL: it stays in 'loading' → renders the placeholder + attribution (AC3 verified in tests).
 
-### Tres y otros JSM modules
+### Three and other JSM modules
 
-Si `three/examples/jsm/*.js` falla en transform:
+If `three/examples/jsm/*.js` fails on transform:
 
 ```js
 // packages/mobile/jest.config.js (add to transformIgnorePatterns)
@@ -384,20 +384,20 @@ transformIgnorePatterns: [
 ]
 ```
 
-O mockea defensivamente:
+Or mock defensively:
 
 ```js
 jest.mock('three/examples/jsm/loaders/GLTFLoader.js', () => ({ GLTFLoader: class {} }));
 jest.mock('three/examples/jsm/libs/meshopt_decoder.module.js', () => ({ MeshoptDecoder: {} }));
 ```
 
-### Licencia CC-BY-NC del modelo
+### CC-BY-NC license of the model
 
-El modelo (Ddiaz Design) requiere:
-- **Atribución visible** en la app: "Modelo 3D: Ddiaz Design (CC BY-NC)"
-- **No comercial**: la app debe ser personal/open-source (no venta directa)
+The model (Ddiaz Design) requires:
+- **Visible attribution** in the app: "Modelo 3D: Ddiaz Design (CC BY-NC)"
+- **Non-commercial**: the app must be personal/open-source (no direct sales)
 
-Incumplir estas condiciones incumple la licencia. Mantén el crédito en VehicleInfoCard.
+Failing to meet these conditions violates the license. Keep the credit in VehicleInfoCard.
 
 ---
 
@@ -463,8 +463,8 @@ Latest-ref pattern (useRef for callback) + inFlight guard (prevents overlapping 
 **Design principles**:
 - Pure module (no DOM, no side-effects)
 - Homogeneous error handling via `ApiError` class
-- Testeable with fetch mocks
-- Reutilizable by 0014 (Telemetry), 0015 (Home views), and future features
+- Testable with fetch mocks
+- Reusable by 0014 (Telemetry), 0015 (Home views), and future features
 
 ### Basic Usage
 
@@ -573,7 +573,7 @@ try {
 
 ### Testing
 
-Module is testeable with fetch mocks (jsdom, Node):
+Module is testable with fetch mocks (jsdom, Node):
 
 ```javascript
 // Mock fetch globally
@@ -656,9 +656,9 @@ curl -X POST http://localhost:3000/api/devices/550e8400-e29b-41d4-a716-446655440
 
 ### Dependency Injection (DI) with Inversify
 
-DI es **crítico** en Coche. Permite cambiar adaptadores sin tocar servicios.
+DI is **critical** in Coche. It lets you swap adapters without touching services.
 
-#### Registrar Dependencias
+#### Registering Dependencies
 
 ```typescript
 // src/di_container.ts
@@ -668,16 +668,16 @@ import { BLEConnection } from '@/infrastructure'
 
 const container = new Container()
 
-// ✅ CORRECTO: Registrar interfaz → implementación
+// ✅ CORRECT: Register interface → implementation
 container.bind<IDeviceConnector>('DeviceConnector')
   .to(BLEConnection)
-  .inSingletonScope()  // Reutilizar instancia
+  .inSingletonScope()  // Reuse instance
 
-// ❌ INCORRECTO: Registrar directamente la clase
+// ❌ INCORRECT: Registering the class directly
 // container.bind(BLEConnection).toSelf()
 ```
 
-#### Inyectar en Servicios
+#### Injecting into Services
 
 ```typescript
 // src/application/services/scan_service.ts
@@ -692,15 +692,15 @@ export class ScanService {
 
   async scan(address: string): Promise<void> {
     await this.connector.connect(address)
-    // No hardcodeado: BLEConnection es intercambiable
+    // Not hardcoded: BLEConnection is interchangeable
   }
 }
 
-// ❌ INCORRECTO: Hardcoding
+// ❌ INCORRECT: Hardcoding
 // private connector = new BLEConnection()
 ```
 
-#### Usar en API
+#### Using in the API
 
 ```typescript
 // src/api/routes/devices.ts
@@ -718,7 +718,7 @@ router.post('/scan', async (req, res) => {
 ### Adding a New Adapter (BLE, Serial, WiFi)
 
 ```typescript
-// Step 1: Define interface (si no existe)
+// Step 1: Define interface (if it does not exist)
 // src/core/interfaces/device_connector.ts
 export interface IDeviceConnector {
   connect(address: string): Promise<void>
@@ -726,7 +726,7 @@ export interface IDeviceConnector {
   send(data: Buffer): Promise<Buffer>
 }
 
-// Step 2: Implementar adapter
+// Step 2: Implement adapter
 // src/infrastructure/wifi_connection.ts
 import { injectable } from 'inversify'
 import { IDeviceConnector } from '@/core/interfaces'
@@ -740,16 +740,16 @@ export class WiFiConnection implements IDeviceConnector {
   async send(data: Buffer): Promise<Buffer> { }
 }
 
-// Step 3: Registrar en DI container
+// Step 3: Register in DI container
 // src/di_container.ts
 container.bind<IDeviceConnector>('DeviceConnector')
-  .to(WiFiConnection)  // ← Solo cambia esto
+  .to(WiFiConnection)  // ← Only this changes
   .inSingletonScope()
 
-// ✅ ScanService funciona SIN cambios
+// ✅ ScanService works WITHOUT changes
 ```
 
-### Registrar Múltiples Implementaciones (Named Bindings)
+### Registering Multiple Implementations (Named Bindings)
 
 ```typescript
 // src/di_container.ts
@@ -765,7 +765,7 @@ container.bind<IDeviceConnector>('DeviceConnector')
   .to(WiFiConnection)
   .whenTargetNamed('wifi')
 
-// En servicio
+// In a service
 export class ScanService {
   constructor(
     @inject('DeviceConnector')
@@ -799,7 +799,7 @@ export class ConnectorFactory {
   }
 }
 
-// Usar en servicio
+// Use in a service
 export class ScanService {
   constructor(private factory: ConnectorFactory) {}
   
@@ -1087,7 +1087,7 @@ const { initialHistory, persist } = useSensorHistory(); // bootstrap: init DB, l
 // In refresh callback:
 persist(reading); // fire-and-forget, never blocks UI or sets connected=false
 
-// Functions (testeable, pure):
+// Functions (testable, pure):
 import { isExpired, cutoffMs, toValues, RETENTION_DAYS } from '@/lib/reading_retention';
 const cutoff = cutoffMs(Date.now()); // 7 days ago in epoch-ms
 const expired = isExpired(timestamp, Date.now()); // true if older than 7d
@@ -1100,8 +1100,8 @@ import { initDatabase, insertReading, getRecentReadings, deleteOlderThan } from 
 **Key points**:
 - **expo-sqlite** (not sqlite3 or TypeORM — mobile native)
 - **Retention**: 7 days (`RETENTION_DAYS`), cleanup on app startup
-- **Robustness** (CA4): all storage errors logged, never crash, degrade to memory-only
-- **Sync to backend** (RF4): DEFERRED — requires ingesta endpoint (future SPEC)
+- **Robustness** (AC4): all storage errors logged, never crash, degrade to memory-only
+- **Sync to backend** (RF4): DEFERRED — requires an ingestion endpoint (future SPEC)
 
 ---
 
@@ -1133,7 +1133,7 @@ if (sensor.kind === 'LINEAR') {
 }
 
 // 3D model (deferred to SPEC 0009)
-// VehicleInfoCard shows placeholder: "Modelo 3D — próximamente"
+// VehicleInfoCard shows placeholder: "Modelo 3D — próximamente" ("3D model — coming soon")
 // Requires expo-gl + expo-three + .glb asset for real 3D
 ```
 
@@ -1170,4 +1170,4 @@ render(
 ---
 
 **Last Updated**: 2026-07-07 (SPEC 0013: Devices UI + api_client.js)  
-**Updated by**: Agente Docs (after each orchestration)
+**Updated by**: Docs Agent (after each orchestration)

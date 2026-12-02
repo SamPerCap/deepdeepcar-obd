@@ -24,7 +24,7 @@ const INSERT_CODE_SQL = `
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
-/** Reconstruye los props de un DiscoveredCode desde una fila (null → undefined para respetar la coherencia de create). */
+/** Rebuilds the props of a DiscoveredCode from a row (null → undefined to keep create consistent). */
 function rowToProps(row: DiscoveredCodeRow, ecuAddress: string): DiscoveredCodeProps {
   return {
     kind: row.kind as CodeKind,
@@ -37,7 +37,7 @@ function rowToProps(row: DiscoveredCodeRow, ecuAddress: string): DiscoveredCodeP
   };
 }
 
-/** Inserta un código del report. Extraído para mantener saveDiscoveryReport ≤20 líneas. */
+/** Inserts a code of the report. Extracted to keep saveDiscoveryReport ≤20 lines. */
 async function insertCode(report: DiscoveryReport, code: DiscoveredCode, now: number): Promise<void> {
   const p = code.toJSON();
   await execAsync(INSERT_CODE_SQL, [
@@ -53,7 +53,7 @@ async function insertCode(report: DiscoveryReport, code: DiscoveredCode, now: nu
   ]);
 }
 
-/** Persiste el report completo para (vehicleId, ecuAddress): DELETE del par + INSERT por código. Lanza en fallo SQL. */
+/** Persists the full report for (vehicleId, ecuAddress): DELETE of the pair + INSERT per code. Throws on SQL failure. */
 export async function saveDiscoveryReport(report: DiscoveryReport): Promise<void> {
   await initConnectionTables();
   await execAsync(`DELETE FROM ${DISCOVERED_CODES_TABLE} WHERE vehicle_id = ? AND ecu_address = ?`, [
@@ -66,7 +66,7 @@ export async function saveDiscoveryReport(report: DiscoveryReport): Promise<void
   }
 }
 
-/** Relee el catálogo persistido; null si no hay filas para el par o ante error SQL (resiliente, patrón loadPinnedWidgets). */
+/** Re-reads the persisted catalog; null if there are no rows for the pair or on SQL error (resilient, loadPinnedWidgets pattern). */
 export async function loadDiscoveryReport(
   vehicleId: string,
   ecuAddress: string
@@ -86,7 +86,7 @@ export async function loadDiscoveryReport(
   }
 }
 
-/** Singleton ICodeCatalogRepository que el CodeDiscoveryService recibe por inyección. */
+/** Singleton ICodeCatalogRepository that CodeDiscoveryService receives by injection. */
 export const discoveryRepository: ICodeCatalogRepository = {
   save: saveDiscoveryReport,
   load: loadDiscoveryReport

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { colors, spacing, radii } from '@/theme/tokens';
 
-/** UI paso 7 — tarjeta común: superficie, borde y padding generoso (`xl` = 24). */
+/** UI step 7 — common card: surface, border and generous padding (`xl` = 24). */
 export function Card({ testID, style, children, accessibilityLabel }: {
   testID?: string;
   style?: StyleProp<ViewStyle>;

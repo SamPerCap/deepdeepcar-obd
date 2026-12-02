@@ -1,91 +1,91 @@
-# CONTRATO DE DISEÑO — SPEC 0034: UI de telemetría dirigida por el catálogo descubierto + redefinición de identidad
+# DESIGN CONTRACT — SPEC 0034: Telemetry UI driven by the discovered catalog + identity redefinition
 
-**Agente**: Arquitecto · **Fecha**: 2026-07-22 · **Consumidores**: Agente Tests y Agente Dev EN PARALELO sobre ficheros disjuntos (`*.test.ts*` es SOLO de Tests; producción es SOLO de Dev). Firmas, nombres, testIDs, textos de UI y formas de datos son NORMATIVOS. RF6 (docs de identidad) es un bloque para el Agente Docs (§10), NO de Dev/Tests salvo el rename del botón de Home (código, Dev).
-
----
-
-## 0. Resumen y decisiones clave
-
-1. **VEREDICTO DE TAMAÑO — M-alto rozando L → SE APLICA EL CORTE que la propia SPEC prevé: RF5 (Dashboard genérico) SE DIFIERE a SPEC 0035.** Justificación: esta SPEC ya toca las 2 pantallas con más tests preexistentes del proyecto, reescribe la capa de pins (formato persistido + default) e introduce hook+servicio nuevos; añadir además la generalización de `DashboardScreen` + `navigation/types.ts` + `DashboardScreen.test.tsx` (3 suites de 12 casos) supera el rango M. El corte es limpio porque RF3 tiene la alternativa prevista ("acceso destacado a la vista avanzada"): la Home deja de navegar por-sensor al Dashboard; el Dashboard conserva su contrato `{ sensor: SensorCatalogEntry }` VAG intacto hasta 0035. **Quedan FUERA de este ciclo**: RF5 completo, `DashboardScreen.tsx`, `navigation/types.ts`, `DashboardScreen.test.tsx`, y la cláusula de CA6 "y el Dashboard de uno de ellos rinde con valores plausibles" (pasa a 0035). **Quedan DENTRO**: RF1, RF2, RF3, RF4, RF6, CA1-CA5, CA6 (solo la parte Home/telemetría en vivo), CA7. El orquestador añade la sección `## Reconciliación de alcance` a la SPEC y **lo confirma con el usuario** (CLAUDE.md §4.2) antes de cerrar; crea `specs/backlog/0035_FEATURE_GenericSensorDashboard.md` con lo diferido.
-2. **Clave de UI canónica = ref `'PID:0C'` / `'DID:0093'`** (== `sensorKey` de 0032 == `refKey` de 0033) **en TODA la capa de telemetría post-0034**: pins persistidos, store, grid, vista avanzada, `useLiveReadings`. Los DIDs legados `'IDE00193'` se **migran al cargar** (`migrateStoredPin`, §5.3) — CA4: pins antiguos sobreviven convertidos a su ref canónica y siguen renderizando (transporte byte-idéntico: `readCodeByRef('DID:0093')` → `handler.readDataByIdentifier('IDE00193')`, contrato 0033 §0.1).
-3. **RF1 en dos capas**: servicio sin React `loadIdentifiedCatalog()` (`services/identified_catalog.ts`, §6.1) = `loadDiscoveryReport(LOCAL_VEHICLE_ID, '7E0')` × `identifyCodes()` (0032); y hook `useIdentifiedCatalog()` (§6.2) con **estado inicial síncrono = fallback VAG** (pantallas jamás vacías, ni siquiera antes de `ready` — CA2). Fallback también cuando el descubrimiento existe pero no tiene ningún SUPPORTED (regla no-pantalla-vacía). El fallback son **identidades** del catálogo curado, NUNCA lecturas simuladas (regla 0025): `payloadLength: 0`, `sampleBytes: []`, sin valores.
-4. **`getDisplayMeta` se generaliza a TODO el catálogo 0032 (21 entradas)** aceptando ref canónica Y odxId legado (§5.2). Consecuencia clave: `TelemetryWidgetGrid`/`TelemetryWidgetCard`/`usePinnedWidgets`/`useLiveReadings`/`widget_store` **NO SE TOCAN** — CA3 (anclar `'PID:0C'` y verlo vivo en la Home) sale gratis de la generalización de la lib.
-5. **Heurística de render por defecto (decisión delegada, rige también para 0035)**: el `vizKind` viene SIEMPRE de la `SensorDefinition` del catálogo 0032 (curado por entrada; convención de autoría: `line` por defecto, `gauge` para magnitudes con min/max acotados-significativos, `boolean` para BITFIELD). Extras no modelados (`gaugeMax`, `thresholds`): `PRESENTATION_EXTRAS` curado (hoy solo IDE00193); sin entrada → `gaugeMax: null` (el Gauge cae a `meta.max`, ya implementado en `TelemetryWidgetCard:31`) y `thresholds: null`. Sensores **sin identificar → no renderizables** (sin fórmula no hay valor que trazar): no anclables, sin viz; se listan con etiqueta técnica + payload hex + chip "Sin identificar" (RF2).
-6. **RF4 default de pins**: `DEFAULT_PINNED` pasa a las refs canónicas VAG `['DID:0093','DID:0001','DID:0002']` (fallback estático síncrono del store). El default **del vehículo** (primeros `MAX_WIDGETS` identificados-con-fórmula del descubrimiento) se resuelve en `loadPinnedWidgets()` cuando no hay pins válidos persistidos (§6.4 + `defaultPinnedRefs`, §5.3). `MAX_WIDGETS = 3` se conserva. Sin cambio de esquema SQLite (la columna `did` guarda ahora refs; el nombre de columna se conserva).
-7. **RF3 composición de Home**: el bloque `<SensorMenu .../>` se sustituye por el panel "Sensores del vehículo" (contador de identificados + aviso de descubrimiento en fallback + botón destacado a `TelemetryAdvanced`, §7.1). **`SensorMenu.tsx` y `SensorMenu.test.tsx` SE BORRAN** (quedaban sin consumidor — verificado por grep: solo HomeScreen lo importaba). El botón `home-diagnostic-button` se renombra a **"Probar conexión"** (mismo testID, misma navegación a `Diagnostic`).
-8. **Grep de afectados (§35/§36/§44) completo en §9**: 5 ficheros de test se actualizan/borran EN ESTE CICLO (todos asignados al Agente Tests); 12+ suites que tocan los mismos símbolos quedan verdes POR DISEÑO (tabla test-a-test con el porqué).
-9. **Cero dependencias nuevas. Cero cambios nativos** (nada de app.json/eas.json/gradle → sin prebuild/APK en el ciclo headless). CA6/CA7 quedan `[ ]` (verificación manual del usuario).
-10. **Oráculos**: esta SPEC no introduce aritmética nueva — nombres/unidades/rangos citados provienen del catálogo 0032 verificado programáticamente (contrato 0032 §5) y el mapeo `IDE00193→DID:0093 / IDE00201→DID:0001 / IDE00202→DID:0002` es el `vag_did_catalog.json` normativo (0032 §4, coherente con `defaultDidMap()` de `did_codec.ts`). El único formato nuevo (`sampleBytesHex`) tiene casos triviales especificados (§8.7).
+**Agent**: Architect · **Date**: 2026-07-22 · **Consumers**: Tests Agent and Dev Agent IN PARALLEL on disjoint files (`*.test.ts*` belongs ONLY to Tests; production belongs ONLY to Dev). Signatures, names, testIDs, UI texts and data shapes are NORMATIVE. RF6 (identity docs) is a block for the Docs Agent (§10), NOT for Dev/Tests except the rename of the Home button (code, Dev).
 
 ---
 
-## 1. Ficheros
+## 0. Summary and key decisions
 
-| Fichero (bajo `E:\Code\Coche\`) | Acción | Agente |
+1. **SIZE VERDICT — high-M bordering on L -> THE CUT THAT THE SPEC ITSELF ANTICIPATES IS APPLIED: RF5 (generic Dashboard) IS DEFERRED to SPEC 0035.** Justification: this SPEC already touches the 2 screens with the most pre-existing tests in the project, rewrites the pins layer (persisted format + default) and introduces a new hook+service; adding the generalization of `DashboardScreen` + `navigation/types.ts` + `DashboardScreen.test.tsx` (3 suites of 12 cases) exceeds the M range. The cut is clean because RF3 has the anticipated alternative ("prominent access to the advanced view"): Home stops navigating per-sensor to the Dashboard; the Dashboard keeps its VAG `{ sensor: SensorCatalogEntry }` contract intact until 0035. **OUT of this cycle**: full RF5, `DashboardScreen.tsx`, `navigation/types.ts`, `DashboardScreen.test.tsx`, and the CA6 clause "and the Dashboard of one of them renders with plausible values" (moves to 0035). **IN**: RF1, RF2, RF3, RF4, RF6, CA1-CA5, CA6 (only the Home/live telemetry part), CA7. The orchestrator adds the `## Scope reconciliation` section to the SPEC and **confirms it with the user** (CLAUDE.md §4.2) before closing; creates `specs/backlog/0035_FEATURE_GenericSensorDashboard.md` with what is deferred.
+2. **Canonical UI key = ref `'PID:0C'` / `'DID:0093'`** (== `sensorKey` of 0032 == `refKey` of 0033) **in the WHOLE post-0034 telemetry layer**: persisted pins, store, grid, advanced view, `useLiveReadings`. Legacy DIDs `'IDE00193'` are **migrated on load** (`migrateStoredPin`, §5.3) — CA4: old pins survive converted to their canonical ref and keep rendering (byte-identical transport: `readCodeByRef('DID:0093')` -> `handler.readDataByIdentifier('IDE00193')`, contract 0033 §0.1).
+3. **RF1 in two layers**: React-free service `loadIdentifiedCatalog()` (`services/identified_catalog.ts`, §6.1) = `loadDiscoveryReport(LOCAL_VEHICLE_ID, '7E0')` x `identifyCodes()` (0032); and hook `useIdentifiedCatalog()` (§6.2) with a **synchronous initial state = VAG fallback** (screens are never empty, not even before `ready` — CA2). Also fallback when discovery exists but has no SUPPORTED at all (no-empty-screen rule). The fallback is **identities** of the curated catalog, NEVER simulated readings (rule 0025): `payloadLength: 0`, `sampleBytes: []`, no values.
+4. **`getDisplayMeta` is generalized to the WHOLE 0032 catalog (21 entries)** accepting canonical ref AND legacy odxId (§5.2). Key consequence: `TelemetryWidgetGrid`/`TelemetryWidgetCard`/`usePinnedWidgets`/`useLiveReadings`/`widget_store` **ARE NOT TOUCHED** — CA3 (pin `'PID:0C'` and see it live on Home) comes for free from the lib generalization.
+5. **Default render heuristic (delegated decision, also governs 0035)**: the `vizKind` ALWAYS comes from the 0032 catalog `SensorDefinition` (curated per entry; authoring convention: `line` by default, `gauge` for quantities with meaningfully bounded min/max, `boolean` for BITFIELD). Unmodelled extras (`gaugeMax`, `thresholds`): curated `PRESENTATION_EXTRAS` (today only IDE00193); no entry -> `gaugeMax: null` (the Gauge falls back to `meta.max`, already implemented in `TelemetryWidgetCard:31`) and `thresholds: null`. **Unidentified** sensors -> **not renderable** (without a formula there is no value to plot): not pinnable, no viz; they are listed with technical label + hex payload + chip "Sin identificar" (Unidentified) (RF2).
+6. **RF4 pin default**: `DEFAULT_PINNED` moves to the VAG canonical refs `['DID:0093','DID:0001','DID:0002']` (synchronous static fallback of the store). The **vehicle** default (first `MAX_WIDGETS` identified-with-formula of discovery) is resolved in `loadPinnedWidgets()` when there are no valid persisted pins (§6.4 + `defaultPinnedRefs`, §5.3). `MAX_WIDGETS = 3` is kept. No SQLite schema change (the `did` column now stores refs; the column name is kept).
+7. **RF3 Home composition**: the `<SensorMenu .../>` block is replaced by the "Sensores del vehículo" (Vehicle sensors) panel (identified counter + discovery notice in fallback + prominent button to `TelemetryAdvanced`, §7.1). **`SensorMenu.tsx` and `SensorMenu.test.tsx` ARE DELETED** (left without a consumer — verified by grep: only HomeScreen imported it). The `home-diagnostic-button` button is renamed to **"Probar conexión"** (Test connection) (same testID, same navigation to `Diagnostic`).
+8. **Complete affected-files grep (§35/§36/§44) in §9**: 5 test files are updated/deleted IN THIS CYCLE (all assigned to the Tests Agent); 12+ suites touching the same symbols stay green BY DESIGN (test-by-test table with the reason).
+9. **Zero new dependencies. Zero native changes** (nothing in app.json/eas.json/gradle -> no prebuild/APK in the headless cycle). CA6/CA7 stay `[ ]` (manual user verification).
+10. **Oracles**: this SPEC introduces no new arithmetic — names/units/ranges cited come from the programmatically verified 0032 catalog (contract 0032 §5) and the mapping `IDE00193->DID:0093 / IDE00201->DID:0001 / IDE00202->DID:0002` is the normative `vag_did_catalog.json` (0032 §4, consistent with `defaultDidMap()` in `did_codec.ts`). The only new format (`sampleBytesHex`) has trivial cases specified (§8.7).
+
+---
+
+## 1. Files
+
+| File (under `E:\Code\Coche\`) | Action | Agent |
 |---|---|---|
-| `packages/mobile/src/core/value_objects/sensor_definition.ts` | MODIFICADO (añade `parseSensorKey`, §5.1) | Dev |
-| `packages/mobile/src/lib/identify_codes.ts` | MODIFICADO (añade `isIdentified`, `fallbackVagSensors`, §5.4) | Dev |
-| `packages/mobile/src/lib/discovered_code_view.ts` | MODIFICADO (añade `sampleBytesHex`, §5.5) | Dev |
-| `packages/mobile/src/lib/sensor_display_catalog.ts` | REESCRITO (fichero íntegro §5.2-5.3) | Dev |
-| `packages/mobile/src/services/identified_catalog.ts` | NUEVO (§6.1) | Dev |
-| `packages/mobile/src/hooks/useIdentifiedCatalog.ts` | NUEVO (§6.2) | Dev |
-| `packages/mobile/src/services/discovery_runner.ts` | MODIFICADO (exporta `DEFAULT_ECU_ADDRESS`, §6.3) | Dev |
-| `packages/mobile/src/services/widget_repository.ts` | MODIFICADO (`loadPinnedWidgets`, §6.4) | Dev |
-| `packages/mobile/src/screens/HomeScreen.tsx` | MODIFICADO (§7.1) | Dev |
-| `packages/mobile/src/screens/TelemetryAdvancedScreen.tsx` | REESCRITO (fichero íntegro §7.2) | Dev |
-| `packages/mobile/src/components/SensorMenu.tsx` | **BORRADO** | Dev |
-| `packages/mobile/src/services/identified_catalog.test.ts` | NUEVO (§8.1) | Tests |
-| `packages/mobile/src/hooks/useIdentifiedCatalog.test.ts` | NUEVO (§8.2) | Tests |
-| `packages/mobile/src/lib/sensor_display_catalog.test.ts` | ACTUALIZADO (§8.3) | Tests |
-| `packages/mobile/src/services/widget_repository.test.ts` | ACTUALIZADO (§8.4) | Tests |
-| `packages/mobile/src/screens/HomeScreen.test.tsx` | ACTUALIZADO (§8.5) | Tests |
-| `packages/mobile/src/screens/TelemetryAdvancedScreen.test.tsx` | REESCRITO (§8.6) | Tests |
-| `packages/mobile/src/lib/identify_codes.test.ts` | ACTUALIZADO (bloque aditivo §8.7) | Tests |
-| `packages/mobile/src/lib/discovered_code_view.test.ts` | ACTUALIZADO (bloque aditivo §8.7) | Tests |
-| `packages/mobile/src/components/SensorMenu.test.tsx` | **BORRADO** | Tests |
-| `CLAUDE.md`, `README.md`, `docs/index.html` | MODIFICADOS (RF6, bloque §10) | Docs |
+| `packages/mobile/src/core/value_objects/sensor_definition.ts` | MODIFIED (adds `parseSensorKey`, §5.1) | Dev |
+| `packages/mobile/src/lib/identify_codes.ts` | MODIFIED (adds `isIdentified`, `fallbackVagSensors`, §5.4) | Dev |
+| `packages/mobile/src/lib/discovered_code_view.ts` | MODIFIED (adds `sampleBytesHex`, §5.5) | Dev |
+| `packages/mobile/src/lib/sensor_display_catalog.ts` | REWRITTEN (whole file §5.2-5.3) | Dev |
+| `packages/mobile/src/services/identified_catalog.ts` | NEW (§6.1) | Dev |
+| `packages/mobile/src/hooks/useIdentifiedCatalog.ts` | NEW (§6.2) | Dev |
+| `packages/mobile/src/services/discovery_runner.ts` | MODIFIED (exports `DEFAULT_ECU_ADDRESS`, §6.3) | Dev |
+| `packages/mobile/src/services/widget_repository.ts` | MODIFIED (`loadPinnedWidgets`, §6.4) | Dev |
+| `packages/mobile/src/screens/HomeScreen.tsx` | MODIFIED (§7.1) | Dev |
+| `packages/mobile/src/screens/TelemetryAdvancedScreen.tsx` | REWRITTEN (whole file §7.2) | Dev |
+| `packages/mobile/src/components/SensorMenu.tsx` | **DELETED** | Dev |
+| `packages/mobile/src/services/identified_catalog.test.ts` | NEW (§8.1) | Tests |
+| `packages/mobile/src/hooks/useIdentifiedCatalog.test.ts` | NEW (§8.2) | Tests |
+| `packages/mobile/src/lib/sensor_display_catalog.test.ts` | UPDATED (§8.3) | Tests |
+| `packages/mobile/src/services/widget_repository.test.ts` | UPDATED (§8.4) | Tests |
+| `packages/mobile/src/screens/HomeScreen.test.tsx` | UPDATED (§8.5) | Tests |
+| `packages/mobile/src/screens/TelemetryAdvancedScreen.test.tsx` | REWRITTEN (§8.6) | Tests |
+| `packages/mobile/src/lib/identify_codes.test.ts` | UPDATED (additive block §8.7) | Tests |
+| `packages/mobile/src/lib/discovered_code_view.test.ts` | UPDATED (additive block §8.7) | Tests |
+| `packages/mobile/src/components/SensorMenu.test.tsx` | **DELETED** | Tests |
+| `CLAUDE.md`, `README.md`, `docs/index.html` | MODIFIED (RF6, block §10) | Docs |
 
-**NO SE TOCAN** (producción): `DashboardScreen.tsx`, `navigation/types.ts` (RF5 diferido), `TelemetryWidgetGrid.tsx`, `TelemetryWidgetCard.tsx`, `usePinnedWidgets.ts`, `useLiveReadings.ts`, `widget_store.ts`, `sensor_catalog.ts`, `sensor_reader.ts`, `discovery_repository.ts`, `SettingsScreen.tsx`, `db/schema.ts` (la tabla `pinned_widgets` y su columna `did` se conservan tal cual), catálogos/loaders 0032, nada de `packages/backend` ni `packages/shared`. **NO SE TOCA ningún test no listado arriba** (tabla completa en §9).
-
----
-
-## 2. Decisiones delegadas — respuesta explícita
-
-- **Composición de Home (RF3)**: shell Revlink 0025 INTACTO (AppHeader + VehicleInfoCard + TelemetryWidgetGrid + health cards + quick actions + alertas); el `SensorMenu` se sustituye por el panel `home-sensor-catalog` (§7.1) con acceso destacado a la vista avanzada. Botón "Diagnóstico BLE (RF7)" → texto "Probar conexión", mismo `home-diagnostic-button` y `navigate('Diagnostic')`.
-- **Heurística de render (RF5-parcial vigente para RF2/RF4)**: §0.5.
-- **Migración de pins (RF4)**: formato REAL persistido verificado por grep: la tabla `pinned_widgets(did, position)` guarda los strings crudos que la UI ancla — hoy DIDs ODX `'IDE00193'/'IDE00201'/'IDE00202'` (sembrados por `DEFAULT_PINNED` pre-0034 y por `savePinnedWidgets` write-through). Migración: **al cargar**, `migrateStoredPin` mapea odxId→ref canónica vía `loadVagCatalog()` (`'IDE00193'→'DID:0093'`, `'IDE00201'→'DID:0001'`, `'IDE00202'→'DID:0002'`); refs canónicas pasan tal cual; strings desconocidos se conservan y los filtra `sanitizePinned` (→ si todo queda inválido, default del vehículo). El primer `toggle` tras hidratar re-persiste ya en formato canónico (write-through existente, sin código extra).
-- **Tamaño/corte**: §0.1.
+**NOT TOUCHED** (production): `DashboardScreen.tsx`, `navigation/types.ts` (RF5 deferred), `TelemetryWidgetGrid.tsx`, `TelemetryWidgetCard.tsx`, `usePinnedWidgets.ts`, `useLiveReadings.ts`, `widget_store.ts`, `sensor_catalog.ts`, `sensor_reader.ts`, `discovery_repository.ts`, `SettingsScreen.tsx`, `db/schema.ts` (the `pinned_widgets` table and its `did` column are kept as is), 0032 catalogs/loaders, nothing in `packages/backend` or `packages/shared`. **NO test not listed above is touched** (full table in §9).
 
 ---
 
-## 3. Riesgos y mitigaciones (aplicadas de entrada, lección §4)
+## 2. Delegated decisions — explicit answer
 
-- **R1 — Bucle de renders en la vista avanzada** (el `useEffect` de historia depende de `readings`): `identifiedRefs` y `unidentified` van en `useMemo` sobre `sensors` (identidad estable: el hook hace UN `setState` al hidratar); el patrón de efecto es el mismo ya validado en 0026. Review debe verificarlo explícitamente (lección §12).
-- **R2 — `act()` warnings / SQLite real en tests de pantalla**: `useIdentifiedCatalog` se MOCKEA en `HomeScreen.test`/`TelemetryAdvancedScreen.test` (igual que ya se mockean `usePinnedWidgets`/`useLiveReadings`); su comportamiento real se cubre en §8.1/§8.2.
-- **R3 — Cadena de imports pesada en tests node** (`identified_catalog` → `discovery_runner` → `sensor_reader`/zustand): verificada — `VgateStack`/`DiscoveryReport`/`DidScanProgress` se usan solo en posición de tipo (ts-jest los elide) y el resto de la cadena ya carga en `SettingsScreen.test`/`widget_repository.test`. Si aun así apareciera un import RN inesperado, la mitigación autorizada es mover `LOCAL_VEHICLE_ID`/`DEFAULT_ECU_ADDRESS` a `services/identified_catalog.ts` y re-exportarlos desde `discovery_runner` — NUNCA mockear por silenciar.
-- **R4 — testIDs con `:`** (`telemetry-widget-DID:0093`): React Native acepta cualquier string como testID y las queries de RTL son por igualdad/regex — el regex existente de `TelemetryWidgetGrid.test` (`/^telemetry-widget-(?!empty|grid)/`) sigue funcionando. Sin cambios.
-- **R5 — Flash de catálogo VAG antes de hidratar** (estado inicial fallback → swap a discovery tras cargar): aceptado y documentado — es el precio de CA2 (nunca vacío); el swap es un único re-render. CA7 (manual) lo valida visualmente.
-- **R6 — Doble formato en la misma lista** (pins `'IDE00193'` y `'DID:0093'` conviviendo): `sanitizePinned` migra ANTES de dedupe → colapsan en una sola ref. Test dedicado §8.3.
-- **R7 — `refs.join(',')` de `useLiveReadings`**: las refs canónicas no contienen comas — invariante del formato (`^(PID|DID):[0-9A-F]+$`). Sin cambios en el hook.
+- **Home composition (RF3)**: Revlink 0025 shell INTACT (AppHeader + VehicleInfoCard + TelemetryWidgetGrid + health cards + quick actions + alerts); the `SensorMenu` is replaced by the `home-sensor-catalog` panel (§7.1) with prominent access to the advanced view. Button "Diagnóstico BLE (RF7)" -> text "Probar conexión", same `home-diagnostic-button` and `navigate('Diagnostic')`.
+- **Render heuristic (RF5-partial in force for RF2/RF4)**: §0.5.
+- **Pin migration (RF4)**: REAL persisted format verified by grep: the table `pinned_widgets(did, position)` stores the raw strings the UI pins — today ODX DIDs `'IDE00193'/'IDE00201'/'IDE00202'` (seeded by pre-0034 `DEFAULT_PINNED` and by `savePinnedWidgets` write-through). Migration: **on load**, `migrateStoredPin` maps odxId->canonical ref via `loadVagCatalog()` (`'IDE00193'->'DID:0093'`, `'IDE00201'->'DID:0001'`, `'IDE00202'->'DID:0002'`); canonical refs pass as is; unknown strings are kept and filtered by `sanitizePinned` (-> if everything ends up invalid, vehicle default). The first `toggle` after hydration re-persists already in canonical format (existing write-through, no extra code).
+- **Size/cut**: §0.1.
 
 ---
 
-## 4. (reservado — sin tipos compartidos nuevos fuera de los ficheros de abajo)
+## 3. Risks and mitigations (applied up front, lesson §4)
+
+- **R1 — Render loop in the advanced view** (the history `useEffect` depends on `readings`): `identifiedRefs` and `unidentified` go in `useMemo` over `sensors` (stable identity: the hook does ONE `setState` on hydration); the effect pattern is the same one already validated in 0026. Review must verify it explicitly (lesson §12).
+- **R2 — `act()` warnings / real SQLite in screen tests**: `useIdentifiedCatalog` is MOCKED in `HomeScreen.test`/`TelemetryAdvancedScreen.test` (just as `usePinnedWidgets`/`useLiveReadings` already are); its real behaviour is covered in §8.1/§8.2.
+- **R3 — Heavy import chain in node tests** (`identified_catalog` -> `discovery_runner` -> `sensor_reader`/zustand): verified — `VgateStack`/`DiscoveryReport`/`DidScanProgress` are used only in type position (ts-jest elides them) and the rest of the chain already loads in `SettingsScreen.test`/`widget_repository.test`. If an unexpected RN import still appeared, the authorized mitigation is to move `LOCAL_VEHICLE_ID`/`DEFAULT_ECU_ADDRESS` to `services/identified_catalog.ts` and re-export them from `discovery_runner` — NEVER mock just to silence it.
+- **R4 — testIDs with `:`** (`telemetry-widget-DID:0093`): React Native accepts any string as testID and RTL queries are by equality/regex — the existing regex of `TelemetryWidgetGrid.test` (`/^telemetry-widget-(?!empty|grid)/`) keeps working. No changes.
+- **R5 — VAG catalog flash before hydration** (initial fallback state -> swap to discovery after loading): accepted and documented — it is the price of CA2 (never empty); the swap is a single re-render. CA7 (manual) validates it visually.
+- **R6 — Double format in the same list** (pins `'IDE00193'` and `'DID:0093'` coexisting): `sanitizePinned` migrates BEFORE dedupe -> they collapse into a single ref. Dedicated test §8.3.
+- **R7 — `refs.join(',')` of `useLiveReadings`**: canonical refs contain no commas — format invariant (`^(PID|DID):[0-9A-F]+$`). No changes in the hook.
 
 ---
 
-## 5. Lib pura — código normativo
+## 4. (reserved — no new shared types outside the files below)
 
-### 5.1 `core/value_objects/sensor_definition.ts` — AÑADIR al final (nada existente se toca)
+---
+
+## 5. Pure lib — normative code
+
+### 5.1 `core/value_objects/sensor_definition.ts` — APPEND at the end (nothing existing is touched)
 
 ```ts
 const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)$/;
 
 /**
- * Inversa de sensorKey (SPEC 0034): 'PID:0C' → { kind: 'PID', code: '0C' };
- * cualquier otro string (p. ej. el odxId legado 'IDE00193') → null.
- * Nota: duplica deliberadamente el patrón de parseRefString (sensor_reader,
- * 0033) para no invertir la dependencia core←services; mantener en sync.
+ * Inverse of sensorKey (SPEC 0034): 'PID:0C' -> { kind: 'PID', code: '0C' };
+ * any other string (e.g. the legacy odxId 'IDE00193') -> null.
+ * Note: deliberately duplicates the parseRefString pattern (sensor_reader,
+ * 0033) so as not to invert the core<-services dependency; keep in sync.
  */
 export function parseSensorKey(key: string): { kind: CodeKind; code: string } | null {
   const match = SENSOR_KEY_PATTERN.exec(key);
@@ -96,7 +96,7 @@ export function parseSensorKey(key: string): { kind: CodeKind; code: string } | 
 }
 ```
 
-### 5.2-5.3 `lib/sensor_display_catalog.ts` — FICHERO ÍNTEGRO RESULTANTE
+### 5.2-5.3 `lib/sensor_display_catalog.ts` — RESULTING WHOLE FILE
 
 ```ts
 import type { SensorCatalogEntry } from '@/lib/sensor_catalog';
@@ -106,11 +106,11 @@ import { parseSensorKey, sensorKey } from '@/core/value_objects/sensor_definitio
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 
 /**
- * Metadatos de PRESENTACIÓN por ref canónica ('PID:0C'/'DID:0093') u odxId
- * legado ('IDE00193'), resueltos sobre TODO el catálogo 0032 (SPEC 0034, RF2/
- * RF4). Heurística de render: vizKind SIEMPRE viene de la SensorDefinition
- * curada; extras no modelados (gaugeMax/thresholds) desde PRESENTATION_EXTRAS;
- * sin extras → gaugeMax null (el Gauge cae a meta.max) y thresholds null.
+ * PRESENTATION metadata per canonical ref ('PID:0C'/'DID:0093') or legacy
+ * odxId ('IDE00193'), resolved over the WHOLE 0032 catalog (SPEC 0034, RF2/
+ * RF4). Render heuristic: vizKind ALWAYS comes from the curated SensorDefinition;
+ * unmodelled extras (gaugeMax/thresholds) from PRESENTATION_EXTRAS;
+ * no extras -> gaugeMax null (the Gauge falls back to meta.max) and thresholds null.
  */
 
 export type VizKind = 'line' | 'gauge' | 'boolean';
@@ -125,7 +125,7 @@ export interface DisplayMeta {
   category: string;
   vizKind: VizKind;
   decimals: number;
-  gaugeMax: number | null; // techo del gauge; null para line/boolean
+  gaugeMax: number | null; // gauge ceiling; null for line/boolean
   thresholds: readonly GaugeThreshold[] | null;
 }
 
@@ -133,16 +133,16 @@ export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry {} 
 
 export const MAX_WIDGETS = 3;
 
-/** Refs canónicas del catálogo VAG curado, en orden de fichero (0032 §4). */
+/** Canonical refs of the curated VAG catalog, in file order (0032 §4). */
 const VAG_REFS: readonly string[] = loadVagCatalog().map((d) => sensorKey(d.kind, d.code));
 
-/** Fallback estático síncrono (sin descubrimiento): los 3 HVAC VAG como refs canónicas (RF4). */
+/** Synchronous static fallback (no discovery): the 3 VAG HVAC as canonical refs (RF4). */
 export const DEFAULT_PINNED: readonly string[] = VAG_REFS.slice(0, MAX_WIDGETS);
 
 /**
- * Extras de presentación aún no modelados en SensorDefinition (techo de gauge
- * y umbrales), claveados por odxId (entradas VAG) o ref canónica (resto).
- * Valores idénticos a los del hardcode previo a SPEC 0032.
+ * Presentation extras not yet modelled in SensorDefinition (gauge ceiling
+ * and thresholds), keyed by odxId (VAG entries) or canonical ref (the rest).
+ * Values identical to the pre-SPEC 0032 hardcode.
  */
 const PRESENTATION_EXTRAS: Readonly<Record<string, Pick<DisplayMeta, 'gaugeMax' | 'thresholds'>>> = {
   IDE00193: {
@@ -164,12 +164,12 @@ function toDisplayMeta(def: SensorDefinition): DisplayMeta {
   return { category: def.category, vizKind: def.vizKind, decimals: def.decimals, ...presentationExtras(def) };
 }
 
-/** Registro legado por odxId (retro-compat 0026; lo assertan los tests de 0026). Idéntico a pre-0034. */
+/** Legacy registry by odxId (0026 backward compat; asserted by the 0026 tests). Identical to pre-0034. */
 export const DISPLAY_META: Readonly<Record<string, DisplayMeta>> = Object.fromEntries(
   loadVagCatalog().map((def): [string, DisplayMeta] => [def.odxId ?? def.code, toDisplayMeta(def)])
 );
 
-/** Resuelve la SensorDefinition detrás de una ref canónica o de un odxId legado. */
+/** Resolves the SensorDefinition behind a canonical ref or a legacy odxId. */
 function definitionForRef(ref: string): SensorDefinition | undefined {
   if (parseSensorKey(ref)) {
     return catalogIndex().get(ref);
@@ -178,10 +178,10 @@ function definitionForRef(ref: string): SensorDefinition | undefined {
 }
 
 /**
- * ref/odxId → dominio + presentación sobre TODO el catálogo 0032 (21 entradas).
- * undefined si no hay entrada (p. ej. un código SUPPORTED sin identificar: sin
- * fórmula no hay render — no anclable, RF2). `did` del resultado = el ref de
- * entrada (clave de UI del llamador), NO se normaliza.
+ * ref/odxId -> domain + presentation over the WHOLE 0032 catalog (21 entries).
+ * undefined if there is no entry (e.g. an unidentified SUPPORTED code: without a
+ * formula there is no render — not pinnable, RF2). The result's `did` = the input
+ * ref (the caller's UI key), it is NOT normalized.
  */
 export function getDisplayMeta(ref: string): ResolvedDisplayMeta | undefined {
   const def = definitionForRef(ref);
@@ -199,10 +199,10 @@ export function getDisplayMeta(ref: string): ResolvedDisplayMeta | undefined {
   };
 }
 
-/** Etiqueta de la categoría "todas". */
+/** Label of the "all" category. */
 export const ALL_CATEGORY = 'Todos';
 
-/** ['Todos', ...categorías presentes en orden de aparición]. OCP: derivado del catálogo. */
+/** ['Todos', ...categories present in order of appearance]. OCP: derived from the catalog. */
 export function listCategories(refs: readonly string[]): string[] {
   const seen: string[] = [];
   for (const ref of refs) {
@@ -214,7 +214,7 @@ export function listCategories(refs: readonly string[]): string[] {
   return [ALL_CATEGORY, ...seen];
 }
 
-/** Refs que pasan el filtro. ALL_CATEGORY → todas. Función pura (CA7 0026). */
+/** Refs that pass the filter. ALL_CATEGORY -> all. Pure function (CA7 0026). */
 export function filterByCategory(refs: readonly string[], category: string): string[] {
   if (category === ALL_CATEGORY) {
     return [...refs];
@@ -222,7 +222,7 @@ export function filterByCategory(refs: readonly string[], category: string): str
   return refs.filter((r) => getDisplayMeta(r)?.category === category);
 }
 
-/** Estado del botón anclar. (portado de telemetry_advanced.js) */
+/** Pin button state. (ported from telemetry_advanced.js) */
 export type PinState = 'pinned' | 'available' | 'limit';
 
 export function pinButtonState(ref: string, pinned: readonly string[]): PinState {
@@ -239,9 +239,9 @@ export const PIN_LABELS: Record<PinState, string> = {
 };
 
 /**
- * Migración RF4/CA4: un odxId persistido pre-0034 ('IDE00193') → su ref
- * canónica ('DID:0093'); una ref canónica pasa tal cual; un string desconocido
- * se devuelve sin cambios (lo filtrará sanitizePinned).
+ * RF4/CA4 migration: a pre-0034 persisted odxId ('IDE00193') -> its canonical
+ * ref ('DID:0093'); a canonical ref passes as is; an unknown string
+ * is returned unchanged (sanitizePinned will filter it).
  */
 export function migrateStoredPin(stored: string): string {
   if (parseSensorKey(stored)) {
@@ -251,26 +251,26 @@ export function migrateStoredPin(stored: string): string {
   return def ? sensorKey(def.kind, def.code) : stored;
 }
 
-/** Migra + dedup + filtra a refs renderizables + cap a MAX_WIDGETS. PUEDE devolver vacía (el fallback lo pone el llamador). */
+/** Migrates + dedupes + filters to renderable refs + caps to MAX_WIDGETS. MAY return empty (the caller supplies the fallback). */
 export function sanitizePinned(stored: readonly string[]): string[] {
   const migrated = stored.map(migrateStoredPin);
   return [...new Set(migrated)].filter((r) => getDisplayMeta(r) !== undefined).slice(0, MAX_WIDGETS);
 }
 
-/** normalizePinned de 0026, generalizado: nunca vacía → DEFAULT_PINNED. */
+/** normalizePinned from 0026, generalized: never empty -> DEFAULT_PINNED. */
 export function normalizePinned(stored: readonly string[]): string[] {
   const valid = sanitizePinned(stored);
   return valid.length ? valid : [...DEFAULT_PINNED];
 }
 
-/** Forma mínima que necesita el default de pins (IdentifiedSensor es estructuralmente asignable). */
+/** Minimal shape needed by the pin default (IdentifiedSensor is structurally assignable). */
 export interface PinCandidate {
   readonly identified: boolean;
   readonly kind: CodeKind;
   readonly code: string;
 }
 
-/** RF4: default del vehículo = primeros MAX_WIDGETS identificados-con-fórmula; sin identificados → VAG. */
+/** RF4: vehicle default = first MAX_WIDGETS identified-with-formula; no identified -> VAG. */
 export function defaultPinnedRefs(sensors: readonly PinCandidate[]): string[] {
   const refs = sensors
     .filter((s) => s.identified)
@@ -280,24 +280,24 @@ export function defaultPinnedRefs(sensors: readonly PinCandidate[]): string[] {
 }
 ```
 
-### 5.4 `lib/identify_codes.ts` — AÑADIR (import `loadVagCatalog` a la cabecera; nada existente se toca)
+### 5.4 `lib/identify_codes.ts` — ADD (import `loadVagCatalog` in the header; nothing existing is touched)
 
 ```ts
-/** Type guard para narrowing en pantallas (SPEC 0034). */
+/** Type guard for narrowing in screens (SPEC 0034). */
 export function isIdentified(s: IdentifiedSensor): s is IdentifiedKnownSensor {
   return s.identified;
 }
 
-/** Etiqueta técnica sin DiscoveredCode (mismo formato que codeLabel: 'PID 0C' / 'IDE0093'). */
+/** Technical label without a DiscoveredCode (same format as codeLabel: 'PID 0C' / 'IDE0093'). */
 function syntheticLabel(kind: CodeKind, code: string): string {
   return kind === 'PID' ? `PID ${code}` : `IDE${code}`;
 }
 
 /**
- * Fallback de RF1 (SPEC 0034): el catálogo VAG curado como sensores
- * identificados sintéticos cuando no hay descubrimiento persistido.
- * Identidades, no lecturas: payloadLength 0 y sampleBytes [] — el catálogo
- * curado NUNCA inventa datos (regla 0025).
+ * RF1 fallback (SPEC 0034): the curated VAG catalog as synthetic
+ * identified sensors when there is no persisted discovery.
+ * Identities, not readings: payloadLength 0 and sampleBytes [] — the curated
+ * catalog NEVER invents data (rule 0025).
  */
 export function fallbackVagSensors(ecuAddress: string = '7E0'): IdentifiedKnownSensor[] {
   return loadVagCatalog().map((definition) => ({
@@ -313,10 +313,10 @@ export function fallbackVagSensors(ecuAddress: string = '7E0'): IdentifiedKnownS
 }
 ```
 
-### 5.5 `lib/discovered_code_view.ts` — AÑADIR al final (nada existente se toca)
+### 5.5 `lib/discovered_code_view.ts` — APPEND at the end (nothing existing is touched)
 
 ```ts
-/** Payload muestreado → hex legible: [0x1A, 0xF8] → '1A F8'; vacío → '—' (SPEC 0034, RF2). */
+/** Sampled payload -> readable hex: [0x1A, 0xF8] -> '1A F8'; empty -> '—' (SPEC 0034, RF2). */
 export function sampleBytesHex(bytes: readonly number[]): string {
   if (bytes.length === 0) {
     return '—';
@@ -327,9 +327,9 @@ export function sampleBytesHex(bytes: readonly number[]): string {
 
 ---
 
-## 6. Servicios y hooks — código normativo
+## 6. Services and hooks — normative code
 
-### 6.1 `services/identified_catalog.ts` (NUEVO — fichero íntegro)
+### 6.1 `services/identified_catalog.ts` (NEW — whole file)
 
 ```ts
 import { loadDiscoveryReport } from '@/services/discovery_repository';
@@ -337,7 +337,7 @@ import { LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS } from '@/services/discovery_runn
 import { identifyCodes, fallbackVagSensors } from '@/lib/identify_codes';
 import type { IdentifiedSensor } from '@/lib/identify_codes';
 
-/** Origen de la lista de sensores expuesta a la UI (RF1). */
+/** Origin of the sensor list exposed to the UI (RF1). */
 export type CatalogSource = 'discovery' | 'fallback';
 
 export interface IdentifiedCatalogResult {
@@ -345,16 +345,16 @@ export interface IdentifiedCatalogResult {
   readonly source: CatalogSource;
 }
 
-/** Fallback síncrono (CA2): identidades del catálogo VAG curado — pantallas nunca vacías. */
+/** Synchronous fallback (CA2): identities of the curated VAG catalog — screens never empty. */
 export function fallbackCatalog(): IdentifiedCatalogResult {
   return { sensors: fallbackVagSensors(DEFAULT_ECU_ADDRESS), source: 'fallback' };
 }
 
 /**
- * RF1, núcleo sin React: DiscoveredCode persistidos (SQLite, par vehículo/ECU
- * único de la app) × identifyCodes (0032). Sin descubrimiento, sin ningún
- * SUPPORTED, o ante error → fallback VAG. Nunca lanza (patrón
- * loadPinnedWidgets: resiliencia por degradación, no por excepción).
+ * RF1, React-free core: persisted DiscoveredCodes (SQLite, the app's single
+ * vehicle/ECU pair) x identifyCodes (0032). With no discovery, with no
+ * SUPPORTED at all, or on error -> VAG fallback. Never throws (pattern
+ * loadPinnedWidgets: resilience by degradation, not by exception).
  */
 export async function loadIdentifiedCatalog(): Promise<IdentifiedCatalogResult> {
   try {
@@ -366,13 +366,13 @@ export async function loadIdentifiedCatalog(): Promise<IdentifiedCatalogResult> 
       }
     }
   } catch {
-    // resiliente: cae al fallback
+    // resilient: falls back
   }
   return fallbackCatalog();
 }
 ```
 
-### 6.2 `hooks/useIdentifiedCatalog.ts` (NUEVO — fichero íntegro)
+### 6.2 `hooks/useIdentifiedCatalog.ts` (NEW — whole file)
 
 ```ts
 import { useEffect, useRef, useState } from 'react';
@@ -380,7 +380,7 @@ import { loadIdentifiedCatalog, fallbackCatalog } from '@/services/identified_ca
 import type { CatalogSource } from '@/services/identified_catalog';
 import type { IdentifiedSensor } from '@/lib/identify_codes';
 
-/** Estado expuesto por useIdentifiedCatalog (RF1). */
+/** State exposed by useIdentifiedCatalog (RF1). */
 export interface UseIdentifiedCatalog {
   sensors: readonly IdentifiedSensor[];
   source: CatalogSource;
@@ -388,17 +388,17 @@ export interface UseIdentifiedCatalog {
 }
 
 /**
- * RF1: fuente de datos unificada de las pantallas de telemetría. Hidrata UNA
- * vez al montar (patrón usePinnedWidgets); estado inicial = fallback VAG
- * síncrono, así ninguna pantalla queda vacía ni antes de ready (CA2).
- * Resiliente: un fallo de carga conserva el fallback y marca ready.
+ * RF1: unified data source of the telemetry screens. Hydrates ONCE on
+ * mount (usePinnedWidgets pattern); initial state = synchronous VAG
+ * fallback, so no screen is empty, not even before ready (CA2).
+ * Resilient: a load failure keeps the fallback and sets ready.
  */
 export function useIdentifiedCatalog(): UseIdentifiedCatalog {
   const [state, setState] = useState<UseIdentifiedCatalog>(() => ({ ...fallbackCatalog(), ready: false }));
   const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return; // hidratar exactamente una vez
+    if (startedRef.current) return; // hydrate exactly once
     startedRef.current = true;
     let cancelled = false;
     loadIdentifiedCatalog()
@@ -417,14 +417,14 @@ export function useIdentifiedCatalog(): UseIdentifiedCatalog {
 }
 ```
 
-### 6.3 `services/discovery_runner.ts` — AÑADIR junto a `LOCAL_VEHICLE_ID` (nada más se toca)
+### 6.3 `services/discovery_runner.ts` — ADD next to `LOCAL_VEHICLE_ID` (nothing else is touched)
 
 ```ts
-/** ECU objetivo por defecto de la app mono-vehículo (misma constante que usa CodeDiscoveryService). */
+/** Default target ECU of the single-vehicle app (same constant used by CodeDiscoveryService). */
 export const DEFAULT_ECU_ADDRESS = '7E0';
 ```
 
-### 6.4 `services/widget_repository.ts` — `loadPinnedWidgets` REESCRITA (imports y `savePinnedWidgets` + `logWidgetError` + `PinnedRow` se conservan; los imports pasan a)
+### 6.4 `services/widget_repository.ts` — `loadPinnedWidgets` REWRITTEN (imports and `savePinnedWidgets` + `logWidgetError` + `PinnedRow` are kept; the imports become)
 
 ```ts
 import { execAsync, initConnectionTables } from '@/db/database';
@@ -436,10 +436,10 @@ import { logWarn } from '@/lib/logger';
 
 ```ts
 /**
- * Lee los pins (ORDER BY position), migra el formato legado 'IDE00193' →
- * 'DID:0093' (RF4/CA4) y filtra a refs renderizables. Sin pins válidos →
- * default del vehículo (primeros identificados del descubrimiento; VAG si no
- * hay). Error → DEFAULT_PINNED. Nunca lanza.
+ * Reads the pins (ORDER BY position), migrates the legacy format 'IDE00193' ->
+ * 'DID:0093' (RF4/CA4) and filters to renderable refs. No valid pins ->
+ * vehicle default (first identified from discovery; VAG if there is
+ * none). Error -> DEFAULT_PINNED. Never throws.
  */
 export async function loadPinnedWidgets(): Promise<string[]> {
   try {
@@ -461,29 +461,29 @@ export async function loadPinnedWidgets(): Promise<string[]> {
 }
 ```
 
-`savePinnedWidgets` VERBATIM sin cambios (persiste lo que llegue; tras la hidratación el store ya contiene refs canónicas, así que el write-through re-persiste migrado sin código extra).
+`savePinnedWidgets` VERBATIM unchanged (persists whatever arrives; after hydration the store already contains canonical refs, so the write-through re-persists migrated with no extra code).
 
 ---
 
-## 7. Pantallas — código normativo
+## 7. Screens — normative code
 
-### 7.1 `screens/HomeScreen.tsx` — diff normativo
+### 7.1 `screens/HomeScreen.tsx` — normative diff
 
-**Imports**: ELIMINAR `SensorMenu` y `SENSOR_CATALOG`/`SensorCatalogEntry`; AÑADIR:
+**Imports**: REMOVE `SensorMenu` and `SENSOR_CATALOG`/`SensorCatalogEntry`; ADD:
 
 ```ts
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
 import { isIdentified } from '@/lib/identify_codes';
 ```
 
-**Cuerpo del componente**: ELIMINAR `handleSelect`; AÑADIR tras `const readings = useLiveReadings(pinned);`:
+**Component body**: REMOVE `handleSelect`; ADD after `const readings = useLiveReadings(pinned);`:
 
 ```ts
 const { sensors, source } = useIdentifiedCatalog();
 const identifiedCount = sensors.filter(isIdentified).length;
 ```
 
-**JSX**: el bloque `<SensorMenu sensors={SENSOR_CATALOG} onSelect={handleSelect} />` se SUSTITUYE por:
+**JSX**: the block `<SensorMenu sensors={SENSOR_CATALOG} onSelect={handleSelect} />` is REPLACED by:
 
 ```tsx
 <View testID="home-sensor-catalog" style={styles.catalogPanel}>
@@ -509,9 +509,9 @@ const identifiedCount = sensors.filter(isIdentified).length;
 </View>
 ```
 
-**Botón de diagnóstico** (RF6, mismo testID y navegación): el texto `Diagnóstico BLE (RF7)` pasa a `Probar conexión`.
+**Diagnostic button** (RF6, same testID and navigation): the text `Diagnóstico BLE (RF7)` becomes `Probar conexión`.
 
-**Estilos**: AÑADIR a `styles` (el resto verbatim):
+**Styles**: ADD to `styles` (the rest verbatim):
 
 ```ts
 catalogPanel: {
@@ -527,9 +527,9 @@ catalogButton: {
 },
 ```
 
-Doc-comment del componente: actualizar la mención "SensorMenu (SPEC 0008)" a "panel de catálogo de sensores (SPEC 0034)".
+Component doc-comment: update the mention "SensorMenu (SPEC 0008)" to "sensor catalog panel (SPEC 0034)".
 
-### 7.2 `screens/TelemetryAdvancedScreen.tsx` — FICHERO ÍNTEGRO RESULTANTE
+### 7.2 `screens/TelemetryAdvancedScreen.tsx` — RESULTING WHOLE FILE
 
 ```tsx
 import React, { useEffect, useMemo, useState } from 'react';
@@ -554,7 +554,7 @@ import { LineChart } from '@/components/LineChart';
 import { colors, spacing, radii, fonts } from '@/theme/tokens';
 import type { TelemetryAdvancedScreenProps } from '@/navigation/types';
 
-/** Chip de filtro por categoría. */
+/** Category filter chip. */
 function FilterChip({ cat, active, onPress }: { cat: string; active: boolean; onPress: () => void }): React.JSX.Element {
   return (
     <Pressable testID={`adv-filter-${cat}`} accessibilityRole="button" onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
@@ -563,7 +563,7 @@ function FilterChip({ cat, active, onPress }: { cat: string; active: boolean; on
   );
 }
 
-/** Fila de un código SUPPORTED sin entrada de catálogo (RF2): etiqueta + payload + chip. Sin viz ni anclaje. */
+/** Row of a SUPPORTED code without a catalog entry (RF2): label + payload + chip. No viz or pinning. */
 function UnknownRow({ sensor }: { sensor: UnidentifiedSensor }): React.JSX.Element {
   const base = `adv-unknown-${sensor.kind}-${sensor.code}`;
   return (
@@ -582,12 +582,12 @@ function UnknownRow({ sensor }: { sensor: UnidentifiedSensor }): React.JSX.Eleme
 }
 
 /**
- * Vista avanzada catálogo-dirigida (SPEC 0034, RF2): lista los sensores del
- * vehículo (useIdentifiedCatalog: descubrimiento persistido × catálogo 0032,
- * fallback VAG con aviso) + chips de filtro por categoría + anclar/desanclar
- * por fila (refs canónicas, mismo estado que Home) + modal de gráfica para
- * vizKind 'line' + sección de códigos sin identificar. `_props` opcional →
- * montable en tests sin navegador.
+ * Catalog-driven advanced view (SPEC 0034, RF2): lists the vehicle's sensors
+ * (useIdentifiedCatalog: persisted discovery x 0032 catalog,
+ * VAG fallback with notice) + category filter chips + pin/unpin
+ * per row (canonical refs, same state as Home) + chart modal for
+ * vizKind 'line' + section of unidentified codes. Optional `_props` ->
+ * mountable in tests without a navigator.
  */
 export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps>): React.JSX.Element {
   const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
@@ -692,7 +692,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
 }
 ```
 
-**Estilos**: los actuales VERBATIM, AÑADIENDO:
+**Styles**: the current ones VERBATIM, ADDING:
 
 ```ts
 notice: {
@@ -741,13 +741,13 @@ unknownChip: {
 }
 ```
 
-(`colors.warn` existe en tokens — lo usa `SettingsScreen.statusChipColor`.)
+(`colors.warn` exists in tokens — used by `SettingsScreen.statusChipColor`.)
 
 ---
 
-## 8. Especificación EXACTA de tests (Agente Tests)
+## 8. EXACT test specification (Tests Agent)
 
-Reglas TS-estrictas (lección §37): cero `any` implícito; fixtures `DiscoveredCode` SIEMPRE vía `DiscoveredCode.create` (SUPPORTED exige `payloadLength`+`sampleBytes` coherentes; LOCKED/NEGATIVE exigen `nrc`); `DiscoveryReport` vía `DiscoveryReport.create`. Pantallas con `@testing-library/react-native`. **Helper de fixture compartido normativo** (repetir por fichero, no crear módulo compartido):
+Strict-TS rules (lesson §37): zero implicit `any`; `DiscoveredCode` fixtures ALWAYS via `DiscoveredCode.create` (SUPPORTED requires coherent `payloadLength`+`sampleBytes`; LOCKED/NEGATIVE require `nrc`); `DiscoveryReport` via `DiscoveryReport.create`. Screens with `@testing-library/react-native`. **Normative shared fixture helper** (repeat per file, do not create a shared module):
 
 ```ts
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
@@ -756,7 +756,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
-  if (!definition) throw new Error(`fixture: ${kind}:${code} no está en el catálogo 0032`);
+  if (!definition) throw new Error(`fixture: ${kind}:${code} is not in the 0032 catalog`);
   return {
     kind, code, ecuAddress: '7E0',
     label: kind === 'PID' ? `PID ${code}` : `IDE${code}`,
@@ -773,9 +773,9 @@ function unknownFixture(kind: CodeKind, code: string, sampleBytes: number[]): Un
 }
 ```
 
-### 8.1 `src/services/identified_catalog.test.ts` (NUEVO)
+### 8.1 `src/services/identified_catalog.test.ts` (NEW)
 
-Mock del repositorio (el resto de la cadena es real y pura):
+Repository mock (the rest of the chain is real and pure):
 
 ```ts
 const mockLoadReport = jest.fn();
@@ -788,16 +788,16 @@ import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 ```
 
-Helper `supported(kind, id, sampleBytes)` idéntico al de `identify_codes.test.ts` (0032 §8.2). `beforeEach`: `jest.clearAllMocks()`.
+Helper `supported(kind, id, sampleBytes)` identical to the one in `identify_codes.test.ts` (0032 §8.2). `beforeEach`: `jest.clearAllMocks()`.
 
-- `it('consulta el par (LOCAL_VEHICLE_ID, 7E0)')`: `mockLoadReport.mockResolvedValue(null); await loadIdentifiedCatalog();` → `expect(mockLoadReport).toHaveBeenCalledWith('seat-ibiza-6f', '7E0');`
-- `it('CA1: cruza el descubrimiento con el catálogo y solo expone SUPPORTED')`: report `DiscoveryReport.create('seat-ibiza-6f', '7E0', [supported('PID','0C',[0x1a,0xf8]), supported('PID','0D',[0x78]), supported('DID','0093',[0x18]), supported('PID','AB',[0x01,0x02]), DiscoveredCode.create({kind:'PID', id:'05', ecuAddress:'7E0', status:'NOT_SUPPORTED'}), DiscoveredCode.create({kind:'DID', id:'0001', ecuAddress:'7E0', status:'LOCKED', nrc:0x33})])` → resultado: `source === 'discovery'`, `sensors` `toHaveLength(4)`, orden preservado; `sensors[0]` identified true con `definition.name === 'Régimen motor'`; `sensors[1].identified === true` (`'Velocidad del vehículo'`); `sensors[2]` (`'Presión Refrigerante HVAC'`, `definition.odxId === 'IDE00193'`); `sensors[3].identified === false` con `label === 'PID AB'`.
-- `it('CA2: sin descubrimiento persistido devuelve el fallback VAG')`: `mockLoadReport.mockResolvedValue(null)` → `source === 'fallback'`, `sensors` length 3, todos `identified === true`, `sensors.map((s) => s.code)` `toEqual(['0093','0001','0002'])`, `sensors[0].label === 'IDE0093'`, `payloadLength === 0` y `sampleBytes` `toEqual([])` en todos.
-- `it('un descubrimiento sin ningún SUPPORTED cae al fallback (pantallas nunca vacías)')`: report solo con NOT_SUPPORTED/INCONCLUSIVE → `source === 'fallback'`.
-- `it('un fallo del repositorio cae al fallback sin lanzar')`: `mockLoadReport.mockRejectedValue(new Error('sqlite'))` → resuelve con `source === 'fallback'`.
-- `it('fallbackCatalog es síncrono y marca source fallback')`: `fallbackCatalog().source === 'fallback'` y `sensors` length 3.
+- `it('queries the (LOCAL_VEHICLE_ID, 7E0) pair')`: `mockLoadReport.mockResolvedValue(null); await loadIdentifiedCatalog();` -> `expect(mockLoadReport).toHaveBeenCalledWith('seat-ibiza-6f', '7E0');`
+- `it('CA1: crosses discovery with the catalog and only exposes SUPPORTED')`: report `DiscoveryReport.create('seat-ibiza-6f', '7E0', [supported('PID','0C',[0x1a,0xf8]), supported('PID','0D',[0x78]), supported('DID','0093',[0x18]), supported('PID','AB',[0x01,0x02]), DiscoveredCode.create({kind:'PID', id:'05', ecuAddress:'7E0', status:'NOT_SUPPORTED'}), DiscoveredCode.create({kind:'DID', id:'0001', ecuAddress:'7E0', status:'LOCKED', nrc:0x33})])` -> result: `source === 'discovery'`, `sensors` `toHaveLength(4)`, order preserved; `sensors[0]` identified true with `definition.name === 'Régimen motor'`; `sensors[1].identified === true` (`'Velocidad del vehículo'`); `sensors[2]` (`'Presión Refrigerante HVAC'`, `definition.odxId === 'IDE00193'`); `sensors[3].identified === false` with `label === 'PID AB'`.
+- `it('CA2: without persisted discovery returns the VAG fallback')`: `mockLoadReport.mockResolvedValue(null)` -> `source === 'fallback'`, `sensors` length 3, all `identified === true`, `sensors.map((s) => s.code)` `toEqual(['0093','0001','0002'])`, `sensors[0].label === 'IDE0093'`, `payloadLength === 0` and `sampleBytes` `toEqual([])` in all.
+- `it('a discovery without any SUPPORTED falls back (screens never empty)')`: report with only NOT_SUPPORTED/INCONCLUSIVE -> `source === 'fallback'`.
+- `it('a repository failure falls back without throwing')`: `mockLoadReport.mockRejectedValue(new Error('sqlite'))` -> resolves with `source === 'fallback'`.
+- `it('fallbackCatalog is synchronous and marks source fallback')`: `fallbackCatalog().source === 'fallback'` and `sensors` length 3.
 
-### 8.2 `src/hooks/useIdentifiedCatalog.test.ts` (NUEVO)
+### 8.2 `src/hooks/useIdentifiedCatalog.test.ts` (NEW)
 
 ```ts
 const mockLoadCatalog = jest.fn();
@@ -810,53 +810,53 @@ import { renderHook, waitFor } from '@testing-library/react-native';
 import { useIdentifiedCatalog } from './useIdentifiedCatalog';
 ```
 
-(`jest.requireActual` conserva `fallbackCatalog` real — el hook lo usa para el estado inicial. `requireActual` aquí NO toca SQLite: `fallbackCatalog` es puro.)
+(`jest.requireActual` keeps the real `fallbackCatalog` — the hook uses it for the initial state. `requireActual` here does NOT touch SQLite: `fallbackCatalog` is pure.)
 
-- `it('expone el fallback VAG síncronamente antes de hidratar (CA2)')`: `mockLoadCatalog.mockReturnValue(new Promise(() => {}));` → `result.current.ready === false`, `result.current.source === 'fallback'`, `result.current.sensors` length 3.
-- `it('hidrata con el resultado del servicio y marca ready')`: `mockLoadCatalog.mockResolvedValue({ sensors: [identifiedFixture('PID', '0C')], source: 'discovery' });` → `waitFor` `ready === true`; `source === 'discovery'`; `sensors[0].code === '0C'`.
-- `it('conserva el fallback y marca ready si la carga falla')`: `mockLoadCatalog.mockRejectedValue(new Error('boom'))` → `waitFor` `ready === true`, `source === 'fallback'`, sensors length 3.
-- `it('hidrata exactamente una vez aunque re-renderice')`: `mockLoadCatalog.mockResolvedValue({ sensors: [], source: 'discovery' })`… usar `{ rerender }` y tras `waitFor(ready)`, `rerender(undefined)`; `expect(mockLoadCatalog).toHaveBeenCalledTimes(1);` (nota: el servicio con `sensors: []` no ocurre en producción — aquí solo cuenta llamadas).
+- `it('exposes the VAG fallback synchronously before hydrating (CA2)')`: `mockLoadCatalog.mockReturnValue(new Promise(() => {}));` -> `result.current.ready === false`, `result.current.source === 'fallback'`, `result.current.sensors` length 3.
+- `it('hydrates with the service result and sets ready')`: `mockLoadCatalog.mockResolvedValue({ sensors: [identifiedFixture('PID', '0C')], source: 'discovery' });` -> `waitFor` `ready === true`; `source === 'discovery'`; `sensors[0].code === '0C'`.
+- `it('keeps the fallback and sets ready if loading fails')`: `mockLoadCatalog.mockRejectedValue(new Error('boom'))` -> `waitFor` `ready === true`, `source === 'fallback'`, sensors length 3.
+- `it('hydrates exactly once even if it re-renders')`: `mockLoadCatalog.mockResolvedValue({ sensors: [], source: 'discovery' })`... use `{ rerender }` and after `waitFor(ready)`, `rerender(undefined)`; `expect(mockLoadCatalog).toHaveBeenCalledTimes(1);` (note: the service with `sensors: []` does not occur in production — here it only counts calls).
 
-### 8.3 `src/lib/sensor_display_catalog.test.ts` (ACTUALIZADO)
+### 8.3 `src/lib/sensor_display_catalog.test.ts` (UPDATED)
 
-SE CONSERVAN VERBATIM: los 4 casos de `getDisplayMeta` legado (IDE00193/IDE00201/IDE00202/IDE99999), `pinButtonState` (3 casos + PIN_LABELS), `MAX_WIDGETS is 3`, `DISPLAY_META has an entry for every catalog DID` (con `ALL_DIDS` legado). SE ACTUALIZAN/AÑADEN:
+KEPT VERBATIM: the 4 legacy `getDisplayMeta` cases (IDE00193/IDE00201/IDE00202/IDE99999), `pinButtonState` (3 cases + PIN_LABELS), `MAX_WIDGETS is 3`, `DISPLAY_META has an entry for every catalog DID` (with legacy `ALL_DIDS`). UPDATED/ADDED:
 
-- AÑADIR `describe('getDisplayMeta — refs canónicas (SPEC 0034)')`:
-  - `it('resuelve DID:0093 igual que IDE00193 pero con did = la ref de entrada')`: `const meta = getDisplayMeta('DID:0093');` → `meta?.did === 'DID:0093'`, `meta?.name === 'Presión Refrigerante HVAC'`, `meta?.vizKind === 'gauge'`, `meta?.gaugeMax === 30`, `meta?.thresholds` `toHaveLength(3)`, `meta?.category === 'Climatización'`.
-  - `it('resuelve un PID estándar del catálogo 0032')`: `getDisplayMeta('PID:0C')` → `{ did: 'PID:0C', name: 'Régimen motor', unit: 'rpm', kind: 'LINEAR', vizKind: 'gauge', min: 0, max: 16383.75, decimals: 0, gaugeMax: null, thresholds: null, category: 'Motor' }` (assert campo a campo o `toMatchObject`).
-  - `it('devuelve undefined para refs fuera de catálogo')`: `getDisplayMeta('DID:ABCD')` y `getDisplayMeta('PID:ZZ')` → undefined.
-- `listCategories`: AÑADIR `it('deriva categorías de refs canónicas mixtas')`: `listCategories(['PID:0C', 'PID:0D', 'DID:0093'])` → `['Todos', 'Motor', 'Vehículo', 'Climatización']`. (Los 2 casos legados con `ALL_DIDS` se conservan.)
-- `filterByCategory`: casos legados se conservan; AÑADIR `expect(filterByCategory(['PID:0C', 'PID:0D'], 'Motor')).toEqual(['PID:0C']);`
-- AÑADIR `describe('migrateStoredPin (RF4/CA4)')`:
+- ADD `describe('getDisplayMeta — canonical refs (SPEC 0034)')`:
+  - `it('resolves DID:0093 like IDE00193 but with did = the input ref')`: `const meta = getDisplayMeta('DID:0093');` -> `meta?.did === 'DID:0093'`, `meta?.name === 'Presión Refrigerante HVAC'`, `meta?.vizKind === 'gauge'`, `meta?.gaugeMax === 30`, `meta?.thresholds` `toHaveLength(3)`, `meta?.category === 'Climatización'`.
+  - `it('resolves a standard PID from the 0032 catalog')`: `getDisplayMeta('PID:0C')` -> `{ did: 'PID:0C', name: 'Régimen motor', unit: 'rpm', kind: 'LINEAR', vizKind: 'gauge', min: 0, max: 16383.75, decimals: 0, gaugeMax: null, thresholds: null, category: 'Motor' }` (assert field by field or `toMatchObject`).
+  - `it('returns undefined for refs outside the catalog')`: `getDisplayMeta('DID:ABCD')` and `getDisplayMeta('PID:ZZ')` -> undefined.
+- `listCategories`: ADD `it('derives categories from mixed canonical refs')`: `listCategories(['PID:0C', 'PID:0D', 'DID:0093'])` -> `['Todos', 'Motor', 'Vehículo', 'Climatización']`. (The 2 legacy cases with `ALL_DIDS` are kept.)
+- `filterByCategory`: legacy cases are kept; ADD `expect(filterByCategory(['PID:0C', 'PID:0D'], 'Motor')).toEqual(['PID:0C']);`
+- ADD `describe('migrateStoredPin (RF4/CA4)')`:
   - `expect(migrateStoredPin('IDE00193')).toBe('DID:0093');` `expect(migrateStoredPin('IDE00201')).toBe('DID:0001');` `expect(migrateStoredPin('IDE00202')).toBe('DID:0002');`
   - `expect(migrateStoredPin('PID:0C')).toBe('PID:0C');`
   - `expect(migrateStoredPin('BOGUS')).toBe('BOGUS');`
-- `normalizePinned` — ACTUALIZAR expectativas (salida migrada):
-  - `normalizePinned(['IDE00193', 'BOGUS'])` → `['DID:0093']`
-  - `it('colapsa el mismo sensor en formato legado y canónico (dedupe post-migración)')`: `normalizePinned(['IDE00193', 'DID:0093', 'IDE00201'])` → `['DID:0093', 'DID:0001']`
-  - cap: `normalizePinned(['IDE00193', 'IDE00201', 'IDE00202', 'PID:0C'])` → `toHaveLength(MAX_WIDGETS)`
-  - vacía/bogus → `[...DEFAULT_PINNED]` (se conserva, ahora canónico).
-- `DEFAULT_PINNED` — ACTUALIZAR: `expect([...DEFAULT_PINNED]).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);` (orden normativo 0032 §4).
-- AÑADIR `describe('defaultPinnedRefs (RF4)')` usando `identifiedFixture`/`unknownFixture` (§8 helper):
-  - identificados `[identifiedFixture('PID','0C'), unknownFixture('PID','AB',[0x01]), identifiedFixture('PID','0D')]` → `['PID:0C', 'PID:0D']` (los no identificados no cuentan, orden preservado).
-  - más de 3 identificados → length `MAX_WIDGETS`.
-  - `defaultPinnedRefs([])` → `[...DEFAULT_PINNED]`.
-- AÑADIR `describe('sanitizePinned')`: `sanitizePinned(['BOGUS'])` → `[]` (a diferencia de normalizePinned, sin fallback).
+- `normalizePinned` — UPDATE expectations (migrated output):
+  - `normalizePinned(['IDE00193', 'BOGUS'])` -> `['DID:0093']`
+  - `it('collapses the same sensor in legacy and canonical format (post-migration dedupe)')`: `normalizePinned(['IDE00193', 'DID:0093', 'IDE00201'])` -> `['DID:0093', 'DID:0001']`
+  - cap: `normalizePinned(['IDE00193', 'IDE00201', 'IDE00202', 'PID:0C'])` -> `toHaveLength(MAX_WIDGETS)`
+  - empty/bogus -> `[...DEFAULT_PINNED]` (kept, now canonical).
+- `DEFAULT_PINNED` — UPDATE: `expect([...DEFAULT_PINNED]).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);` (normative order 0032 §4).
+- ADD `describe('defaultPinnedRefs (RF4)')` using `identifiedFixture`/`unknownFixture` (§8 helper):
+  - identified `[identifiedFixture('PID','0C'), unknownFixture('PID','AB',[0x01]), identifiedFixture('PID','0D')]` -> `['PID:0C', 'PID:0D']` (unidentified ones do not count, order preserved).
+  - more than 3 identified -> length `MAX_WIDGETS`.
+  - `defaultPinnedRefs([])` -> `[...DEFAULT_PINNED]`.
+- ADD `describe('sanitizePinned')`: `sanitizePinned(['BOGUS'])` -> `[]` (unlike normalizePinned, no fallback).
 
-### 8.4 `src/services/widget_repository.test.ts` (ACTUALIZADO)
+### 8.4 `src/services/widget_repository.test.ts` (UPDATED)
 
-Mock de expo-sqlite y estructura EXISTENTE se conservan. Cambios:
+The EXISTING expo-sqlite mock and structure are kept. Changes:
 
-- `it('reads DIDs ordered by position and normalizes them')` — ACTUALIZAR expectativa: rows `[{ did: 'IDE00201' }, { did: 'IDE00193' }]` → `expect(result).toEqual(['DID:0001', 'DID:0093']);` (migración RF4/CA4; los asserts del SQL SELECT se conservan).
-- AÑADIR `it('las refs canónicas persistidas pasan tal cual')`: rows `[{ did: 'PID:0C' }]` → `['PID:0C']`.
-- `it('falls back to DEFAULT_PINNED and never rejects on a SQL failure')` — SE CONSERVA VERBATIM (sigue verde: el catch devuelve `[...DEFAULT_PINNED]`).
-- `it('falls back to DEFAULT_PINNED when the persisted list is empty')` — SE CONSERVA (con pins vacíos el flujo pasa por `loadIdentifiedCatalog`: el SELECT de discovery sobre el mock devuelve 0 filas → `loadDiscoveryReport` null → fallback VAG → `defaultPinnedRefs` == `DEFAULT_PINNED`; actualizar SOLO el comentario del caso).
-- AÑADIR `it('sin pins pero con descubrimiento persistido, el default son los identificados del vehículo (RF4)')`: encolar 1º el SELECT de pins vacío y 2º el SELECT de discovery con filas `[{ kind: 'PID', id: '0C', status: 'SUPPORTED', payload_length: 2, sample_bytes: '[26,248]', nrc: null }, { kind: 'PID', id: 'AB', status: 'SUPPORTED', payload_length: 1, sample_bytes: '[1]', nrc: null }]` → `await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C']);` (el no identificado no es anclable).
-- `savePinnedWidgets` — 2 casos SE CONSERVAN VERBATIM.
+- `it('reads DIDs ordered by position and normalizes them')` — UPDATE expectation: rows `[{ did: 'IDE00201' }, { did: 'IDE00193' }]` -> `expect(result).toEqual(['DID:0001', 'DID:0093']);` (RF4/CA4 migration; the SQL SELECT asserts are kept).
+- ADD `it('persisted canonical refs pass as is')`: rows `[{ did: 'PID:0C' }]` -> `['PID:0C']`.
+- `it('falls back to DEFAULT_PINNED and never rejects on a SQL failure')` — KEPT VERBATIM (stays green: the catch returns `[...DEFAULT_PINNED]`).
+- `it('falls back to DEFAULT_PINNED when the persisted list is empty')` — KEPT (with empty pins the flow goes through `loadIdentifiedCatalog`: the discovery SELECT on the mock returns 0 rows -> `loadDiscoveryReport` null -> VAG fallback -> `defaultPinnedRefs` == `DEFAULT_PINNED`; update ONLY the case's comment).
+- ADD `it('with no pins but with persisted discovery, the default is the vehicle's identified sensors (RF4)')`: queue 1st the empty pins SELECT and 2nd the discovery SELECT with rows `[{ kind: 'PID', id: '0C', status: 'SUPPORTED', payload_length: 2, sample_bytes: '[26,248]', nrc: null }, { kind: 'PID', id: 'AB', status: 'SUPPORTED', payload_length: 1, sample_bytes: '[1]', nrc: null }]` -> `await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C']);` (the unidentified one is not pinnable).
+- `savePinnedWidgets` — 2 cases KEPT VERBATIM.
 
-### 8.5 `src/screens/HomeScreen.test.tsx` (ACTUALIZADO)
+### 8.5 `src/screens/HomeScreen.test.tsx` (UPDATED)
 
-Mocks de cabecera pasan a (useConnection igual; nota de hoisting: los `let` van ANTES de los `jest.mock`, patrón ya usado en TelemetryAdvancedScreen.test):
+Header mocks become (useConnection the same; hoisting note: the `let`s go BEFORE the `jest.mock`s, pattern already used in TelemetryAdvancedScreen.test):
 
 ```ts
 const mockReconnect = jest.fn();
@@ -881,46 +881,46 @@ jest.mock('@/hooks/useIdentifiedCatalog', () => ({
 }));
 ```
 
-Imports: quitar `SENSOR_CATALOG`; añadir `import { fallbackVagSensors } from '@/lib/identify_codes';` y `import type { IdentifiedSensor } from '@/lib/identify_codes';` y `import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';`. `beforeEach`/reset: `mockPinned = ['DID:0093', 'DID:0001', 'DID:0002']; mockReadings = {}; mockCatalog = { sensors: fallbackVagSensors(), source: 'fallback', ready: true };`
+Imports: remove `SENSOR_CATALOG`; add `import { fallbackVagSensors } from '@/lib/identify_codes';` and `import type { IdentifiedSensor } from '@/lib/identify_codes';` and `import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';`. `beforeEach`/reset: `mockPinned = ['DID:0093', 'DID:0001', 'DID:0002']; mockReadings = {}; mockCatalog = { sensors: fallbackVagSensors(), source: 'fallback', ready: true };`
 
-SE CONSERVAN VERBATIM (siguen verdes con estos mocks): render sin crash, AppHeader brand, colores de scaffold, pill por estado, health cards, reconnect CA6, DTC deshabilitado, navegación Devices/Settings/Logs/TelemetryAdvanced por menú, panel de alertas.
+KEPT VERBATIM (stay green with these mocks): render without crash, AppHeader brand, scaffold colors, pill by state, health cards, reconnect CA6, disabled DTC, Devices/Settings/Logs/TelemetryAdvanced navigation via menu, alerts panel.
 
-SE ELIMINAN: `renders the sensor menu items` y `navigates to Dashboard with the tapped sensor` (SensorMenu borrado; navegación por-sensor diferida a 0035). Actualizar el doc-comment de cabecera (referencia a SensorMenu) y la nota de `OLD_SCAFFOLD_COLORS` (la exclusión de '#666' por SensorMenu ya no aplica; la lista puede quedarse igual).
+REMOVED: `renders the sensor menu items` and `navigates to Dashboard with the tapped sensor` (SensorMenu deleted; per-sensor navigation deferred to 0035). Update the header doc-comment (reference to SensorMenu) and the `OLD_SCAFFOLD_COLORS` note (the '#666' exclusion due to SensorMenu no longer applies; the list can stay the same).
 
-SE ACTUALIZA:
-- `navigates to Diagnostic…` → mismo flujo y testID, AÑADIR `expect(screen.getByText('Probar conexión')).toBeTruthy();` y `expect(screen.queryByText('Diagnóstico BLE (RF7)')).toBeNull();` (RF6).
-- grid 0026: testIDs canónicos — `telemetry-widget-DID:0093`, `telemetry-widget-DID:0001`, `telemetry-widget-DID:0002`.
+UPDATED:
+- `navigates to Diagnostic…` -> same flow and testID, ADD `expect(screen.getByText('Probar conexión')).toBeTruthy();` and `expect(screen.queryByText('Diagnóstico BLE (RF7)')).toBeNull();` (RF6).
+- 0026 grid: canonical testIDs — `telemetry-widget-DID:0093`, `telemetry-widget-DID:0001`, `telemetry-widget-DID:0002`.
 
-SE AÑADEN (`describe('catálogo de sensores en Home (SPEC 0034 RF3)')`):
-- `it('muestra el contador de sensores identificados y el aviso de descubrimiento en fallback (CA2)')`: default fallback → `screen.getByTestId('home-sensor-catalog')`; `screen.getByTestId('home-sensor-catalog-count').props.children` `toBe(3)`; `screen.getByTestId('home-discovery-notice')` truthy.
-- `it('oculta el aviso cuando el catálogo viene de un descubrimiento real')`: `mockCatalog = { sensors: [identifiedFixture('PID', '0C')], source: 'discovery', ready: true };` → `queryByTestId('home-discovery-notice')` null y count `toBe(1)`.
-- `it('el botón destacado navega a TelemetryAdvanced')`: press `home-open-telemetry` → `navigate('TelemetryAdvanced')`.
-- `it('CA3: un PID estándar anclado renderiza su widget con lectura viva (mockeada)')`: `mockPinned = ['PID:0C']; mockReadings = { 'PID:0C': { did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] } };` → `const card = screen.getByTestId('telemetry-widget-PID:0C');` `expect(within(card).getByTestId('gauge')).toBeTruthy();` (importar `within`; el valor 1726 es el oráculo verificado 0032/0033 — la Card gauge muestra el valor vía Gauge, basta el testID del gauge + card presente).
+ADDED (`describe('sensor catalog on Home (SPEC 0034 RF3)')`):
+- `it('shows the identified sensors counter and the discovery notice in fallback (CA2)')`: default fallback -> `screen.getByTestId('home-sensor-catalog')`; `screen.getByTestId('home-sensor-catalog-count').props.children` `toBe(3)`; `screen.getByTestId('home-discovery-notice')` truthy.
+- `it('hides the notice when the catalog comes from a real discovery')`: `mockCatalog = { sensors: [identifiedFixture('PID', '0C')], source: 'discovery', ready: true };` -> `queryByTestId('home-discovery-notice')` null and count `toBe(1)`.
+- `it('the prominent button navigates to TelemetryAdvanced')`: press `home-open-telemetry` -> `navigate('TelemetryAdvanced')`.
+- `it('CA3: a pinned standard PID renders its widget with a live reading (mocked)')`: `mockPinned = ['PID:0C']; mockReadings = { 'PID:0C': { did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] } };` -> `const card = screen.getByTestId('telemetry-widget-PID:0C');` `expect(within(card).getByTestId('gauge')).toBeTruthy();` (import `within`; the value 1726 is the verified 0032/0033 oracle — the gauge Card shows the value via Gauge, the gauge testID + card present is enough).
 
-### 8.6 `src/screens/TelemetryAdvancedScreen.test.tsx` (REESCRITO — fichero completo nuevo)
+### 8.6 `src/screens/TelemetryAdvancedScreen.test.tsx` (REWRITTEN — new whole file)
 
-Cabecera: mocks de `usePinnedWidgets` (con `mockPinned` canónico `['DID:0093', 'DID:0001', 'DID:0002']`), `useLiveReadings` (**objeto `mockReadings` de referencia estable — conservar el comentario existente sobre el efecto `[readings]`**, ahora inicializado UNA vez como `const mockReadings = {};`), y `useIdentifiedCatalog` (`let mockCatalog`, reset en `beforeEach` a `{ sensors: fallbackVagSensors(), source: 'fallback', ready: true }`). Helpers `identifiedFixture`/`unknownFixture` (§8). `DISCOVERY_SENSORS` fixture del caso CA1: `[identifiedFixture('PID', '0C'), identifiedFixture('PID', '0D'), identifiedFixture('DID', '0093'), unknownFixture('PID', 'AB', [0x01, 0x02])]`.
+Header: mocks of `usePinnedWidgets` (with canonical `mockPinned` `['DID:0093', 'DID:0001', 'DID:0002']`), `useLiveReadings` (**stable-reference `mockReadings` object — keep the existing comment about the `[readings]` effect**, now initialized ONCE as `const mockReadings = {};`), and `useIdentifiedCatalog` (`let mockCatalog`, reset in `beforeEach` to `{ sensors: fallbackVagSensors(), source: 'fallback', ready: true }`). `identifiedFixture`/`unknownFixture` helpers (§8). `DISCOVERY_SENSORS` fixture for the CA1 case: `[identifiedFixture('PID', '0C'), identifiedFixture('PID', '0D'), identifiedFixture('DID', '0093'), unknownFixture('PID', 'AB', [0x01, 0x02])]`.
 
-Casos normativos:
+Normative cases:
 
-- `it('CA2: sin descubrimiento lista el fallback VAG con el aviso, sin crashear')`: rows `adv-row-DID:0093`, `adv-row-DID:0001`, `adv-row-DID:0002` truthy; `adv-discovery-notice` truthy; `adv-unidentified-section` null.
-- `it('CA1: con descubrimiento lista identificados con categoría y el desconocido como "Sin identificar"')`: `mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };` → `adv-row-PID:0C` truthy con `adv-row-PID:0C-category` children `'Motor'`; `adv-row-PID:0D` truthy; `adv-row-DID:0093` truthy; `adv-unknown-PID-AB` truthy con `-label` children `'PID AB'`, `-payload` children `'01 02'`, `-status` children `'Sin identificar'`; `adv-discovery-notice` null. (Los NOT_SUPPORTED nunca llegan a la pantalla: los filtra `identifyCodes` — cubierto en §8.1.)
-- `it('los chips derivan de las categorías del catálogo y filtran filas (RF2)')`: con `DISCOVERY_SENSORS`: chips `adv-filter-Todos`, `adv-filter-Motor`, `adv-filter-Vehículo`, `adv-filter-Climatización` presentes; press `adv-filter-Motor` → `adv-row-PID:0C` truthy, `queryByTestId('adv-row-PID:0D')` null, `queryByTestId('adv-row-DID:0093')` null.
-- `it('la sección de no identificados no se ve afectada por el filtro de categoría')`: tras press `adv-filter-Motor`, `adv-unknown-PID-AB` sigue truthy.
-- `it('anclar un sensor identificado llama toggle con su ref canónica (RF2/CA3-adj)')`: `mockCatalog` discovery, `mockPinned = ['DID:0093', 'DID:0001'];` press `adv-pin-PID:0C` → `expect(mockToggle).toHaveBeenCalledWith('PID:0C');`
-- `it('deshabilita el anclaje al llegar al límite')`: `mockPinned = ['DID:0093', 'DID:0001', 'PID:0D'];` → `adv-pin-PID:0C` `accessibilityState?.disabled === true`.
-- `it('el desconocido no ofrece ni viz ni anclaje')`: `queryByTestId('adv-pin-PID:AB')` null, `queryByTestId('adv-viz-PID:AB')` null (nota: el testID del unknown es `adv-unknown-PID-AB`, con guion).
-- `it('abre y cierra el modal de gráfica para un sensor line (fallback VAG: DID:0001)')`: press `adv-expand-DID:0001` → `adv-chart-modal` truthy; press `adv-chart-close` → null.
-- `it('no ofrece Ampliar para gauge/boolean')`: `queryByTestId('adv-expand-DID:0093')` null y `queryByTestId('adv-expand-DID:0002')` null.
-- `it('se desmonta limpio con el modal abierto')`: igual que el caso actual, con `adv-expand-DID:0001`.
+- `it('CA2: without discovery lists the VAG fallback with the notice, without crashing')`: rows `adv-row-DID:0093`, `adv-row-DID:0001`, `adv-row-DID:0002` truthy; `adv-discovery-notice` truthy; `adv-unidentified-section` null.
+- `it('CA1: with discovery lists identified ones with category and the unknown one as "Sin identificar"')`: `mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };` -> `adv-row-PID:0C` truthy with `adv-row-PID:0C-category` children `'Motor'`; `adv-row-PID:0D` truthy; `adv-row-DID:0093` truthy; `adv-unknown-PID-AB` truthy with `-label` children `'PID AB'`, `-payload` children `'01 02'`, `-status` children `'Sin identificar'`; `adv-discovery-notice` null. (NOT_SUPPORTED ones never reach the screen: `identifyCodes` filters them — covered in §8.1.)
+- `it('chips derive from the catalog categories and filter rows (RF2)')`: with `DISCOVERY_SENSORS`: chips `adv-filter-Todos`, `adv-filter-Motor`, `adv-filter-Vehículo`, `adv-filter-Climatización` present; press `adv-filter-Motor` -> `adv-row-PID:0C` truthy, `queryByTestId('adv-row-PID:0D')` null, `queryByTestId('adv-row-DID:0093')` null.
+- `it('the unidentified section is not affected by the category filter')`: after press `adv-filter-Motor`, `adv-unknown-PID-AB` is still truthy.
+- `it('pinning an identified sensor calls toggle with its canonical ref (RF2/CA3-adj)')`: `mockCatalog` discovery, `mockPinned = ['DID:0093', 'DID:0001'];` press `adv-pin-PID:0C` -> `expect(mockToggle).toHaveBeenCalledWith('PID:0C');`
+- `it('disables pinning on reaching the limit')`: `mockPinned = ['DID:0093', 'DID:0001', 'PID:0D'];` -> `adv-pin-PID:0C` `accessibilityState?.disabled === true`.
+- `it('the unknown one offers neither viz nor pinning')`: `queryByTestId('adv-pin-PID:AB')` null, `queryByTestId('adv-viz-PID:AB')` null (note: the unknown's testID is `adv-unknown-PID-AB`, with a hyphen).
+- `it('opens and closes the chart modal for a line sensor (VAG fallback: DID:0001)')`: press `adv-expand-DID:0001` -> `adv-chart-modal` truthy; press `adv-chart-close` -> null.
+- `it('does not offer Ampliar for gauge/boolean')`: `queryByTestId('adv-expand-DID:0093')` null and `queryByTestId('adv-expand-DID:0002')` null.
+- `it('unmounts cleanly with the modal open')`: same as the current case, with `adv-expand-DID:0001`.
 
-### 8.7 Bloques aditivos
+### 8.7 Additive blocks
 
-`src/lib/identify_codes.test.ts` — AÑADIR al final (imports aditivos: `isIdentified`, `fallbackVagSensors`):
+`src/lib/identify_codes.test.ts` — APPEND at the end (additive imports: `isIdentified`, `fallbackVagSensors`):
 
 ```ts
 describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
-  it('sintetiza el catálogo VAG como identificados sin datos de lectura', () => {
+  it('synthesizes the VAG catalog as identified with no reading data', () => {
     const sensors = fallbackVagSensors();
     expect(sensors).toHaveLength(3);
     expect(sensors.map((s) => `${s.kind}:${s.code}`)).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
@@ -934,7 +934,7 @@ describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
     expect(sensors[0].definition.odxId).toBe('IDE00193');
   });
 
-  it('isIdentified estrecha el tipo', () => {
+  it('isIdentified narrows the type', () => {
     const mixed: IdentifiedSensor[] = [...fallbackVagSensors()];
     const known = mixed.filter(isIdentified);
     expect(known).toHaveLength(3);
@@ -943,81 +943,81 @@ describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
 });
 ```
 
-(OJO al oráculo de labels: `syntheticLabel` usa el `code` hex de 4 chars → `'IDE0093'`, NO el odxId `'IDE00193'`. Es coherente con `codeLabel` de 0028 sobre ids de scanner.)
+(Mind the labels oracle: `syntheticLabel` uses the 4-char hex `code` -> `'IDE0093'`, NOT the odxId `'IDE00193'`. It is consistent with `codeLabel` from 0028 over scanner ids.)
 
-`src/lib/discovered_code_view.test.ts` — AÑADIR al final (import aditivo `sampleBytesHex`):
+`src/lib/discovered_code_view.test.ts` — APPEND at the end (additive import `sampleBytesHex`):
 
 ```ts
 describe('sampleBytesHex (SPEC 0034)', () => {
-  it('formatea bytes como pares hex mayúsculas separados por espacio', () => {
+  it('formats bytes as uppercase hex pairs separated by a space', () => {
     expect(sampleBytesHex([0x1a, 0xf8])).toBe('1A F8');
     expect(sampleBytesHex([0x05])).toBe('05');
   });
 
-  it('devuelve el guion largo para un payload vacío', () => {
+  it('returns the em dash for an empty payload', () => {
     expect(sampleBytesHex([])).toBe('—');
   });
 });
 ```
 
-`src/components/SensorMenu.test.tsx` — **BORRAR el fichero** (el componente desaparece).
+`src/components/SensorMenu.test.tsx` — **DELETE the file** (the component disappears).
 
 ---
 
-## 9. Tabla de impacto test-a-test (grep de TODOS los llamadores — lecciones §35/§36/§44)
+## 9. Test-by-test impact table (grep of ALL callers — lessons §35/§36/§44)
 
-Símbolos modificados y sus consumidores verificados sobre el árbol real: `DEFAULT_PINNED`, `DISPLAY_META`, `normalizePinned`, `getDisplayMeta`, `SensorMenu`, `loadPinnedWidgets`, pantallas Home/Advanced, `identify_codes`, `discovered_code_view`, `discovery_runner`.
+Modified symbols and their consumers verified on the real tree: `DEFAULT_PINNED`, `DISPLAY_META`, `normalizePinned`, `getDisplayMeta`, `SensorMenu`, `loadPinnedWidgets`, Home/Advanced screens, `identify_codes`, `discovered_code_view`, `discovery_runner`.
 
-| Suite | Consume | Veredicto | Acción |
+| Suite | Consumes | Verdict | Action |
 |---|---|---|---|
-| `screens/HomeScreen.test.tsx` | SensorMenu, SENSOR_CATALOG, grid con DIDs legados, botón RF7 | **ROJA por diseño** | ACTUALIZAR (§8.5, Tests) |
-| `screens/TelemetryAdvancedScreen.test.tsx` | testIDs por DID legado, catálogo estático | **ROJA por diseño** | REESCRIBIR (§8.6, Tests) |
-| `components/SensorMenu.test.tsx` | componente borrado | **ROJA por diseño** | BORRAR (Tests) |
-| `lib/sensor_display_catalog.test.ts` | `DEFAULT_PINNED` con valores legados exactos; `normalizePinned` sin migración | **ROJA por diseño** (2 describe) | ACTUALIZAR (§8.3, Tests) |
-| `services/widget_repository.test.ts` | salida sin migrar de `loadPinnedWidgets` | **ROJA por diseño** (1 caso) | ACTUALIZAR (§8.4, Tests) |
-| `lib/identify_codes.test.ts` | módulo con cambios ADITIVOS | VERDE | bloque aditivo (§8.7, Tests) |
-| `lib/discovered_code_view.test.ts` | módulo con cambios ADITIVOS | VERDE | bloque aditivo (§8.7, Tests) |
-| `store/widget_store.test.ts` | `DEFAULT_PINNED` SIMBÓLICO (`[...DEFAULT_PINNED]`) + literales `'IDE00193'` usados como claves opacas (togglePin no valida formato) | **VERDE por diseño** | ninguna |
-| `hooks/usePinnedWidgets.test.tsx` | repositorio MOCKEADO; `DEFAULT_PINNED` simbólico; `'IDE00193'` como string opaco del toggle | **VERDE por diseño** | ninguna |
-| `components/TelemetryWidgetGrid.test.tsx` | `getDisplayMeta` con DIDs legados — la resolución legacy se CONSERVA (§5.2 `definitionForRef`) | **VERDE por diseño** | ninguna |
-| `screens/DashboardScreen.test.tsx` | `readSensor`/`SENSOR_CATALOG` — RF5 DIFERIDO, nada tocado | **VERDE por diseño** | ninguna |
-| `lib/sensor_catalog.test.ts` | módulo NO tocado | VERDE | ninguna |
-| `navigation/RootNavigator.test.tsx` | importa pantallas sin montarlas (Screen mock → null) | **VERDE por diseño** | ninguna |
-| `screens/SettingsScreen.test.tsx` | módulos NO tocados (`discovery_runner` solo gana un export) | VERDE | ninguna |
-| `hooks/useLiveReadings.test.ts` / `.refs.test.ts` | hook NO tocado | VERDE | ninguna |
-| `services/sensor_reader.test.ts` / `read_code.test.ts` / `discovery_runner.test.ts` / `discovery_repository.test.ts` | módulos NO tocados / export aditivo | VERDE | ninguna |
-| resto de la suite mobile (storage, device, logger, BLE, componentes viz, tokens, 0032/0033) | sin intersección | VERDE | ninguna |
-| `packages/backend` | `shared` NO se toca en 0034 | VERDE | no requiere corrida obligatoria (opcionalmente barata) |
+| `screens/HomeScreen.test.tsx` | SensorMenu, SENSOR_CATALOG, grid with legacy DIDs, RF7 button | **RED by design** | UPDATE (§8.5, Tests) |
+| `screens/TelemetryAdvancedScreen.test.tsx` | testIDs by legacy DID, static catalog | **RED by design** | REWRITE (§8.6, Tests) |
+| `components/SensorMenu.test.tsx` | deleted component | **RED by design** | DELETE (Tests) |
+| `lib/sensor_display_catalog.test.ts` | `DEFAULT_PINNED` with exact legacy values; `normalizePinned` without migration | **RED by design** (2 describes) | UPDATE (§8.3, Tests) |
+| `services/widget_repository.test.ts` | un-migrated output of `loadPinnedWidgets` | **RED by design** (1 case) | UPDATE (§8.4, Tests) |
+| `lib/identify_codes.test.ts` | module with ADDITIVE changes | GREEN | additive block (§8.7, Tests) |
+| `lib/discovered_code_view.test.ts` | module with ADDITIVE changes | GREEN | additive block (§8.7, Tests) |
+| `store/widget_store.test.ts` | SYMBOLIC `DEFAULT_PINNED` (`[...DEFAULT_PINNED]`) + `'IDE00193'` literals used as opaque keys (togglePin does not validate format) | **GREEN by design** | none |
+| `hooks/usePinnedWidgets.test.tsx` | repository MOCKED; symbolic `DEFAULT_PINNED`; `'IDE00193'` as opaque toggle string | **GREEN by design** | none |
+| `components/TelemetryWidgetGrid.test.tsx` | `getDisplayMeta` with legacy DIDs — legacy resolution is KEPT (§5.2 `definitionForRef`) | **GREEN by design** | none |
+| `screens/DashboardScreen.test.tsx` | `readSensor`/`SENSOR_CATALOG` — RF5 DEFERRED, nothing touched | **GREEN by design** | none |
+| `lib/sensor_catalog.test.ts` | module NOT touched | GREEN | none |
+| `navigation/RootNavigator.test.tsx` | imports screens without mounting them (Screen mock -> null) | **GREEN by design** | none |
+| `screens/SettingsScreen.test.tsx` | modules NOT touched (`discovery_runner` only gains an export) | GREEN | none |
+| `hooks/useLiveReadings.test.ts` / `.refs.test.ts` | hook NOT touched | GREEN | none |
+| `services/sensor_reader.test.ts` / `read_code.test.ts` / `discovery_runner.test.ts` / `discovery_repository.test.ts` | modules NOT touched / additive export | GREEN | none |
+| rest of the mobile suite (storage, device, logger, BLE, viz components, tokens, 0032/0033) | no intersection | GREEN | none |
+| `packages/backend` | `shared` is NOT touched in 0034 | GREEN | no mandatory run required (optionally cheap) |
 
-**Regla dura**: cualquier rojo fuera de las 5 suites marcadas "ROJA por diseño" es una desviación del contrato (de Dev o de Tests), no un "test legado a actualizar".
+**Hard rule**: any red outside the 5 suites marked "RED by design" is a contract deviation (by Dev or Tests), not a "legacy test to update".
 
 ---
 
-## 10. RF6 — Bloque para el Agente Docs (NO Dev/Tests)
+## 10. RF6 — Block for the Docs Agent (NOT Dev/Tests)
 
-El orquestador verifica cada punto con grep/lectura real (regla §22/§23; en `index.html` prosa con tags SIEMPRE escapada `&lt;tag&gt;`):
+The orchestrator verifies each point with real grep/reading (rule §22/§23; in `index.html` prose with tags ALWAYS escaped `&lt;tag&gt;`):
 
-1. **`CLAUDE.md` §1** — sustituir la línea `**Propósito**: ...` por:
-   > **Propósito**: App Android nativa de telemetría y diagnóstico genéricos para cualquier vehículo OBD-II: descubre on-device los PIDs/DIDs que la centralita soporta, los identifica contra un catálogo offline empaquetado (SAE J1979 + entradas curadas por OEM) y muestra telemetría en vivo de los sensores identificados — sin backend desplegado, sin dashboard web. VAG (Seat Ibiza 6F) es el primer vehículo con catálogo curado, no el objetivo del producto. Ver "Pivote a Android APK exclusivo" arriba.
+1. **`CLAUDE.md` §1** — replace the `**Purpose**: ...` line with:
+   > **Purpose**: Native Android app for generic telemetry and diagnostics of any OBD-II vehicle: it discovers on-device the PIDs/DIDs the ECU supports, identifies them against a bundled offline catalog (SAE J1979 + OEM-curated entries) and shows live telemetry of the identified sensors — no deployed backend, no web dashboard. VAG (Seat Ibiza 6F) is the first vehicle with a curated catalog, not the product's target. See "Pivot to exclusive Android APK" above.
 
-   Y en `**Vehículos Soportados**`, sustituir las 3 viñetas por:
-   > - Cualquier vehículo OBD-II (PIDs estándar SAE J1979 vía auto-descubrimiento on-device)
-   > - VAG (Volkswagen Group) — catálogo curado inicial (Seat Ibiza 6F, MQB A0)
-   > - Extensible a otros OEM (entradas JSON del catálogo empaquetado, SPEC 0032)
-2. **`README.md`** — sustituir el párrafo de la línea 3 (`Android app for reading vehicle data...`) por:
+   And in `**Supported Vehicles**`, replace the 3 bullets with:
+   > - Any OBD-II vehicle (standard SAE J1979 PIDs via on-device auto-discovery)
+   > - VAG (Volkswagen Group) — initial curated catalog (Seat Ibiza 6F, MQB A0)
+   > - Extensible to other OEMs (JSON entries of the bundled catalog, SPEC 0032)
+2. **`README.md`** — replace the paragraph on line 3 (`Android app for reading vehicle data...`) with:
    > Android app for generic vehicle telemetry and diagnostics over OBD II/UDS, directly from the phone/tablet via BLE — no backend deployment, no web dashboard. The app auto-discovers the PIDs/DIDs the car supports, identifies them against a bundled offline catalog (SAE J1979 standard PIDs + OEM-curated entries) and renders live telemetry for any identified sensor. VAG (Seat Ibiza 6F) is the first curated vehicle, not the product's target. See [specs/ANDROID_MOBILE_ROADMAP.md](specs/ANDROID_MOBILE_ROADMAP.md) for the current direction (decided 2026-07-21).
 
-   Y en "📱 Features (MVP)": la viñeta `✅ HVAC diagnostics (decision tree)` pasa a `✅ Catalog-driven telemetry UI (auto-discovered sensors; HVAC as first curated set)`.
-3. **`docs/index.html`** — (a) línea ~379: `<p>Plataforma universal de diagnóstico OBD II para vehículos</p>` → `<p>Telemetría y diagnóstico de cualquier vehículo por auto-descubrimiento OBD II</p>`; (b) el párrafo intro (~448-449) pasa a: "**DeepDeepCar** es una app Android de telemetría y diagnóstico para cualquier vehículo OBD II: descubre en el propio dispositivo los códigos que soporta la centralita, los identifica contra un catálogo offline (SAE J1979 + curados por fabricante) y muestra sus lecturas en vivo vía Bluetooth (Vgate iCar Pro). VAG / Seat Ibiza 6F es el primer vehículo curado, no el límite del producto."; (c) sección/fila de la SPEC 0034 según reglas de Docs (esta SPEC redefine el producto y trae flujo nuevo → amerita sección propia + nav). Verificación en navegador real (regla §23).
-4. **Bookkeeping estándar de Docs**: marcar `[x]` SOLO RF/CA verificados por tests (RF1-RF4, RF6-docs, CA1-CA5); **CA6 y CA7 quedan `[ ]` con nota "verificación manual del usuario"** (regla §32, sin narrativas alternativas); RF5 anotado como DIFERIDO a SPEC 0035 según la Reconciliación de alcance; stats por fuente que le pase el orquestador (regla §26/§36: `jest --coverage` real, campos rollup de `PROJECT_METADATA.json` propagados y verificados programáticamente).
+   And in "Features (MVP)": the bullet `HVAC diagnostics (decision tree)` becomes `Catalog-driven telemetry UI (auto-discovered sensors; HVAC as first curated set)`.
+3. **`docs/index.html`** — (a) line ~379: `<p>Plataforma universal de diagnóstico OBD II para vehículos</p>` -> `<p>Telemetry and diagnostics of any vehicle via OBD II auto-discovery</p>`; (b) the intro paragraph (~448-449) becomes: "**DeepDeepCar** is an Android telemetry and diagnostics app for any OBD II vehicle: it discovers on the device itself the codes the ECU supports, identifies them against an offline catalog (SAE J1979 + manufacturer-curated) and shows their live readings via Bluetooth (Vgate iCar Pro). VAG / Seat Ibiza 6F is the first curated vehicle, not the limit of the product."; (c) section/row of SPEC 0034 per the Docs rules (this SPEC redefines the product and brings a new flow -> deserves its own section + nav). Verification in a real browser (rule §23).
+4. **Standard Docs bookkeeping**: mark `[x]` ONLY RF/CA verified by tests (RF1-RF4, RF6-docs, CA1-CA5); **CA6 and CA7 stay `[ ]` with note "manual user verification"** (rule §32, no alternative narratives); RF5 noted as DEFERRED to SPEC 0035 per the Scope reconciliation; per-source stats passed by the orchestrator (rule §26/§36: real `jest --coverage`, rollup fields of `PROJECT_METADATA.json` propagated and verified programmatically).
 
 ---
 
-## 11. Pasos del orquestador
+## 11. Orchestrator steps
 
-1. **Antes de lanzar agentes**: añadir a la SPEC 0034 la sección `## Reconciliación de alcance` (§0.1: RF5 + cláusula Dashboard de CA6 → SPEC 0035) y **confirmarla con el usuario** (patrón CLAUDE.md §4.2). Crear `specs/backlog/0035_FEATURE_GenericSensorDashboard.md` (Dashboard acepta ref genérica `kind`+`code` vía navegación tipada, heurística §0.5, `useSensorHistory` por ref, actualización de `DashboardScreen.test.tsx` y `navigation/types.ts`).
-2. Lanzar **Tests (§8) y Dev (§5-§7) EN PARALELO** con este contrato verbatim. Recordatorios duros: Tests escribe contra contrato (no contra código verde) y es el ÚNICO que toca/borra `*.test.*`; Dev es el único que toca producción y borra `SensorMenu.tsx`; NADIE comitea (regla sub-agentes, LESSONS §33).
-3. **Verificación propia del orquestador**: `cd packages/mobile && ../../node_modules/.bin/jest.cmd --silent` + typecheck mobile (`npx tsc --noEmit`). Backend opcional (shared intacto). Después `jest --coverage` para las métricas de Docs (regla §26).
-4. **Review** apuntado a: (a) wiring de hooks — hidratación única, `useMemo` sobre `sensors`, efecto de historia sin bucle (R1, lección §12); (b) migración de pins correcta y write-through re-persistiendo canónico; (c) CERO lecturas simuladas en el fallback (identidades sin valores); (d) sin imports colgantes de `SensorMenu`/`SENSOR_CATALOG` en Home; (e) ningún test fuera de las 5 suites "ROJA por diseño" modificado.
-5. **Docs** con el bloque §10 + checklist con evidencia; el orquestador verifica con `git diff`/grep antes de comitear (reglas §22/§26/§36).
-6. CA6/CA7 quedan `[ ]` (manual, usuario, con hardware/dispositivo); comparten la sesión de coche pendiente con 0024 RF7 y 0033 CA6. Sin prebuild/APK en este ciclo (cero cambios nativos).
+1. **Before launching agents**: add to SPEC 0034 the section `## Scope reconciliation` (§0.1: RF5 + the Dashboard clause of CA6 -> SPEC 0035) and **confirm it with the user** (CLAUDE.md §4.2 pattern). Create `specs/backlog/0035_FEATURE_GenericSensorDashboard.md` (Dashboard accepts a generic `kind`+`code` ref via typed navigation, heuristic §0.5, `useSensorHistory` by ref, update of `DashboardScreen.test.tsx` and `navigation/types.ts`).
+2. Launch **Tests (§8) and Dev (§5-§7) IN PARALLEL** with this contract verbatim. Hard reminders: Tests writes against the contract (not against green code) and is the ONLY one that touches/deletes `*.test.*`; Dev is the only one that touches production and deletes `SensorMenu.tsx`; NOBODY commits (sub-agent rule, LESSONS §33).
+3. **Orchestrator's own verification**: `cd packages/mobile && ../../node_modules/.bin/jest.cmd --silent` + mobile typecheck (`npx tsc --noEmit`). Backend optional (shared intact). Then `jest --coverage` for the Docs metrics (rule §26).
+4. **Review** pointed at: (a) hook wiring — single hydration, `useMemo` over `sensors`, history effect without a loop (R1, lesson §12); (b) correct pin migration and write-through re-persisting canonical; (c) ZERO simulated readings in the fallback (identities without values); (d) no dangling imports of `SensorMenu`/`SENSOR_CATALOG` in Home; (e) no test outside the 5 "RED by design" suites modified.
+5. **Docs** with block §10 + checklist with evidence; the orchestrator verifies with `git diff`/grep before committing (rules §22/§26/§36).
+6. CA6/CA7 stay `[ ]` (manual, user, with hardware/device); they share the pending car session with 0024 RF7 and 0033 CA6. No prebuild/APK in this cycle (zero native changes).

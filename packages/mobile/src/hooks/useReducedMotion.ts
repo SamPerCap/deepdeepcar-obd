@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
 /**
- * true si el sistema tiene activado «Quitar animaciones» (Android) / Reducir
- * movimiento (iOS). Con él activo la UI conserva opacidad y color, pero no
- * escala ni desplaza (auditoría UI 2026-12, #6).
+ * true if the system has «Quitar animaciones» (Android) / Reduce
+ * motion (iOS) enabled. With it active the UI keeps opacity and color, but does not
+ * scale or displace (UI audit 2026-12, #6).
  */
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
   useEffect(() => {
     let alive = true;
-    // Promise.resolve: algunos mocks de test devuelven undefined en vez de una promesa.
+    // Promise.resolve: some test mocks return undefined instead of a promise.
     Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
       .then((v) => Boolean(v))
       .then((v) => { if (alive) setReduced(v); })

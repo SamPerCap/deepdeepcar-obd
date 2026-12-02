@@ -15,15 +15,15 @@ const RPM_FORMULA: BytesLinearFormula = {
 };
 
 describe('applyBytesLinear (estrategia BYTES_LINEAR, SPEC 0032)', () => {
-  it('decodifica big-endian con mul/div/offset: [0x1A, 0xF8] → 1726', () => {
+  it('decodes big-endian with mul/div/offset: [0x1A, 0xF8] → 1726', () => {
     expect(formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a, 0xf8]))).toBe(1726);
   });
 
-  it('ignora bytes sobrantes tras formula.bytes', () => {
+  it('ignores extra bytes after formula.bytes', () => {
     expect(formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a, 0xf8, 0xff]))).toBe(1726);
   });
 
-  it('lanza InvalidSensorDataError si llegan menos bytes de los requeridos', () => {
+  it('throws InvalidSensorDataError if fewer bytes than required arrive', () => {
     expect(() => formulaStrategies.BYTES_LINEAR(RPM_FORMULA, Buffer.from([0x1a]))).toThrow(InvalidSensorDataError);
   });
 });

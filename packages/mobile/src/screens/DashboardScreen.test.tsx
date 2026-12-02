@@ -22,7 +22,7 @@ import { colors } from '@/theme/tokens';
 const mockRead = jest.fn();
 jest.mock('@/services/sensor_reader', () => ({
   readCodeByRef: (...a: unknown[]) => mockRead(...a),
-  readSensor: (...a: unknown[]) => mockRead(...a), // por si algún resto lo referencia
+  readSensor: (...a: unknown[]) => mockRead(...a), // in case some leftover references it
   NoActiveSessionError: class extends Error {}
 }));
 
@@ -66,7 +66,7 @@ describe('DashboardScreen (SPEC 0006 smoke)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('gauge-value')).toHaveTextContent('12 bar');
     });
-    // UI paso 8 restos: el valor solo lo pinta el gauge (sin texto duplicado).
+    // UI step 8 leftovers: the value is drawn only by the gauge (no duplicated text).
     expect(screen.queryByTestId('sensor-value')).toBeNull();
   });
 
@@ -191,7 +191,7 @@ describe('DashboardScreen (SPEC 0035 — sensorRef override, RF2/RF3)', () => {
     expect(mockRead).toHaveBeenCalledWith('PID:0C');
   });
 
-  it('refrigerante a 108 °C: Estado Problema y banner de peligro (umbrales del catálogo)', async () => {
+  it('coolant at 108 C: Estado Problema and danger banner (catalog thresholds)', async () => {
     mockRead.mockResolvedValue({ did: 'PID:05', value: 108, unit: '°C', withinRange: true, range: [-40, 215] });
     render(<DashboardScreen sensorRef="PID:05" />);
     jest.advanceTimersByTime(600);
@@ -201,7 +201,7 @@ describe('DashboardScreen (SPEC 0035 — sensorRef override, RF2/RF3)', () => {
     expect(screen.getByTestId('alert-banner')).toBeTruthy();
   });
 
-  it('PID sin umbrales (velocidad): Estado No disponible, nunca Correcto, sin banner', async () => {
+  it('PID without thresholds (speed): Estado No disponible, never Correcto, no banner', async () => {
     mockRead.mockResolvedValue({ did: 'PID:0D', value: 50, unit: 'km/h', withinRange: true, range: [0, 255] });
     render(<DashboardScreen sensorRef="PID:0D" />);
     jest.advanceTimersByTime(600);

@@ -1,57 +1,57 @@
-# UI paso 8: graficas e indicadores
+# UI step 8: charts and indicators
 
-## Inventario (antes de tocar nada, commit 8a619fb)
+## Inventory (before touching anything, commit 8a619fb)
 
-Solo dos componentes dibujan con `react-native-svg`: `components/Gauge.tsx` y `components/LineChart.tsx`. Las barras de `HealthCard` son `View` con ancho en %, no SVG. La deriva y las tendencias de Salud/Historial son texto (no hay grafica).
+Only two components draw with `react-native-svg`: `components/Gauge.tsx` and `components/LineChart.tsx`. The `HealthCard` bars are `View`s with a % width, not SVG. Drift and the Health/History trends are text (there is no chart).
 
-| Grafica | Donde | Que falla |
+| Chart | Where | What fails |
 |---|---|---|
-| `Gauge` | `TelemetryWidgetCard` (vizKind gauge), `DashboardScreen` (LinearView) | Solo hub + aguja: no hay arco de pista, ni zonas de aviso/peligro (los `thresholds` del catalogo no llegan al componente), ni etiquetas de min/max. El valor se imprime sin redondear (`12.345678 bar`) y en 20 px, por debajo de `typography.value`. Ancho fijo de 200 px. |
-| `LineChart` widget | `TelemetryWidgetCard` (vizKind line), 300x120 | Escala fija `meta.min..meta.max` (p. ej. 0..16383 rpm): la linea queda plana pegada al fondo. Sin rejilla, ejes, unidad ni min/max. Polilinea recta de 2 px, sin relleno. Con 1 punto no dibuja nada (el usuario no sabe si hay dato). NaN en el buffer produce `NaN` en `points` del SVG. |
-| `LineChart` Dashboard | `DashboardScreen` LinearView | Igual que arriba; ademas con `sensor.max` ausente (`max=0`, `min=0`) toda la linea se dibuja en el borde superior. |
-| `LineChart` ampliada | `TelemetryAdvancedScreen` modal, 340x260 | Grafica grande sin un solo eje ni marca: no se puede leer ningun valor. |
-| `LineChart` replay | `RecordingReplay` (Historial), 300x80 | `pointsUntil` estira lo reproducido a todo el ancho: el eje X cambia de escala en cada tick. Ignora los tiempos (`tMs`): un hueco de la grabacion se dibuja como una recta que lo cruza. Escala Y min/max exacta sin margen (la linea toca los bordes). Sin cursor ni lectura al tocar. |
+| `Gauge` | `TelemetryWidgetCard` (vizKind gauge), `DashboardScreen` (LinearView) | Only hub + needle: there is no track arc, no warning/danger zones (the catalog `thresholds` do not reach the component), no min/max labels. The value is printed unrounded (`12.345678 bar`) and at 20 px, below `typography.value`. Fixed width of 200 px. |
+| `LineChart` widget | `TelemetryWidgetCard` (vizKind line), 300x120 | Fixed scale `meta.min..meta.max` (e.g. 0..16383 rpm): the line stays flat against the bottom. No grid, axes, unit or min/max. Straight 2 px polyline, no fill. With 1 point it draws nothing (the user does not know whether there is data). NaN in the buffer produces `NaN` in the SVG `points`. |
+| `LineChart` Dashboard | `DashboardScreen` LinearView | Same as above; additionally with `sensor.max` absent (`max=0`, `min=0`) the whole line is drawn on the top edge. |
+| `LineChart` enlarged | `TelemetryAdvancedScreen` modal, 340x260 | Large chart without a single axis or mark: no value can be read. |
+| `LineChart` replay | `RecordingReplay` (History), 300x80 | `pointsUntil` stretches what has been replayed to the full width: the X axis changes scale on every tick. Ignores the times (`tMs`): a gap in the recording is drawn as a straight line crossing it. Exact min/max Y scale without margin (the line touches the edges). No cursor or read-out on touch. |
 
-Comun: el SVG entero se recrea en cada lectura (1-5 Hz) sin memoizacion; sin estados (sin datos / un punto / fuera de rango).
+Common: the whole SVG is recreated on every reading (1-5 Hz) without memoization; no states (no data / one point / out of range).
 
-## Que cambio
+## What changed
 
-- `lib/chart_scale.ts`: marcas 1/2/5 x 10^n, dominio con margen y bordes redondos, histeresis (solo cambia si el dato se sale o si ocuparia menos de la mitad), sin eje negativo para datos no negativos, formateo de marcas, valores y hora.
-- `lib/chart_path.ts`: tramos cortados por NaN o por hueco temporal (> 3x la mediana del intervalo, con suelo del 4 % del ancho), curva monotona sin overshoot, relleno, reduccion min/max que conserva picos y huecos, busqueda del punto mas cercano.
-- `lib/gauge_geometry.ts`: arcos, zonas de umbral y estado del valor.
-- `LineChart`: eje Y con unidad, rejilla `border`, degradado bajo la linea, «Esperando datos», un punto como marca, umbrales discontinuos, fila mín/máx, cursor con valor y hora al tocar, `React.memo` y rejilla memoizada por dominio.
-- `Gauge`: pista redondeada, anillo de zonas de aviso/peligro, arco de valor del color de su zona (nace en 0 si el rango tiene signo), etiquetas min/max, valor a 32 con unidad, valor real aunque este fuera de rango.
-- Inicio ahora acumula historial para los widgets de linea (`hooks/useReadingHistory.ts`, ventana de 60); antes salia vacio.
-- Replay: serie completa con eje X fijo [0, duracion], lo reproducido en acento y el resto atenuado; tocar muestra valor y hora.
+- `lib/chart_scale.ts`: 1/2/5 x 10^n ticks, domain with margin and round edges, hysteresis (only changes if the data goes out or if it would occupy less than half), no negative axis for non-negative data, formatting of ticks, values and time.
+- `lib/chart_path.ts`: segments cut by NaN or by a time gap (> 3x the median interval, with a floor of 4 % of the width), monotone curve without overshoot, fill, min/max reduction that preserves peaks and gaps, nearest-point search.
+- `lib/gauge_geometry.ts`: arcs, threshold zones and value state.
+- `LineChart`: Y axis with unit, `border` grid, gradient under the line, "Esperando datos", a single point as a mark, dashed thresholds, min/max row, cursor with value and time on touch, `React.memo` and grid memoized by domain.
+- `Gauge`: rounded track, ring of warning/danger zones, value arc in the color of its zone (starts at 0 if the range is signed), min/max labels, value at 32 with unit, real value even if out of range.
+- Home now accumulates history for the line widgets (`hooks/useReadingHistory.ts`, window of 60); before it came out empty.
+- Replay: full series with fixed X axis [0, duration], what has been replayed in accent and the rest dimmed; touching shows value and time.
 
-## Capturas (emulador ddc34, build release de la rama)
+## Screenshots (emulator ddc34, release build of the branch)
 
-| Fichero | Escenario | Que se ve |
+| File | Scenario | What is seen |
 |---|---|---|
-| `inicio-gauge-sindato-healthy.png` | healthy | Gauge sin dato: pista y «—», sin aguja |
-| `inicio-gauge-healthy.png`, `inicio-linea-healthy.png` | healthy | Gauge con arco de valor; linea con marcas 70/80/90, degradado y mín/máx |
-| `inicio-gauge-consigno-ANTES-fix.png` | overheating | Defecto encontrado: trim -100..99 con arco desde -100 (corregido: nace en 0) |
-| `dashboard-overheating.png`, `dashboard-cursor-ANTES-fix.png` | overheating | Dashboard; antes del fix el valor de 3 cifras pisaba la etiqueta 215 y la caja del cursor tapaba el punto (corregidos) |
-| `historial-replay-ANTES-fix-eje.png`, `historial-replay-ANTES-fix-huecos.png` | grabacion | Defectos: velocidad 0..50 con eje -100..100; lecturas iniciales sueltas como puntos (corregidos) |
-| `historial-replay-overheating.png` | grabacion | Replay final: tramo reproducido, cursor, ejes de tiempo |
-| `inicio-widgets-overheating.png` | overheating | Final: valor del gauge bajo las etiquetas, marca de 0 en el trim |
+| `inicio-gauge-sindato-healthy.png` | healthy | Gauge without data: track and "—", no needle |
+| `inicio-gauge-healthy.png`, `inicio-linea-healthy.png` | healthy | Gauge with value arc; line with 70/80/90 ticks, gradient and min/max |
+| `inicio-gauge-consigno-ANTES-fix.png` | overheating | Defect found: trim -100..99 with the arc starting at -100 (fixed: starts at 0) |
+| `dashboard-overheating.png`, `dashboard-cursor-ANTES-fix.png` | overheating | Dashboard; before the fix the 3-digit value overlapped the 215 label and the cursor box covered the point (fixed) |
+| `historial-replay-ANTES-fix-eje.png`, `historial-replay-ANTES-fix-huecos.png` | recording | Defects: speed 0..50 with an axis of -100..100; initial readings loose as points (fixed) |
+| `historial-replay-overheating.png` | recording | Final replay: replayed segment, cursor, time axes |
+| `inicio-widgets-overheating.png` | overheating | Final: gauge value under the labels, 0 mark on the trim |
 
-## Sin pulir
+## Not polished
 
-- En vivo en modo conduccion no tiene graficas (decision previa); el modal ampliado de En vivo no se ha visto en el emulador porque el simulador entra en marcha (sin verificar).
-- Las series de widgets no llevan tiempo (`number[]`): un corte de conexion se dibuja como un tramo continuo (ver el salto 90 -> 60 °C en `inicio-widgets-overheating.png`, que viene del historial de la sesion anterior).
-- El catalogo solo trae umbrales para `IDE00193`; el refrigerante a 108 °C sale «Estado: OK» y sin zonas. Es dato de catalogo, no de la grafica.
-- Dashboard repite el valor (gauge + texto `sensor-value`).
-- Con alturas de 120 px y rangos como 50..100 solo salen 2 marcas.
-- Rendimiento a 5 Hz medido solo por diseno (memo), no con perfilador.
+- Live in driving mode has no charts (earlier decision); the enlarged Live modal has not been seen in the emulator because the simulator starts driving (unverified).
+- The widget series carry no time (`number[]`): a connection cut is drawn as a continuous segment (see the 90 -> 60 °C jump in `inicio-widgets-overheating.png`, which comes from the previous session's history).
+- The catalog only carries thresholds for `IDE00193`; coolant at 108 °C shows "Estado: OK" and no zones. That is catalog data, not the chart's.
+- Dashboard repeats the value (gauge + `sensor-value` text).
+- With heights of 120 px and ranges like 50..100 only 2 ticks appear.
+- Performance at 5 Hz measured by design only (memo), not with a profiler.
 
-## Restos corregidos (2026-11-30, rama de restos)
+## Leftovers fixed (2026-11-30, leftovers branch)
 
-- **Umbrales**: el estado de una lectura sale del campo `thresholds` del catalogo (criterios en `docs/CATALOG_THRESHOLDS.md`); sin umbrales es «No disponible», nunca «Correcto». Refrigerante: Revisar desde 105 °C, Problema desde 108 °C (Dashboard, tarjeta de Inicio y alerta de sobrecalentamiento, que paso de 110 a 108). PID 42 usa el perfil de alternador.
-- **Huecos en widgets**: las series de Inicio y En vivo llevan hora de llegada (`useReadingHistory`); un corte se dibuja como hueco.
-- **Dashboard**: el valor solo lo pinta el gauge (fuera `sensor-value`).
-- **Marcas**: `niceTicks` garantiza al menos 3 (`MIN_TICKS`).
-- **Modal de En vivo**: verificado con el simulador parado. Defecto encontrado y corregido: «Cerrar» ocupaba todo el alto del modal (`envivo-modal-cerrar-ANTES-fix.png`); final en `envivo-modal-parado-overheating.png`.
-- `dashboard-refrigerante-112-problema.png`: overheating a 112 °C, «Estado: Problema», banner y la alerta salto a 108 °C.
+- **Thresholds**: the state of a reading comes from the catalog's `thresholds` field (criteria in `docs/CATALOG_THRESHOLDS.md`); without thresholds it is "No disponible", never "Correcto". Coolant: Revisar from 105 °C, Problema from 108 °C (Dashboard, Home card and overheating alert, which went from 110 to 108). PID 42 uses the alternator profile.
+- **Gaps in widgets**: the Home and Live series carry arrival time (`useReadingHistory`); a cut is drawn as a gap.
+- **Dashboard**: the value is only painted by the gauge (`sensor-value` removed).
+- **Ticks**: `niceTicks` guarantees at least 3 (`MIN_TICKS`).
+- **Live modal**: verified with the simulator stopped. Defect found and fixed: "Cerrar" took up the whole height of the modal (`envivo-modal-cerrar-ANTES-fix.png`); final in `envivo-modal-parado-overheating.png`.
+- `dashboard-refrigerante-112-problema.png`: overheating at 112 °C, "Estado: Problema", banner and the alert fired at 108 °C.
 
-Siguen sin pulir: el Dashboard no lleva tiempo en su serie (la siembra de disco no filtra por sensor, ver abajo); la linea de umbral del LineChart toma el color de la zona que termina en ese limite (a 108 sale ambar); rendimiento a 5 Hz sin perfilador.
+Still not polished: the Dashboard carries no time in its series (the disk seeding does not filter by sensor, see below); the LineChart threshold line takes the color of the zone ending at that limit (at 108 it comes out amber); performance at 5 Hz without a profiler.

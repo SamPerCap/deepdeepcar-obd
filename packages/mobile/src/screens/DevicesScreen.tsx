@@ -16,19 +16,19 @@ import { logError } from '@/lib/logger';
 import { errorMeta } from '@/lib/error_meta';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 
-/** Aviso cuando el adaptador Bluetooth sigue apagado tras ofrecer encenderlo. */
+/** Notice when the Bluetooth adapter is still off after offering to turn it on. */
 const BLUETOOTH_OFF_MESSAGE = 'El Bluetooth sigue apagado. Actívalo en la tablet y vuelve a escanear.';
-/** Red de seguridad por si el servicio de permisos no aporta mensaje propio. */
+/** Safety net in case the permissions service provides no message of its own. */
 const BLE_PERMISSION_FALLBACK_MESSAGE = 'Faltan permisos de Bluetooth para escanear.';
-/** Aviso cuando el interruptor de Ubicación del sistema está apagado (Android lo exige para BLE). */
+/** Notice when the system Location switch is off (Android requires it for BLE). */
 const LOCATION_SERVICES_MESSAGE =
   'La Ubicación del sistema está apagada. Android la necesita para buscar dispositivos Bluetooth. Actívala y vuelve a escanear.';
 
-/** Un dispositivo que no se ve anunciarse en este tiempo sale de la lista mientras se escanea. */
+/** A device not seen advertising within this time drops off the list while scanning. */
 export const STALE_DEVICE_MS = 10000;
-/** Cada cuánto se revisa la lista en busca de dispositivos que dejaron de anunciarse. */
+/** How often the list is checked for devices that stopped advertising. */
 const PRUNE_INTERVAL_MS = 2000;
-/** Mínimo entre dos actualizaciones del mismo dispositivo en la lista. */
+/** Minimum interval between two updates of the same device in the list. */
 const DEVICE_UPDATE_THROTTLE_MS = 1000;
 
 /**
@@ -41,19 +41,19 @@ export function DevicesScreen(): React.JSX.Element {
   const [scanner] = useState(() => new BLEScanner());
   const [isScanning, setIsScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
-  /** True cuando el fallo es la Ubicación del sistema apagada → mostramos acción a Ajustes. */
+  /** True when the failure is system Location being off -> we show an action to Settings. */
   const [needsLocationSettings, setNeedsLocationSettings] = useState(false);
-  /** Pop-up de resultado de conexión (éxito/fallo), con el tema de la app. */
+  /** Connection result pop-up (success/failure), themed to the app. */
   const [dialog, setDialog] = useState<{ variant: ThemedDialogVariant; title: string; message: string } | null>(null);
 
-  /** Mostrar también los no-OBD y los "sin nombre" (ocultos por defecto: el usuario no sabía cuál era el suyo). */
+  /** Also show non-OBD and unnamed devices (hidden by default: the user did not know which one was theirs). */
   const [showAll, setShowAll] = useState(false);
-  /** Dirección del último adaptador conectado con éxito (persistido en SQLite). */
+  /** Address of the last adapter connected successfully (persisted in SQLite). */
   const [lastUsedAddress, setLastUsedAddress] = useState<string | null>(null);
   const isScanningRef = useRef(false);
 
   const devices = useDeviceStore((state) => state.devices);
-  // Adaptadores OBD probables (y el último usado) arriba; el resto, por señal, solo si se pide.
+  // Likely OBD adapters (and the last used) on top; the rest, by signal, only if requested.
   const ranked = useMemo(
     () => rankScannedDevices(devices, { showAll, lastUsedAddress }),
     [devices, showAll, lastUsedAddress]
@@ -87,14 +87,14 @@ export function DevicesScreen(): React.JSX.Element {
         }
       })
       .catch(() => {
-        // best-effort: sin persistencia simplemente no hay "Último usado"
+        // best-effort: without persistence there is simply no "Último usado"
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  // Mientras se escanea, fuera los que dejan de anunciarse (se alejaron o se apagaron).
+  // While scanning, drop those that stop advertising (moved away or switched off).
   useEffect(() => {
     isScanningRef.current = isScanning;
     if (!isScanning) {
@@ -109,7 +109,7 @@ export function DevicesScreen(): React.JSX.Element {
     return () => clearInterval(timer);
   }, [isScanning]);
 
-  // Salir de la pantalla con un escaneo en curso lo para (no dejar la radio escaneando 30 s).
+  // Leaving the screen with a scan in progress stops it (do not leave the radio scanning for 30 s).
   useEffect(
     () => () => {
       if (isScanningRef.current) {
@@ -123,16 +123,16 @@ export function DevicesScreen(): React.JSX.Element {
     setScanError(null);
     setNeedsLocationSettings(false);
 
-    // Puertas previas al escaneo: cada prerrequisito que falta se RESUELVE
-    // (pidiendo permiso / ofreciendo encender el BT / llevando a Ajustes de
-    // ubicación), no se reporta como un error crudo del SDK sin salida.
+    // Pre-scan gates: each missing prerequisite is RESOLVED
+    // (asking for permission / offering to turn BT on / taking the user to location
+    // settings), not reported as a raw SDK error with no way out.
     const permission = await ensureBlePermissions();
     if (!permission.granted) {
       setScanError(permission.message ?? BLE_PERMISSION_FALLBACK_MESSAGE);
       return;
     }
 
-    // BT apagado → lanzar el diálogo nativo de encendido; si sigue apagado, avisar.
+    // BT off -> launch the native enable dialog; if still off, warn.
     if (!(await scanner.isBluetoothOn())) {
       const enabled = await scanner.enableBluetooth();
       if (!enabled) {
@@ -141,13 +141,13 @@ export function DevicesScreen(): React.JSX.Element {
       }
     }
 
-    // Cada escaneo empieza de cero: el store es memoria de proceso y, sin esto,
-    // los dispositivos de un escaneo anterior (otro sitio) seguían en la lista.
+    // Each scan starts from scratch: the store is process memory and, without this,
+    // devices from a previous scan (another place) stayed in the list.
     clearDevices();
     setIsScanning(true);
 
-    // Con anuncios repetidos, cada dispositivo llega varias veces por segundo:
-    // al store como mucho una vez por segundo y dispositivo (RSSI + visto).
+    // With repeated advertisements, each device arrives several times per second:
+    // to the store at most once per second per device (RSSI + seen).
     const lastForwarded = new Map<string, number>();
     scanner.onDeviceFound((discovered: DiscoveredDevice) => {
       const now = Date.now();
@@ -168,8 +168,8 @@ export function DevicesScreen(): React.JSX.Element {
     });
 
     scanner.onError((error: Error) => {
-      // La Ubicación del sistema apagada no es un permiso: no hay diálogo que la
-      // active, así que ofrecemos el botón que abre sus ajustes (ver render).
+      // System Location being off is not a permission: no dialog can turn it
+      // on, so we offer the button that opens its settings (see render).
       if (isLocationServicesDisabledError(error)) {
         setNeedsLocationSettings(true);
         setScanError(LOCATION_SERVICES_MESSAGE);
@@ -179,12 +179,12 @@ export function DevicesScreen(): React.JSX.Element {
       }
     });
 
-    // El escaneo corre en background ~30s; isScanning se mantiene hasta que
-    // termina (timeout) o el usuario cancela, no hasta que scan() resuelve.
-    // TODO(pendiente): esta mejora de UX (indicador de búsqueda + cancelar) se
-    // implementó rápido sin tests ni docs a petición del usuario (2026-07-23).
-    // Falta: tests de onScanStopped/stopScan (ble_scanner) y del indicador/botón
-    // cancelar (DevicesScreen), y actualizar docs/index.html. Formalizar en SPEC.
+    // The scan runs in the background ~30s; isScanning stays set until it
+    // ends (timeout) or the user cancels, not until scan() resolves.
+    // TODO(pending): this UX improvement (search indicator + cancel) was
+    // implemented quickly without tests or docs at the user's request (2026-07-23).
+    // Missing: tests for onScanStopped/stopScan (ble_scanner) and for the indicator/cancel
+    // button (DevicesScreen), and updating docs/index.html. Formalize in a SPEC.
     scanner.onScanStopped(() => setIsScanning(false));
     await scanner.scan();
   }, [scanner, addDevice, clearDevices]);

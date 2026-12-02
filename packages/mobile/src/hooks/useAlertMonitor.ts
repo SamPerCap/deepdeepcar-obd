@@ -14,7 +14,7 @@ import { parseMode01Response } from '@/infrastructure/raw_read_codec';
 import { errorMeta } from '@/lib/error_meta';
 import { logWarn } from '@/lib/logger';
 
-/** SPEC 0050: cada 5 s, 3 PIDs (05, 42, 0C); los PIDs del chequeo que no hacen falta se excluyen. */
+/** SPEC 0050: every 5 s, 3 PIDs (05, 42, 0C); check PIDs that are not needed are excluded. */
 export const ALERT_POLL_MS = 5000;
 const NOT_NEEDED_PIDS = [0x06, 0x07, 0x1f];
 
@@ -22,13 +22,13 @@ export interface AlertMonitorDeps {
   sample: () => Promise<{ coolantC: number | null; voltage: number | null; rpm: number | null; speedKmh?: number | null }>;
   notify: (a: FiredAlert) => Promise<void>;
   now: () => number;
-  /** P1-18: alerta también dentro de la app (banner + vibración), aunque se haya denegado el permiso de notificaciones. */
+  /** P1-18: alert also inside the app (banner + vibration), even if the notification permission was denied. */
   showInApp?: (a: FiredAlert, at: number) => void;
-  /** P1-17: velocidad de cada tick para el modo conducción; null al desconectar. */
+  /** P1-17: speed from each tick for driving mode; null on disconnect. */
   onSpeed?: (speedKmh: number | null) => void;
 }
 
-/** PID 0D (km/h); null si la ECU no lo da. Va dentro del mismo mutex que la muestra. */
+/** PID 0D (km/h); null if the ECU does not provide it. Runs inside the same mutex as the sample. */
 async function readSpeed(requester: { sendAll(b: Buffer): Promise<Buffer[]> }): Promise<number | null> {
   try {
     const [resp] = await requester.sendAll(Buffer.from([0x01, 0x0d]));
@@ -48,7 +48,7 @@ const defaultDeps: AlertMonitorDeps = {
     withTransport(async (s) => ({
       ...(await readHealthSample(s.connector, 0, new Set(NOT_NEEDED_PIDS))),
       speedKmh: await readSpeed(s.connector)
-    }), 'alert'), // P1-4: las alertas adelantan a la telemetría en la cola
+    }), 'alert'), // P1-4: alerts jump ahead of telemetry in the queue
   notify: notifyAlert,
   now: Date.now,
   showInApp: showAlertInApp,
@@ -56,9 +56,9 @@ const defaultDeps: AlertMonitorDeps = {
 };
 
 /**
- * Bucle de alertas mientras hay conexión. Un tick no empieza hasta que acaba el
- * anterior (setTimeout encadenado, no setInterval) y se corta al desconectar o
- * desmontar: sin timers ni lecturas huérfanas (§12). Cada tick toma el mutex una vez.
+ * Alert loop while connected. A tick does not start until the previous one
+ * finishes (chained setTimeout, not setInterval) and it stops on disconnect or
+ * unmount: no orphan timers or reads (§12). Each tick takes the mutex once.
  */
 export function useAlertMonitor(deps: AlertMonitorDeps = defaultDeps): void {
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
@@ -88,12 +88,12 @@ export function useAlertMonitor(deps: AlertMonitorDeps = defaultDeps): void {
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
-      deps.onSpeed?.(null); // al desconectar no se sabe si va en marcha: se sale del modo conducción
+      deps.onSpeed?.(null); // on disconnect it is unknown whether the car is moving: driving mode is left
     };
   }, [connected, deps, voltageProfileId]);
 }
 
-/** Componente sin UI para montar el monitor en la raíz de la app. */
+/** UI-less component to mount the monitor at the app root. */
 export function AlertMonitor(): null {
   useAlertMonitor();
   return null;

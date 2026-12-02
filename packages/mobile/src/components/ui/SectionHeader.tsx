@@ -7,16 +7,16 @@ import type { IconName } from './icons';
 export interface SectionHeaderProps {
   title: string;
   icon: IconName;
-  /** Una línea corta de qué contiene la sección. */
+  /** A short line about what the section contains. */
   subtitle?: string;
   testID?: string;
-  /** Sin margen superior (primera sección de la pantalla). */
+  /** No top margin (first section of the screen). */
   first?: boolean;
 }
 
 /**
- * UI paso 7 — cabecera de sección: icono + título (22) + una línea opcional.
- * Lleva el aire grande arriba (`spacing.section`) para separar bloques.
+ * UI step 7 — section header: icon + title (22) + an optional line.
+ * Carries generous space above (`spacing.section`) to separate blocks.
  */
 export function SectionHeader({ title, icon, subtitle, testID, first = false }: SectionHeaderProps): React.JSX.Element {
   return (

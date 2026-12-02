@@ -8,9 +8,9 @@ import {
 } from '@/core/value_objects/session_trace';
 import type { TraceSink } from '@/infrastructure/recording/recording_byte_pipe';
 
-/** SPEC 0044 retención: máximo de sesiones grabadas conservadas. */
+/** SPEC 0044 retention: maximum number of recorded sessions kept. */
 export const MAX_RECORDING_SESSIONS = 20;
-/** Frames acumulados en memoria antes de volcar a SQLite (un INSERT multi-fila). */
+/** Frames accumulated in memory before flushing to SQLite (one multi-row INSERT). */
 export const FRAME_FLUSH_BATCH = 50;
 
 const RECORDING_ENABLED_KEY = 'recording_enabled';
@@ -56,9 +56,9 @@ async function appendFrames(sessionId: number, frames: TraceFrame[]): Promise<vo
 }
 
 /**
- * Sink SQLite con buffer: vuelca cada FRAME_FLUSH_BATCH frames y en flush()
- * (que RecordingBleBytePipe llama al cerrar). Los volcados se serializan en una
- * cadena de promesas para no reordenar ni solapar transacciones.
+ * SQLite sink with buffer: flushes every FRAME_FLUSH_BATCH frames and on flush()
+ * (which RecordingBleBytePipe calls on close). Flushes are serialised in a
+ * promise chain so transactions are not reordered or overlapped.
  */
 export class SqliteTraceSink implements TraceSink {
   private buffer: TraceFrame[] = [];
@@ -76,7 +76,7 @@ export class SqliteTraceSink implements TraceSink {
     this.buffer = [];
     this.chain = this.chain.then(() => appendFrames(this.sessionId, batch));
     const result = this.chain;
-    this.chain = this.chain.catch(() => undefined); // un fallo no envenena los siguientes volcados
+    this.chain = this.chain.catch(() => undefined); // a failure does not poison later flushes
     return result;
   }
 }
@@ -94,7 +94,7 @@ export async function listRecordings(): Promise<RecordingSummary[]> {
   }));
 }
 
-/** Reconstruye la traza completa validada con zod. Lanza si no existe o está corrupta. */
+/** Rebuilds the full trace validated with zod. Throws if it does not exist or is corrupt. */
 export async function loadRecordingTrace(id: number): Promise<SessionTrace> {
   await initConnectionTables();
   const head = await execAsync(`SELECT header_json FROM ${RECORDING_SESSIONS_TABLE} WHERE id = ?`, [id]);
@@ -114,13 +114,13 @@ export async function deleteRecording(id: number): Promise<void> {
 }
 
 /**
- * Deja como máximo `keep` sesiones (las más recientes). Call-site de
- * producción: services/session_pipe_selector.ts:selectPipeFactory, al iniciar
- * una grabación (§36). Se llama con keep = MAX-1 para dejar hueco a la nueva.
+ * Leaves at most `keep` sessions (the most recent). Production
+ * call-site: services/session_pipe_selector.ts:selectPipeFactory, when starting
+ * a recording (§36). Called with keep = MAX-1 to leave room for the new one.
  */
 export async function purgeOldRecordings(keep: number = MAX_RECORDING_SESSIONS): Promise<number> {
   await initConnectionTables();
-  // Sesiones vacías (connect fallido tras crear la fila): no cuentan para la retención.
+  // Empty sessions (failed connect after creating the row): do not count towards retention.
   const empty = await execAsync(`SELECT id FROM ${RECORDING_SESSIONS_TABLE} WHERE frame_count = 0`);
   const emptyIds = (empty.rows._array as { id: number }[]).map((r) => r.id);
   for (const id of emptyIds) await deleteRecording(id);

@@ -1,66 +1,66 @@
-# SPEC: Retema Revlink de pantallas secundarias — Dispositivos, Dashboard, Diagnóstico BLE
+# SPEC: Revlink retheme of secondary screens — Devices, Dashboard, BLE Diagnostic
 
-## Objetivo
-Aplicar los tokens de `theme/tokens.ts` (colores, espaciado, radios, tipografía) a `DevicesScreen`, `DashboardScreen`, `DiagnosticProbeScreen` y `AlertBanner`, más la cabecera nativa del stack (`RootNavigator`), para que ninguna pantalla alcanzable de la app siga mostrando la paleta de scaffold antigua — cerrando el hueco que el usuario detectó al pulsar "Escanear dispositivos" y ver una pantalla que "no respeta ninguna UI".
+## Objective
+Apply the tokens from `theme/tokens.ts` (colors, spacing, radii, typography) to `DevicesScreen`, `DashboardScreen`, `DiagnosticProbeScreen` and `AlertBanner`, plus the native stack header (`RootNavigator`), so that no reachable screen of the app keeps showing the old scaffold palette — closing the gap the user spotted when tapping "Escanear dispositivos" (Scan devices) and seeing a screen that "does not respect any UI".
 
-## Problema/Contexto
-La SPEC 0025 portó el sistema de diseño Revlink a `HomeScreen`/`VehicleInfoCard`/`AppHeader`/`HealthCard`, dejando `DevicesScreen` **explícitamente fuera de alcance** (decisión confirmada por el usuario en esa SPEC). `DashboardScreen` y `DiagnosticProbeScreen` nunca estuvieron en el alcance de ninguna SPEC de diseño. Verificado en el código real (no supuesto): las 4 superficies siguen usando la paleta de scaffold anterior a 2026-07-21:
+## Problem/Context
+SPEC 0025 ported the Revlink design system to `HomeScreen`/`VehicleInfoCard`/`AppHeader`/`HealthCard`, leaving `DevicesScreen` **explicitly out of scope** (decision confirmed by the user in that SPEC). `DashboardScreen` and `DiagnosticProbeScreen` were never in the scope of any design SPEC. Verified in the real code (not assumed): the 4 surfaces still use the scaffold palette from before 2026-07-21:
 
-- `DevicesScreen.tsx`: `#2f6fed` (botón escanear, texto de estado), `#fff`, `#c62828` (error), `#e8f0fe` (fila seleccionada), `#eee` (borde), `#666` (RSSI), `#999` (vacío).
-- `DashboardScreen.tsx`: `#666` (estado), `#2f6fed`/`#fff` (botón reconectar).
-- `DiagnosticProbeScreen.tsx`: `#555` (labels), `#ccc` (borde input), `#2f6fed`/`#a9bdea` (botón + disabled), `#fff`, `#e8f5e9`/`#2e7d32`/`#1b5e20`/`#4c7c50` (tarjeta de resultado), `#c62828` (error).
-- `AlertBanner.tsx` (montado dentro de `DashboardScreen`): `#f59e0b` (warning), `#c62828` (error), `#fff` (texto) — hardcodeados en vez de `colors.warn`/`colors.danger`.
-- `RootNavigator.tsx`: las 3 pantallas con header nativo (`Dashboard`, `Devices`, `Diagnostic`) usan el estilo por defecto de `@react-navigation/native-stack` (blanco/negro del sistema), sin `headerStyle`/`headerTintColor`/`headerTitleStyle` — solo `Home` tiene header propio (`headerShown: false` + `AppHeader`).
+- `DevicesScreen.tsx`: `#2f6fed` (scan button, status text), `#fff`, `#c62828` (error), `#e8f0fe` (selected row), `#eee` (border), `#666` (RSSI), `#999` (empty).
+- `DashboardScreen.tsx`: `#666` (status), `#2f6fed`/`#fff` (reconnect button).
+- `DiagnosticProbeScreen.tsx`: `#555` (labels), `#ccc` (input border), `#2f6fed`/`#a9bdea` (button + disabled), `#fff`, `#e8f5e9`/`#2e7d32`/`#1b5e20`/`#4c7c50` (result card), `#c62828` (error).
+- `AlertBanner.tsx` (mounted inside `DashboardScreen`): `#f59e0b` (warning), `#c62828` (error), `#fff` (text) — hardcoded instead of `colors.warn`/`colors.danger`.
+- `RootNavigator.tsx`: the 3 screens with a native header (`Dashboard`, `Devices`, `Diagnostic`) use the default `@react-navigation/native-stack` style (system white/black), with no `headerStyle`/`headerTintColor`/`headerTitleStyle` — only `Home` has its own header (`headerShown: false` + `AppHeader`).
 
-Ninguno de los tests existentes de estas 4 superficies (`DevicesScreen.test.tsx`, `DashboardScreen.test.tsx`, `DiagnosticProbeScreen.test.tsx`) hace aserciones sobre colores — verificado por grep (`toHaveStyle`/`backgroundColor`/`color:` no aparecen en ninguno) — por lo que el retemado es de bajo riesgo para la suite existente; solo se añaden tests nuevos (patrón CA1 de SPEC 0025).
+None of the existing tests of these surfaces (`DevicesScreen.test.tsx`, `DashboardScreen.test.tsx`, `DiagnosticProbeScreen.test.tsx`) makes assertions about colors — verified by grep (`toHaveStyle`/`backgroundColor`/`color:` appear in none) — so the retheme is low-risk for the existing suite; only new tests are added (AC1 pattern from SPEC 0025).
 
-## Reconciliación de alcance (evita solape con SPEC 0026, ya en backlog)
-- **Fuera de esta SPEC**: el retemado interno de `Gauge.tsx`/`LineChart.tsx`/`BooleanIndicator.tsx` — ya reservado como RF7 de la SPEC 0026 (Fase 3 telemetría). Esta SPEC solo toca el "chrome" alrededor de esos componentes dentro de `DashboardScreen` (título, texto de estado, botón reconectar), no su interior.
-- **Dentro de esta SPEC**: `AlertBanner.tsx` sí se retema aquí (no está en el alcance de la 0026).
-- Sin dependencia de orden estricta respecto a 0026 — los archivos tocados no coinciden (excepto que ambas leen `theme/tokens.ts`, que ninguna modifica).
+## Scope reconciliation (avoids overlap with SPEC 0026, already in the backlog)
+- **Out of this SPEC**: the internal retheme of `Gauge.tsx`/`LineChart.tsx`/`BooleanIndicator.tsx` — already reserved as FR7 of SPEC 0026 (Phase 3 telemetry). This SPEC only touches the "chrome" around those components inside `DashboardScreen` (title, status text, reconnect button), not their interior.
+- **Within this SPEC**: `AlertBanner.tsx` is rethemed here (it is not in the scope of 0026).
+- No strict ordering dependency with 0026 — the touched files do not overlap (except that both read `theme/tokens.ts`, which neither modifies).
 
-## Requisitos Funcionales
-- [x] RF1: Retemar `DevicesScreen.tsx` — botón "Escanear dispositivos" (`colors.accent`/`colors.bg` o equivalente de contraste, mismo patrón de botón primario que las quick actions de `HomeScreen`), filas de dispositivo (`colors.surface2`, borde `colors.border`), fila seleccionada (`colors.accentDim`), texto RSSI/estado (`colors.muted`/`colors.accent`), error (`colors.danger`), estado vacío (`colors.muted`). Cero colores hardcodeados de la paleta antigua. **✅ Verificado:** DevicesScreen.tsx imports `@/theme/tokens`, no contiene colores hardcodeados antiguos (#2f6fed/#c62828/#e8f0fe/#999/#eee).
-- [x] RF2: Retemar el "chrome" de `DashboardScreen.tsx` (título, texto de estado, botón reconectar) con tokens — sin tocar `Gauge`/`LineChart`/`BooleanIndicator` (RF7 de SPEC 0026). **✅ Verificado:** DashboardScreen.tsx usa theme/tokens, chrome propio separado de child components.
-- [x] RF3: Retemar `DiagnosticProbeScreen.tsx` — labels, borde de input, botón de sonda (+ estado disabled), tarjeta de resultado (usa `colors.successDim`/`colors.success` en vez de los verdes hardcodeados), texto de error (`colors.danger`). **✅ Verificado:** DiagnosticProbeScreen.tsx imports theme/tokens, ceros colores antiguos (#555/#ccc/#2f6fed/#a9bdea/#e8f5e9/#2e7d32/#1b5e20/#4c7c50/#c62828).
-- [x] RF4: Retemar `AlertBanner.tsx` — `severity === 'Warning'` → `colors.warn`; default (Error) → `colors.danger`; texto → `colors.fg` o blanco fijo si el contraste lo exige (a decidir por el Arquitecto contra los propios tokens `warn`/`danger`, que son colores claros — verificar contraste con texto). **✅ Verificado:** AlertBanner.tsx usa theme/tokens con conditional severidad.
-- [x] RF5: Tema la cabecera nativa del stack (`RootNavigator.tsx`, `screenOptions` a nivel de `Stack.Navigator`): `headerStyle.backgroundColor` = `colors.surface` (o `colors.bg`), `headerTintColor` = `colors.fg` (texto + flecha de volver), `headerTitleStyle.fontFamily` = `fonts.mono` o `fonts.display`. Aplica a `Dashboard`/`Devices`/`Diagnostic` (Home ya oculta su header nativo). **✅ Verificado:** RootNavigator.tsx imports theme/tokens, headerStyle/headerTintColor aplicados.
+## Functional Requirements
+- [x] FR1: Retheme `DevicesScreen.tsx` — "Escanear dispositivos" button (`colors.accent`/`colors.bg` or contrast equivalent, same primary-button pattern as the `HomeScreen` quick actions), device rows (`colors.surface2`, `colors.border` border), selected row (`colors.accentDim`), RSSI/status text (`colors.muted`/`colors.accent`), error (`colors.danger`), empty state (`colors.muted`). Zero hardcoded colors from the old palette. **✅ Verified:** DevicesScreen.tsx imports `@/theme/tokens`, contains no old hardcoded colors (#2f6fed/#c62828/#e8f0fe/#999/#eee).
+- [x] FR2: Retheme the "chrome" of `DashboardScreen.tsx` (title, status text, reconnect button) with tokens — without touching `Gauge`/`LineChart`/`BooleanIndicator` (FR7 of SPEC 0026). **✅ Verified:** DashboardScreen.tsx uses theme/tokens, own chrome separated from child components.
+- [x] FR3: Retheme `DiagnosticProbeScreen.tsx` — labels, input border, probe button (+ disabled state), result card (uses `colors.successDim`/`colors.success` instead of the hardcoded greens), error text (`colors.danger`). **✅ Verified:** DiagnosticProbeScreen.tsx imports theme/tokens, zero old colors (#555/#ccc/#2f6fed/#a9bdea/#e8f5e9/#2e7d32/#1b5e20/#4c7c50/#c62828).
+- [x] FR4: Retheme `AlertBanner.tsx` — `severity === 'Warning'` → `colors.warn`; default (Error) → `colors.danger`; text → `colors.fg` or fixed white if contrast demands it (to be decided by the Architect against the `warn`/`danger` tokens themselves, which are light colors — verify contrast with text). **✅ Verified:** AlertBanner.tsx uses theme/tokens with conditional severity.
+- [x] FR5: Theme the native stack header (`RootNavigator.tsx`, `screenOptions` at the `Stack.Navigator` level): `headerStyle.backgroundColor` = `colors.surface` (or `colors.bg`), `headerTintColor` = `colors.fg` (text + back arrow), `headerTitleStyle.fontFamily` = `fonts.mono` or `fonts.display`. Applies to `Dashboard`/`Devices`/`Diagnostic` (Home already hides its native header). **✅ Verified:** RootNavigator.tsx imports theme/tokens, headerStyle/headerTintColor applied.
 
-## Requisitos No-Funcionales
-- Reutiliza exclusivamente `theme/tokens.ts` — cero valores hex nuevos inventados fuera de ese módulo (si falta un tono, se añade a `tokens.ts`, no se hardcodea en el componente).
-- Sin `any`, funciones ≤20 líneas, mismo estándar que el resto de `packages/mobile`.
-- No rompe ningún test existente (161 tests hoy tras la SPEC de la imagen wireframe) — ninguno de los tests tocados hace aserciones de color hoy, así que el riesgo de regresión es bajo.
-- Portrait-only, sin overflow en 390×844 y 768×1024 (mismo criterio que 0025).
+## Non-Functional Requirements
+- Exclusively reuses `theme/tokens.ts` — zero new hex values invented outside that module (if a tone is missing, it is added to `tokens.ts`, not hardcoded in the component).
+- No `any`, functions ≤20 lines, same standard as the rest of `packages/mobile`.
+- Does not break any existing test (161 tests today after the wireframe-image SPEC) — none of the touched tests makes color assertions today, so regression risk is low.
+- Portrait-only, no overflow at 390×844 and 768×1024 (same criterion as 0025).
 
-## Criterios de Aceptación
-- [x] CA1: `DevicesScreen` no renderiza ningún color de `['#2f6fed', '#fff', '#c62828', '#e8f0fe', '#eee', '#666', '#999']` (test de estilos computados, mismo patrón que CA1 de SPEC 0025). **✅ Verificado por tests automatizados.**
-- [x] CA2: `DashboardScreen` (chrome propio, sin entrar en Gauge/LineChart/BooleanIndicator) no renderiza `['#666', '#2f6fed', '#fff']` en sus propios nodos de texto/botón. **✅ Verificado por tests automatizados.**
-- [x] CA3: `DiagnosticProbeScreen` no renderiza ningún color de `['#555', '#ccc', '#2f6fed', '#a9bdea', '#fff', '#e8f5e9', '#2e7d32', '#1b5e20', '#4c7c50', '#c62828']`. **✅ Verificado por tests automatizados.**
-- [x] CA4: `AlertBanner` con `severity="Warning"` usa `colors.warn`; con `severity="Error"` (o default) usa `colors.danger` — test parametrizado por severidad. **✅ Verificado por tests automatizados.**
-- [x] CA5: El header nativo de `Dashboard`/`Devices`/`Diagnostic` usa `colors.surface`/`colors.fg` (test de `screenOptions`/`options` pasadas a `Stack.Screen`, o snapshot de las opciones resueltas). **✅ Verificado por tests automatizados.**
-- [x] CA6: Los 279 tests existentes (38 suites tras SPEC 0027) siguen verdes. **✅ Verificado: 279 tests, 0 fallos.**
-- [ ] CA7 (manual): sin overflow visual en 390×844 y 768×1024, contraste de texto suficiente sobre `colors.warn`/`colors.success` en `AlertBanner`/tarjeta de resultado — verificación manual del usuario. **⏳ No bloquea esta SPEC: pendiente de confirmación por usuario con navegador real.**
+## Acceptance Criteria
+- [x] AC1: `DevicesScreen` does not render any color from `['#2f6fed', '#fff', '#c62828', '#e8f0fe', '#eee', '#666', '#999']` (computed-styles test, same pattern as AC1 of SPEC 0025). **✅ Verified by automated tests.**
+- [x] AC2: `DashboardScreen` (own chrome, without entering Gauge/LineChart/BooleanIndicator) does not render `['#666', '#2f6fed', '#fff']` in its own text/button nodes. **✅ Verified by automated tests.**
+- [x] AC3: `DiagnosticProbeScreen` does not render any color from `['#555', '#ccc', '#2f6fed', '#a9bdea', '#fff', '#e8f5e9', '#2e7d32', '#1b5e20', '#4c7c50', '#c62828']`. **✅ Verified by automated tests.**
+- [x] AC4: `AlertBanner` with `severity="Warning"` uses `colors.warn`; with `severity="Error"` (or default) uses `colors.danger` — test parametrized by severity. **✅ Verified by automated tests.**
+- [x] AC5: The native header of `Dashboard`/`Devices`/`Diagnostic` uses `colors.surface`/`colors.fg` (test of the `screenOptions`/`options` passed to `Stack.Screen`, or snapshot of the resolved options). **✅ Verified by automated tests.**
+- [x] AC6: The 279 existing tests (38 suites after SPEC 0027) remain green. **✅ Verified: 279 tests, 0 failures.**
+- [ ] AC7 (manual): no visual overflow at 390×844 and 768×1024, sufficient text contrast over `colors.warn`/`colors.success` in `AlertBanner`/result card — manual verification by the user. **⏳ Does not block this SPEC: pending confirmation by the user with a real browser.**
 
-## Restricciones Arquitectónicas
-- Cero lógica de dominio nueva: cambios puramente de presentación (estilos), sin tocar el comportamiento de scan/connect/probe/refresh ya probado.
-- No modifica `Gauge.tsx`, `LineChart.tsx`, `BooleanIndicator.tsx` (reservado a SPEC 0026 RF7) ni `theme/tokens.ts` salvo para añadir un tono si el Arquitecto determina que falta uno (documentarlo explícitamente si ocurre).
-- SRP: cada archivo modifica solo sus propios `StyleSheet.create()`, sin introducir un módulo de estilos compartido nuevo (no lo pide el alcance).
+## Architectural Constraints
+- Zero new domain logic: purely presentation changes (styles), without touching the already tested scan/connect/probe/refresh behavior.
+- Does not modify `Gauge.tsx`, `LineChart.tsx`, `BooleanIndicator.tsx` (reserved to SPEC 0026 FR7) nor `theme/tokens.ts` except to add a tone if the Architect determines one is missing (document it explicitly if it happens).
+- SRP: each file modifies only its own `StyleSheet.create()`, without introducing a new shared styles module (the scope does not call for it).
 
-## Archivos Afectados (previsto)
-- `packages/mobile/src/screens/DevicesScreen.tsx` (MODIFICADO)
-- `packages/mobile/src/screens/DashboardScreen.tsx` (MODIFICADO — solo su propio `StyleSheet`)
-- `packages/mobile/src/screens/DiagnosticProbeScreen.tsx` (MODIFICADO)
-- `packages/mobile/src/components/AlertBanner.tsx` (MODIFICADO)
-- `packages/mobile/src/navigation/RootNavigator.tsx` (MODIFICADO — `screenOptions`)
-- Tests co-localizados de cada archivo (nuevos casos CA1-CA5, sin romper los existentes)
+## Affected Files (planned)
+- `packages/mobile/src/screens/DevicesScreen.tsx` (MODIFIED)
+- `packages/mobile/src/screens/DashboardScreen.tsx` (MODIFIED — only its own `StyleSheet`)
+- `packages/mobile/src/screens/DiagnosticProbeScreen.tsx` (MODIFIED)
+- `packages/mobile/src/components/AlertBanner.tsx` (MODIFIED)
+- `packages/mobile/src/navigation/RootNavigator.tsx` (MODIFIED — `screenOptions`)
+- Co-located tests for each file (new cases AC1-AC5, without breaking the existing ones)
 
-## Dependencias / orden
-- Depende de: SPEC 0025 (`theme/tokens.ts` ya existe).
-- Sin dependencia de orden con SPEC 0026 (archivos disjuntos, ver Reconciliación de alcance).
-- No bloquea nada del roadmap; es deuda visual, no funcional.
+## Dependencies / order
+- Depends on: SPEC 0025 (`theme/tokens.ts` already exists).
+- No ordering dependency with SPEC 0026 (disjoint files, see Scope reconciliation).
+- Blocks nothing in the roadmap; it is visual debt, not functional.
 
-## Esfuerzo Estimado
-- [X] M (1-2 días). Wall-clock agentes esperado: ~60-90 min nominal (~12-18 min real según calibración histórica) — comparable a SPEC 0025 en volumen de retemado, pero sin diseño nuevo que inventar (los tokens ya existen).
+## Estimated Effort
+- [X] M (1-2 days). Expected agent wall-clock: ~60-90 min nominal (~12-18 min real according to historical calibration) — comparable to SPEC 0025 in retheme volume, but with no new design to invent (the tokens already exist).
 
-## Notas de calibración prompt-score (autoevaluación)
-- Claridad 9 (objetivo de una frase, motivado por feedback directo del usuario) · Especificidad 9 (colores exactos citados por archivo, tokens de reemplazo propuestos) · Contexto 9 (explica por qué quedaron fuera de alcance las veces anteriores, verificado en código) · Accionabilidad 8 (RF1-RF5 accionables; RF4 deja una decisión menor de contraste al Arquitecto) · Alcance 9 (M bien acotado, un solo propósito — visual —, deslinda explícitamente de 0026). **Score ≈ 8.8/10 → PASA.**
+## prompt-score calibration notes (self-assessment)
+- Clarity 9 (one-sentence objective, motivated by direct user feedback) · Specificity 9 (exact colors cited per file, replacement tokens proposed) · Context 9 (explains why they were left out of scope previously, verified in code) · Actionability 8 (FR1-FR5 actionable; FR4 leaves a minor contrast decision to the Architect) · Scope 9 (well-bounded M, a single purpose — visual —, explicitly delimits from 0026). **Score ≈ 8.8/10 → PASSES.**

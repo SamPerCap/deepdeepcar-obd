@@ -28,13 +28,13 @@ import { SCENARIOS } from '@/infrastructure/simulation/vehicle_model';
 import { colors, spacing, radii, fonts, typography, touch, weights } from '@/theme/tokens';
 import type { HomeScreenProps } from '@/navigation/types';
 
-/** Tarjetas de salud alimentadas por PIDs estándar (bloque C, U1). */
+/** Health cards fed by standard PIDs (block C, U1). */
 const HEALTH_CARD_DEFS = [
   { testID: 'health-card-battery', kind: 'battery', label: 'Tensión de batería', unit: 'V' },
   { testID: 'health-card-coolant', kind: 'coolant', label: 'Temperatura del refrigerante', unit: '°C' },
 ] as const;
 
-/** Estado en palabras + icono, no solo color (U6, UI paso 5b): Correcto / Revisar / Problema / No disponible. */
+/** State in words + icon, not color alone (U6, UI step 5b): Correcto / Revisar / Problema / No disponible. */
 export const FAULT_STATE_WORD: Record<FaultState, string> = { unread: 'No disponible', ok: 'Correcto', attention: 'Revisar', problem: 'Problema' };
 const FAULT_STATE_ICON: Record<FaultState, string> = { unread: '?', ok: '✓', attention: '!', problem: '✕' };
 const FAULT_STATE_COLOR: Record<FaultState, string> = { unread: colors.muted, ok: colors.success, attention: colors.warn, problem: colors.danger };
@@ -63,10 +63,10 @@ function ActionButton({ testID, label, sub, onPress, primary = false, disabled =
 }
 
 /**
- * Home veraz (auditoría 2026-11-29, bloque C): vehículo por VIN, estado real de
- * testigo/averías, salud con lecturas reales o «Sin datos», acciones directas a
- * lo útil y «Probar sin adaptador» cuando no hay conexión. Sondeo pausado sin
- * foco (`usePollingActive`, bloque B). `navigation` opcional para tests.
+ * Truthful Home (audit 2026-11-29, block C): vehicle by VIN, real state of
+ * warning light/faults, health with real readings or «Sin datos», direct actions to
+ * what is useful and «Probar sin adaptador» when there is no connection. Polling paused
+ * without focus (`usePollingActive`, block B). Optional `navigation` for tests.
  */
 export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.Element {
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
@@ -79,7 +79,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   const usedCarVin = useHealthReportStore((s) => s.usedCar?.vin ?? null);
   const { reconnect } = useConnection();
   const { pinned, toggle } = usePinnedWidgets();
-  const pollingActive = usePollingActive(); // R3: sin foco o en segundo plano no se sondea
+  const pollingActive = usePollingActive(); // R3: no polling without focus or in the background
   const refs = useMemo(() => Array.from(new Set([...pinned, HOME_HEALTH_REFS.battery, HOME_HEALTH_REFS.coolant])), [pinned]);
   const readings = useLiveReadings(refs, undefined, undefined, pollingActive && connected);
   const history = useReadingHistory(pinned, readings);
@@ -111,7 +111,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
       .finally(() => mounted.current && setReading(false));
   }, []);
 
-  /** UI paso 5a: conexión con etapas; el fallo lo explica la tarjeta de etapas y Reintentar repite el último intento. */
+  /** UI step 5a: staged connection; the failure is explained by the stages card and Reintentar repeats the last attempt. */
   const lastAttempt = useRef<(() => void) | null>(null);
   const connect = useCallback((tag: string, fn: () => Promise<unknown>) => {
     const attempt = (): void => {
@@ -128,7 +128,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   }, []);
   const showStages = connectionProgress !== null && (connectionStatus === 'connecting' || connectionProgress.failure != null);
 
-  // UI paso 7: sin conexión, «Conectar» va primero; conectado, primero el estado del coche.
+  // UI step 7: when disconnected, «Conectar» goes first; when connected, the car status goes first.
   const statusSection = (
     <>
           <SectionHeader testID="home-section-status" icon="car-outline" title="Estado del coche" subtitle="Averías, batería y temperatura" />

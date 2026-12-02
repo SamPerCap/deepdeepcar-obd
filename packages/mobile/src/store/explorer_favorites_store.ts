@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { loadExplorerFavorites, saveExplorerFavorites } from '@/services/explorer_favorites_repository';
 
-/** UI paso 4: favoritos del Explorador. Estado reactivo con persistencia write-through. */
+/** UI step 4: Explorer favourites. Reactive state with write-through persistence. */
 export interface ExplorerFavoritesState {
   favorites: string[];
   hydrated: boolean;

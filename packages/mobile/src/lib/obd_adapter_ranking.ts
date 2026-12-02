@@ -1,28 +1,28 @@
 /**
- * Clasificación y orden de la lista de escaneo BLE (pantalla Dispositivos).
+ * Classification and ordering of the BLE scan list (Devices screen).
  *
- * En un escaneo real aparecen ~20 dispositivos (televisores, pulseras, la
- * mayoría "sin nombre") y el usuario no sabe cuál es su adaptador. Aquí se
- * decide, de forma pura y testeable, qué entradas son "probable adaptador OBD"
- * (por nombre anunciado o por UUID de servicio típico de ELM327 BLE), cuál es
- * el último adaptador usado y qué se oculta por defecto.
+ * A real scan shows ~20 devices (TVs, bands, most of them "sin nombre")
+ * and the user does not know which one is their adapter. Here it is decided,
+ * in a pure and testable way, which entries are a "likely OBD adapter"
+ * (by advertised name or by typical ELM327 BLE service UUID), which one is
+ * the last used adapter and what is hidden by default.
  */
 
-/** Entrada mínima que necesita la clasificación (compatible con `ScannedDevice`). */
+/** Minimal entry the classification needs (compatible with `ScannedDevice`). */
 export interface RankableDevice {
   id: string;
   address: string;
   name: string | null;
   rssi: number;
-  /** UUIDs de servicio anunciados; ausente si el escaneo no los expone. */
+  /** Advertised service UUIDs; absent if the scan does not expose them. */
   serviceUUIDs?: string[] | null;
-  /** epoch ms de la última vez que se vio en el escaneo en curso. */
+  /** epoch ms of the last time it was seen in the current scan. */
   lastSeenAt?: number;
 }
 
 /**
- * Fragmentos de nombre de adaptadores OBD BLE conocidos (minúsculas, sin
- * separadores). El Vgate iCar Pro BLE anuncia `IOS-Vlink`.
+ * Name fragments of known BLE OBD adapters (lowercase, without
+ * separators). The Vgate iCar Pro BLE advertises `IOS-Vlink`.
  */
 export const OBD_NAME_PATTERNS: readonly string[] = [
   'vlink',
@@ -39,8 +39,8 @@ export const OBD_NAME_PATTERNS: readonly string[] = [
 ];
 
 /**
- * UUIDs cortos de servicio GATT típicos de los ELM327 BLE (FFF0/FFE0 de los
- * módulos serie BLE genéricos, 18F0 del Vgate/OBDLink).
+ * Typical short GATT service UUIDs of BLE ELM327s (FFF0/FFE0 of the generic
+ * BLE serial modules, 18F0 of the Vgate/OBDLink).
  */
 export const OBD_SERVICE_UUIDS: readonly string[] = ['fff0', 'ffe0', '18f0'];
 
@@ -48,7 +48,7 @@ function normalizeName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-/** UUID corto (16 bits) en minúsculas: acepta `FFF0` o `0000fff0-0000-1000-8000-00805f9b34fb`. */
+/** Short UUID (16 bits) in lowercase: accepts `FFF0` or `0000fff0-0000-1000-8000-00805f9b34fb`. */
 function shortUuid(uuid: string): string {
   const lower = uuid.toLowerCase();
   const full = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/.exec(lower);
@@ -78,22 +78,22 @@ export interface RankedDevice<T extends RankableDevice> {
 }
 
 export interface RankedDeviceList<T extends RankableDevice> {
-  /** Adaptadores OBD probables (y el último usado), primero el último usado y luego por señal. */
+  /** Likely OBD adapters (and the last used), last used first and then by signal. */
   adapters: RankedDevice<T>[];
-  /** El resto, por señal; vacío si `showAll` es false. */
+  /** The rest, by signal; empty if `showAll` is false. */
   others: RankedDevice<T>[];
-  /** Cuántos dispositivos quedan ocultos por no mostrar todos. */
+  /** How many devices stay hidden because not all are shown. */
   hiddenCount: number;
 }
 
 export interface RankOptions {
-  /** Dirección del último adaptador conectado con éxito (persistido), si existe. */
+  /** Address of the last successfully connected adapter (persisted), if any. */
   lastUsedAddress?: string | null;
-  /** true = incluir los no-OBD (y los sin nombre) en `others`. */
+  /** true = include the non-OBD ones (and the nameless ones) in `others`. */
   showAll: boolean;
 }
 
-/** Señal más fuerte primero; empate de RSSI → nombre y luego dirección (orden estable entre renders). */
+/** Strongest signal first; RSSI tie → name and then address (stable order across renders). */
 function compareBySignal(a: RankableDevice, b: RankableDevice): number {
   if (b.rssi !== a.rssi) {
     return b.rssi - a.rssi;
@@ -135,10 +135,10 @@ export function rankScannedDevices<T extends RankableDevice>(
 }
 
 /**
- * Quita las entradas no vistas en los últimos `maxAgeMs` (dispositivos que
- * dejaron de anunciarse durante el escaneo). Las de `keepIds` (p. ej. el
- * dispositivo seleccionado, que deja de anunciarse al conectarse) se conservan;
- * las que no tienen `lastSeenAt` también (no hay dato para descartarlas).
+ * Removes the entries not seen in the last `maxAgeMs` (devices that
+ * stopped advertising during the scan). Those in `keepIds` (e.g. the
+ * selected device, which stops advertising on connect) are kept;
+ * so are those without `lastSeenAt` (no data to discard them).
  */
 export function pruneStaleDevices<T extends RankableDevice>(
   devices: readonly T[],
