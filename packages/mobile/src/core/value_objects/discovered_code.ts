@@ -29,6 +29,24 @@ const VALID_STATUSES: readonly CodeStatus[] = [
   'INCONCLUSIVE'
 ];
 
+/** NRCs meaning «exists, but not in this session / not now» (SPEC 0057). */
+const SESSION_NRCS: ReadonlySet<number> = new Set([0x7e, 0x7f]);
+export const NRC_CONDITIONS_NOT_CORRECT = 0x22;
+
+/** SPEC 0057: NRC 0x7E/0x7F, the code needs another diagnostic session. */
+export function isSessionNrc(nrc: number | undefined): boolean {
+  return nrc !== undefined && SESSION_NRCS.has(nrc);
+}
+
+/**
+ * SPEC 0057: the ECU has the code but withholds it (security access, another session,
+ * conditions). Single definition for the Explorer state and the extended-session retry.
+ */
+export function isProtectedSupport(status: CodeStatus, nrc: number | undefined): boolean {
+  if (status === 'LOCKED') return true;
+  return status === 'NEGATIVE' && (isSessionNrc(nrc) || nrc === NRC_CONDITIONS_NOT_CORRECT);
+}
+
 /**
  * Immutable value object representing a single discovered diagnostic code
  * (a PID or a DID) with its support status and, when supported, a sample

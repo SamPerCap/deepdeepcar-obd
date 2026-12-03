@@ -12,6 +12,7 @@ import {
   isStatusEcho
 } from '@/infrastructure/ble/elm327_codec';
 import { errorMeta } from '@/lib/error_meta';
+import { responseIdFor } from '@/core/constants/ecu_names';
 import { logInfo, logWarn } from '@/lib/logger';
 
 export interface Elm327ConnectorOptions {
@@ -112,28 +113,39 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     this.connected = false;
   }
 
-  async send(data: Buffer): Promise<Buffer> {
-    return (await this.sendAll(data))[0];
+  /**
+   * SPEC 0057: `target` = physical request address of another ECU ('7E1'); applies to
+   * UDS services only (OBD modes stay functional). With headers, the response of that
+   * ECU (target + 8) is returned; if only other ECUs answered, it is NO DATA for the target.
+   */
+  async send(data: Buffer, target?: string): Promise<Buffer> {
+    const messages = await this.sendAllEcu(data, target);
+    if (target === undefined || FUNCTIONAL_SERVICES.has(data[0])) return messages[0].data;
+    const expected = responseIdFor(target);
+    if (expected === null || messages.every((m) => m.ecu === null)) return messages[0].data;
+    const own = messages.find((m) => m.ecu === expected);
+    if (!own) throw new Elm327Error(`ELM327: NO DATA (no response from ECU ${target})`);
+    return own.data;
   }
 
   /**
    * SPEC 0046: all responses (one per ECU / multi-frame message). Same
    * retries as send(); used by modes 03/07 which can return several lines.
    */
-  async sendAll(data: Buffer): Promise<Buffer[]> {
-    return (await this.sendAllEcu(data)).map((m) => m.data);
+  async sendAll(data: Buffer, target?: string): Promise<Buffer[]> {
+    return (await this.sendAllEcu(data, target)).map((m) => m.data);
   }
 
   /**
    * P1-1: like sendAll but with the ECU that answered (CAN-ID, or null if the adapter gives no
    * headers). OBD modes go via broadcast (7DF); UDS to the physical ECU (7E0).
    */
-  async sendAllEcu(data: Buffer): Promise<EcuMessage[]> {
+  async sendAllEcu(data: Buffer, target?: string): Promise<EcuMessage[]> {
     if (!this.connected) {
       throw new ConnectionError('Elm327DeviceConnector.send() called before connect().');
     }
     const requestLine = Buffer.from(encodeUdsToElm327(data), 'ascii');
-    await this.selectHeader(data[0]);
+    await this.selectHeader(data[0], target ?? this.options.header);
     const retries = this.options.maxRetries ?? 1;
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -152,9 +164,9 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   }
 
   /** P1-1: changes the header only when needed; a rejected functional ATSH is disabled for the session. */
-  private async selectHeader(service: number): Promise<void> {
+  private async selectHeader(service: number, physical: string): Promise<void> {
     const functional = this.options.functionalHeader;
-    const target = functional !== undefined && this.functionalUsable && FUNCTIONAL_SERVICES.has(service) ? functional : this.options.header;
+    const target = functional !== undefined && this.functionalUsable && FUNCTIONAL_SERVICES.has(service) ? functional : physical;
     if (target === this.currentHeader) return;
     try {
       await this.runAtCommand('ATSH' + target);
@@ -163,9 +175,9 @@ export class Elm327DeviceConnector implements IDeviceConnector {
       if (!(error instanceof Elm327Error) || target !== functional) throw error;
       this.functionalUsable = false;
       logWarn('elm327_connector', 'functional header rejected; using physical header', { header: target, ...errorMeta(error) });
-      if (this.currentHeader !== this.options.header) {
-        await this.runAtCommand('ATSH' + this.options.header);
-        this.currentHeader = this.options.header;
+      if (this.currentHeader !== physical) {
+        await this.runAtCommand('ATSH' + physical);
+        this.currentHeader = physical;
       }
     }
   }

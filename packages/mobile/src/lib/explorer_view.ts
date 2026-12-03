@@ -1,6 +1,14 @@
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
-import type { CodeKind, CodeStatus, DiscoveredCode } from '@/core/value_objects/discovered_code';
+import {
+  isProtectedSupport,
+  isSessionNrc,
+  NRC_CONDITIONS_NOT_CORRECT,
+  type CodeKind,
+  type CodeStatus,
+  type DiscoveredCode
+} from '@/core/value_objects/discovered_code';
 import { sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
+import { ENGINE_ECU_ADDRESS, ecuName } from '@/core/constants/ecu_names';
 
 /**
  * UI step 4 — PID/DID Explorer. Pure logic: building rows from
@@ -11,16 +19,23 @@ import { sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_de
 /** Where the identification comes from: SAE J1979, manufacturer catalog (VAG) or none. */
 export type ExplorerOrigin = 'sae' | 'oem' | 'unknown';
 
-export type ExplorerFilter = 'all' | 'sae' | 'oem' | 'unknown' | 'favorites';
+export type ExplorerFilter = 'all' | 'sae' | 'oem' | 'unknown' | 'protected' | 'favorites';
 
 export interface ExplorerItem {
-  /** Canonical key 'PID:0C' / 'DID:0093' (the same one used by widget_store and readCodeByRef). */
+  /**
+   * Canonical key 'PID:0C' / 'DID:0093' (the same one used by widget_store and readCodeByRef).
+   * SPEC 0057: codes of an ECU other than the engine carry its address: 'DID:0030@7E1'.
+   */
   readonly key: string;
   readonly kind: CodeKind;
   readonly code: string;
   readonly ecuAddress: string;
+  /** SPEC 0057: human ECU name («Motor», «Cambio», «Centralita 7E2»). */
+  readonly ecuName: string;
   /** Discovery result for this code. */
   readonly support: CodeStatus;
+  /** NRC of a LOCKED/NEGATIVE discovery answer. */
+  readonly nrc?: number;
   readonly definition?: SensorDefinition;
   readonly origin: ExplorerOrigin;
   /** 'PID 0C' / 'DID 0093'. */
@@ -42,10 +57,11 @@ export type ReadSlot =
  * - responding: the ECU answers, but the value is not valid (out of range, raw).
  * - valid: decoded with the catalog and within its range.
  */
-export type ExplorerState = 'not_compatible' | 'discovered' | 'responding' | 'valid';
+export type ExplorerState = 'not_compatible' | 'protected' | 'discovered' | 'responding' | 'valid';
 
 export const STATE_LABELS: Record<ExplorerState, string> = {
   not_compatible: 'No compatible',
+  protected: 'Protegido',
   discovered: 'Descubierto, sin leer',
   responding: 'Responde, valor no válido',
   valid: 'Lectura válida'
@@ -53,6 +69,7 @@ export const STATE_LABELS: Record<ExplorerState, string> = {
 
 export const STATE_HELP: Record<ExplorerState, string> = {
   not_compatible: 'La centralita dice que no ofrece este dato.',
+  protected: 'La centralita tiene este dato, pero no lo entrega sin un permiso o una sesión especial.',
   discovered: 'La centralita lo anuncia, pero todavía no ha devuelto una lectura.',
   responding: 'La centralita contesta, pero el valor no se puede interpretar o está fuera de su rango.',
   valid: 'El valor se ha decodificado y está dentro de su rango.'
@@ -63,6 +80,7 @@ export const FILTER_LABELS: Record<ExplorerFilter, string> = {
   sae: 'SAE',
   oem: 'Fabricante (VAG)',
   unknown: 'Desconocidos',
+  protected: 'Protegidos',
   favorites: 'Favoritos'
 };
 
@@ -96,14 +114,18 @@ export function buildExplorerItems(
   index: ReadonlyMap<string, SensorDefinition>
 ): ExplorerItem[] {
   return codes.map((c) => {
-    const key = sensorKey(c.kind, c.id);
-    const definition = index.get(key);
+    const engine = c.ecuAddress === ENGINE_ECU_ADDRESS;
+    const catalogKey = sensorKey(c.kind, c.id);
+    // A DID number means something else on another ECU: the catalog only identifies the engine's.
+    const definition = engine ? index.get(catalogKey) : undefined;
     return {
-      key,
+      key: engine ? catalogKey : `${catalogKey}@${c.ecuAddress}`,
       kind: c.kind,
       code: c.id,
       ecuAddress: c.ecuAddress,
+      ecuName: ecuName(c.ecuAddress),
       support: c.status,
+      nrc: c.nrc,
       definition,
       origin: originOf(definition),
       label: `${c.kind} ${c.id}`,
@@ -114,8 +136,29 @@ export function buildExplorerItems(
   });
 }
 
+export { isProtectedSupport };
+
+/** Plain-Spanish reason why a code is not available; null when discovery reported it as supported. */
+export function supportExplanation(item: Pick<ExplorerItem, 'support' | 'nrc'>): string | null {
+  const { support, nrc } = item;
+  if (support === 'SUPPORTED') return null;
+  if (support === 'NOT_SUPPORTED') return 'La centralita no ofrece este dato.';
+  if (support === 'INCONCLUSIVE') return 'La centralita no ha contestado a esta petición.';
+  if (support === 'LOCKED') {
+    return 'Protegido por acceso de seguridad del fabricante. La app no lo desbloquea: requiere una clave propia de cada marca.';
+  }
+  if (isSessionNrc(nrc)) {
+    return 'Solo se entrega en una sesión especial de diagnóstico. Prueba «Reintentar en sesión extendida».';
+  }
+  if (nrc === NRC_CONDITIONS_NOT_CORRECT) {
+    return 'La centralita pone condiciones para darlo (por ejemplo, motor parado o en marcha). Prueba «Reintentar en sesión extendida».';
+  }
+  const hex = (nrc ?? 0).toString(16).toUpperCase().padStart(2, '0');
+  return `La centralita rechaza la petición (código 0x${hex}).`;
+}
+
 export function deriveState(item: ExplorerItem, slot: ReadSlot): ExplorerState {
-  if (item.support !== 'SUPPORTED') return 'not_compatible';
+  if (item.support !== 'SUPPORTED') return isProtectedSupport(item.support, item.nrc) ? 'protected' : 'not_compatible';
   if (!slot) return 'discovered';
   if (!slot.ok) return slot.unsupported ? 'not_compatible' : 'discovered';
   const { dto } = slot;
@@ -127,14 +170,24 @@ export interface ExplorerCounts {
   readonly discovered: number;
   readonly available: number;
   readonly notCompatible: number;
+  /** SPEC 0057: withheld by the ECU (see isProtectedSupport). */
+  readonly protected: number;
 }
 
 export function countItems(items: readonly ExplorerItem[], slots: Readonly<Record<string, ReadSlot>>): ExplorerCounts {
   let notCompatible = 0;
+  let protectedCount = 0;
   for (const item of items) {
-    if (deriveState(item, slots[item.key]) === 'not_compatible') notCompatible += 1;
+    const state = deriveState(item, slots[item.key]);
+    if (state === 'not_compatible') notCompatible += 1;
+    else if (state === 'protected') protectedCount += 1;
   }
-  return { discovered: items.length, available: items.length - notCompatible, notCompatible };
+  return {
+    discovered: items.length,
+    available: items.length - notCompatible - protectedCount,
+    notCompatible,
+    protected: protectedCount
+  };
 }
 
 /** Lowercase, without accents and separators, to compare «PID 0C», «pid:0c» and «0c». */
@@ -168,6 +221,7 @@ export interface ExplorerQuery {
 export function filterItems(items: readonly ExplorerItem[], { query, filter, favorites }: ExplorerQuery): ExplorerItem[] {
   return items.filter((item) => {
     if (filter === 'favorites' && !favorites.has(item.key)) return false;
+    if (filter === 'protected' && !isProtectedSupport(item.support, item.nrc)) return false;
     if ((filter === 'sae' || filter === 'oem' || filter === 'unknown') && item.origin !== filter) return false;
     return matchesQuery(item, query);
   });

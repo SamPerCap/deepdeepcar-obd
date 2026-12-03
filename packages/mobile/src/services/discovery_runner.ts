@@ -6,6 +6,7 @@ import { discoveryRepository } from '@/services/discovery_repository';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
+import { TesterPresentEcuProbe } from '@/infrastructure/ecu_presence_probe';
 
 /** The app's single vehicle (single-vehicle app). Catalog persistence key. */
 export const LOCAL_VEHICLE_ID = 'seat-ibiza-6f';
@@ -24,7 +25,7 @@ export const DEFAULT_ECU_ADDRESS = '7E0';
  * the rest of the members delegate untouched and the observable shape of the
  * original connector/handler is preserved.
  */
-function withQueuedTransport<T extends object>(target: T, methodName: keyof T & string): T {
+export function withQueuedTransport<T extends object>(target: T, methodName: keyof T & string): T {
   return new Proxy(target, {
     get(t, prop) {
       const value = Reflect.get(t, prop) as unknown;
@@ -40,15 +41,24 @@ function withQueuedTransport<T extends object>(target: T, methodName: keyof T & 
   });
 }
 
-/** Builds the discovery stack over the live session and runs discover(). */
+/**
+ * Builds the discovery stack over the live session and runs discoverAll() (SPEC 0057:
+ * engine + every other ECU that answers TesterPresent). Returns the engine report,
+ * which is what Settings shows; the other ECUs' reports are persisted for the Explorer.
+ * Each request is its own mutex operation (the scanner passes the ECU address to send()).
+ */
 export async function runDiscovery(
   session: VgateStack,
   onProgress: (p: DidScanProgress) => void
 ): Promise<DiscoveryReport> {
-  const service = new CodeDiscoveryService(
-    new ObdPidScanner(withQueuedTransport(session.connector, 'send')),
-    new UdsDidScanner(withQueuedTransport(session.connector, 'send')),
-    discoveryRepository
-  );
-  return service.discover({ vehicleId: LOCAL_VEHICLE_ID, onProgress });
+  const queued = withQueuedTransport(session.connector, 'send');
+  const didScanner = new UdsDidScanner(queued);
+  const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository);
+  const [engine] = await service.discoverAll({
+    vehicleId: LOCAL_VEHICLE_ID,
+    onProgress,
+    presence: new TesterPresentEcuProbe(queued),
+    scannerFor: () => didScanner
+  });
+  return engine;
 }

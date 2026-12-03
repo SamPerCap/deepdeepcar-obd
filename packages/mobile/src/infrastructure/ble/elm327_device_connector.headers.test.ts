@@ -50,3 +50,36 @@ describe('Elm327DeviceConnector — cabeceras (P1-1)', () => {
     expect(await connector.sendAllEcu(Buffer.from([0x01, 0x0c]))).toEqual([{ ecu: null, data: Buffer.from([0x41, 0x0c, 0x1a, 0xf8]) }]);
   });
 });
+
+describe('Elm327DeviceConnector — per-ECU target (SPEC 0057)', () => {
+  it('a target switches the physical header for UDS only; OBD stays on 7DF', async () => {
+    const { connector, sent } = harness((l) => (l.startsWith('AT') ? 'OK' : l.startsWith('01') ? '7E8044100BE3F' : '7E9027E00AAAAAAAAAA'));
+    await connector.connect('X');
+    sent.length = 0;
+    await connector.send(Buffer.from([0x3e, 0x00]), '7E1');
+    await connector.send(Buffer.from([0x01, 0x00]), '7E1');
+    await connector.send(Buffer.from([0x3e, 0x00]), '7E1');
+    expect(sent).toEqual(['ATSH7E1', '3E00', 'ATSH7DF', '0100', 'ATSH7E1', '3E00']);
+  });
+
+  it('without a target UDS goes back to the default physical header', async () => {
+    const { connector, sent } = harness((l) => (l.startsWith('AT') ? 'OK' : '7E903620093AAAAAAAA'));
+    await connector.connect('X');
+    sent.length = 0;
+    await connector.send(Buffer.from([0x22, 0x00, 0x93]), '7E1');
+    await connector.send(Buffer.from([0x22, 0x00, 0x93]));
+    expect(sent).toEqual(['ATSH7E1', '220093', 'ATSH7E0', '220093']);
+  });
+
+  it('picks the response of the targeted ECU (target + 8) when several answer', async () => {
+    const { connector } = harness((l) => (l.startsWith('AT') ? 'OK' : '7E8037F2231AAAAAAAA\r7E903620030AAAAAAAA'));
+    await connector.connect('X');
+    expect(await connector.send(Buffer.from([0x22, 0x00, 0x30]), '7E1')).toEqual(Buffer.from([0x62, 0x00, 0x30]));
+  });
+
+  it('the targeted ECU silent while another answers → NO DATA for the target', async () => {
+    const { connector } = harness((l) => (l.startsWith('AT') ? 'OK' : '7E8037F2231AAAAAAAA'));
+    await connector.connect('X');
+    await expect(connector.send(Buffer.from([0x22, 0x00, 0x30]), '7E1')).rejects.toThrow(/NO DATA/);
+  });
+});
