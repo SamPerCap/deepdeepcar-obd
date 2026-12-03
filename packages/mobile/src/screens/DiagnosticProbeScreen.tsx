@@ -63,7 +63,7 @@ export function DiagnosticProbeScreen(): React.JSX.Element {
     <View style={styles.container}>
       <Text style={styles.title}>Diagnóstico BLE (RF7)</Text>
       <Text style={styles.subtitle}>
-        Conecta de verdad al Vgate y lee {PROBE_DID} ({'«Presión Refrigerante HVAC»'}) end-to-end.
+        Conecta de verdad al Vgate y lee {PROBE_DID} ({'«Presión del refrigerante del aire acondicionado»'}) end-to-end.
       </Text>
 
       <Text style={styles.label}>Dirección BLE (MAC)</Text>

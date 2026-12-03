@@ -7,8 +7,9 @@ import {
   type CodeStatus,
   type DiscoveredCode
 } from '@/core/value_objects/discovered_code';
-import { sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
+import { isSupportBitmapPid, sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { ENGINE_ECU_ADDRESS, ecuName } from '@/core/constants/ecu_names';
+import { sensorSearchText } from '@/lib/sensor_meaning';
 
 /**
  * UI step 4 — PID/DID Explorer. Pure logic: building rows from
@@ -105,15 +106,15 @@ function describe(def: SensorDefinition | undefined, support: CodeStatus): strin
     def.source === 'obd_standard'
       ? 'Dato estándar OBD-II: lo puede dar cualquier coche que lo anuncie.'
       : 'Dato propio del fabricante: solo en coches del grupo VAG.';
-  return `${def.category}. ${scope}`;
+  return `${def.summary}\n${def.category}. ${scope}`;
 }
 
-/** Merges the discovered codes (all states) with the unified catalog. Input order. */
+/** Merges the discovered codes (all states) with the unified catalog. Input order; support bitmaps (PID 20, 40...) are not sensors. */
 export function buildExplorerItems(
   codes: readonly DiscoveredCode[],
   index: ReadonlyMap<string, SensorDefinition>
 ): ExplorerItem[] {
-  return codes.map((c) => {
+  return codes.filter((c) => !isSupportBitmapPid(c.kind, c.id)).map((c) => {
     const engine = c.ecuAddress === ENGINE_ECU_ADDRESS;
     const catalogKey = sensorKey(c.kind, c.id);
     // A DID number means something else on another ECU: the catalog only identifies the engine's.
@@ -208,7 +209,8 @@ export function matchesQuery(item: ExplorerItem, query: string): boolean {
   const qc = compact(q);
   const codes = [item.key, item.label, item.code, item.definition?.odxId ?? ''].map(compact);
   if (codes.some((c) => c.includes(qc))) return true;
-  const text = normalize(`${item.name} ${item.description} ${item.definition?.unit ?? ''}`);
+  const names = item.definition ? sensorSearchText(item.definition) : item.name;
+  const text = normalize(`${names} ${item.description} ${item.definition?.unit ?? ''}`);
   return text.includes(q);
 }
 
@@ -238,7 +240,8 @@ export function formulaText(def: SensorDefinition | undefined): string {
     case 'BYTES_LINEAR': {
       const names = BYTE_NAMES.slice(0, d.bytes);
       const raw = names.length === 1 ? 'A' : `(${names.map((n, i) => (i < names.length - 1 ? `${n}·${256 ** (names.length - 1 - i)}` : n)).join('+')})`;
-      return `${raw} × ${d.mul} / ${d.div} + ${d.offset}${unit}`;
+      const signed = d.signed === true ? ' (con signo)' : '';
+      return `${raw}${signed} × ${d.mul} / ${d.div} + ${d.offset}${unit}`;
     }
     case 'LINEAR':
       return `A × ${d.scale} + ${d.offset}${unit}`;

@@ -32,6 +32,7 @@ import { useDeviceStore } from '@/store/device_store';
 import { ExplorerEntry } from '@/components/ExplorerEntry';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
+import { meaningForRef } from '@/lib/sensor_meaning';
 
 const NO_POINTS: readonly TimedPoint[] = [];
 const VIEWABILITY = { itemVisiblePercentThreshold: 20 };
@@ -210,6 +211,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   );
 
   const expandedMeta = expandedRef ? getDisplayMeta(expandedRef) : undefined;
+  const expandedMeaning = expandedRef ? meaningForRef(expandedRef) : undefined;
 
   if (driving) {
     return (
@@ -272,6 +274,14 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
           <View style={styles.modalBackdrop}>
             <View style={styles.modalCard}>
               <Text style={styles.modalTitle}>{expandedMeta.name}</Text>
+              {expandedMeaning ? (
+                <View testID="adv-chart-meaning" style={styles.modalMeaning}>
+                  <Text style={styles.modalSummary}>{expandedMeaning.summary}</Text>
+                  {expandedMeaning.normal !== undefined ? (
+                    <Text style={styles.modalNormal}>Valor normal: {expandedMeaning.normal}</Text>
+                  ) : null}
+                </View>
+              ) : null}
               <LineChart
                 series={history[expandedRef] ?? NO_POINTS}
                 width={340}
@@ -432,6 +442,20 @@ const styles = StyleSheet.create({
     color: colors.fg,
     fontSize: typography.cardTitle,
     fontWeight: '700'
+  },
+  modalMeaning: {
+    gap: spacing.xs,
+    maxWidth: 340
+  },
+  modalSummary: {
+    color: colors.fg,
+    fontFamily: fonts.body,
+    fontSize: typography.caption
+  },
+  modalNormal: {
+    color: colors.muted,
+    fontFamily: fonts.body,
+    fontSize: typography.caption
   },
   notice: {
     color: colors.muted,

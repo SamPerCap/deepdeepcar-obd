@@ -93,6 +93,10 @@ describe('ExplorerScreen', () => {
     fireEvent.changeText(screen.getByTestId('explorer-search'), 'pid 0c');
     expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
     expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
+    // SPEC 0056: the SAE English name also matches.
+    fireEvent.changeText(screen.getByTestId('explorer-search'), 'engine rpm');
+    expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
     fireEvent.changeText(screen.getByTestId('explorer-search'), '');
     fireEvent.press(screen.getByTestId('explorer-filter-oem'));
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
@@ -106,6 +110,10 @@ describe('ExplorerScreen', () => {
     fireEvent.press(screen.getByTestId('explorer-row-PID:0C'));
     expect(txt('explorer-detail-formula')).toContain('(A·256+B) × 1 / 4 + 0 → rpm');
     expect(txt('explorer-detail-rate')).toContain('cada 1,0 s');
+    // SPEC 0056: plain-language meaning and the normal range generated from the thresholds.
+    expect(screen.getByText(/Vueltas por minuto del cigüeñal/)).toBeTruthy();
+    expect(txt('explorer-detail-normal')).toContain('Valor normal');
+    expect(txt('explorer-detail-normal')).toContain('Por debajo de 6000 rpm. Revisar desde 6000 rpm; problema desde 7000 rpm.');
     fireEvent.press(screen.getByTestId('explorer-detail-pin'));
     expect(mockTogglePin).toHaveBeenCalledWith('PID:0C');
     fireEvent.press(screen.getByTestId('explorer-detail-favorite'));

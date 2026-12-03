@@ -3919,6 +3919,13 @@ Screen shows the rotating 3D model
               <td>Delta of discovery (0028/0036). The Explorer shows a «Protegido» state (LOCKED or NRC 0x7F/0x7E/0x22) with its own chip, counter and a plain-Spanish reason per NRC. «Reintentar en sesión extendida» opens 10 03 per ECU (through the transport mutex, TesterPresent kept alive) and re-probes protected DIDs, promoting the ones that answer. Discovery now sweeps 7E0..7E7 (TesterPresent presence probe, one report per ECU, names «Motor»/«Cambio»). No SecurityAccess (0x27). Exercised with &lt;code&gt;SIM:multi_ecu&lt;/code&gt;.</td>
             </tr>
             <tr>
+              <td><strong>0056</strong></td>
+              <td>Plain-Spanish meaning for every catalog sensor (+ J1979 correction)</td>
+              <td>🟡 Active 2026-12-03 (automated part done; look and real-car values pending manual verification)</td>
+              <td>New &lt;code&gt;obd_standard_catalog.sae_oracle.test.ts&lt;/code&gt; (every PID decoded against its SAE formula) replaces the per-PID tests of 0041-0043; &lt;code&gt;lib/sensor_meaning.test.ts&lt;/code&gt;</td>
+              <td>About 25 entries from phases 2-4 were mislabeled against SAE J1979 and many decoded wrongly (O2 voltage x5, lambda, rail pressures, EGR, evap purge, absolute load, secondary O2 trims, minutes vs seconds); they are corrected, PID 20 (a support bitmap) is removed (69 PIDs) and &lt;code&gt;BYTES_LINEAR&lt;/code&gt; gains a &lt;code&gt;signed&lt;/code&gt; flag for PID 32. Every entry now has a Spanish &lt;code&gt;name&lt;/code&gt;, the SAE &lt;code&gt;nameEn&lt;/code&gt; (search), a required plain-language &lt;code&gt;summary&lt;/code&gt; and, where there are no thresholds, a &lt;code&gt;typical&lt;/code&gt; value; the normal range is generated from the thresholds (&lt;code&gt;normalRangeText&lt;/code&gt;). Shown on the Explorer detail card and the Live sensor modal.</td>
+            </tr>
+            <tr>
               <td><strong>0058</strong></td>
               <td>«Sensores» view and quick access</td>
               <td>Implemented 2026-12-03 (headless); look, performance and BLE latency on the phone pending</td>

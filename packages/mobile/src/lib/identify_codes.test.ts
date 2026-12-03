@@ -24,7 +24,7 @@ describe('identifyCodes — CA1 (standard PID)', () => {
     expect(result).toHaveLength(1);
     expect(result[0].identified).toBe(true);
     const hit = result[0] as IdentifiedKnownSensor;
-    expect(hit.definition.name).toBe('Régimen motor');
+    expect(hit.definition.name).toBe('Régimen del motor');
     expect(hit.definition.unit).toBe('rpm');
     expect(hit.label).toBe('PID 0C');
   });
@@ -43,7 +43,7 @@ describe('identifyCodes — CA2 (curated VAG DID)', () => {
     expect(result[0].identified).toBe(true);
     const hit = result[0] as IdentifiedKnownSensor;
     expect(hit.definition.odxId).toBe('IDE00193');
-    expect(hit.definition.name).toBe('Presión Refrigerante HVAC');
+    expect(hit.definition.name).toBe('Presión del refrigerante del aire acondicionado');
     expect(hit.definition.unit).toBe('bar');
     expect(hit.definition.min).toBe(5);
     expect(hit.definition.max).toBe(16);
@@ -83,6 +83,13 @@ describe('identifyCodes — CA3 (unidentified and unsupported)', () => {
   });
 });
 
+describe('identifyCodes — support bitmaps (SPEC 0056)', () => {
+  it('does not report PID 20/40/60 as unidentified sensors', () => {
+    const result = identifyCodes([supported('PID', '20', [0x80, 0, 0, 1]), supported('PID', '40', [0, 0, 0, 0]), supported('PID', '0C', [0x1a, 0xf8])]);
+    expect(result.map((s) => s.code)).toEqual(['0C']);
+  });
+});
+
 describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
   it('synthesizes the VAG catalog as identified without reading data', () => {
     const sensors = fallbackVagSensors();
@@ -102,6 +109,6 @@ describe('fallbackVagSensors / isIdentified (SPEC 0034)', () => {
     const mixed: IdentifiedSensor[] = [...fallbackVagSensors()];
     const known = mixed.filter(isIdentified);
     expect(known).toHaveLength(3);
-    expect(known[0].definition.name).toBe('Presión Refrigerante HVAC');
+    expect(known[0].definition.name).toBe('Presión del refrigerante del aire acondicionado');
   });
 });

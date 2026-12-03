@@ -92,7 +92,7 @@ describe('getDisplayMeta', () => {
       const meta = getDisplayMeta('DID:0093');
 
       expect(meta?.did).toBe('DID:0093');
-      expect(meta?.name).toBe('Presión Refrigerante HVAC');
+      expect(meta?.name).toBe('Presión del refrigerante del aire acondicionado');
       expect(meta?.vizKind).toBe('gauge');
       expect(meta?.gaugeMax).toBe(30);
       expect(meta?.thresholds).toHaveLength(3);
@@ -104,7 +104,7 @@ describe('getDisplayMeta', () => {
 
       expect(meta).toMatchObject({
         did: 'PID:0C',
-        name: 'Régimen motor',
+        name: 'Régimen del motor',
         unit: 'rpm',
         kind: 'LINEAR',
         vizKind: 'gauge',
