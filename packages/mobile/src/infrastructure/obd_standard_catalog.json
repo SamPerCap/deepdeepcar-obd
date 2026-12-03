@@ -329,25 +329,6 @@
   },
   {
     "kind": "PID",
-    "code": "20",
-    "source": "obd_standard",
-    "name": "Distancia con MIL encendida",
-    "unit": "km",
-    "decode": {
-      "type": "BYTES_LINEAR",
-      "bytes": 2,
-      "mul": 1,
-      "div": 1,
-      "offset": 0
-    },
-    "category": "Combustible",
-    "min": 0,
-    "max": 65535,
-    "vizKind": "line",
-    "decimals": 0
-  },
-  {
-    "kind": "PID",
     "code": "21",
     "source": "obd_standard",
     "name": "Distancia con MIL encendida",
@@ -369,39 +350,39 @@
     "kind": "PID",
     "code": "22",
     "source": "obd_standard",
-    "name": "Presión Rail combustible (relativa)",
+    "name": "Fuel Rail Pressure (relative to manifold vacuum)",
     "unit": "kPa",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 1,
-      "div": 16,
+      "mul": 79,
+      "div": 1000,
       "offset": 0
     },
     "category": "Combustible",
     "min": 0,
-    "max": 4095.94,
+    "max": 5177.27,
     "vizKind": "line",
-    "decimals": 2
+    "decimals": 1
   },
   {
     "kind": "PID",
     "code": "23",
     "source": "obd_standard",
-    "name": "Presión Rail combustible (absoluta)",
+    "name": "Fuel Rail Gauge Pressure",
     "unit": "kPa",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 1,
-      "div": 100,
+      "mul": 10,
+      "div": 1,
       "offset": 0
     },
     "category": "Combustible",
     "min": 0,
-    "max": 655.35,
+    "max": 655350,
     "vizKind": "line",
-    "decimals": 2
+    "decimals": 0
   },
   {
     "kind": "PID",
@@ -535,7 +516,7 @@
     "kind": "PID",
     "code": "13",
     "source": "obd_standard",
-    "name": "O2 Sensor Readiness Status",
+    "name": "O2 Sensors Present (2 banks)",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -559,13 +540,13 @@
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -578,13 +559,13 @@
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -592,18 +573,18 @@
     "kind": "PID",
     "code": "16",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B2S1",
+    "name": "O2 Sensor Voltage Sensor 3",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -611,18 +592,18 @@
     "kind": "PID",
     "code": "17",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B2S2",
+    "name": "O2 Sensor Voltage Sensor 4",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -630,18 +611,18 @@
     "kind": "PID",
     "code": "18",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B3S1",
+    "name": "O2 Sensor Voltage Sensor 5",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -649,18 +630,18 @@
     "kind": "PID",
     "code": "19",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B3S2",
+    "name": "O2 Sensor Voltage Sensor 6",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -668,18 +649,18 @@
     "kind": "PID",
     "code": "1A",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B4S1",
+    "name": "O2 Sensor Voltage Sensor 7",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -687,18 +668,18 @@
     "kind": "PID",
     "code": "1B",
     "source": "obd_standard",
-    "name": "O2 Sensor Voltage B4S2",
+    "name": "O2 Sensor Voltage Sensor 8",
     "unit": "mV",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
+      "mul": 5,
       "div": 1,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 255,
+    "max": 1275,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -706,159 +687,159 @@
     "kind": "PID",
     "code": "24",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B1S1",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio B1S1",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "25",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B1S2",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio B1S2",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "26",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B2S1",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 3",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "27",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B2S2",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 4",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "28",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B3S1",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 5",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "29",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B3S2",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 6",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "2A",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B4S1",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 7",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "2B",
     "source": "obd_standard",
-    "name": "Air-Fuel Ratio B4S2",
-    "unit": "ratio",
+    "name": "O2 Sensor Equivalence Ratio Sensor 8",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 5,
-      "div": 1000,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
     "category": "Sensores O2",
     "min": 0,
-    "max": 81.9,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 2
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "1C",
     "source": "obd_standard",
-    "name": "Conformidad OBD",
+    "name": "OBD Standard",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -877,7 +858,7 @@
     "kind": "PID",
     "code": "2C",
     "source": "obd_standard",
-    "name": "Purga evaporativa",
+    "name": "Commanded EGR",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -886,7 +867,7 @@
       "div": 255,
       "offset": 0
     },
-    "category": "Monitoreo OBD",
+    "category": "Emisiones",
     "min": 0,
     "max": 100,
     "vizKind": "gauge",
@@ -896,18 +877,18 @@
     "kind": "PID",
     "code": "2D",
     "source": "obd_standard",
-    "name": "Presión vapor evaporativa",
-    "unit": "kPa",
+    "name": "EGR Error",
+    "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
-      "div": 2,
-      "offset": -32.5
+      "mul": 100,
+      "div": 128,
+      "offset": -100
     },
-    "category": "Monitoreo OBD",
-    "min": -32.5,
-    "max": 95,
+    "category": "Emisiones",
+    "min": -100,
+    "max": 99.22,
     "vizKind": "line",
     "decimals": 1
   },
@@ -915,18 +896,18 @@
     "kind": "PID",
     "code": "2E",
     "source": "obd_standard",
-    "name": "Habilitación inyector",
-    "unit": "flag",
+    "name": "Commanded Evaporative Purge",
+    "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
-      "mul": 1,
-      "div": 1,
+      "mul": 100,
+      "div": 255,
       "offset": 0
     },
-    "category": "Monitoreo OBD",
+    "category": "Emisiones",
     "min": 0,
-    "max": 255,
+    "max": 100,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -934,7 +915,7 @@
     "kind": "PID",
     "code": "3C",
     "source": "obd_standard",
-    "name": "Temperatura catalizador B1",
+    "name": "Catalyst Temperature Bank 1 Sensor 1",
     "unit": "°C",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -958,7 +939,7 @@
     "kind": "PID",
     "code": "3D",
     "source": "obd_standard",
-    "name": "Temperatura catalizador B2",
+    "name": "Catalyst Temperature Bank 2 Sensor 1",
     "unit": "°C",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -982,7 +963,7 @@
     "kind": "PID",
     "code": "3E",
     "source": "obd_standard",
-    "name": "Temperatura catalizador B3",
+    "name": "Catalyst Temperature Bank 1 Sensor 2",
     "unit": "°C",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1006,7 +987,7 @@
     "kind": "PID",
     "code": "3F",
     "source": "obd_standard",
-    "name": "Temperatura catalizador B4",
+    "name": "Catalyst Temperature Bank 2 Sensor 2",
     "unit": "°C",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1030,7 +1011,7 @@
     "kind": "PID",
     "code": "41",
     "source": "obd_standard",
-    "name": "Control de emisiones",
+    "name": "Monitor Status This Drive Cycle",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1049,7 +1030,7 @@
     "kind": "PID",
     "code": "4F",
     "source": "obd_standard",
-    "name": "Monitores de disposición",
+    "name": "Maximum Values (equivalence ratio, O2, MAP)",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1068,26 +1049,64 @@
     "kind": "PID",
     "code": "50",
     "source": "obd_standard",
-    "name": "Disposición extendida",
-    "unit": "flag",
+    "name": "Maximum Air Flow Rate (MAF)",
+    "unit": "g/s",
     "decode": {
       "type": "BYTES_LINEAR",
-      "bytes": 4,
-      "mul": 1,
+      "bytes": 1,
+      "mul": 10,
       "div": 1,
       "offset": 0
     },
     "category": "Monitoreo OBD",
     "min": 0,
-    "max": 4294967295,
-    "vizKind": "gauge",
+    "max": 2550,
+    "vizKind": "line",
     "decimals": 0
   },
   {
     "kind": "PID",
     "code": "55",
     "source": "obd_standard",
-    "name": "Estado sensor O2",
+    "name": "Short Term Secondary O2 Trim Bank 1",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 128,
+      "offset": -100
+    },
+    "category": "Sensores O2",
+    "min": -100,
+    "max": 99.22,
+    "vizKind": "gauge",
+    "decimals": 1
+  },
+  {
+    "kind": "PID",
+    "code": "12",
+    "source": "obd_standard",
+    "name": "Commanded Secondary Air Status",
+    "unit": "flag",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 1,
+      "div": 1,
+      "offset": 0
+    },
+    "category": "Emisiones",
+    "min": 0,
+    "max": 255,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "1D",
+    "source": "obd_standard",
+    "name": "O2 Sensors Present (4 banks)",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1104,47 +1123,9 @@
   },
   {
     "kind": "PID",
-    "code": "12",
-    "source": "obd_standard",
-    "name": "Freezeframe Data",
-    "unit": "flag",
-    "decode": {
-      "type": "BYTES_LINEAR",
-      "bytes": 1,
-      "mul": 1,
-      "div": 1,
-      "offset": 0
-    },
-    "category": "Auxiliares",
-    "min": 0,
-    "max": 255,
-    "vizKind": "gauge",
-    "decimals": 0
-  },
-  {
-    "kind": "PID",
-    "code": "1D",
-    "source": "obd_standard",
-    "name": "Monitor Enable Status",
-    "unit": "flag",
-    "decode": {
-      "type": "BYTES_LINEAR",
-      "bytes": 1,
-      "mul": 1,
-      "div": 1,
-      "offset": 0
-    },
-    "category": "Auxiliares",
-    "min": 0,
-    "max": 255,
-    "vizKind": "gauge",
-    "decimals": 0
-  },
-  {
-    "kind": "PID",
     "code": "1E",
     "source": "obd_standard",
-    "name": "Monitor Test Status",
+    "name": "Auxiliary Input Status",
     "unit": "flag",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1163,7 +1144,7 @@
     "kind": "PID",
     "code": "31",
     "source": "obd_standard",
-    "name": "Distance Since DTCs Cleared",
+    "name": "Distance Traveled Since Codes Cleared",
     "unit": "km",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1172,7 +1153,7 @@
       "div": 1,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Monitoreo OBD",
     "min": 0,
     "max": 65535,
     "vizKind": "line",
@@ -1182,64 +1163,65 @@
     "kind": "PID",
     "code": "32",
     "source": "obd_standard",
-    "name": "Evap Vapor Pressure",
+    "name": "Evap System Vapor Pressure",
     "unit": "Pa",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
       "mul": 1,
-      "div": 2,
-      "offset": -8192
+      "div": 4,
+      "offset": 0,
+      "signed": true
     },
-    "category": "Auxiliares",
+    "category": "Emisiones",
     "min": -8192,
     "max": 8191.75,
     "vizKind": "line",
-    "decimals": 2
+    "decimals": 1
   },
   {
     "kind": "PID",
     "code": "43",
     "source": "obd_standard",
-    "name": "Abs Pressure Intake",
-    "unit": "kPa",
+    "name": "Absolute Load Value",
+    "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
-      "mul": 1,
-      "div": 100,
+      "mul": 100,
+      "div": 255,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Motor",
     "min": 0,
-    "max": 655.35,
+    "max": 25700,
     "vizKind": "line",
-    "decimals": 2
+    "decimals": 0
   },
   {
     "kind": "PID",
     "code": "44",
     "source": "obd_standard",
-    "name": "Commanded EGR",
-    "unit": "%",
+    "name": "Commanded Air-Fuel Equivalence Ratio",
+    "unit": "λ",
     "decode": {
       "type": "BYTES_LINEAR",
-      "bytes": 1,
-      "mul": 100,
-      "div": 255,
+      "bytes": 2,
+      "mul": 2,
+      "div": 65536,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Combustible",
     "min": 0,
-    "max": 100,
+    "max": 2,
     "vizKind": "gauge",
-    "decimals": 0
+    "decimals": 3
   },
   {
     "kind": "PID",
     "code": "45",
     "source": "obd_standard",
-    "name": "Relative O2 Sensor",
+    "name": "Relative Throttle Position",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1248,7 +1230,7 @@
       "div": 255,
       "offset": 0
     },
-    "category": "Sensores O2",
+    "category": "Admisión",
     "min": 0,
     "max": 100,
     "vizKind": "gauge",
@@ -1258,26 +1240,7 @@
     "kind": "PID",
     "code": "47",
     "source": "obd_standard",
-    "name": "Injection Pressure",
-    "unit": "kPa",
-    "decode": {
-      "type": "BYTES_LINEAR",
-      "bytes": 2,
-      "mul": 1,
-      "div": 16,
-      "offset": 0
-    },
-    "category": "Combustible",
-    "min": 0,
-    "max": 4095.9,
-    "vizKind": "line",
-    "decimals": 2
-  },
-  {
-    "kind": "PID",
-    "code": "48",
-    "source": "obd_standard",
-    "name": "Fuel Pressure Control",
+    "name": "Absolute Throttle Position B",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1286,7 +1249,26 @@
       "div": 255,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Admisión",
+    "min": 0,
+    "max": 100,
+    "vizKind": "gauge",
+    "decimals": 0
+  },
+  {
+    "kind": "PID",
+    "code": "48",
+    "source": "obd_standard",
+    "name": "Absolute Throttle Position C",
+    "unit": "%",
+    "decode": {
+      "type": "BYTES_LINEAR",
+      "bytes": 1,
+      "mul": 100,
+      "div": 255,
+      "offset": 0
+    },
+    "category": "Admisión",
     "min": 0,
     "max": 100,
     "vizKind": "gauge",
@@ -1296,7 +1278,7 @@
     "kind": "PID",
     "code": "4A",
     "source": "obd_standard",
-    "name": "Commanded Vapor",
+    "name": "Accelerator Pedal Position E",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
@@ -1305,7 +1287,7 @@
       "div": 255,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Admisión",
     "min": 0,
     "max": 100,
     "vizKind": "gauge",
@@ -1315,8 +1297,8 @@
     "kind": "PID",
     "code": "4D",
     "source": "obd_standard",
-    "name": "Engine Run Time",
-    "unit": "s",
+    "name": "Time Run With MIL On",
+    "unit": "min",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
@@ -1324,7 +1306,7 @@
       "div": 1,
       "offset": 0
     },
-    "category": "Motor",
+    "category": "Monitoreo OBD",
     "min": 0,
     "max": 65535,
     "vizKind": "line",
@@ -1334,8 +1316,8 @@
     "kind": "PID",
     "code": "4E",
     "source": "obd_standard",
-    "name": "Aux Heater/AC Time",
-    "unit": "s",
+    "name": "Time Since Trouble Codes Cleared",
+    "unit": "min",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 2,
@@ -1343,7 +1325,7 @@
       "div": 1,
       "offset": 0
     },
-    "category": "Auxiliares",
+    "category": "Monitoreo OBD",
     "min": 0,
     "max": 65535,
     "vizKind": "line",
@@ -1364,7 +1346,7 @@
     },
     "category": "Combustible",
     "min": 0,
-    "max": 7,
+    "max": 23,
     "vizKind": "gauge",
     "decimals": 0
   },
@@ -1372,38 +1354,38 @@
     "kind": "PID",
     "code": "57",
     "source": "obd_standard",
-    "name": "Engine Load Cycle",
+    "name": "Short Term Secondary O2 Trim Bank 2",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
       "mul": 100,
-      "div": 255,
-      "offset": 0
+      "div": 128,
+      "offset": -100
     },
-    "category": "Motor",
-    "min": 0,
-    "max": 100,
+    "category": "Sensores O2",
+    "min": -100,
+    "max": 99.22,
     "vizKind": "gauge",
-    "decimals": 0
+    "decimals": 1
   },
   {
     "kind": "PID",
     "code": "58",
     "source": "obd_standard",
-    "name": "Aux System Load",
+    "name": "Long Term Secondary O2 Trim Bank 2",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",
       "bytes": 1,
       "mul": 100,
-      "div": 255,
-      "offset": 0
+      "div": 128,
+      "offset": -100
     },
-    "category": "Auxiliares",
-    "min": 0,
-    "max": 100,
+    "category": "Sensores O2",
+    "min": -100,
+    "max": 99.22,
     "vizKind": "gauge",
-    "decimals": 0
+    "decimals": 1
   }
 ]

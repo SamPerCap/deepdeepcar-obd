@@ -184,7 +184,8 @@ export function formulaText(def: SensorDefinition | undefined): string {
     case 'BYTES_LINEAR': {
       const names = BYTE_NAMES.slice(0, d.bytes);
       const raw = names.length === 1 ? 'A' : `(${names.map((n, i) => (i < names.length - 1 ? `${n}·${256 ** (names.length - 1 - i)}` : n)).join('+')})`;
-      return `${raw} × ${d.mul} / ${d.div} + ${d.offset}${unit}`;
+      const signed = d.signed === true ? ' (con signo)' : '';
+      return `${raw}${signed} × ${d.mul} / ${d.div} + ${d.offset}${unit}`;
     }
     case 'LINEAR':
       return `A × ${d.scale} + ${d.offset}${unit}`;

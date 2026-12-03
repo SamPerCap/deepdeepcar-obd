@@ -13,7 +13,9 @@ const decodeSpecSchema = z.discriminatedUnion('type', [
     bytes: z.number().int().min(1).max(4),
     mul: z.number(),
     div: z.number().refine((d) => d !== 0, { message: 'div must not be 0' }),
-    offset: z.number()
+    offset: z.number(),
+    /** Raw read as two's complement (e.g. PID 32 evap pressure, signed int16). */
+    signed: z.boolean().optional()
   }),
   z.object({ type: z.literal('LINEAR'), scale: z.number(), offset: z.number() }),
   z.object({ type: z.literal('BITFIELD'), bitPosition: z.number().int().min(0).max(7) })

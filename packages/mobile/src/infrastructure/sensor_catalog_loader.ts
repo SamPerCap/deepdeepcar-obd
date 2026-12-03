@@ -80,6 +80,7 @@ export function toOdxFormula(def: SensorDefinition): ODXFormula {
     mul: def.decode.mul,
     div: def.decode.div,
     offset: def.decode.offset,
+    ...(def.decode.signed === true ? { signed: true } : {}),
     unit: def.unit,
     normalRange
   };

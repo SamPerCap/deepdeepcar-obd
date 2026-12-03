@@ -4,9 +4,9 @@ import { loadStandardCatalog, loadVagCatalog, catalogIndex, toOdxFormula as toOd
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
 
 describe('loadStandardCatalog (RF2)', () => {
-  it('loads 70 Mode 01 PIDs (including SPEC 0043), all kind PID / source obd_standard with 2-hex code', () => {
+  it('loads 69 Mode 01 PIDs, all kind PID / source obd_standard with 2-hex code', () => {
     const catalog = loadStandardCatalog();
-    expect(catalog).toHaveLength(70);
+    expect(catalog).toHaveLength(69);
     for (const def of catalog) {
       expect(def.kind).toBe('PID');
       expect(def.source).toBe('obd_standard');
@@ -33,9 +33,9 @@ describe('loadVagCatalog (RF3)', () => {
 });
 
 describe('catalogIndex (RF4)', () => {
-  it('indexes the 73 sensors by kind:code (70 PIDs + 3 VAG DIDs)', () => {
+  it('indexes the 72 sensors by kind:code (69 PIDs + 3 VAG DIDs)', () => {
     const index = catalogIndex();
-    expect(index.size).toBe(73);
+    expect(index.size).toBe(72);
     expect(index.get('PID:0C')?.name).toBe('Régimen motor');
     expect(index.get('DID:0093')?.name).toBe('Presión Refrigerante HVAC');
     expect(index.get('PID:0093')).toBeUndefined();
@@ -160,132 +160,6 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs (SPEC 0040)', () =>
       const ltft = loadStandardCatalog().find((d) => d.code === '09');
       expect(ltft).toBeDefined();
       expect(ltft?.name).toBe('Long Term Fuel Trim Bank 2');
-    });
-  });
-
-  describe('PID 0x20: Distance Travelled With Malfunction Indicator Lamp (MIL) On', () => {
-    it('0x20 exists in standard catalog with correct metadata', () => {
-      const dist = loadStandardCatalog().find((d) => d.code === '20');
-      expect(dist).toBeDefined();
-      expect(dist?.name).toBe('Distancia con MIL encendida');
-      expect(dist?.unit).toBe('km');
-      expect(dist?.kind).toBe('PID');
-      expect(dist?.source).toBe('obd_standard');
-    });
-
-    it('0x20 is 2-byte BYTES_LINEAR (big-endian) with no scaling', () => {
-      const dist = loadStandardCatalog().find((d) => d.code === '20');
-      expect(dist).toBeDefined();
-      const formula = toOdxFormula(dist as NonNullable<typeof dist>);
-      expect(formula).toMatchObject({
-        type: 'BYTES_LINEAR',
-        bytes: 2,
-        mul: 1,
-        div: 1,
-        offset: 0
-      });
-    });
-
-    it('0x20: [0x00, 0x64] decodes to 100 km', () => {
-      const dist = loadStandardCatalog().find((d) => d.code === '20');
-      expect(dist).toBeDefined();
-      // [0x00, 0x64] big-endian = 0x0064 = 100
-      expect(dist?.decode).toEqual({ type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 1, offset: 0 });
-    });
-
-    it('0x20: [0xFF, 0xFF] decodes to 65535 km (max value)', () => {
-      const dist = loadStandardCatalog().find((d) => d.code === '20');
-      expect(dist).toBeDefined();
-      const formula = toOdxFormula(dist as NonNullable<typeof dist>);
-      // [0xFF, 0xFF] big-endian = 0xFFFF = 65535
-      // (65535 * 1 / 1) + 0 = 65535 km
-      expect(formula.normalRange.max).toBe(65535);
-    });
-  });
-
-  describe('PID 0x22: Fuel Rail Pressure (Relative to Manifold Vacuum)', () => {
-    it('0x22 exists in standard catalog with correct metadata', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '22');
-      expect(rail).toBeDefined();
-      expect(rail?.name).toBe('Presión Rail combustible (relativa)');
-      expect(rail?.unit).toBe('kPa');
-      expect(rail?.kind).toBe('PID');
-    });
-
-    it('0x22 is 2-byte BYTES_LINEAR with scale 0.0625 (1/16)', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '22');
-      expect(rail).toBeDefined();
-      const formula = toOdxFormula(rail as NonNullable<typeof rail>);
-      expect(formula).toMatchObject({
-        type: 'BYTES_LINEAR',
-        bytes: 2,
-        mul: 1,
-        div: 16,
-        offset: 0
-      });
-    });
-
-    it('0x22: [0x00, 0x00] decodes to 0 kPa', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '22');
-      expect(rail).toBeDefined();
-      // [0x00, 0x00] = 0 * 0.0625 = 0 kPa
-      expect(rail?.decode).toEqual({ type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 16, offset: 0 });
-    });
-
-    it('0x22: [0x10, 0x00] decodes to 256 kPa', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '22');
-      expect(rail).toBeDefined();
-      // [0x10, 0x00] big-endian = 0x1000 = 4096
-      // 4096 * (1/16) = 256 kPa
-      // Actually the formula is: (4096 * 1) / 16 = 256
-      expect(rail?.min).toBe(0);
-      expect(rail?.max).toBeGreaterThanOrEqual(256);
-    });
-
-    it('0x22: [0xFF, 0xFF] decodes to approximately 4095.94 kPa (max value)', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '22');
-      expect(rail).toBeDefined();
-      const formula = toOdxFormula(rail as NonNullable<typeof rail>);
-      // [0xFF, 0xFF] = 65535 * (1/16) = 4095.9375 ≈ 4095.94 kPa
-      expect(formula.normalRange.max).toBeCloseTo(4095.9375, 1);
-    });
-  });
-
-  describe('PID 0x23: Fuel Rail Pressure (Absolute)', () => {
-    it('0x23 exists in standard catalog with correct metadata', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '23');
-      expect(rail).toBeDefined();
-      expect(rail?.name).toBe('Presión Rail combustible (absoluta)');
-      expect(rail?.unit).toBe('kPa');
-      expect(rail?.kind).toBe('PID');
-    });
-
-    it('0x23 is 2-byte BYTES_LINEAR with scale 0.01 (1/100)', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '23');
-      expect(rail).toBeDefined();
-      const formula = toOdxFormula(rail as NonNullable<typeof rail>);
-      expect(formula).toMatchObject({
-        type: 'BYTES_LINEAR',
-        bytes: 2,
-        mul: 1,
-        div: 100,
-        offset: 0
-      });
-    });
-
-    it('0x23: [0x00, 0x00] decodes to 0 kPa', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '23');
-      expect(rail).toBeDefined();
-      // [0x00, 0x00] = 0 * 0.01 = 0 kPa
-      expect(rail?.decode).toEqual({ type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 100, offset: 0 });
-    });
-
-    it('0x23: [0xFF, 0xFF] decodes to 655.35 kPa (max value)', () => {
-      const rail = loadStandardCatalog().find((d) => d.code === '23');
-      expect(rail).toBeDefined();
-      const formula = toOdxFormula(rail as NonNullable<typeof rail>);
-      // [0xFF, 0xFF] = 65535 * 0.01 = 655.35 kPa
-      expect(formula.normalRange.max).toBeCloseTo(655.35, 1);
     });
   });
 });

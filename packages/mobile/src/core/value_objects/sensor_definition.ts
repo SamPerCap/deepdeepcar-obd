@@ -19,6 +19,8 @@ export interface BytesLinearDecode {
   /** Never 0 (validated by the catalog Zod schema). */
   readonly div: number;
   readonly offset: number;
+  /** Raw read as two's complement over `bytes` bytes (SAE signed PIDs, e.g. 32). */
+  readonly signed?: boolean;
 }
 
 /** Linear 1-byte scale/offset — compatible with the current ODX LINEAR formulas. */
