@@ -18,6 +18,8 @@ const RPM: SensorDefinition = {
   kind: 'PID',
   code: '0C',
   name: 'Régimen del motor',
+  nameEn: 'Engine RPM',
+  summary: 'Vueltas por minuto del cigüeñal: lo que marca el cuentarrevoluciones.',
   unit: 'rpm',
   decode: { type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 4, offset: 0 },
   category: 'Motor',
@@ -31,6 +33,8 @@ const HVAC: SensorDefinition = {
   kind: 'DID',
   code: '0093',
   name: 'Presión refrigerante HVAC',
+  nameEn: 'HVAC Refrigerant Pressure',
+  summary: 'Presión del gas en el lado de alta del circuito de aire acondicionado.',
   unit: 'bar',
   decode: { type: 'LINEAR', scale: 0.1, offset: 0 },
   category: 'Climatización',
@@ -93,6 +97,13 @@ describe('buildExplorerItems', () => {
   });
 });
 
+describe('buildExplorerItems — support bitmaps (SPEC 0056)', () => {
+  it('drops PID 20/40 (supported-PID bitmaps the scanner reports as codes) but keeps DID 0020', () => {
+    const items = buildExplorerItems([code('PID', '20', 'SUPPORTED'), code('PID', '40', 'SUPPORTED'), code('DID', '0020', 'SUPPORTED'), code('PID', '0C', 'SUPPORTED')], INDEX);
+    expect(items.map((i) => i.key)).toEqual(['DID:0020', 'PID:0C']);
+  });
+});
+
 describe('deriveState', () => {
   it('not compatible if the discovery did not report it as supported, even if there is a reading', () => {
     expect(deriveState(byKey('DID:1234'), ok(1))).toBe('not_compatible');
@@ -137,6 +148,15 @@ describe('matchesQuery', () => {
   it('by DID and by its ODX alias', () => {
     expect(matchesQuery(byKey('DID:0093'), '0093')).toBe(true);
     expect(matchesQuery(byKey('DID:0093'), 'ide00193')).toBe(true);
+  });
+  it('by the SAE English name (SPEC 0056)', () => {
+    expect(matchesQuery(byKey('PID:0C'), 'engine rpm')).toBe(true);
+    expect(matchesQuery(byKey('DID:0093'), 'refrigerant')).toBe(true);
+    expect(matchesQuery(byKey('PID:0C'), 'refrigerant')).toBe(false);
+  });
+  it('the description starts with the plain-language summary (SPEC 0056)', () => {
+    expect(byKey('PID:0C').description).toMatch(/^Vueltas por minuto del cigüeñal/);
+    expect(byKey('PID:0C').description).toContain('Dato estándar OBD-II');
   });
   it('by description without accents', () => {
     expect(matchesQuery(byKey('PID:0C'), 'regimen')).toBe(true);

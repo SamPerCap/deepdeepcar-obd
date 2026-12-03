@@ -55,6 +55,10 @@ function applyBytesLinear(formula: BytesLinearFormula, rawBytes: Buffer): number
   for (let i = 0; i < formula.bytes; i += 1) {
     raw = raw * 256 + rawBytes[i];
   }
+  if (formula.signed === true) {
+    const range = 256 ** formula.bytes;
+    if (raw >= range / 2) raw -= range;
+  }
   return (raw * formula.mul) / formula.div + formula.offset;
 }
 

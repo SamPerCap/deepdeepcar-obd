@@ -152,7 +152,7 @@ describe('SettingsScreen (SPEC 0028)', () => {
       await openAdvanced();
 
       expect(screen.getByTestId('settings-result-DID-0193-label').props.children).toBe('IDE0193');
-      expect(screen.getByTestId('settings-result-DID-0193-name').props.children).toBe('Presión Refrigerante HVAC');
+      expect(screen.getByTestId('settings-result-DID-0193-name').props.children).toBe('Presión del refrigerante del aire acondicionado');
       expect(screen.getByTestId('settings-result-DID-0193-status').props.children).toBe('Disponible');
 
       expect(screen.getByTestId('settings-result-DID-FFFF-label').props.children).toBe('IDE FFFF'.replace(' ', ''));

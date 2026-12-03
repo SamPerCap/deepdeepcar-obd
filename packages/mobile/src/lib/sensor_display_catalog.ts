@@ -111,7 +111,7 @@ export const DISPLAY_META: Readonly<Record<string, DisplayMeta>> = Object.fromEn
 );
 
 /** Resolves the SensorDefinition behind a canonical ref or a legacy odxId. */
-function definitionForRef(ref: string): SensorDefinition | undefined {
+export function definitionForRef(ref: string): SensorDefinition | undefined {
   if (parseSensorKey(ref)) {
     return catalogIndex().get(ref);
   }
