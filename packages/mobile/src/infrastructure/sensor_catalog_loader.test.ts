@@ -1,4 +1,5 @@
 import { loadStandardCatalog, loadVagCatalog, catalogIndex, toOdxFormula as toOdxFormulaStrict } from './sensor_catalog_loader';
+import { vagDidEntrySchema } from './sensor_catalog_schema';
 // The tests read fields of the concrete variant; the discriminated union does not expose them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
@@ -14,9 +15,9 @@ describe('loadStandardCatalog (RF2)', () => {
     }
   });
 
-  it('includes 0C (Régimen motor, rpm, 2-byte BYTES_LINEAR div 4)', () => {
+  it('includes 0C (Régimen del motor, rpm, 2-byte BYTES_LINEAR div 4)', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
-    expect(rpm?.name).toBe('Régimen motor');
+    expect(rpm?.name).toBe('Régimen del motor');
     expect(rpm?.unit).toBe('rpm');
     expect(rpm?.decode).toEqual({ type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 4, offset: 0 });
   });
@@ -36,8 +37,8 @@ describe('catalogIndex (RF4)', () => {
   it('indexes the 72 sensors by kind:code (69 PIDs + 3 VAG DIDs)', () => {
     const index = catalogIndex();
     expect(index.size).toBe(72);
-    expect(index.get('PID:0C')?.name).toBe('Régimen motor');
-    expect(index.get('DID:0093')?.name).toBe('Presión Refrigerante HVAC');
+    expect(index.get('PID:0C')?.name).toBe('Régimen del motor');
+    expect(index.get('DID:0093')?.name).toBe('Presión del refrigerante del aire acondicionado');
     expect(index.get('PID:0093')).toBeUndefined();
   });
 });
@@ -46,7 +47,7 @@ describe('toOdxFormula (bridge to the ODX pattern)', () => {
   it('reproduces EXACTLY the old LINEAR formula of IDE00193', () => {
     const def = loadVagCatalog()[0];
     expect(toOdxFormula(def)).toEqual({
-      name: 'Presión Refrigerante HVAC',
+      name: 'Presión del refrigerante del aire acondicionado',
       type: 'LINEAR',
       scale: 0.5,
       offset: 0,
@@ -58,7 +59,7 @@ describe('toOdxFormula (bridge to the ODX pattern)', () => {
   it('reproduces EXACTLY the old BITFIELD formula of IDE00202', () => {
     const def = loadVagCatalog()[2];
     expect(toOdxFormula(def)).toEqual({
-      name: 'Estado Activación Compresor',
+      name: 'Compresor del aire acondicionado activo',
       type: 'BITFIELD',
       bitPosition: 0,
       unit: 'boolean'
@@ -69,7 +70,7 @@ describe('toOdxFormula (bridge to the ODX pattern)', () => {
     const rpm = loadStandardCatalog().find((d) => d.code === '0C');
     expect(rpm).toBeDefined();
     expect(toOdxFormula(rpm as NonNullable<typeof rpm>)).toEqual({
-      name: 'Régimen motor',
+      name: 'Régimen del motor',
       type: 'BYTES_LINEAR',
       bytes: 2,
       mul: 1,
@@ -86,7 +87,7 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs (SPEC 0040)', () =>
     it('0x06 exists in standard catalog with correct metadata', () => {
       const stft = loadStandardCatalog().find((d) => d.code === '06');
       expect(stft).toBeDefined();
-      expect(stft?.name).toBe('Short Term Fuel Trim Bank 1');
+      expect(stft?.name).toBe('Corrección de mezcla rápida (banco 1)');
       expect(stft?.unit).toBe('%');
       expect(stft?.kind).toBe('PID');
       expect(stft?.source).toBe('obd_standard');
@@ -130,7 +131,7 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs (SPEC 0040)', () =>
     it('0x07 exists in standard catalog with correct metadata', () => {
       const stft = loadStandardCatalog().find((d) => d.code === '07');
       expect(stft).toBeDefined();
-      expect(stft?.name).toBe('Long Term Fuel Trim Bank 1');
+      expect(stft?.name).toBe('Corrección de mezcla aprendida (banco 1)');
       expect(stft?.unit).toBe('%');
     });
   });
@@ -139,7 +140,7 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs (SPEC 0040)', () =>
     it('0x08 exists in standard catalog with LTFT formula', () => {
       const ltft = loadStandardCatalog().find((d) => d.code === '08');
       expect(ltft).toBeDefined();
-      expect(ltft?.name).toBe('Short Term Fuel Trim Bank 2');
+      expect(ltft?.name).toBe('Corrección de mezcla rápida (banco 2)');
       expect(ltft?.unit).toBe('%');
     });
 
@@ -159,7 +160,56 @@ describe('OBD Standard Catalog — Fuel Trim & Pressure PIDs (SPEC 0040)', () =>
     it('0x09 exists in standard catalog as LTFT Bank 2', () => {
       const ltft = loadStandardCatalog().find((d) => d.code === '09');
       expect(ltft).toBeDefined();
-      expect(ltft?.name).toBe('Long Term Fuel Trim Bank 2');
+      expect(ltft?.name).toBe('Corrección de mezcla aprendida (banco 2)');
     });
+  });
+});
+
+describe('plain-language meaning fields (SPEC 0056)', () => {
+  const vagEntry = {
+    kind: 'DID',
+    code: '00AA',
+    source: 'vag_curated',
+    odxId: 'IDE000AA',
+    name: 'Prueba',
+    nameEn: 'Test',
+    summary: 'Texto de prueba que explica para qué sirve el dato.',
+    unit: 'bar',
+    decode: { type: 'LINEAR', scale: 1, offset: 0 },
+    category: 'Climatización',
+    min: 0,
+    max: 10,
+    vizKind: 'line',
+    decimals: 0
+  };
+
+  it('accepts a complete entry', () => {
+    expect(vagDidEntrySchema.safeParse(vagEntry).success).toBe(true);
+  });
+
+  it.each(['nameEn', 'summary'])('rejects an entry without %s', (field) => {
+    const { [field]: _omitted, ...rest } = vagEntry as Record<string, unknown>;
+    expect(vagDidEntrySchema.safeParse(rest).success).toBe(false);
+  });
+
+  it('rejects a summary too short to explain anything', () => {
+    expect(vagDidEntrySchema.safeParse({ ...vagEntry, summary: 'Presión.' }).success).toBe(false);
+  });
+
+  it('rejects an empty typical text', () => {
+    expect(vagDidEntrySchema.safeParse({ ...vagEntry, typical: '' }).success).toBe(false);
+  });
+
+  it('every bundled entry has a Spanish name different from its English one', () => {
+    for (const def of catalogIndex().values()) {
+      expect(def.summary.length).toBeGreaterThanOrEqual(20);
+      expect(def.name).not.toBe(def.nameEn);
+    }
+  });
+
+  it('typical is only hand-written where no thresholds generate the range', () => {
+    for (const def of catalogIndex().values()) {
+      if (def.thresholds) expect(def.typical).toBeUndefined();
+    }
   });
 });

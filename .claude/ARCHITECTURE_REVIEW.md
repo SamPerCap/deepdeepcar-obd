@@ -53,3 +53,9 @@ Origin: translation of the repository to English (branch `claude/quizzical-wesco
 - **`packages/backend` not translated**: frozen reference code; its comments, tests and `public/` web UI are still in Spanish. Translate only if logic is copied from it into mobile (translate the copied part).
 - **Possibly UI, kept in Spanish**: a few thrown messages whose reach to the screen was not traced: `services/connection_flow.ts` ('NO DATA: la centralita no respondió a 01 00'), `services/report_export.ts` ('Nada que exportar…'), `services/sensor_reader.ts` (`NoActiveSessionError`), `hooks/useTripMonitor.ts` (airflow/MAP error), `infrastructure/simulation/simulated_ecu_pipe.ts` ('enlace perdido…'). If any is only logged, translate it and its assertions together.
 - **Spanish file names on disk**: `docs/design/Diseño-UI-telemetría-OBD/`, `docs/AUDITORIA_2026-11-29.md`, `docs/GUIA_LOGS_PRUEBA_EN_COCHE.md`, `docs/ui-baseline/**/NOTAS.md`, `assets/traces/demo_gasolina.json`, some SPEC file names (`…_Fase4`, `…_Auxiliares`). Renaming them would break links; left as is.
+
+### [P3] SPEC 0056 leftovers (catalog J1979 correction)
+
+- Readings and recordings stored before 2026-12-03 for the re-decoded PIDs (14-1B, 22-2B, 2D, 2E, 32, 43, 44, 47, 4D/4E, 50, 55/57/58) keep the old (wrong) scale; not migrated (single user).
+- A widget pinned as `PID:20` before the fix no longer resolves: it is hidden but still counts towards the 3-widget limit. Unpinning needs a cleanup of refs that `getDisplayMeta` cannot resolve (code review finding, skipped as unlikely).
+- `docs/PROJECT_METADATA.json` was already stale (August counts) and was not refreshed by SPEC 0056.

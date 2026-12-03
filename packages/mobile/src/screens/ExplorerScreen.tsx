@@ -11,6 +11,7 @@ import { usePollingActive } from '@/hooks/usePollingActive';
 import { useDrivingMode } from '@/store/driving_store';
 import { useDeviceStore } from '@/store/device_store';
 import { pinButtonState } from '@/lib/sensor_display_catalog';
+import { normalRangeText } from '@/lib/sensor_meaning';
 import {
   countItems,
   deriveState,
@@ -121,6 +122,7 @@ interface DetailProps {
 
 function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
   const state = deriveState(item, slot);
+  const normal = item.definition ? normalRangeText(item.definition) : undefined;
   const pinState = pinButtonState(item.key, pinned);
   const canPin = item.definition !== undefined && item.support === 'SUPPORTED';
   const pinLabel = !canPin
@@ -138,6 +140,12 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
           <ScrollView contentContainerStyle={styles.sheetBody}>
             <Text accessibilityRole="header" style={styles.sheetTitle}>{item.name}</Text>
             <Text style={styles.sheetDesc}>{item.description}</Text>
+            {normal !== undefined ? (
+              <View style={styles.field} testID="explorer-detail-normal">
+                <Text style={styles.fieldLabel}>Valor normal</Text>
+                <Text style={styles.fieldValue}>{normal}</Text>
+              </View>
+            ) : null}
             {/* UI step 7: one main value, large; the state beside it and the technical details grouped below. */}
             <View style={styles.hero}>
               <Text style={styles.fieldLabel}>Valor actual</Text>

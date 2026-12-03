@@ -1,7 +1,7 @@
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
-import { sensorKey } from '@/core/value_objects/sensor_definition';
+import { isSupportBitmapPid, sensorKey } from '@/core/value_objects/sensor_definition';
 import { catalogIndex, loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 import { codeLabel } from '@/lib/discovered_code_view';
 
@@ -39,7 +39,7 @@ export function identifyCodes(
 ): IdentifiedSensor[] {
   const out: IdentifiedSensor[] = [];
   for (const code of discovered) {
-    if (code.status !== 'SUPPORTED') {
+    if (code.status !== 'SUPPORTED' || isSupportBitmapPid(code.kind, code.id)) {
       continue;
     }
     const base: IdentifiedSensorBase = {

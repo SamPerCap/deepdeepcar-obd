@@ -47,7 +47,14 @@ export type SensorDecodeSpec = BytesLinearDecode | ScaleOffsetDecode | BitfieldD
 export interface SensorDefinition {
   readonly kind: CodeKind;
   readonly code: string;
+  /** Spanish display name (SPEC 0056). */
   readonly name: string;
+  /** SAE / original English name, for search. */
+  readonly nameEn: string;
+  /** Plain Spanish: what it is and why it matters. */
+  readonly summary: string;
+  /** Hand-written normal value; only where `thresholds` cannot generate it. */
+  readonly typical?: string;
   readonly unit: string;
   readonly decode: SensorDecodeSpec;
   readonly category: string;
@@ -67,6 +74,15 @@ export interface SensorDefinition {
 /** Canonical catalog join key: 'PID:0C', 'DID:0093'. */
 export function sensorKey(kind: CodeKind, code: string): string {
   return `${kind}:${code}`;
+}
+
+/**
+ * Mode 01 PIDs 00, 20, 40, 60... are support bitmaps, not sensors (SAE J1979).
+ * The scanner reports base+0x20 as supported (it is the continuation bit), so callers
+ * that turn discovery into sensors skip them (SPEC 0056).
+ */
+export function isSupportBitmapPid(kind: CodeKind, code: string): boolean {
+  return kind === 'PID' && parseInt(code, 16) % 0x20 === 0;
 }
 
 const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)$/;

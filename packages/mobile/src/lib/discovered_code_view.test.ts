@@ -33,7 +33,7 @@ describe('sensorNameForCode', () => {
       sampleBytes: [0x18]
     });
 
-    expect(sensorNameForCode(code)).toBe('Presión Refrigerante HVAC');
+    expect(sensorNameForCode(code)).toBe('Presión del refrigerante del aire acondicionado');
   });
 
   it('returns undefined for a DID code with no catalog match', () => {

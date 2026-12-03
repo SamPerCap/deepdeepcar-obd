@@ -55,11 +55,11 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect(result.sensors).toHaveLength(4);
     const [s0, s1, s2, s3] = result.sensors;
     expect(s0.identified).toBe(true);
-    expect((s0 as IdentifiedKnownSensor).definition.name).toBe('Régimen motor');
+    expect((s0 as IdentifiedKnownSensor).definition.name).toBe('Régimen del motor');
     expect(s1.identified).toBe(true);
     expect((s1 as IdentifiedKnownSensor).definition.name).toBe('Velocidad del vehículo');
     expect(s2.identified).toBe(true);
-    expect((s2 as IdentifiedKnownSensor).definition.name).toBe('Presión Refrigerante HVAC');
+    expect((s2 as IdentifiedKnownSensor).definition.name).toBe('Presión del refrigerante del aire acondicionado');
     expect((s2 as IdentifiedKnownSensor).definition.odxId).toBe('IDE00193');
     expect(s3.identified).toBe(false);
     expect((s3 as UnidentifiedSensor).label).toBe('PID AB');

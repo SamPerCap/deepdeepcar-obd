@@ -15,14 +15,17 @@ The bundled catalog only carries `name`, `category`, `unit`, `decode`, limits an
 Out of scope: discovery, Explorer filters/counters/`deriveState` (parallel SPEC 0057).
 
 ## Acceptance criteria
-- [ ] Every Mode 01 PID decodes like the SAE J1979 formula on sample bytes (oracle test), and no supported-PID bitmap is listed as a sensor.
-- [ ] A catalog entry without `nameEn` or `summary` fails schema validation (test).
-- [ ] `normalRangeText` covers high-only, low-only, both sides, warn-only, voltage profile and no-threshold cases (tests).
-- [ ] Explorer search finds an entry by its Spanish and by its English name (test).
-- [ ] Explorer detail card and Live sensor modal show summary and normal range (render tests).
-- [ ] `.\scripts\check.ps1` green.
+- [x] Every Mode 01 PID decodes like the SAE J1979 formula on sample bytes (oracle test), and no supported-PID bitmap is listed as a sensor.
+- [x] A catalog entry without `nameEn` or `summary` fails schema validation (test).
+- [x] `normalRangeText` covers high-only, low-only, both sides, warn-only, voltage profile and no-threshold cases (tests).
+- [x] Explorer search finds an entry by its Spanish and by its English name (test).
+- [x] Explorer detail card and Live sensor modal show summary and normal range (render tests).
+- [x] `.\scripts\check.ps1` green.
 - [ ] **Manual user verification**: wording and look on the phone.
 - [ ] **Manual user verification**: corrected values (O2 voltage, lambda, EGR, evap pressure) against the real car.
 
 ## Affected files
-`packages/mobile/src/infrastructure/{obd_standard_catalog.json,vag_did_catalog.json,sensor_catalog_schema.ts,sensor_catalog_loader.ts,odx_formula_schema.ts,odx_formula_strategies.ts}`, `core/value_objects/sensor_definition.ts`, `lib/{sensor_meaning.ts,explorer_view.ts,sensor_display_catalog.ts}`, `screens/{ExplorerScreen.tsx,TelemetryAdvancedScreen.tsx}`, tests next to them.
+`packages/mobile/src/infrastructure/{obd_standard_catalog.json,vag_did_catalog.json,sensor_catalog_schema.ts,sensor_catalog_loader.ts,odx_formula_schema.ts,odx_formula_strategies.ts}`, `core/value_objects/sensor_definition.ts`, `lib/{sensor_meaning.ts,explorer_view.ts,sensor_display_catalog.ts,identify_codes.ts}`, `screens/{ExplorerScreen.tsx,TelemetryAdvancedScreen.tsx}`, tests next to them.
+
+## Closing notes (2026-12-03)
+Automated part done: 69 PIDs + 3 DIDs carry Spanish name, SAE name, summary, and a generated (from thresholds) or hand-written normal value where one exists; check.ps1 green (1778 tests, 90.7 % statements). The code review also found that the scanner reports base+0x20 as a supported code, so support bitmaps are now skipped in `identifyCodes`/`buildExplorerItems`. Stays in `active/` until the two manual verifications are done on the phone and the car.

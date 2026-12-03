@@ -92,6 +92,21 @@ const SAMPLES: readonly (readonly number[])[] = [
 
 const catalog = loadStandardCatalog();
 
+/** Category per PID: it drives the Live filter chips, so a typo would add a stray chip. */
+const CATEGORIES: Readonly<Record<string, readonly string[]>> = {
+  Motor: ['04', '05', '0C', '0E', '43', '5C'],
+  Combustible: ['06', '07', '08', '09', '0A', '22', '23', '2F', '44', '51', '5E'],
+  Admisión: ['0B', '0F', '10', '11', '45', '47', '48', '4A'],
+  Vehículo: ['0D', '1F', '21'],
+  Ambiente: ['33', '46'],
+  Eléctrico: ['42'],
+  'Sensores O2': ['13', '14', '15', '16', '17', '18', '19', '1A', '1B', '1D', '24', '25', '26', '27', '28', '29', '2A', '2B', '55', '57', '58'],
+  'Monitoreo OBD': ['1C', '31', '41', '4D', '4E', '4F', '50'],
+  Emisiones: ['12', '2C', '2D', '2E', '32'],
+  Catalizador: ['3C', '3D', '3E', '3F'],
+  Auxiliares: ['1E']
+};
+
 describe('Mode 01 catalog vs SAE J1979 oracle', () => {
   it('covers exactly the catalog PIDs (no entry without an oracle, no oracle without an entry)', () => {
     expect(catalog.map((d) => d.code).sort()).toEqual(Object.keys(SAE).sort());
@@ -99,6 +114,13 @@ describe('Mode 01 catalog vs SAE J1979 oracle', () => {
 
   it('does not list supported-PID bitmaps (00, 20, 40, 60...) as sensors', () => {
     expect(catalog.filter((d) => parseInt(d.code, 16) % 0x20 === 0)).toEqual([]);
+  });
+
+  it('assigns every PID its expected category', () => {
+    const actual: Record<string, string[]> = {};
+    for (const d of catalog) (actual[d.category] ??= []).push(d.code);
+    for (const codes of Object.values(actual)) codes.sort();
+    expect(actual).toEqual(CATEGORIES);
   });
 
   describe.each(catalog.map((d) => [d.code, d] as const))('PID %s', (code, def) => {

@@ -169,6 +169,9 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
 
     fireEvent.press(screen.getByTestId('adv-expand-DID:0001'));
     expect(screen.getByTestId('adv-chart-modal')).toBeTruthy();
+    // SPEC 0056: what the sensor is and its typical value (no thresholds -> hand-written).
+    expect(screen.getByText(/Corriente que la centralita manda a la válvula/)).toBeTruthy();
+    expect(screen.getByText(/Valor normal: Cerca de 0 mA/)).toBeTruthy();
 
     fireEvent.press(screen.getByTestId('adv-chart-close'));
     expect(screen.queryByTestId('adv-chart-modal')).toBeNull();

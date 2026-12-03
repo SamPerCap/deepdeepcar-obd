@@ -128,7 +128,7 @@ describe('DashboardScreen (SPEC 0008 smoke — parametrized sensor)', () => {
     jest.advanceTimersByTime(600);
 
     await waitFor(() => {
-      expect(screen.getByTestId('dashboard-title').props.children).toBe('Corriente N280 Compresor');
+      expect(screen.getByTestId('dashboard-title').props.children).toBe('Corriente de la válvula del compresor (N280)');
       expect(screen.getByTestId('gauge')).toBeTruthy();
       expect(screen.queryByTestId('alert-banner')).toBeNull();
     });
@@ -170,7 +170,7 @@ describe('DashboardScreen (SPEC 0035 — sensorRef override, RF2/RF3)', () => {
     jest.useRealTimers();
   });
 
-  it('renders a standard PID resolved by the real catalog (PID:0C -> Régimen motor, gauge) (CA1)', async () => {
+  it('renders a standard PID resolved by the real catalog (PID:0C -> Régimen del motor, gauge) (CA1)', async () => {
     mockRead.mockResolvedValue({
       did: 'PID:0C',
       value: 1726,
@@ -184,7 +184,7 @@ describe('DashboardScreen (SPEC 0035 — sensorRef override, RF2/RF3)', () => {
     jest.advanceTimersByTime(600);
 
     await waitFor(() => {
-      expect(screen.getByTestId('dashboard-title').props.children).toBe('Régimen motor');
+      expect(screen.getByTestId('dashboard-title').props.children).toBe('Régimen del motor');
       expect(screen.getByTestId('gauge-value')).toHaveTextContent('1726 rpm');
       expect(screen.getByTestId('gauge')).toBeTruthy();
     });

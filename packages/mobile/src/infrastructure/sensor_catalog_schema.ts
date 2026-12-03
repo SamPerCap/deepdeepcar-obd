@@ -47,7 +47,14 @@ const profileThresholdsSchema = z.object({ profile: z.literal('voltage'), basis:
 export const catalogThresholdsSchema = z.union([profileThresholdsSchema, bandsThresholdsSchema]);
 
 const baseEntryShape = {
+  /** Spanish display name (SPEC 0056): what every screen shows. */
   name: z.string().min(1),
+  /** SAE / original English name, kept for search. */
+  nameEn: z.string().min(1),
+  /** Plain Spanish: what it is and why you would care (1-2 sentences). */
+  summary: z.string().min(20).max(240),
+  /** Hand-written normal value, only where no `thresholds` generate it (lib/sensor_meaning.ts). */
+  typical: z.string().min(5).optional(),
   unit: z.string().min(1),
   decode: decodeSpecSchema,
   category: z.string().min(1),

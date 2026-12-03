@@ -15,6 +15,10 @@ The control module voltage (PID 42) carries no numbers in the JSON: it takes the
 
 The overheating alert (`alert_engine.ts:ALERT_THRESHOLDS.overheatC`) uses the same danger limit as PID 05; a test checks it. The battery and coolant cards on the home screen (`home_summary.ts:healthCardFromReading`) also read these thresholds.
 
+## Plain-language normal range (SPEC 0056)
+
+The "Valor normal" text on the Explorer detail card and the Live sensor modal is generated from these same thresholds by `lib/sensor_meaning.ts:normalRangeText` (PID 42 from the voltage profile), so it can never disagree with the traffic light. Entries without thresholds may carry a hand-written `typical` text instead; the schema test forbids `typical` on an entry that has thresholds.
+
 ## Table (low danger / low warning / high warning / high danger)
 
 | Code | Sensor | Limits | Rationale |
@@ -29,10 +33,10 @@ The overheating alert (`alert_engine.ts:ALERT_THRESHOLDS.overheatC`) uses the sa
 | PID 2F | Fuel level | 5 / 12 / — / — % | Fuel level: below ~12 % the reserve light comes on in most cars; below 5 % the pump may draw air and overheat. |
 | PID 42 | Control module voltage | voltage profile | Control module voltage: the limits come from the alternator profile chosen in Settings (conventional or smart), see core/constants/voltage_profiles.ts. |
 | PID 5C | Oil temperature | — / — / 130 / 140 °C | Engine oil: 90-120 °C normal; above 130 °C conventional oil loses viscosity and from 140 °C it degrades quickly (usual criterion of lubricant manufacturers). |
-| PID 3C | Catalyst temperature B1 | — / — / 850 / 950 °C | Three-way catalyst: works at 400-800 °C; above 850 °C there is thermal risk (misfire, rich mixture) and from ~950 °C the substrate is damaged. |
-| PID 3D | Catalyst temperature B2 | — / — / 850 / 950 °C | Catalyst (bank 2, sensor 1): same criterion as 3C. |
-| PID 3E | Catalyst temperature B3 | — / — / 850 / 950 °C | Catalyst (bank 1, sensor 2): same criterion as 3C. |
-| PID 3F | Catalyst temperature B4 | — / — / 850 / 950 °C | Catalyst (bank 2, sensor 2): same criterion as 3C. |
+| PID 3C | Catalyst temperature B1S1 | — / — / 850 / 950 °C | Three-way catalyst: works at 400-800 °C; above 850 °C there is thermal risk (misfire, rich mixture) and from ~950 °C the substrate is damaged. |
+| PID 3D | Catalyst temperature B2S1 | — / — / 850 / 950 °C | Catalyst (bank 2, sensor 1): same criterion as 3C. |
+| PID 3E | Catalyst temperature B1S2 | — / — / 850 / 950 °C | Catalyst (bank 1, sensor 2): same criterion as 3C. |
+| PID 3F | Catalyst temperature B2S2 | — / — / 850 / 950 °C | Catalyst (bank 2, sensor 2): same criterion as 3C. |
 | DID 0093 | HVAC refrigerant pressure | — / — / 18 / 25 bar | High-side pressure of the HVAC circuit (R1234yf): 10-18 bar in normal operation; more than 25 bar indicates a clogged condenser or overcharge. Same limits as the gauge before SPEC 0032. |
 
 ## Deliberately without thresholds
