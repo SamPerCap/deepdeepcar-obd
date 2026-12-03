@@ -11,6 +11,12 @@ import { usePollingActive } from '@/hooks/usePollingActive';
 import { useDrivingMode } from '@/store/driving_store';
 import { useDeviceStore } from '@/store/device_store';
 import { pinButtonState } from '@/lib/sensor_display_catalog';
+import { runExtendedRetry } from '@/services/extended_retry_runner';
+import { disposeEcuSessions } from '@/services/ecu_sessions';
+import { retrySummaryText } from '@/lib/extended_retry_view';
+import { humanizeError } from '@/lib/humanize_error';
+import { logWarn } from '@/lib/logger';
+import { errorMeta } from '@/lib/error_meta';
 import {
   countItems,
   deriveState,
@@ -22,6 +28,7 @@ import {
   ORIGIN_LABELS,
   STATE_HELP,
   STATE_LABELS,
+  supportExplanation,
   type ExplorerFilter,
   type ExplorerItem,
   type ExplorerState,
@@ -30,7 +37,7 @@ import {
 import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
-const FILTERS: readonly ExplorerFilter[] = ['all', 'sae', 'oem', 'unknown', 'favorites'];
+const FILTERS: readonly ExplorerFilter[] = ['all', 'sae', 'oem', 'unknown', 'protected', 'favorites'];
 const INITIAL_ROWS = 12;
 const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
@@ -39,6 +46,7 @@ const STATE_STYLE: Record<ExplorerState, { mark: string; color: string; bg: stri
   valid: { mark: 'OK', color: colors.success, bg: colors.successDim },
   responding: { mark: '!', color: colors.warn, bg: colors.warnDim },
   discovered: { mark: '?', color: colors.muted, bg: colors.surface2 },
+  protected: { mark: 'P', color: colors.accent, bg: colors.accentDim },
   not_compatible: { mark: 'X', color: colors.danger, bg: colors.dangerDim }
 };
 
@@ -76,7 +84,7 @@ const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen }: 
           {item.name}
         </Text>
         <Text style={styles.rowCode}>
-          {item.label} · {ORIGIN_LABELS[item.origin]}
+          {item.label} · {item.ecuName} · {ORIGIN_LABELS[item.origin]}
         </Text>
         <StateBadge state={state} testID={`explorer-state-${item.key}`} />
       </View>
@@ -121,6 +129,7 @@ interface DetailProps {
 
 function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
   const state = deriveState(item, slot);
+  const reason = supportExplanation(item);
   const pinState = pinButtonState(item.key, pinned);
   const canPin = item.definition !== undefined && item.support === 'SUPPORTED';
   const pinLabel = !canPin
@@ -146,11 +155,16 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
               </Text>
               <StateBadge state={state} testID="explorer-detail-state" />
               <Text style={styles.sheetHelp}>{STATE_HELP[state]}</Text>
+              {reason ? (
+                <Text testID="explorer-detail-reason" style={styles.sheetHelp}>
+                  {reason}
+                </Text>
+              ) : null}
             </View>
             <SectionHeader icon="code-slash-outline" title="Detalle técnico" />
             <View style={styles.fields}>
             <Field label="Código" value={`${item.label}${item.definition?.odxId ? ` (${item.definition.odxId})` : ''}`} />
-            <Field label="Centralita de origen" value={item.ecuAddress} />
+            <Field label="Centralita de origen" value={`${item.ecuName} (${item.ecuAddress})`} />
             <Field label="Catálogo" value={ORIGIN_LABELS[item.origin]} />
             <Field label="Fórmula" value={formulaText(item.definition)} testID="explorer-detail-formula" />
             <Field label="Unidad" value={item.definition?.unit || '—'} />
@@ -205,17 +219,49 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   const driving = useDrivingMode();
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   const pollingActive = usePollingActive();
+  const activeSession = useDeviceStore((s) => s.activeSession);
+  const [retrying, setRetrying] = useState(false);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
-    let cancelled = false;
+    mountedRef.current = true;
     void hydrateFavorites();
     void loadExplorerItems().then((list) => {
-      if (!cancelled) setItems(list);
+      if (mountedRef.current) setItems(list);
     });
     return () => {
-      cancelled = true;
+      mountedRef.current = false;
     };
   }, [hydrateFavorites]);
+
+  // SPEC 0057: only the Explorer reads non-engine ECUs; leaving it stops their keep-alive
+  // (they reopen on demand). The engine session (stack.handler) is untouched.
+  useEffect(
+    () => () => {
+      if (activeSession) disposeEcuSessions(activeSession);
+    },
+    [activeSession]
+  );
+
+  /** SPEC 0057: re-probes protected DIDs in the extended session, then reloads what was persisted. */
+  const handleRetry = useCallback(async (): Promise<void> => {
+    if (!activeSession || retrying) return;
+    setRetrying(true);
+    setRetryMessage(null);
+    try {
+      const results = await runExtendedRetry(activeSession);
+      const list = await loadExplorerItems();
+      if (!mountedRef.current) return;
+      setRetryMessage(retrySummaryText(results));
+      setItems(list);
+    } catch (e) {
+      logWarn('explorer', 'extended-session retry failed', errorMeta(e));
+      if (mountedRef.current) setRetryMessage(humanizeError(e));
+    } finally {
+      if (mountedRef.current) setRetrying(false);
+    }
+  }, [activeSession, retrying]);
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
   const all = useMemo(() => items ?? [], [items]);
@@ -264,8 +310,26 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
       <View style={styles.counters}>
         <Counter testID="explorer-count-discovered" label="Descubiertos" value={counts.discovered} />
         <Counter testID="explorer-count-available" label="Disponibles" value={counts.available} />
+        <Counter testID="explorer-count-protected" label="Protegidos" value={counts.protected} />
         <Counter testID="explorer-count-incompatible" label="No compatibles" value={counts.notCompatible} />
       </View>
+      {connected && !driving && counts.protected > 0 ? (
+        <PressableScale
+          testID="explorer-retry-extended"
+          accessibilityRole="button"
+          accessibilityState={{ disabled: retrying, busy: retrying }}
+          disabled={retrying}
+          onPress={() => void handleRetry()}
+          style={[styles.retry, retrying && styles.actionDisabled]}
+        >
+          <Text style={styles.actionText}>{retrying ? 'Reintentando…' : 'Reintentar en sesión extendida'}</Text>
+        </PressableScale>
+      ) : null}
+      {retryMessage ? (
+        <Text testID="explorer-retry-result" style={styles.notice}>
+          {retryMessage}
+        </Text>
+      ) : null}
       {driving ? (
         <Text testID="explorer-driving" style={styles.notice}>
           En marcha: las lecturas y la búsqueda se pausan. Detén el coche para usarlas.
@@ -382,7 +446,11 @@ const styles = StyleSheet.create({
   fieldValue: { color: colors.fg, fontSize: typography.body },
   sheetActions: { gap: spacing.sm, marginTop: spacing.sm },
   action: { minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: spacing.md },
+  retry: { marginHorizontal: spacing.lg, marginTop: spacing.md, minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentDim, paddingHorizontal: spacing.md },
   actionPrimary: { borderColor: colors.accent, backgroundColor: colors.accentDim },
   actionDisabled: { opacity: 0.5 },
-  actionText: { color: colors.fg, fontSize: typography.body, fontWeight: '600' }
+  actionText: { color: colors.fg, fontSize: typography.body, fontWeight: '600' }
+
+
+
 });

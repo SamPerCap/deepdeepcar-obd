@@ -23,7 +23,7 @@ function buildPidScanner(pids: number[] = []): IObdPidScanner {
 
 function buildDidScanner(codes: DiscoveredCode[] = []): { scanRange: jest.Mock; scanner: IUdsDidScanner } {
   const scanRange = jest.fn().mockResolvedValue(codes);
-  return { scanRange, scanner: { scanRange } };
+  return { scanRange, scanner: { scanRange, scanIds: jest.fn().mockResolvedValue([]) } };
 }
 
 function buildRepository(previous: DiscoveryReport | null = null): {
@@ -106,5 +106,56 @@ describe('CodeDiscoveryService (SPEC 0028 port, CA1)', () => {
 
     expect(pidScanner.scanSupportedPids).not.toHaveBeenCalled();
     expect(report.codes.filter((c) => c.kind === 'PID')).toHaveLength(0);
+  });
+});
+
+describe('CodeDiscoveryService.discoverAll (SPEC 0057, multi-ECU)', () => {
+  const tcmDid = (ecu: string): DiscoveredCode =>
+    DiscoveredCode.create({ kind: 'DID', id: '0030', ecuAddress: ecu, status: 'SUPPORTED', payloadLength: 1, sampleBytes: [3] });
+
+  it('engine as today, absent ECUs cost one probe and no report, present ones get their own DID-only report', async () => {
+    const pidScanner = buildPidScanner([0x0c]);
+    const { scanner: engineScanner } = buildDidScanner([didSupported0093]);
+    const { save, repo } = buildRepository(null);
+    const isPresent = jest.fn(async (ecu: string) => ecu === '7E1');
+    const tcmScanRange = jest.fn(async (_s: number, _e: number, o: DidScanOptions) => {
+      o.onProgress?.({ scanned: 1, total: 1, found: 1 });
+      return [tcmDid(o.ecuAddress ?? '?')];
+    });
+    const scannerFor = jest.fn((ecu: string): IUdsDidScanner => (ecu === '7E0' ? engineScanner : { scanRange: tcmScanRange, scanIds: jest.fn() }));
+    const progress: unknown[] = [];
+    const service = new CodeDiscoveryService(pidScanner, engineScanner, repo);
+
+    const reports = await service.discoverAll({
+      vehicleId: 'v1',
+      presence: { isPresent },
+      scannerFor,
+      options: { ecuAddresses: ['7E0', '7E1', '7E2'] },
+      onProgress: (p) => progress.push(p)
+    });
+
+    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0', '7E1']);
+    expect(isPresent.mock.calls.map((c) => c[0])).toEqual(['7E1', '7E2']);
+    expect(pidScanner.scanSupportedPids).toHaveBeenCalledTimes(1);
+    expect(reports[1].codes.map((c) => `${c.kind}:${c.id}@${c.ecuAddress}`)).toEqual(['DID:0030@7E1']);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(progress).toContainEqual({ scanned: 1, total: 1, found: 1, ecuAddress: '7E1' });
+  });
+
+  it('stops before probing more ECUs when aborted', async () => {
+    const controller = new AbortController();
+    const { scanner } = buildDidScanner([]);
+    const { repo } = buildRepository(null);
+    const isPresent = jest.fn(async () => true);
+    const service = new CodeDiscoveryService(buildPidScanner([]), scanner, repo);
+    controller.abort();
+    const reports = await service.discoverAll({
+      vehicleId: 'v1',
+      presence: { isPresent },
+      scannerFor: () => scanner,
+      options: { ecuAddresses: ['7E0', '7E1'], signal: controller.signal }
+    });
+    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0']);
+    expect(isPresent).not.toHaveBeenCalled();
   });
 });

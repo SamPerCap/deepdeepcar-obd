@@ -11,6 +11,9 @@ import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { ODXTranslator } from '@/infrastructure/odx_translator';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { catalogIndex, loadVagCatalog, toOdxFormula } from '@/infrastructure/sensor_catalog_loader';
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
+import type { TransportRunner } from '@/infrastructure/uds_handler';
+import { handlerFor, targetedConnector } from '@/services/ecu_sessions';
 import {
   buildMode01Request,
   parseMode01Response,
@@ -32,24 +35,35 @@ export class NoActiveSessionError extends Error {
 export interface CodeRef {
   readonly kind: CodeKind;
   readonly code: string;
+  /** SPEC 0057: physical address of the ECU that owns the code; omitted = engine (7E0). */
+  readonly ecu?: string;
 }
 
-/** Canonical string form of a CodeRef: 'PID:0C' / 'DID:0093' (== sensorKey of 0032). */
+const isEngine = (ref: CodeRef): boolean => ref.ecu === undefined || ref.ecu === ENGINE_ECU_ADDRESS;
+
+/**
+ * Canonical string form of a CodeRef: 'PID:0C' / 'DID:0093' (== sensorKey of 0032);
+ * SPEC 0057: another ECU's code carries its address, 'DID:0030@7E1'.
+ */
 export function refKey(ref: CodeRef): string {
-  return sensorKey(ref.kind, ref.code);
+  const base = sensorKey(ref.kind, ref.code);
+  return isEngine(ref) ? base : `${base}@${ref.ecu}`;
 }
 
-const REF_STRING_PATTERN = /^(PID|DID):([0-9A-F]+)$/;
+const REF_STRING_PATTERN = /^(PID|DID):([0-9A-F]+)(?:@([0-9A-F]{3}))?$/;
 
-/** 'PID:0C'/'DID:0093' → CodeRef; cualquier otro string (p. ej. 'IDE00193' legado) → null. */
+/** 'PID:0C'/'DID:0093'/'DID:0030@7E1' → CodeRef; any other string (e.g. legacy 'IDE00193') → null. */
 export function parseRefString(ref: string): CodeRef | null {
   const match = REF_STRING_PATTERN.exec(ref);
   if (!match) {
     return null;
   }
   const kind: CodeKind = match[1] === 'PID' ? 'PID' : 'DID';
-  return { kind, code: match[2] };
+  return match[3] && match[3] !== ENGINE_ECU_ADDRESS ? { kind, code: match[2], ecu: match[3] } : { kind, code: match[2] };
 }
+
+/** TesterPresent of every ECU session: through the mutex, ahead of telemetry (P1-4). */
+export const KEEP_ALIVE_RUNNER: TransportRunner = (op) => enqueueTransportOp(op, 'alert');
 
 /**
  * Transport mutex (SPEC 0033 §2): the BLE pipe only admits ONE
@@ -227,6 +241,10 @@ function assertValidCode(ref: CodeRef): void {
   if (!pattern.test(ref.code)) {
     throw new ProtocolError(`Invalid ${ref.kind} code "${ref.code}".`);
   }
+  // Mode 01 is broadcast (7DF): a PID has no ECU of its own to address.
+  if (ref.kind === 'PID' && !isEngine(ref)) {
+    throw new ProtocolError(`PID ${ref.code} cannot be addressed to ECU ${ref.ecu}.`);
+  }
 }
 
 async function readPidBytes(session: VgateStack, code: string): Promise<Buffer> {
@@ -235,12 +253,17 @@ async function readPidBytes(session: VgateStack, code: string): Promise<Buffer> 
   return parseMode01Response(resp, pid);
 }
 
-async function readDidBytes(session: VgateStack, code: string, odxId: string | undefined): Promise<Buffer> {
+async function readDidBytes(session: VgateStack, code: string, odxId: string | undefined, ecu: string): Promise<Buffer> {
   if (odxId !== undefined) {
     return enqueueTransportOp(() => session.handler.readDataByIdentifier(odxId));
   }
+  // SPEC 0057: like the odxId path, the first DID of an ECU opens its extended session
+  // (default session if rejected). Its own mutex operation, never nested in the read.
+  const handler = handlerFor(session, ecu, KEEP_ALIVE_RUNNER);
+  if (handler.sessionState() === 'none') await enqueueTransportOp(() => handler.ensureSession());
   const [hi, lo] = didToBytes(code);
-  const resp = await enqueueTransportOp(() => session.connector.send(buildUdsReadRequest(hi, lo)));
+  const target = targetedConnector(session, ecu);
+  const resp = await enqueueTransportOp(() => target.send(buildUdsReadRequest(hi, lo)));
   return parseUdsReadResponse(resp, hi, lo);
 }
 
@@ -269,7 +292,8 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
   const session = requireSession();
   assertValidCode(ref);
   const key = refKey(ref);
-  const def = catalogIndex().get(key);
+  // The catalog identifies engine codes only: a DID number means something else on another ECU.
+  const def = isEngine(ref) ? catalogIndex().get(key) : undefined;
   const unsupported = unsupportedBySession.get(session);
   if (unsupported?.has(key)) throw new CodeNotSupportedError(key);
   const lastProbe = silentProbeBySession.get(session);
@@ -282,7 +306,7 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
     data =
       ref.kind === 'PID'
         ? await readPidBytes(session, ref.code)
-        : await readDidBytes(session, ref.code, def?.odxId);
+        : await readDidBytes(session, ref.code, def?.odxId, ref.ecu ?? ENGINE_ECU_ADDRESS);
   } catch (error) {
     const answered = answeredBySession.get(session);
     if (isNoData(error) && (silentProbeBySession.has(session) || answered?.has(key))) {
@@ -298,6 +322,7 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
     logWarn('sensor_reader', 'readCode failed', {
       kind: ref.kind,
       code: ref.code,
+      ecu: ref.ecu ?? ENGINE_ECU_ADDRESS,
       mode: ref.kind === 'PID' ? '01' : def?.odxId ? 'UDS-odx' : '22',
       inCatalog: def !== undefined,
       ...errorMeta(error)

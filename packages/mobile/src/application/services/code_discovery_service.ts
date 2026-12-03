@@ -5,25 +5,26 @@ import {
   IUdsDidScanner
 } from '@/core/interfaces/uds_did_scanner';
 import { ICodeCatalogRepository } from '@/core/interfaces/code_catalog_repository';
-import { DiscoveredCode, CodeStatus } from '@/core/value_objects/discovered_code';
+import type { IEcuPresenceProbe } from '@/core/interfaces/ecu_presence_probe';
+import { DiscoveredCode } from '@/core/value_objects/discovered_code';
+import { mergeCodes } from '@/application/services/code_merge';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DiscoveryOptions, DEFAULT_DISCOVERY_OPTIONS } from '@/config/discovery_options';
 
 const DEFAULT_ECU_ADDRESS = '7E0';
-
-const STATUS_PRIORITY: Readonly<Record<CodeStatus, number>> = {
-  SUPPORTED: 4,
-  LOCKED: 3,
-  NEGATIVE: 2,
-  NOT_SUPPORTED: 1,
-  INCONCLUSIVE: 0
-};
 
 export interface DiscoverInput {
   vehicleId: string;
   ecuAddress?: string; // default '7E0'
   options?: Partial<DiscoveryOptions>;
   onProgress?: (p: DidScanProgress) => void;
+}
+
+/** SPEC 0057: multi-ECU discovery ports. */
+export interface DiscoverAllInput extends Omit<DiscoverInput, 'ecuAddress'> {
+  presence: IEcuPresenceProbe;
+  /** DID scanner addressed to that ECU (already serialised by the caller). */
+  scannerFor: (ecuAddress: string) => IUdsDidScanner;
 }
 
 /**
@@ -49,10 +50,36 @@ export class CodeDiscoveryService {
       this.buildDidOpts(opts, ecu, input.onProgress)
     );
     const previous = await this.repository.load(input.vehicleId, ecu);
-    const merged = this.merge(previous, [...pidCodes, ...didCodes]);
+    const merged = mergeCodes(previous?.codes ?? [], [...pidCodes, ...didCodes]);
     const report = DiscoveryReport.create(input.vehicleId, ecu, merged);
     await this.repository.save(report);
     return report;
+  }
+
+  /**
+   * SPEC 0057: the engine as `discover` (PIDs + DIDs); every other address in
+   * `options.ecuAddresses` gets a presence probe and, if it answers, a DID-only
+   * sweep with its own persisted report. Returns the reports of the ECUs found.
+   */
+  async discoverAll(input: DiscoverAllInput): Promise<DiscoveryReport[]> {
+    const opts: DiscoveryOptions = { ...DEFAULT_DISCOVERY_OPTIONS, ...input.options };
+    const reports = [await this.discover({ ...input, ecuAddress: DEFAULT_ECU_ADDRESS })];
+    for (const ecu of opts.ecuAddresses) {
+      if (ecu === DEFAULT_ECU_ADDRESS) continue;
+      if (opts.signal?.aborted) break;
+      if (!(await input.presence.isPresent(ecu))) continue;
+      const service = new CodeDiscoveryService(this.pidScanner, input.scannerFor(ecu), this.repository);
+      const onProgress = input.onProgress;
+      reports.push(
+        await service.discover({
+          vehicleId: input.vehicleId,
+          ecuAddress: ecu,
+          options: { ...input.options, includePidScan: false },
+          onProgress: onProgress ? (p) => onProgress({ ...p, ecuAddress: ecu }) : undefined
+        })
+      );
+    }
+    return reports;
   }
 
   private async scanPids(opts: DiscoveryOptions, ecu: string): Promise<DiscoveredCode[]> {
@@ -76,20 +103,5 @@ export class CodeDiscoveryService {
     onProgress?: (p: DidScanProgress) => void
   ): DidScanOptions {
     return { delayMs: opts.delayMs, ecuAddress: ecu, signal: opts.signal, onProgress };
-  }
-
-  private merge(previous: DiscoveryReport | null, fresh: DiscoveredCode[]): DiscoveredCode[] {
-    const map = new Map<string, DiscoveredCode>();
-    for (const code of previous?.codes ?? []) map.set(code.identityKey(), code);
-    for (const code of fresh) {
-      const existing = map.get(code.identityKey());
-      map.set(code.identityKey(), this.pickWinner(code, existing));
-    }
-    return [...map.values()];
-  }
-
-  private pickWinner(fresh: DiscoveredCode, existing?: DiscoveredCode): DiscoveredCode {
-    if (!existing) return fresh;
-    return STATUS_PRIORITY[fresh.status] >= STATUS_PRIORITY[existing.status] ? fresh : existing;
   }
 }

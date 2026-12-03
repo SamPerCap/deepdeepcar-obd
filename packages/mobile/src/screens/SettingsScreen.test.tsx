@@ -20,7 +20,8 @@ jest.mock('@/services/discovery_runner', () => ({
 
 const mockLoadDiscoveryReport = jest.fn();
 jest.mock('@/services/discovery_repository', () => ({
-  loadDiscoveryReport: (...args: unknown[]) => mockLoadDiscoveryReport(...args)
+  loadDiscoveryReport: (...args: unknown[]) => mockLoadDiscoveryReport(...args),
+  loadDiscoveryReports: async () => []
 }));
 
 const mockCopyToClipboard = jest.fn();

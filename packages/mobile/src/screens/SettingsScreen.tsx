@@ -7,7 +7,9 @@ import { useDeviceStore } from '@/store/device_store';
 import { RecordingSettingsSection } from '@/components/RecordingSettingsSection';
 import { VoltageProfileSection } from '@/components/VoltageProfileSection';
 import { runDiscovery, LOCAL_VEHICLE_ID } from '@/services/discovery_runner';
-import { loadDiscoveryReport } from '@/services/discovery_repository';
+import { loadDiscoveryReport, loadDiscoveryReports } from '@/services/discovery_repository';
+import { otherEcusSummary } from '@/lib/discovered_code_view';
+import { ecuName } from '@/core/constants/ecu_names';
 import { copyToClipboard } from '@/services/clipboard';
 import { codeLabel, sensorNameForCode, STATUS_LABELS } from '@/lib/discovered_code_view';
 import { DiscoveredCode, type CodeStatus } from '@/core/value_objects/discovered_code';
@@ -68,6 +70,7 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
   const [progress, setProgress] = useState<DidScanProgress | null>(null);
   const [report, setReport] = useState<DiscoveryReport | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [otherEcus, setOtherEcus] = useState<string | null>(null);
   const driving = useDrivingMode();
   const startedRef = useRef(false);
   const isMountedRef = useRef(true);
@@ -85,6 +88,7 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
     void loadDiscoveryReport(LOCAL_VEHICLE_ID, DEFAULT_ECU).then((r) => {
       if (r && isMountedRef.current) setReport(r);
     });
+    void refreshOtherEcus();
   }, []);
 
   const handleDiscover = async (): Promise<void> => {
@@ -97,6 +101,7 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
         if (isMountedRef.current) setProgress(p);
       });
       if (isMountedRef.current) setReport(result);
+      void refreshOtherEcus();
     } catch (e) {
       logWarn('settings', 'discovery failed', errorMeta(e));
       if (isMountedRef.current) setError(humanizeError(e)); // U4/U7: no technical messages on screen
@@ -104,6 +109,12 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
       if (isMountedRef.current) setRunning(false);
     }
   };
+
+  /** SPEC 0057: the other ECUs' reports are persisted by runDiscovery; summarise them in one line. */
+  async function refreshOtherEcus(): Promise<void> {
+    const text = otherEcusSummary(await loadDiscoveryReports(LOCAL_VEHICLE_ID));
+    if (isMountedRef.current) setOtherEcus(text);
+  }
 
   const handleCopy = (): void => {
     if (report) void copyToClipboard(JSON.stringify(report.toJSON()));
@@ -129,6 +140,11 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
               {foundCount === 1 ? 'sensor encontrado' : 'sensores encontrados'}
             </Text>
           </View>
+        ) : null}
+        {otherEcus ? (
+          <Text testID="settings-other-ecus" style={styles.note}>
+            {otherEcus}
+          </Text>
         ) : null}
         <PressableScale
           testID="settings-discover-button"
@@ -160,7 +176,8 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
         {running && progress ? (
           <View testID="settings-progress" style={styles.progress}>
             <Text testID="settings-progress-label" style={styles.progressLabel}>
-              {`Revisados ${progress.scanned} de ${progress.total} · ${progress.found} encontrados`}
+              {/* SPEC 0057: the counter restarts per ECU; name the ECU once past the engine. */}
+              {`${progress.ecuAddress ? `${ecuName(progress.ecuAddress)}: ` : ''}Revisados ${progress.scanned} de ${progress.total} · ${progress.found} encontrados`}
             </Text>
           </View>
         ) : null}

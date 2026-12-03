@@ -4,8 +4,7 @@
  * constructs a fresh ObdPidScanner(session.connector) +
  * UdsDidScanner(session.connector) + the discoveryRepository singleton, wires
  * them into a CodeDiscoveryService, and calls `discover` with
- * `{ vehicleId: LOCAL_VEHICLE_ID, onProgress }`, returning its result
- * unchanged. All 3 collaborators are automocked so this is a pure
+ * `discoverAll` (SPEC 0057), returning the engine report. All 3 collaborators are automocked so this is a pure
  * wiring test (their own behaviour is covered elsewhere).
  */
 jest.mock('@/application/services/code_discovery_service');
@@ -33,7 +32,7 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (MockedCodeDiscoveryService.prototype.discover as jest.Mock).mockResolvedValue(fakeReport);
+    (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mockResolvedValue([fakeReport, { id: 'tcm' }]);
   });
 
   it('builds the discovery stack: ObdPidScanner(connector), UdsDidScanner(connector), discoveryRepository', async () => {
@@ -43,6 +42,7 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
     expect(MockedObdPidScanner).toHaveBeenCalledWith(fakeSession.connector);
     expect(MockedUdsDidScanner).toHaveBeenCalledTimes(1);
     expect(MockedUdsDidScanner).toHaveBeenCalledWith(fakeSession.connector);
+    // SPEC 0057: one DID scanner serves every ECU (it addresses each request itself).
 
     expect(MockedCodeDiscoveryService).toHaveBeenCalledTimes(1);
     const [pidScannerArg, didScannerArg, repoArg] = MockedCodeDiscoveryService.mock.calls[0];
@@ -51,13 +51,15 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
     expect(repoArg).toBe(discoveryRepository);
   });
 
-  it('calls discover with { vehicleId: LOCAL_VEHICLE_ID, onProgress } and returns its result unchanged', async () => {
+  it('calls discoverAll (SPEC 0057, every ECU) and returns the engine report', async () => {
     const result = await runDiscovery(fakeSession, onProgress);
 
-    expect(MockedCodeDiscoveryService.prototype.discover).toHaveBeenCalledWith({
-      vehicleId: LOCAL_VEHICLE_ID,
-      onProgress
-    });
+    expect(MockedCodeDiscoveryService.prototype.discoverAll).toHaveBeenCalledWith(
+      expect.objectContaining({ vehicleId: LOCAL_VEHICLE_ID, onProgress })
+    );
+    const input = (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mock.calls[0][0];
+    expect(typeof input.presence.isPresent).toBe('function');
+    expect(input.scannerFor('7E1')).toBeInstanceOf(MockedUdsDidScanner);
     expect(result).toBe(fakeReport);
   });
 });
@@ -76,9 +78,9 @@ describe('runDiscovery — transport wrappers over the shared mutex (Review 0033
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (MockedCodeDiscoveryService.prototype.discover as jest.Mock).mockResolvedValue(
+    (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mockResolvedValue([
       { id: 'fake-report' } as unknown as DiscoveryReport
-    );
+    ]);
   });
 
   it('with the mutex busy, send() of the wrapped connector waits for the pending read to resolve', async () => {

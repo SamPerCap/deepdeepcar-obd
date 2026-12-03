@@ -89,6 +89,17 @@ export function formatResponse(bytes: number[]): string {
 /** P1-1: response CAN-ID of each simulated ECU. */
 export const ENGINE_ECU = '7E8';
 export const TCM_ECU = '7E9';
+/**
+ * SPEC 0057: manufacturer DIDs modeled for the locked-sensor flow (synthetic, not from
+ * any real car). Engine 0010 is only served in the extended session (default: 7F 22 7F),
+ * engine 0020 needs SecurityAccess (always 7F 22 33), gearbox 0030 is a plain DID.
+ */
+export const SIM_DID_EXTENDED_ONLY = 0x0010;
+export const SIM_DID_SECURITY_LOCKED = 0x0020;
+export const SIM_DID_TCM = 0x0030;
+
+type UdsSession = 'default' | 'extended';
+
 /** Mode 01 PIDs declared by the gearbox ECU (besides the 00 bitmap). */
 const TCM_PIDS: Readonly<Record<number, PidEncoder>> = { 0x0d: (s) => [u8(s.speedKmh)] };
 
@@ -123,6 +134,9 @@ export class SimulatedEcuPipe implements BleBytePipe {
   /** P1-1: simulated adapter state (ATH1 / ATSH). */
   private headersOn = false;
   private header = '7DF';
+  /** SPEC 0057: diagnostic session per ECU (reset by ATZ). No S3 timeout modeled. */
+  private engineSession: UdsSession = 'default';
+  private tcmSession: UdsSession = 'default';
   /** Requests received (normalized ASCII command), for tests. */
   readonly requests: string[] = [];
 
@@ -193,6 +207,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
     if (cmd === 'ATZ') {
       this.headersOn = false;
       this.header = '7DF';
+      this.engineSession = 'default';
+      this.tcmSession = 'default';
     }
     if (cmd === 'ATH1' || cmd === 'ATH0') this.headersOn = cmd === 'ATH1';
     if (/^ATSH[0-9A-F]{3}$/.test(cmd)) this.header = cmd.slice(4);
@@ -212,10 +228,27 @@ export class SimulatedEcuPipe implements BleBytePipe {
     return answers.map(([id, b]) => (this.headersOn ? formatResponseWithHeaders(id, b) : formatResponse(b))).join('\r');
   }
 
-  /** Gearbox ECU: bitmap 01 00 (PID 0D only), speed, and its DTCs in 03/07. No UDS. */
+  /** SPEC 0057: DiagnosticSessionControl of one ECU; returns the response and the new session. */
+  private sessionControl(sub: number | undefined, current: UdsSession): [number[], UdsSession] {
+    if (sub === 0x03 && this.rejectExtendedSession) return [[0x7f, 0x10, 0x12], current]; // subFunctionNotSupported
+    const next: UdsSession = sub === 0x03 ? 'extended' : 'default';
+    return [[0x50, sub ?? 0x03, 0x00, 0x32, 0x01, 0xf4], next];
+  }
+
+  /** Gearbox ECU: bitmap 01 00 (PID 0D only), speed, its DTCs in 03/07 and (SPEC 0057) minimal UDS. */
   private tcmReply(bytes: number[]): number[] | null {
     const [mode, pid] = bytes;
     const sc = this.scenario;
+    if (mode === 0x3e) return [0x7e, 0x00];
+    if (mode === 0x10) {
+      const [resp, next] = this.sessionControl(pid, this.tcmSession);
+      this.tcmSession = next;
+      return resp;
+    }
+    if (mode === 0x22) {
+      const did = (bytes[1] << 8) | bytes[2];
+      return did === SIM_DID_TCM ? [0x62, 0x00, 0x30, 0x03] : [0x7f, 0x22, 0x31]; // 3rd gear
+    }
     if (mode === 0x01 && pid === 0x00) return [0x41, 0x00, 0x00, 0x08, 0x00, 0x00];
     if (mode === 0x01 && TCM_PIDS[pid]) return [0x41, pid, ...TCM_PIDS[pid](this.state(), sc)];
     if (mode === 0x03) return [0x43, sc.tcmStoredDtcs.length, ...sc.tcmStoredDtcs.flatMap(encodeDtc)];
@@ -246,16 +279,28 @@ export class SimulatedEcuPipe implements BleBytePipe {
         if (pid === 0x00) return [0x49, 0x00, 0x40, 0x00, 0x00, 0x00]; // PID 02 (VIN) only
         if (pid === 0x02) return [0x49, 0x02, 0x01, ...Buffer.from(SIM_VIN, 'ascii')];
         return 'NO DATA';
-      case 0x10:
-        if (pid === 0x03 && this.rejectExtendedSession) return [0x7f, 0x10, 0x12]; // subFunctionNotSupported
-        return [0x50, pid ?? 0x03, 0x00, 0x32, 0x01, 0xf4]; // DiagnosticSessionControl positivo
+      case 0x10: {
+        const [resp, next] = this.sessionControl(pid, this.engineSession);
+        this.engineSession = next;
+        return resp;
+      }
       case 0x3e:
         return [0x7e, 0x00]; // TesterPresent positivo
       case 0x22:
-        return [0x7f, 0x22, 0x31]; // manufacturer DIDs: requestOutOfRange (the simulator does not model them)
+        return this.engineDid((bytes[1] << 8) | bytes[2]);
       default:
         return 'NO DATA';
     }
+  }
+
+  /** SPEC 0057: engine manufacturer DIDs; the rest answer requestOutOfRange. */
+  private engineDid(did: number): number[] {
+    if (did === SIM_DID_SECURITY_LOCKED) return [0x7f, 0x22, 0x33];
+    if (did === SIM_DID_EXTENDED_ONLY) {
+      if (this.engineSession !== 'extended') return [0x7f, 0x22, 0x7f]; // serviceNotSupportedInActiveSession
+      return [0x62, 0x00, 0x10, u8(this.state().oilC + 40)];
+    }
+    return [0x7f, 0x22, 0x31];
   }
 
   private mode01(pid: number): string | number[] {

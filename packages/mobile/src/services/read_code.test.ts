@@ -20,8 +20,13 @@ import { InvalidSensorDataError } from '@/core/exceptions/parse_error';
 
 const mockReadDataByIdentifier = jest.fn();
 const mockSend = jest.fn();
+const mockEnsureSession = jest.fn(async () => 'extended');
+let mockSessionState = 'extended';
 let mockActiveSession:
-  | { handler: { readDataByIdentifier: jest.Mock }; connector: { send: jest.Mock } }
+  | {
+      handler: { readDataByIdentifier: jest.Mock; ensureSession: jest.Mock; sessionState: () => string };
+      connector: { send: jest.Mock; isConnected: () => boolean };
+    }
   | null = null;
 
 jest.mock('@/store/device_store', () => ({
@@ -31,6 +36,8 @@ jest.mock('@/store/device_store', () => ({
 }));
 
 import { readCode, readCodeByRef, parseRefString, refKey, NoActiveSessionError } from './sensor_reader';
+import { disposeEcuSessions } from './ecu_sessions';
+import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 
 interface Deferred<T> {
   promise: Promise<T>;
@@ -49,9 +56,10 @@ function deferred<T>(): Deferred<T> {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSessionState = 'extended';
   mockActiveSession = {
-    handler: { readDataByIdentifier: mockReadDataByIdentifier },
-    connector: { send: mockSend }
+    handler: { readDataByIdentifier: mockReadDataByIdentifier, ensureSession: mockEnsureSession, sessionState: () => mockSessionState },
+    connector: { send: mockSend, isConnected: () => true }
   };
 });
 
@@ -62,6 +70,44 @@ describe('parseRefString / refKey', () => {
     expect(parseRefString('IDE00193')).toBeNull();
     expect(parseRefString('pid:0c')).toBeNull();
     expect(refKey({ kind: 'PID', code: '0C' })).toBe('PID:0C');
+  });
+  it('SPEC 0057: another ECU travels as an @ECU suffix; 7E0 is the plain key', () => {
+    expect(parseRefString('DID:0030@7E1')).toEqual({ kind: 'DID', code: '0030', ecu: '7E1' });
+    expect(parseRefString('DID:0030@7E0')).toEqual({ kind: 'DID', code: '0030' });
+    expect(refKey({ kind: 'DID', code: '0030', ecu: '7E1' })).toBe('DID:0030@7E1');
+    expect(refKey({ kind: 'DID', code: '0030', ecu: '7E0' })).toBe('DID:0030');
+  });
+});
+
+describe('readCode — per-ECU routing (SPEC 0057)', () => {
+  afterEach(() => {
+    if (mockActiveSession) disposeEcuSessions(mockActiveSession as unknown as VgateStack);
+  });
+
+  it('a raw engine DID opens the session first when none is open, in its own operation', async () => {
+    mockSessionState = 'none';
+    mockSend.mockResolvedValue(Buffer.from([0x62, 0xab, 0xcd, 0x01]));
+    await readCode({ kind: 'DID', code: 'ABCD' });
+    expect(mockEnsureSession).toHaveBeenCalledTimes(1);
+    expect(mockSend).toHaveBeenCalledWith(Buffer.from([0x22, 0xab, 0xcd]));
+  });
+
+  it('a DID of 7E1 goes to 7E1: 10 03 then 22, raw (no catalog identification)', async () => {
+    mockSend.mockImplementation(async (data: Buffer) =>
+      data[0] === 0x10 ? Buffer.from([0x50, 0x03, 0x00, 0x32, 0x01, 0xf4]) : Buffer.from([0x62, 0x00, 0x93, 0x05])
+    );
+    const result = await readCode({ kind: 'DID', code: '0093', ecu: '7E1' });
+    expect(mockSend.mock.calls).toEqual([
+      [Buffer.from([0x10, 0x03]), '7E1'],
+      [Buffer.from([0x22, 0x00, 0x93]), '7E1']
+    ]);
+    expect(mockReadDataByIdentifier).not.toHaveBeenCalled();
+    expect(result).toEqual(expect.objectContaining({ did: 'DID:0093@7E1', rawHex: '05' }));
+  });
+
+  it('a PID cannot be addressed to another ECU', async () => {
+    await expect(readCode({ kind: 'PID', code: '0C', ecu: '7E1' })).rejects.toThrow(/cannot be addressed/);
+    expect(mockSend).not.toHaveBeenCalled();
   });
 });
 

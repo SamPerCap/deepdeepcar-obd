@@ -31,17 +31,22 @@ export class UdsDidScanner implements IUdsDidScanner {
   constructor(private readonly connector: IDeviceConnector) {}
 
   async scanRange(start: number, end: number, opts: DidScanOptions): Promise<DiscoveredCode[]> {
+    const ids: number[] = [];
+    for (let n = start; n <= end; n++) ids.push(n);
+    return this.scanIds(ids, opts);
+  }
+
+  async scanIds(ids: readonly number[], opts: DidScanOptions): Promise<DiscoveredCode[]> {
     const codes: DiscoveredCode[] = [];
     const ecu = opts.ecuAddress ?? DEFAULT_ECU_ADDRESS;
-    const total = end - start + 1;
     let found = 0;
-    for (let n = start; n <= end; n++) {
+    for (let i = 0; i < ids.length; i++) {
       if (opts.signal?.aborted) break;
-      const code = await this.probe(n, ecu);
+      const code = await this.probe(ids[i], ecu);
       codes.push(code);
       if (code.status === 'SUPPORTED') found++;
-      this.emitProgress(opts.onProgress, { scanned: n - start + 1, total, found });
-      if (n < end && !opts.signal?.aborted) await sleep(opts.delayMs);
+      this.emitProgress(opts.onProgress, { scanned: i + 1, total: ids.length, found });
+      if (i < ids.length - 1 && !opts.signal?.aborted) await sleep(opts.delayMs);
     }
     return codes;
   }
@@ -51,7 +56,9 @@ export class UdsDidScanner implements IUdsDidScanner {
     const hi = (n >> 8) & 0xff;
     const lo = n & 0xff;
     try {
-      const resp = await this.connector.send(buildUdsReadRequest(hi, lo));
+      // SPEC 0057: the engine keeps the connector's default header; other ECUs are addressed explicitly.
+      const request = buildUdsReadRequest(hi, lo);
+      const resp = await (ecu === DEFAULT_ECU_ADDRESS ? this.connector.send(request) : this.connector.send(request, ecu));
       const data = parseUdsReadResponse(resp, hi, lo);
       return DiscoveredCode.create({
         kind: 'DID',
