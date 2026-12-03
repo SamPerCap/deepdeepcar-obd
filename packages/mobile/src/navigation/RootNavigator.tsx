@@ -93,7 +93,7 @@ export function RootNavigator(): React.JSX.Element {
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Registros' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle' }} />
-      <Stack.Screen name="Explorer" component={ExplorerScreen} options={{ title: 'Explorador de datos' }} />
+      <Stack.Screen name="Explorer" component={ExplorerScreen} options={{ title: 'Sensores' }} />
     </Stack.Navigator>
   );
 }

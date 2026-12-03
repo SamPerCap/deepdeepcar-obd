@@ -13,6 +13,11 @@ import { AppHeader } from '@/components/AppHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
 import { TelemetryWidgetGrid } from '@/components/TelemetryWidgetGrid';
+import { QuickAccessSection } from '@/components/QuickAccessSection';
+import { SensorsSummaryCard } from '@/components/SensorsSummaryCard';
+import { useFavorites } from '@/hooks/useFavorites';
+import { availablePresets, quickTileRefs, type QuickSelection } from '@/lib/quick_access';
+import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useLiveReadings } from '@/hooks/useLiveReadings';
 import { useReadingHistory } from '@/hooks/useReadingHistory';
@@ -82,12 +87,26 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   const { reconnect } = useConnection();
   const { pinned, toggle } = usePinnedWidgets();
   const pollingActive = usePollingActive(); // R3: no polling without focus or in the background
-  const refs = useMemo(() => Array.from(new Set([...pinned, HOME_HEALTH_REFS.battery, HOME_HEALTH_REFS.coolant])), [pinned]);
+  const { sensors, source } = useIdentifiedCatalog();
+  const identifiedCount = sensors.filter(isIdentified).length;
+  // SPEC 0058: quick access (favourites or a preset of what this car offers), polled with the rest.
+  const { favorites, isFavorite, toggle: toggleFavorite } = useFavorites();
+  const [quickSelection, setQuickSelection] = useState<QuickSelection>('favorites');
+  const carRefs = useMemo(
+    () => (source === 'discovery' ? sensors.filter(isIdentified).map((s) => sensorKey(s.kind, s.code)) : []),
+    [sensors, source]
+  );
+  const presets = useMemo(() => availablePresets(carRefs), [carRefs]);
+  const selection: QuickSelection = presets.some((p) => p.id === quickSelection) ? quickSelection : 'favorites';
+  const quickTiles = useMemo(() => quickTileRefs(selection, favorites, carRefs), [selection, favorites, carRefs]);
+  // One deduplicated tick for health + widgets + quick tiles (HOME_POLL_BUDGET, lib/quick_access.ts).
+  const refs = useMemo(
+    () => Array.from(new Set([...pinned, HOME_HEALTH_REFS.battery, HOME_HEALTH_REFS.coolant, ...quickTiles])),
+    [pinned, quickTiles]
+  );
   const readings = useLiveReadings(refs, undefined, undefined, pollingActive && connected);
   useKeepAwakeWhile(pollingActive && connected, 'live-home'); // screen off = JS suspended = gaps in a drive
   const history = useReadingHistory(pinned, readings);
-  const { sensors, source } = useIdentifiedCatalog();
-  const identifiedCount = sensors.filter(isIdentified).length;
 
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,6 +264,21 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
 
         {connected ? statusSection : actionsSection}
         {connected ? actionsSection : statusSection}
+        <SectionHeader testID="home-section-quick" icon="star-outline" title="Acceso rápido" subtitle="Tus favoritos o un grupo de datos con un toque" />
+        <QuickAccessSection
+          selection={selection}
+          onSelect={setQuickSelection}
+          presets={presets}
+          tiles={quickTiles}
+          readings={readings}
+          connected={connected}
+          isFavorite={isFavorite}
+          onToggleFavorite={toggleFavorite}
+          onOpenSensor={(ref) => navigation?.navigate('Dashboard', { ref })}
+          onSeeFavorites={() => navigation?.navigate('Explorer', { filter: 'favorites' })}
+        />
+        <SectionHeader testID="home-section-sensors" icon="list-outline" title="Sensores" subtitle="Todo lo que ofrece tu coche, con su estado" />
+        <SensorsSummaryCard onOpen={(filter) => navigation?.navigate('Explorer', filter ? { filter } : undefined)} />
         <SectionHeader testID="home-section-live" icon="speedometer-outline" title="Datos en vivo" subtitle="Tus indicadores fijados y los sensores" />
         <View style={styles.stack}>
         <TelemetryWidgetGrid
@@ -269,7 +303,6 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
             </Text>
           ) : null}
           <ActionButton testID="home-open-telemetry" label="Ver telemetría en vivo" primary onPress={() => navigation?.navigate('TelemetryAdvanced')} />
-          <ActionButton testID="home-open-explorer" label="Explorar datos del coche" sub="Todo lo que ofrece tu centralita, con su estado" onPress={() => navigation?.navigate('Explorer')} />
         </View>
         </View>
       </ScrollView>

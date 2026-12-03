@@ -5,6 +5,7 @@
  */
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HistoryKind } from '@/lib/history_timeline';
+import type { SensorsFilter } from '@/lib/sensors_view';
 
 /** Route params for the root stack. Home takes none; Dashboard needs the sensor ref. */
 export type RootStackParamList = {
@@ -19,8 +20,11 @@ export type RootStackParamList = {
   History: undefined;
   /** UI step 3: detail of a History entry (recording, check, faults or report). */
   HistoryDetail: { kind: HistoryKind; id: number };
-  /** UI step 4: PID/DID Explorer (product; DiagnosticProbe remains under Developer). */
-  Explorer: undefined;
+  /**
+   * UI step 4: PID/DID Explorer (product; DiagnosticProbe remains under Developer).
+   * SPEC 0058: shown as «Sensores»; Home's counters open it with a filter.
+   */
+  Explorer: { filter?: SensorsFilter } | undefined;
 };
 
 /** Typed props for the Home screen (navigation + route). */

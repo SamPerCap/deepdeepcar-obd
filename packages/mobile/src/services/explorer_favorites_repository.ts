@@ -4,7 +4,8 @@ import { logWarn } from '@/lib/logger';
 
 /** UI step 4: Explorer favourites (JSON in app_meta; no new migration). */
 const FAVORITES_KEY = 'explorer_favorites';
-const KEY_PATTERN = /^(PID|DID):[0-9A-F]+$/;
+/** SPEC 0058: non-engine keys carry their ECU address (`DID:0030@7E1`, SPEC 0057). */
+const KEY_PATTERN = /^(PID|DID):[0-9A-F]+(@[0-9A-F]{3})?$/;
 
 /** Saved list; [] if none or on error. Never throws. */
 export async function loadExplorerFavorites(): Promise<string[]> {

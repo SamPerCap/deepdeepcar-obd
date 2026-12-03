@@ -48,8 +48,20 @@ jest.mock('@/hooks/usePinnedWidgets', () => ({
 }));
 
 let mockReadings: Record<string, SensorReadingResponseDTO | null> = {};
+const mockLiveArgs: unknown[][] = [];
 jest.mock('@/hooks/useLiveReadings', () => ({
-  useLiveReadings: () => mockReadings
+  useLiveReadings: (...a: unknown[]) => {
+    mockLiveArgs.push(a);
+    return mockReadings;
+  }
+}));
+
+// SPEC 0058: Sensores card and favourites (no SQLite in this suite).
+let mockExplorerItems: unknown[] = [];
+jest.mock('@/services/explorer_catalog', () => ({ loadExplorerItems: jest.fn(async () => mockExplorerItems) }));
+jest.mock('@/services/explorer_favorites_repository', () => ({
+  loadExplorerFavorites: jest.fn(async () => []),
+  saveExplorerFavorites: jest.fn(async () => undefined)
 }));
 
 let mockCatalog: { sensors: readonly IdentifiedSensor[]; source: 'discovery' | 'fallback'; ready: boolean };
@@ -70,6 +82,9 @@ import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import type { IdentifiedKnownSensor } from '@/lib/identify_codes';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
+import { DiscoveredCode } from '@/core/value_objects/discovered_code';
+import { buildExplorerItems } from '@/lib/explorer_view';
+import { useExplorerFavorites } from '@/store/explorer_favorites_store';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
@@ -374,6 +389,89 @@ describe('HomeScreen (SPEC 0025)', () => {
       useDeviceStore.setState({ connectionStatus: 'connected', connectionProgress: { stage: 'ready', failure: null } });
       render(<HomeScreen />);
       expect(screen.queryByTestId('connection-stages')).toBeNull();
+    });
+  });
+  describe('SPEC 0058: quick access and Sensores card', () => {
+    const tiles = (): string[] => screen.queryAllByTestId(/^home-quick-tile-/).map((n) => String(n.props.testID).replace('home-quick-tile-', ''));
+    const lastRefs = (): string[] => (mockLiveArgs.at(-1)?.[0] as string[]) ?? [];
+    const lastEnabled = (): boolean => mockLiveArgs.at(-1)?.[3] as boolean;
+
+    beforeEach(() => {
+      mockLiveArgs.length = 0;
+      mockExplorerItems = [];
+      useExplorerFavorites.setState({ favorites: ['PID:0C', 'DID:0030@7E1'], hydrated: true });
+      mockCatalog = {
+        sensors: [identifiedFixture('PID', '0C'), identifiedFixture('PID', '05'), identifiedFixture('PID', '42'), identifiedFixture('PID', '0F')],
+        source: 'discovery',
+        ready: true
+      };
+    });
+
+    it('favourite tiles: engine codes with a formula only, polled in the same tick as the rest', () => {
+      useDeviceStore.setState({ connectionStatus: 'connected' });
+      mockReadings = { 'PID:0C': { did: 'PID:0C', value: 812, unit: 'rpm', withinRange: true, range: [0, 16383.75] } };
+      render(<HomeScreen />);
+      expect(tiles()).toEqual(['PID:0C']);
+      expect(screen.getByTestId('home-quick-value-PID:0C').props.children).toBe('812 rpm');
+      expect(screen.getByTestId('home-quick-state-PID:0C').props.children).toMatch(/No disponible|Correcto|Revisar|Problema/);
+      expect(lastRefs()).toEqual(expect.arrayContaining(['PID:0C', 'PID:42', 'PID:05', ...mockPinned]));
+      expect(lastRefs()).not.toContain('DID:0030@7E1');
+      expect(lastEnabled()).toBe(true);
+    });
+
+    it('presets: only those with codes on this car; a chip switches the tiles without touching favourites', () => {
+      render(<HomeScreen />);
+      expect(screen.getByTestId('home-quick-chip-temperatures')).toBeTruthy();
+      expect(screen.getByTestId('home-quick-chip-start_battery')).toBeTruthy();
+      expect(screen.queryByTestId('home-quick-chip-consumption')).toBeNull();
+      fireEvent.press(screen.getByTestId('home-quick-chip-temperatures'));
+      expect(tiles()).toEqual(['PID:05', 'PID:0F']);
+      expect(lastRefs()).toEqual(expect.arrayContaining(['PID:05', 'PID:0F']));
+      expect(useExplorerFavorites.getState().favorites).toEqual(['PID:0C', 'DID:0030@7E1']);
+    });
+
+    it('does not poll when disconnected and says why the tiles are empty', () => {
+      render(<HomeScreen />);
+      expect(lastEnabled()).toBe(false);
+      expect(screen.getByTestId('home-quick-offline')).toBeTruthy();
+      expect(screen.getByTestId('home-quick-value-PID:0C').props.children).toBe('—');
+    });
+
+    it('no favourites → hint; star on a tile toggles the shared favourites', () => {
+      useExplorerFavorites.setState({ favorites: [], hydrated: true });
+      render(<HomeScreen />);
+      expect(screen.getByTestId('home-quick-empty')).toBeTruthy();
+      fireEvent.press(screen.getByTestId('home-quick-chip-start_battery'));
+      fireEvent.press(screen.getByTestId('home-quick-star-PID:42'));
+      expect(useExplorerFavorites.getState().favorites).toEqual(['PID:42']);
+    });
+
+    it('Sensores card: counters from the discovery open Sensores filtered', async () => {
+      mockExplorerItems = buildExplorerItems(
+        [
+          DiscoveredCode.create({ kind: 'PID', id: '0C', ecuAddress: '7E0', status: 'SUPPORTED', payloadLength: 2, sampleBytes: [1, 2] }),
+          DiscoveredCode.create({ kind: 'DID', id: '0020', ecuAddress: '7E0', status: 'LOCKED', nrc: 0x33 })
+        ],
+        catalogIndex()
+      );
+      const navigation = makeNavigation();
+      render(<HomeScreen navigation={navigation} />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(screen.getByTestId('home-sensors-total').props.children).toBe(2);
+      expect(screen.getByTestId('home-sensors-protected').props.accessibilityLabel).toMatch(/^1 Protegidos/);
+      fireEvent.press(screen.getByTestId('home-sensors-protected'));
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'protected' });
+      fireEvent.press(screen.getByTestId('home-open-explorer'));
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', undefined);
+    });
+
+    it('«Ver todos mis favoritos» opens Sensores on the favourites filter', () => {
+      const navigation = makeNavigation();
+      render(<HomeScreen navigation={navigation} />);
+      fireEvent.press(screen.getByTestId('home-quick-see-favorites'));
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'favorites' });
     });
   });
 });

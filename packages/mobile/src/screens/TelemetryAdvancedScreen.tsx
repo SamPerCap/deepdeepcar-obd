@@ -17,6 +17,8 @@ import { sampleBytesHex } from '@/lib/discovered_code_view';
 import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
+import { useFavorites } from '@/hooks/useFavorites';
+import { FavoriteStar } from '@/components/FavoriteStar';
 import { useLiveReadings } from '@/hooks/useLiveReadings';
 import { TelemetryWidgetCard } from '@/components/TelemetryWidgetCard';
 import { LineChart } from '@/components/LineChart';
@@ -81,10 +83,13 @@ interface RowProps {
   onOpen: (ref: string) => void;
   onExpand: (ref: string) => void;
   onToggle: (ref: string) => void;
+  /** SPEC 0058: star = favourite (shared with Sensores, Dashboard and Home). */
+  favorite: boolean;
+  onToggleFavorite: (ref: string) => void;
 }
 
 /** Memoized row (P1-16): re-renders only if its reading, history or pinning changes. */
-const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, history, pinState: st, onOpen, onExpand, onToggle }: RowProps): React.JSX.Element | null {
+const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, history, pinState: st, onOpen, onExpand, onToggle, favorite, onToggleFavorite }: RowProps): React.JSX.Element | null {
   const meta = getDisplayMeta(ref);
   if (!meta) return null;
   return (
@@ -109,6 +114,7 @@ const SensorRow = React.memo(function SensorRow({ sensorRef: ref, reading, histo
       >
         <Text style={[styles.rowButtonLabel, st === 'limit' && styles.rowButtonLabelDisabled]}>{PIN_LABELS[st]}</Text>
       </PressableScale>
+      <FavoriteStar testID={`adv-star-${ref}`} favorite={favorite} name={meta.name} onToggle={() => onToggleFavorite(ref)} />
       </View>
     </View>
   );
@@ -152,6 +158,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   const [viewable, setViewable] = useState<readonly string[]>([]);
   const { sensors, source } = useIdentifiedCatalog();
   const { pinned, toggle } = usePinnedWidgets();
+  const { isFavorite, toggle: toggleFavorite } = useFavorites();
   const driving = useDrivingMode();
 
   const identifiedRefs = useMemo(
@@ -196,9 +203,11 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
         onOpen={openDashboard}
         onExpand={setExpandedRef}
         onToggle={toggle}
+        favorite={isFavorite(item)}
+        onToggleFavorite={toggleFavorite}
       />
     ),
-    [readings, history, pinned, openDashboard, toggle]
+    [readings, history, pinned, openDashboard, toggle, isFavorite, toggleFavorite]
   );
 
   const expandedMeta = expandedRef ? getDisplayMeta(expandedRef) : undefined;
