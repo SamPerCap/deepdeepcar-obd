@@ -24,9 +24,13 @@ const mockTogglePin = jest.fn();
 jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: [], toggle: mockTogglePin, ready: true }) }));
 jest.mock('@/hooks/usePollingActive', () => ({ usePollingActive: () => true }));
 jest.mock('@/store/driving_store', () => ({ useDrivingMode: () => false }));
+const mockSession = { id: 'session' };
 jest.mock('@/store/device_store', () => ({
-  useDeviceStore: (sel: (s: { connectionStatus: string }) => unknown) => sel({ connectionStatus: 'connected' })
+  useDeviceStore: (sel: (s: { connectionStatus: string; activeSession: unknown }) => unknown) =>
+    sel({ connectionStatus: 'connected', activeSession: mockSession })
 }));
+const mockRunRetry = jest.fn();
+jest.mock('@/services/extended_retry_runner', () => ({ runExtendedRetry: (...a: unknown[]) => mockRunRetry(...a) }));
 const mockSlots = {
   'PID:0C': { ok: true, dto: { did: 'PID:0C', value: 812, unit: 'rpm', withinRange: true, range: [0, 16383] }, at: 2000, prevAt: 1000 }
 };
@@ -49,6 +53,15 @@ async function renderScreen(): Promise<void> {
     await Promise.resolve();
   });
 }
+
+const protectedItems = buildExplorerItems(
+  [
+    DiscoveredCode.create({ kind: 'DID', id: '0010', ecuAddress: '7E0', status: 'NEGATIVE', nrc: 0x7f }),
+    DiscoveredCode.create({ kind: 'DID', id: '0020', ecuAddress: '7E0', status: 'LOCKED', nrc: 0x33 }),
+    DiscoveredCode.create({ kind: 'DID', id: '0030', ecuAddress: '7E1', status: 'SUPPORTED', payloadLength: 1, sampleBytes: [3] })
+  ],
+  catalogIndex()
+);
 
 describe('ExplorerScreen', () => {
   beforeEach(() => {
@@ -117,5 +130,56 @@ describe('ExplorerScreen', () => {
     });
     fireEvent.press(screen.getByTestId('explorer-go-settings'));
     expect(navigate).toHaveBeenCalledWith('Settings');
+  });
+});
+
+describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () => {
+  beforeEach(() => {
+    mockList = [...mockItems, ...protectedItems];
+    mockRunRetry.mockReset();
+  });
+
+  it('counts protected apart, shows the state, the ECU name and the protected filter', async () => {
+    await renderScreen();
+    expect(txt('explorer-count-protected')).toContain('2');
+    expect(txt('explorer-count-incompatible')).toContain('1');
+    expect(txt('explorer-state-DID:0020')).toMatch(/Protegido/);
+    expect(txt('explorer-row-DID:0030@7E1')).toMatch(/Cambio/);
+    fireEvent.press(screen.getByTestId('explorer-filter-protected'));
+    expect(screen.getByTestId('explorer-row-DID:0010')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+  });
+
+  it('the detail card explains why it is protected', async () => {
+    await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-row-DID:0020'));
+    expect(txt('explorer-detail-reason')).toMatch(/acceso de seguridad/);
+  });
+
+  it('retry in extended session: runs over the active session, shows the summary and reloads', async () => {
+    mockRunRetry.mockResolvedValue([{ ecuAddress: '7E0', sessionRejected: false, retried: 2, promoted: ['0010'], stillProtected: 1 }]);
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('explorer-retry-extended'));
+      await Promise.resolve();
+    });
+    expect(mockRunRetry).toHaveBeenCalledWith(mockSession);
+    expect(txt('explorer-retry-result')).toMatch(/Motor: se ha desbloqueado 1 dato/);
+  });
+
+  it('a rejected extended session is reported', async () => {
+    mockRunRetry.mockResolvedValue([{ ecuAddress: '7E0', sessionRejected: true, retried: 0, promoted: [], stillProtected: 2 }]);
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('explorer-retry-extended'));
+      await Promise.resolve();
+    });
+    expect(txt('explorer-retry-result')).toMatch(/no acepta la sesión extendida/);
+  });
+
+  it('no retry button without protected items', async () => {
+    mockList = mockItems;
+    await renderScreen();
+    expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { useDeviceStore } from '@/store/device_store';
 import { cancelPendingTransportOps } from '@/services/sensor_reader';
+import { disposeEcuSessions } from '@/services/ecu_sessions';
 import { errorMeta } from '@/lib/error_meta';
 import { logError, logInfo, logWarn } from '@/lib/logger';
 
@@ -59,6 +60,8 @@ export function stopConnectionSupervisor(): void {
 
 function watch(stack: VgateStack | null): void {
   if (watched?.stack === stack) return;
+  // SPEC 0057: the session being left (manual disconnect or replaced) stops its ECU keep-alives.
+  if (watched) disposeEcuSessions(watched.stack);
   watched?.stop();
   watched = null;
   if (!stack) return;
@@ -74,6 +77,7 @@ async function onLinkLost(stack: VgateStack, error: Error): Promise<void> {
   watched?.stop();
   watched = null;
   stack.handler.dispose?.();
+  disposeEcuSessions(stack); // SPEC 0057: keep-alive of the other ECUs' sessions
   store.setActiveSession(null);
   cancelPendingTransportOps(error); // P1-4: no orphan operations against the dead session
   const address = stack.address;

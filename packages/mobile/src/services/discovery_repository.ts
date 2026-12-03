@@ -86,6 +86,33 @@ export async function loadDiscoveryReport(
   }
 }
 
+interface DiscoveredCodeRowWithEcu extends DiscoveredCodeRow {
+  ecu_address: string;
+}
+
+/**
+ * SPEC 0057: every ECU's report of the vehicle (multi-ECU discovery), engine first,
+ * then by address. [] if there is nothing or on SQL error (resilient, like `load`).
+ */
+export async function loadDiscoveryReports(vehicleId: string): Promise<DiscoveryReport[]> {
+  try {
+    await initConnectionTables();
+    const result = await execAsync(
+      `SELECT ecu_address, kind, id, status, payload_length, sample_bytes, nrc FROM ${DISCOVERED_CODES_TABLE} WHERE vehicle_id = ?`,
+      [vehicleId]
+    );
+    const byEcu = new Map<string, DiscoveredCode[]>();
+    for (const row of result.rows._array as DiscoveredCodeRowWithEcu[]) {
+      const codes = byEcu.get(row.ecu_address) ?? [];
+      codes.push(DiscoveredCode.create(rowToProps(row, row.ecu_address)));
+      byEcu.set(row.ecu_address, codes);
+    }
+    return [...byEcu.keys()].sort().map((ecu) => DiscoveryReport.create(vehicleId, ecu, byEcu.get(ecu) ?? []));
+  } catch {
+    return [];
+  }
+}
+
 /** Singleton ICodeCatalogRepository that CodeDiscoveryService receives by injection. */
 export const discoveryRepository: ICodeCatalogRepository = {
   save: saveDiscoveryReport,

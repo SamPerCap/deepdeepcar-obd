@@ -102,6 +102,27 @@ export class UDSHandler implements IProtocolHandler {
     return this.state;
   }
 
+  /**
+   * SPEC 0057: a fresh 10 03 attempt even if an earlier one was rejected (the
+   * «Reintentar en sesión extendida» action). true = extended session open (keep-alive
+   * running if a runner was set); false = rejected, the handler stays in the default session.
+   * A link failure propagates.
+   */
+  async retryExtendedSession(): Promise<boolean> {
+    if (this.state === 'extended') return true;
+    try {
+      await this.openSession('extended');
+      logInfo('uds_handler', 'extended session opened on retry');
+      return true;
+    } catch (error) {
+      if (error instanceof ConnectionError) throw error;
+      this.sessionOpen = true;
+      this.state = 'default';
+      logWarn('uds_handler', 'extended session rejected on retry', errorMeta(error));
+      return false;
+    }
+  }
+
   /** Stops the keep-alive without sending anything (disconnect or end of session). */
   dispose(): void {
     this.stopKeepAlive();

@@ -1,5 +1,20 @@
 import { loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 import { DiscoveredCode, CodeStatus } from '@/core/value_objects/discovered_code';
+import type { DiscoveryReport } from '@/core/value_objects/discovery_report';
+import { ENGINE_ECU_ADDRESS, ecuName } from '@/core/constants/ecu_names';
+
+/**
+ * SPEC 0057: one line for Settings with the sensors found on ECUs other than the engine
+ * («También en otras centralitas: Cambio (1)»); null if discovery found none.
+ */
+export function otherEcusSummary(reports: readonly DiscoveryReport[]): string | null {
+  const parts = reports
+    .filter((r) => r.ecuAddress !== ENGINE_ECU_ADDRESS)
+    .map((r) => [ecuName(r.ecuAddress), r.codes.filter((c) => c.status === 'SUPPORTED').length] as const)
+    .filter(([, n]) => n > 0)
+    .map(([name, n]) => `${name} (${n})`);
+  return parts.length > 0 ? `También en otras centralitas: ${parts.join(', ')}. Se ven en el explorador.` : null;
+}
 
 /** Short code label for the list: PID → 'PID 0C'; DID → 'IDE0093'. */
 export function codeLabel(code: DiscoveredCode): string {

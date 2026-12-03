@@ -3912,6 +3912,13 @@ Screen shows the rotating 3D model
               <td>Phase 4 of the OBD-II catalog expansion: add 16 auxiliary and specialized PIDs to complete SAE J1979 coverage (~95%): specialist fuel (0x47 Injection, 0x51 Type), advanced control (0x12 Freeze frame, 0x1D-0x1E Monitor Enable/Test), time cycles (0x4D-0x4E Runtime/Auxiliary, 0x57-0x58 Duty cycles), vapor distance (0x31 DTC distance, 0x32 Vapor pressure, 0x45 Relative O2), advanced commands (0x43-0x44 Pressure/EGR, 0x48 Pressure control, 0x4A Vapor command). BYTES_LINEAR formulas verified against SAE J1979. Grows the catalog from 53 to 70 PIDs (90% to 95% full SAE coverage). RF1-RF18 + AC1-AC9 automated (SAE formula verification, JSON validation, unit tests, documentation update). Enables specialist diagnosis for research, development, engine cycles and verification of OBD monitors.</td>
             </tr>
             <tr>
+              <td><strong>0057</strong></td>
+              <td>Locked sensors visible, extended-session retry, multi-ECU discovery</td>
+              <td>Implemented 2026-12-03 (headless + simulator); real-car verification pending</td>
+              <td>New tests: &lt;code&gt;extended_session_retry.test.ts&lt;/code&gt;, &lt;code&gt;simulated_locked_sensors.test.ts&lt;/code&gt;, &lt;code&gt;ecu_presence_probe.test.ts&lt;/code&gt;, &lt;code&gt;ecu_names.test.ts&lt;/code&gt; + extended Explorer, connector and discovery suites</td>
+              <td>Delta of discovery (0028/0036). The Explorer shows a «Protegido» state (LOCKED or NRC 0x7F/0x7E/0x22) with its own chip, counter and a plain-Spanish reason per NRC. «Reintentar en sesión extendida» opens 10 03 per ECU (through the transport mutex, TesterPresent kept alive) and re-probes protected DIDs, promoting the ones that answer. Discovery now sweeps 7E0..7E7 (TesterPresent presence probe, one report per ECU, names «Motor»/«Cambio»). No SecurityAccess (0x27). Exercised with &lt;code&gt;SIM:multi_ecu&lt;/code&gt;.</td>
+            </tr>
+            <tr>
               <td><strong>0056</strong></td>
               <td>Plain-Spanish meaning for every catalog sensor (+ J1979 correction)</td>
               <td>🟡 Active 2026-12-03 (automated part done; look and real-car values pending manual verification)</td>

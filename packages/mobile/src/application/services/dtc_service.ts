@@ -6,6 +6,7 @@ import {
   type DtcStatus
 } from '@/core/value_objects/dtc';
 import { describeDtc, type DtcInfo } from '@/infrastructure/dtc_catalog_loader';
+import { ecuName } from '@/core/constants/ecu_names';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
@@ -29,8 +30,7 @@ export interface ReportedDtc extends DtcInfo {
 /** Audit P1-1: usual ECU name by its response CAN-ID (typical J1979 assignment, not guaranteed). */
 export function ecuLabel(ecu: string | null | undefined): string | null {
   if (!ecu) return null;
-  const names: Record<string, string> = { '7E8': 'Motor', '7E9': 'Cambio' };
-  return names[ecu] ?? `Centralita ${ecu}`;
+  return ecuName(ecu); // SPEC 0057: one naming table for DTCs and discovery
 }
 
 type TaggedDtc = Dtc & { ecu: string | null };

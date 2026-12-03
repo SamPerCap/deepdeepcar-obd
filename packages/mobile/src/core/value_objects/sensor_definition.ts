@@ -92,6 +92,8 @@ const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)$/;
  * any other string (e.g. the legacy odxId 'IDE00193') → null.
  * Note: deliberately duplicates the parseRefString pattern (sensor_reader,
  * 0033) so as not to invert the core←services dependency; keep in sync.
+ * SPEC 0057: parseRefString also accepts an '@ECU' suffix ('DID:0030@7E1'); that
+ * form is deliberately NOT a catalog key (other ECUs are never identified or pinned).
  */
 export function parseSensorKey(key: string): { kind: CodeKind; code: string } | null {
   const match = SENSOR_KEY_PATTERN.exec(key);

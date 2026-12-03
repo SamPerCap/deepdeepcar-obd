@@ -9,6 +9,7 @@ import {
   matchesQuery,
   updateRateText,
   STATE_LABELS,
+  supportExplanation,
   type ExplorerItem,
   type ReadSlot
 } from '@/lib/explorer_view';
@@ -131,7 +132,7 @@ describe('deriveState', () => {
 describe('countItems', () => {
   it('discovered = all; available + not compatible = discovered', () => {
     const slots = { 'PID:0C': { ok: false, unsupported: true, at: 1 } as ReadSlot };
-    expect(countItems(ITEMS, slots)).toEqual({ discovered: 5, available: 2, notCompatible: 3 });
+    expect(countItems(ITEMS, slots)).toEqual({ discovered: 5, available: 2, notCompatible: 3, protected: 0 });
   });
 });
 
@@ -196,5 +197,72 @@ describe('formulaText and updateRateText', () => {
     expect(updateRateText(ok(1))).toBe('cada 1,0 s');
     const dto = { did: 'x', value: 1, unit: '', withinRange: true, range: [0, 0] as [number, number] };
     expect(updateRateText({ ok: true, dto, at: 5 })).toBe('Una lectura');
+  });
+});
+
+describe('protected state (SPEC 0057)', () => {
+  function negative(id: string, status: 'LOCKED' | 'NEGATIVE' | 'NOT_SUPPORTED' | 'INCONCLUSIVE', nrc?: number, ecu = '7E0'): DiscoveredCode {
+    return DiscoveredCode.create({ kind: 'DID', id, ecuAddress: ecu, status, nrc });
+  }
+  const PROTECTED_ITEMS = buildExplorerItems(
+    [
+      negative('0020', 'LOCKED', 0x33),
+      negative('0010', 'NEGATIVE', 0x7f),
+      negative('0011', 'NEGATIVE', 0x7e),
+      negative('0012', 'NEGATIVE', 0x22),
+      negative('0013', 'NEGATIVE', 0x12),
+      negative('0014', 'NOT_SUPPORTED'),
+      negative('0015', 'INCONCLUSIVE'),
+      code('PID', '0C', 'SUPPORTED')
+    ],
+    INDEX
+  );
+  const get = (k: string): ExplorerItem => PROTECTED_ITEMS.find((i) => i.key === k)!;
+
+  it('LOCKED and NEGATIVE 0x7F/0x7E/0x22 are protected; the rest stays not compatible', () => {
+    expect(['DID:0020', 'DID:0010', 'DID:0011', 'DID:0012'].map((k) => deriveState(get(k), undefined))).toEqual([
+      'protected',
+      'protected',
+      'protected',
+      'protected'
+    ]);
+    expect(['DID:0013', 'DID:0014', 'DID:0015'].map((k) => deriveState(get(k), undefined))).toEqual([
+      'not_compatible',
+      'not_compatible',
+      'not_compatible'
+    ]);
+    expect(STATE_LABELS.protected).toBe('Protegido');
+  });
+
+  it('counts protected apart: available = discovered - not compatible - protected', () => {
+    expect(countItems(PROTECTED_ITEMS, {})).toEqual({ discovered: 8, available: 1, notCompatible: 3, protected: 4 });
+  });
+
+  it('the protected filter keeps only protected items', () => {
+    const keys = filterItems(PROTECTED_ITEMS, { query: '', filter: 'protected', favorites: new Set() }).map((i) => i.key);
+    expect(keys).toEqual(['DID:0020', 'DID:0010', 'DID:0011', 'DID:0012']);
+  });
+
+  it('explains each cause in plain Spanish', () => {
+    expect(supportExplanation(get('DID:0020'))).toMatch(/acceso de seguridad/);
+    expect(supportExplanation(get('DID:0010'))).toMatch(/sesión especial/);
+    expect(supportExplanation(get('DID:0011'))).toMatch(/sesión especial/);
+    expect(supportExplanation(get('DID:0012'))).toMatch(/condiciones/);
+    expect(supportExplanation(get('DID:0013'))).toMatch(/0x12/);
+    expect(supportExplanation(get('DID:0014'))).toMatch(/no ofrece/);
+    expect(supportExplanation(get('DID:0015'))).toMatch(/no ha contestado/);
+    expect(supportExplanation(get('PID:0C'))).toBeNull();
+  });
+
+  it('codes of another ECU get an @ECU key, its name and no catalog identification', () => {
+    const [item] = buildExplorerItems(
+      [DiscoveredCode.create({ kind: 'DID', id: '0093', ecuAddress: '7E1', status: 'SUPPORTED', payloadLength: 1, sampleBytes: [1] })],
+      INDEX
+    );
+    expect(item.key).toBe('DID:0093@7E1');
+    expect(item.ecuName).toBe('Cambio');
+    expect(item.definition).toBeUndefined();
+    expect(item.origin).toBe('unknown');
+    expect(get('DID:0020').ecuName).toBe('Motor');
   });
 });
