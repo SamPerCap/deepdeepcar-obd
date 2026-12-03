@@ -38,6 +38,7 @@ const mockUseReadings = jest.fn((..._a: unknown[]) => mockSlots);
 jest.mock('@/hooks/useExplorerReadings', () => ({ useExplorerReadings: (...a: unknown[]) => mockUseReadings(...a) }));
 
 import { ExplorerScreen } from './ExplorerScreen';
+import { useExplorerFavorites } from '@/store/explorer_favorites_store';
 
 type Node = string | { children?: Node[] };
 function flatten(n: Node): string {
@@ -67,6 +68,7 @@ describe('ExplorerScreen', () => {
   beforeEach(() => {
     mockList = mockItems;
     mockTogglePin.mockClear();
+    useExplorerFavorites.setState({ favorites: [], hydrated: true });
   });
 
   it('shows counters, text states and current value', async () => {
@@ -113,6 +115,52 @@ describe('ExplorerScreen', () => {
     expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
   });
 
+  it('SPEC 0058: counters are filters; tapping the active one shows everything again', async () => {
+    await renderScreen();
+    expect(txt('explorer-count-discovered')).toMatch(/3 datos descubiertos/);
+    fireEvent.press(screen.getByTestId('explorer-counter-not_compatible'));
+    expect(screen.getByTestId('explorer-row-PID:5E')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+    expect(screen.getByTestId('explorer-counter-not_compatible').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(screen.getByTestId('explorer-counter-not_compatible'));
+    expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('explorer-counter-available'));
+    expect(screen.getByTestId('explorer-row-DID:0093')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:5E')).toBeNull();
+  });
+
+  it('SPEC 0058: a code a live read found unsupported is listed under «No compatibles» like its counter', async () => {
+    mockUseReadings.mockImplementationOnce(() => ({ ...mockSlots, 'DID:0093': { ok: false, unsupported: true, at: 1 } }) as never);
+    mockUseReadings.mockImplementation(() => ({ ...mockSlots, 'DID:0093': { ok: false, unsupported: true, at: 1 } }) as never);
+    await renderScreen();
+    expect(txt('explorer-count-incompatible')).toContain('2');
+    fireEvent.press(screen.getByTestId('explorer-counter-not_compatible'));
+    expect(screen.getByTestId('explorer-row-DID:0093')).toBeTruthy();
+    expect(screen.getByTestId('explorer-row-PID:5E')).toBeTruthy();
+    mockUseReadings.mockImplementation(() => mockSlots);
+  });
+
+  it('SPEC 0058: star on the row toggles the favourite without opening the detail', async () => {
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('explorer-star-DID:0093'));
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId('explorer-detail')).toBeNull();
+    fireEvent.press(screen.getByTestId('explorer-filter-favorites'));
+    expect(screen.getByTestId('explorer-row-DID:0093')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+  });
+
+  it('SPEC 0058: opens pre-filtered from the route param (Home counters)', async () => {
+    render(<ExplorerScreen route={{ key: 'e', name: 'Explorer', params: { filter: 'not_compatible' } } as never} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('explorer-row-PID:5E')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+  });
+
   it('without discovery: empty state that leads to Settings', async () => {
     mockList = [];
     const navigate = jest.fn();
@@ -137,8 +185,24 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
     expect(txt('explorer-count-incompatible')).toContain('1');
     expect(txt('explorer-state-DID:0020')).toMatch(/Protegido/);
     expect(txt('explorer-row-DID:0030@7E1')).toMatch(/Cambio/);
-    fireEvent.press(screen.getByTestId('explorer-filter-protected'));
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     expect(screen.getByTestId('explorer-row-DID:0010')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+  });
+
+  it('SPEC 0058: grouping by ECU puts the engine first and the gearbox apart', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('explorer-section-category:Motor')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('explorer-group-ecu'));
+    expect(txt('explorer-section-ecu:7E0')).toMatch(/Motor · 5/);
+    expect(txt('explorer-section-ecu:7E1')).toMatch(/Cambio · 1/);
+  });
+
+  it('SPEC 0058: «Sin identificar» counter filters codes without a catalog entry', async () => {
+    await renderScreen();
+    expect(txt('explorer-count-unidentified')).toContain('3');
+    fireEvent.press(screen.getByTestId('explorer-counter-unidentified'));
+    expect(screen.getByTestId('explorer-row-DID:0030@7E1')).toBeTruthy();
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
   });
 

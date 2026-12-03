@@ -43,6 +43,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { act } from '@testing-library/react-native';
 import { useDrivingStore } from '@/store/driving_store';
+import { useExplorerFavorites } from '@/store/explorer_favorites_store';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
   const definition = catalogIndex().get(`${kind}:${code}`);
@@ -209,5 +210,13 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
       expect(polled).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
       expect(screen.getByTestId('adv-driving-DID:0093')).toBeTruthy();
     });
+  });
+  it('SPEC 0058: the star on a row toggles the shared favourites', () => {
+    mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
+    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+    render(<TelemetryAdvancedScreen />);
+    fireEvent.press(screen.getByTestId('adv-star-PID:0C'));
+    expect(useExplorerFavorites.getState().favorites).toEqual(['PID:0C']);
+    expect(screen.getByTestId('adv-star-PID:0C').props.accessibilityState).toMatchObject({ selected: true });
   });
 });

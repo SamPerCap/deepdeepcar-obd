@@ -1,10 +1,27 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, ScrollView, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
+import { Modal, ScrollView, SectionList, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { FavoriteStar } from '@/components/FavoriteStar';
 import type { ExplorerScreenProps } from '@/navigation/types';
 import { loadExplorerItems } from '@/services/explorer_catalog';
-import { useExplorerFavorites } from '@/store/explorer_favorites_store';
+import { useFavorites } from '@/hooks/useFavorites';
+import {
+  countSensors,
+  filterSensors,
+  groupSensors,
+  isSensorsFilter,
+  isCounterFilter,
+  CHIP_FILTERS,
+  COUNTER_FILTERS,
+  GROUPING_LABELS,
+  SENSORS_FILTER_LABELS,
+  type CounterFilter,
+  type SensorCounts,
+  type SensorSection,
+  type SensorsFilter,
+  type SensorsGrouping
+} from '@/lib/sensors_view';
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useExplorerReadings } from '@/hooks/useExplorerReadings';
 import { usePollingActive } from '@/hooks/usePollingActive';
@@ -18,18 +35,14 @@ import { humanizeError } from '@/lib/humanize_error';
 import { logWarn } from '@/lib/logger';
 import { errorMeta } from '@/lib/error_meta';
 import {
-  countItems,
   deriveState,
-  filterItems,
   formulaText,
   updateRateText,
   valueText,
-  FILTER_LABELS,
   ORIGIN_LABELS,
   STATE_HELP,
   STATE_LABELS,
   supportExplanation,
-  type ExplorerFilter,
   type ExplorerItem,
   type ExplorerState,
   type ReadSlot
@@ -37,7 +50,7 @@ import {
 import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
-const FILTERS: readonly ExplorerFilter[] = ['all', 'sae', 'oem', 'unknown', 'protected', 'favorites'];
+const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
 const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
 
@@ -66,43 +79,87 @@ interface RowProps {
   slot: ReadSlot;
   favorite: boolean;
   onOpen: (key: string) => void;
+  onToggleFavorite: (key: string) => void;
 }
 
-const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen }: RowProps): React.JSX.Element {
+const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen, onToggleFavorite }: RowProps): React.JSX.Element {
   const state = deriveState(item, slot);
   return (
-    <PressableScale
-      testID={`explorer-row-${item.key}`}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}, ${item.label}, ${STATE_LABELS[state]}`}
-      onPress={() => onOpen(item.key)}
-      style={styles.row}
-    >
-      <View style={styles.rowMain}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          {favorite ? '★ ' : ''}
-          {item.name}
+    <View style={styles.row}>
+      <PressableScale
+        testID={`explorer-row-${item.key}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}, ${item.label}, ${STATE_LABELS[state]}${favorite ? ', favorito' : ''}`}
+        onPress={() => onOpen(item.key)}
+        style={styles.rowPress}
+      >
+        <View style={styles.rowMain}>
+          <Text style={styles.rowName} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={styles.rowCode}>
+            {item.label} · {item.ecuName} · {ORIGIN_LABELS[item.origin]}
+          </Text>
+          <StateBadge state={state} testID={`explorer-state-${item.key}`} />
+        </View>
+        <Text testID={`explorer-value-${item.key}`} style={styles.rowValue} numberOfLines={1}>
+          {valueText(item, slot)}
         </Text>
-        <Text style={styles.rowCode}>
-          {item.label} · {item.ecuName} · {ORIGIN_LABELS[item.origin]}
-        </Text>
-        <StateBadge state={state} testID={`explorer-state-${item.key}`} />
-      </View>
-      <Text testID={`explorer-value-${item.key}`} style={styles.rowValue} numberOfLines={1}>
-        {valueText(item, slot)}
-      </Text>
-    </PressableScale>
+      </PressableScale>
+      {/* SPEC 0058: star without opening the detail. */}
+      <FavoriteStar testID={`explorer-star-${item.key}`} favorite={favorite} name={item.name} onToggle={() => onToggleFavorite(item.key)} />
+    </View>
   );
 });
 
-function Counter({ label, value, testID }: { label: string; value: number; testID: string }): React.JSX.Element {
+const COUNTER_VALUE: Record<CounterFilter, (c: SensorCounts) => number> = {
+  available: (c) => c.available,
+  protected: (c) => c.protected,
+  not_compatible: (c) => c.notCompatible,
+  unidentified: (c) => c.unidentified
+};
+
+/** Pre-0058 testIDs of the counter values are kept. */
+const COUNTER_TEST_ID: Record<CounterFilter, string> = {
+  available: 'explorer-count-available',
+  protected: 'explorer-count-protected',
+  not_compatible: 'explorer-count-incompatible',
+  unidentified: 'explorer-count-unidentified'
+};
+
+/** SPEC 0058: each counter is also the filter for what it counts (tap again to show all). */
+function Counter({ filter, value, active, onPress }: { filter: CounterFilter; value: number; active: boolean; onPress: () => void }): React.JSX.Element {
+  const label = SENSORS_FILTER_LABELS[filter];
   return (
-    <View style={styles.counter}>
-      <Text testID={testID} style={styles.counterValue}>
+    <PressableScale
+      testID={`explorer-counter-${filter}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`${value} ${label}. ${active ? 'Filtro activo: toca para ver todos' : 'Toca para filtrar'}`}
+      onPress={onPress}
+      style={[styles.counter, active && styles.counterActive]}
+    >
+      <Text testID={COUNTER_TEST_ID[filter]} style={[styles.counterValue, active && styles.counterValueActive]}>
         {value}
       </Text>
-      <Text style={styles.counterLabel}>{label}</Text>
-    </View>
+      <Text style={styles.counterLabel} numberOfLines={2}>
+        {active ? `✓ ${label}` : label}
+      </Text>
+    </PressableScale>
+  );
+}
+
+function Chip({ testID, label, active, onPress }: { testID: string; label: string; active: boolean; onPress: () => void }): React.JSX.Element {
+  return (
+    <PressableScale
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      onPress={onPress}
+      style={[styles.chip, active && styles.chipActive]}
+    >
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{active ? `✓ ${label}` : label}</Text>
+    </PressableScale>
   );
 }
 
@@ -209,12 +266,11 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
 export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.Element {
   const [items, setItems] = useState<ExplorerItem[] | null>(null);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState<ExplorerFilter>('all');
+  const [filter, setFilter] = useState<SensorsFilter>('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [viewable, setViewable] = useState<readonly string[]>([]);
-  const favorites = useExplorerFavorites((s) => s.favorites);
-  const toggleFavorite = useExplorerFavorites((s) => s.toggle);
-  const hydrateFavorites = useExplorerFavorites((s) => s.hydrate);
+  const [grouping, setGrouping] = useState<SensorsGrouping>('category');
+  const { favorites, toggle: toggleFavorite } = useFavorites();
   const { pinned, toggle: togglePin } = usePinnedWidgets();
   const driving = useDrivingMode();
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
@@ -226,14 +282,19 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 
   useEffect(() => {
     mountedRef.current = true;
-    void hydrateFavorites();
     void loadExplorerItems().then((list) => {
       if (mountedRef.current) setItems(list);
     });
     return () => {
       mountedRef.current = false;
     };
-  }, [hydrateFavorites]);
+  }, []);
+
+  // SPEC 0058: Home's counters open this view pre-filtered (also when it is already mounted).
+  const routeFilter = props?.route?.params?.filter;
+  useEffect(() => {
+    if (isSensorsFilter(routeFilter)) setFilter(routeFilter);
+  }, [routeFilter]);
 
   // SPEC 0057: only the Explorer reads non-engine ECUs; leaving it stops their keep-alive
   // (they reopen on demand). The engine session (stack.handler) is untouched.
@@ -265,27 +326,49 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 
   const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
   const all = useMemo(() => items ?? [], [items]);
-  const visible = useMemo(() => filterItems(all, { query, filter, favorites: favoriteSet }), [all, query, filter, favoriteSet]);
+  // What to poll is chosen from the discovery-based list (no slots yet); a code that turned out
+  // unsupported is flagged per session and never touches the bus again (sensor_reader).
+  const candidates = useMemo(
+    // State filters need the live readings (a SUPPORTED code may turn out unsupported): they are
+    // applied after polling, so a counter and its list always agree.
+    () => filterSensors(all, {}, { query, filter: isCounterFilter(filter) ? 'all' : filter, favorites: favoriteSet }),
+    [all, query, filter, favoriteSet]
+  );
 
   const polled = useMemo(() => {
-    const readable = new Set(visible.filter((i) => i.support === 'SUPPORTED').map((i) => i.key));
+    const readable = new Set(candidates.filter((i) => i.support === 'SUPPORTED').map((i) => i.key));
     const seen = viewable.filter((k) => readable.has(k));
     const base = seen.length > 0 ? seen : [...readable].slice(0, INITIAL_ROWS);
     return openKey && readable.has(openKey) && !base.includes(openKey) ? [openKey, ...base] : base;
-  }, [visible, viewable, openKey]);
+  }, [candidates, viewable, openKey]);
 
   const slots = useExplorerReadings(polled, pollingActive && connected && !driving);
-  const counts = useMemo(() => countItems(all, slots), [all, slots]);
+  const counts = useMemo(() => countSensors(all, slots), [all, slots]);
+  // Same buckets as the counters, with the live readings (SPEC 0058).
+  const visible = useMemo(() => filterSensors(candidates, slots, { query: '', filter, favorites: favoriteSet }), [candidates, slots, filter, favoriteSet]);
+  const sections = useMemo(() => groupSensors(visible, grouping), [visible, grouping]);
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    setViewable(viewableItems.map((v) => (v.item as ExplorerItem).key));
+    // SectionList also reports section headers: keep only rows.
+    setViewable(viewableItems.flatMap((v) => (v.item && typeof v.item === 'object' && 'support' in v.item ? [(v.item as ExplorerItem).key] : [])));
   }).current;
+
+  const toggleCounter = useCallback((f: CounterFilter) => setFilter((current) => (current === f ? 'all' : f)), []);
 
   const renderItem = useCallback(
     ({ item }: { item: ExplorerItem }) => (
-      <ExplorerRow item={item} slot={slots[item.key]} favorite={favoriteSet.has(item.key)} onOpen={setOpenKey} />
+      <ExplorerRow item={item} slot={slots[item.key]} favorite={favoriteSet.has(item.key)} onOpen={setOpenKey} onToggleFavorite={toggleFavorite} />
     ),
-    [slots, favoriteSet]
+    [slots, favoriteSet, toggleFavorite]
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: SensorSection }) => (
+      <Text testID={`explorer-section-${section.key}`} accessibilityRole="header" style={styles.sectionTitle}>
+        {section.title} · {section.data.length}
+      </Text>
+    ),
+    []
   );
 
   const openItem = openKey ? all.find((i) => i.key === openKey) : undefined;
@@ -307,11 +390,13 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 
   return (
     <View testID="explorer-screen" style={styles.screen}>
+      <Text testID="explorer-count-discovered" style={styles.total}>
+        {counts.total} datos descubiertos en tu coche
+      </Text>
       <View style={styles.counters}>
-        <Counter testID="explorer-count-discovered" label="Descubiertos" value={counts.discovered} />
-        <Counter testID="explorer-count-available" label="Disponibles" value={counts.available} />
-        <Counter testID="explorer-count-protected" label="Protegidos" value={counts.protected} />
-        <Counter testID="explorer-count-incompatible" label="No compatibles" value={counts.notCompatible} />
+        {COUNTER_FILTERS.map((f) => (
+          <Counter key={f} filter={f} value={COUNTER_VALUE[f](counts)} active={filter === f} onPress={() => toggleCounter(f)} />
+        ))}
       </View>
       {connected && !driving && counts.protected > 0 ? (
         <PressableScale
@@ -352,25 +437,23 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         </Text>
       ) : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filtersBar}>
-        {FILTERS.map((f) => (
-          <PressableScale
-            key={f}
-            testID={`explorer-filter-${f}`}
-            accessibilityRole="button"
-            accessibilityState={{ selected: f === filter }}
-            onPress={() => setFilter(f)}
-            style={[styles.chip, f === filter && styles.chipActive]}
-          >
-            <Text style={[styles.chipText, f === filter && styles.chipTextActive]}>{FILTER_LABELS[f]}</Text>
-          </PressableScale>
+        {CHIP_FILTERS.map((f) => (
+          <Chip key={f} testID={`explorer-filter-${f}`} label={SENSORS_FILTER_LABELS[f]} active={f === filter} onPress={() => setFilter(f)} />
+        ))}
+        <View style={styles.chipDivider} />
+        {GROUPINGS.map((g) => (
+          <Chip key={g} testID={`explorer-group-${g}`} label={GROUPING_LABELS[g]} active={g === grouping} onPress={() => setGrouping(g)} />
         ))}
       </ScrollView>
-      <FlatList
+      <SectionList
         testID="explorer-list"
-        data={visible}
+        sections={sections}
         keyExtractor={(i) => i.key}
         renderItem={renderItem}
-        initialNumToRender={INITIAL_ROWS}
+        renderSectionHeader={renderSectionHeader}
+        stickySectionHeadersEnabled={false}
+        // SectionList counts every section header and footer against this number.
+        initialNumToRender={INITIAL_ROWS + 2 * sections.length}
         windowSize={5}
         removeClippedSubviews
         onViewableItemsChanged={onViewableItemsChanged}
@@ -379,7 +462,11 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         ListEmptyComponent={
           items === null ? null : (
             <Text testID="explorer-no-results" style={styles.notice}>
-              {filter === 'favorites' && favorites.length === 0 ? 'Aún no tienes favoritos. Ábrelos desde la ficha de cada dato.' : 'Nada coincide con la búsqueda.'}
+              {filter === 'favorites' && favorites.length === 0
+                ? 'Aún no tienes favoritos. Márcalos con la estrella de cada dato.'
+                : query.trim() !== ''
+                  ? 'Nada coincide con la búsqueda.'
+                  : `Ningún dato en «${SENSORS_FILTER_LABELS[filter]}».`}
             </Text>
           )
         }
@@ -402,9 +489,15 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   counters: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  counter: { flex: 1, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.sm, padding: spacing.sm, alignItems: 'center' },
+  total: { color: colors.muted, fontSize: typography.caption, marginHorizontal: spacing.lg, marginTop: spacing.md },
+  counter: { flex: 1, minHeight: touch.minTarget, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.sm, padding: spacing.sm, alignItems: 'center' },
+  counterActive: { borderColor: colors.accent, backgroundColor: colors.accentDim },
   counterValue: { color: colors.fg, fontSize: typography.title, fontWeight: '700' },
-  counterLabel: { color: colors.muted, fontSize: typography.caption },
+  counterValueActive: { color: colors.accent },
+  counterLabel: { color: colors.muted, fontSize: typography.caption, textAlign: 'center' },
+  chipDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginHorizontal: spacing.xs },
+  sectionTitle: { color: colors.fg, fontSize: typography.cardTitle, fontWeight: weights.cardTitle, marginTop: spacing.md },
+  rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   search: {
     marginHorizontal: spacing.lg,
     marginTop: spacing.md,
@@ -425,7 +518,7 @@ const styles = StyleSheet.create({
   chipText: { color: colors.muted, fontSize: typography.caption },
   chipTextActive: { color: colors.accent, fontWeight: '700' },
   list: { padding: spacing.lg, gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.md, padding: spacing.md, minHeight: touch.minTarget },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.md, padding: spacing.md, minHeight: touch.minTarget },
   rowMain: { flex: 1, gap: spacing.xs },
   rowName: { color: colors.fg, fontSize: typography.body, fontWeight: '600' },
   rowCode: { color: colors.muted, fontSize: typography.caption },

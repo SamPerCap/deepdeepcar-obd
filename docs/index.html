@@ -3918,6 +3918,13 @@ Screen shows the rotating 3D model
               <td>New tests: &lt;code&gt;extended_session_retry.test.ts&lt;/code&gt;, &lt;code&gt;simulated_locked_sensors.test.ts&lt;/code&gt;, &lt;code&gt;ecu_presence_probe.test.ts&lt;/code&gt;, &lt;code&gt;ecu_names.test.ts&lt;/code&gt; + extended Explorer, connector and discovery suites</td>
               <td>Delta of discovery (0028/0036). The Explorer shows a «Protegido» state (LOCKED or NRC 0x7F/0x7E/0x22) with its own chip, counter and a plain-Spanish reason per NRC. «Reintentar en sesión extendida» opens 10 03 per ECU (through the transport mutex, TesterPresent kept alive) and re-probes protected DIDs, promoting the ones that answer. Discovery now sweeps 7E0..7E7 (TesterPresent presence probe, one report per ECU, names «Motor»/«Cambio»). No SecurityAccess (0x27). Exercised with &lt;code&gt;SIM:multi_ecu&lt;/code&gt;.</td>
             </tr>
+            <tr>
+              <td><strong>0058</strong></td>
+              <td>«Sensores» view and quick access</td>
+              <td>Implemented 2026-12-03 (headless); look, performance and BLE latency on the phone pending</td>
+              <td>New tests: &lt;code&gt;sensors_view.test.ts&lt;/code&gt;, &lt;code&gt;quick_access.test.ts&lt;/code&gt;, &lt;code&gt;explorer_favorites_store.test.ts&lt;/code&gt; + extended Explorer, Home, Live and Dashboard suites</td>
+              <td>Delta of the Explorer (UI step 4) and Home. The Explorer becomes «Sensores»: four counters (Disponibles / Protegidos / No compatibles / Sin identificar) that are also filters, grouping by category or by ECU, and a star on every row. Home gets a «Sensores de tu coche» card (counters open the view pre-filtered; not a sixth tab: five already need a capped label scale) and «Acceso rápido»: favourites or a preset (Temperaturas, Consumo, Arranque y batería) built from the codes this car offers, with live values. Favourites are one list shared by Sensores, En vivo, Dashboard and Home. Caps: 3 widgets + 4 quick tiles + 2 health values = 9 sequential reads per Home tick, about 1 s at an estimated 80-120 ms per BLE request (unmeasured).</td>
+            </tr>
           </tbody>
         </table>
 
