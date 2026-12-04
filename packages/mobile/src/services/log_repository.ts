@@ -123,6 +123,20 @@ export async function getRecentLogs(limit: number, levelFilter?: LogLevel): Prom
   }
 }
 
+/** Records with id > `afterId` (newest `limit`, id DESC). Resilient: [] on SQL failure. */
+export async function getLogsAfter(afterId: number, limit: number): Promise<StoredLogEntry[]> {
+  try {
+    await initConnectionTables();
+    const result = await execAsync(
+      `SELECT id, level, tag, message, meta, timestamp FROM ${APP_LOGS_TABLE} WHERE id > ? ORDER BY id DESC LIMIT ?`,
+      [afterId, limit]
+    );
+    return (result.rows._array as LogRow[]).map(rowToEntry);
+  } catch {
+    return [];
+  }
+}
+
 /** Purges by age and by row cap. `now` injectable for tests. Resilient: never throws. */
 export async function purgeOld(now: number = Date.now()): Promise<void> {
   try {

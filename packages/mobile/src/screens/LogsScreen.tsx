@@ -10,7 +10,7 @@ import {
   FILTER_LABELS,
   type LevelFilter,
 } from '@/lib/log_view';
-import { exportDiagnosticsBundle } from '@/services/diagnostics_export';
+import { exportDiagnosticsBundle, type ExportMode } from '@/services/diagnostics_export';
 import { errorMeta } from '@/lib/error_meta';
 import { logError } from '@/lib/logger';
 import type { LogsScreenProps } from '@/navigation/types';
@@ -78,9 +78,10 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
     void Share.share({ message: formatLogsForShare(visibleLogs) });
   };
 
-  // SPEC 0054 RF8: logs + last trace, anonymized, in a single JSON.
-  const handleExportBundle = (): void => {
-    void exportDiagnosticsBundle().catch((error: unknown) =>
+  // SPEC 0054 RF8: logs + last trace, anonymized, in a single JSON. 'new' carries only
+  // what the previous export did not; 'all' re-exports everything retained.
+  const handleExportBundle = (mode: ExportMode): void => {
+    void exportDiagnosticsBundle(mode).catch((error: unknown) =>
       logError('LogsScreen', 'diagnostics export failed', errorMeta(error))
     );
   };
@@ -114,8 +115,11 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
         >
           <Text style={styles.actionLabel}>Compartir registros</Text>
         </PressableScale>
-        <PressableScale testID="logs-export-bundle-button" accessibilityRole="button" onPress={handleExportBundle} style={styles.actionButton}>
-          <Text style={styles.actionLabel}>Exportar diagnóstico</Text>
+        <PressableScale testID="logs-export-bundle-button" accessibilityRole="button" onPress={() => handleExportBundle('new')} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Exportar nuevo</Text>
+        </PressableScale>
+        <PressableScale testID="logs-export-all-button" accessibilityRole="button" onPress={() => handleExportBundle('all')} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Exportar todo</Text>
         </PressableScale>
       </View>
       {visibleLogs.length === 0 ? (
@@ -164,12 +168,14 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap', // four actions: 2x2 on a phone instead of four squeezed labels
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingBottom: spacing.md,
   },
   actionButton: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '45%',
     backgroundColor: colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
@@ -183,7 +189,8 @@ const styles = StyleSheet.create({
   actionLabel: {
     color: colors.fg,
     fontSize: typography.caption,
-  },
+  },
+
   list: {
     padding: spacing.lg,
     gap: spacing.md,

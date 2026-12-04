@@ -1,6 +1,6 @@
 # PROJECT_MAP — DeepDeepCar
 
-Last updated: 2026-12-03 · SPEC 0058 («Sensores» view, quick access, favourites everywhere); SPEC 0057 (locked sensors, extended-session retry, multi-ECU discovery) + SPEC 0056 (catalog J1979 correction + plain-Spanish sensor meanings) · bounded manual scan (the `scan_project.py` script does not index TypeScript; `project-index.json` only covers `docs/`).
+Last updated: 2026-12-04 · incremental diagnostics export (only new logs + latest non-empty recording); SPEC 0058 («Sensores» view, quick access, favourites everywhere); SPEC 0057 (locked sensors, extended-session retry, multi-ECU discovery) + SPEC 0056 (catalog J1979 correction + plain-Spanish sensor meanings) · bounded manual scan (the `scan_project.py` script does not index TypeScript; `project-index.json` only covers `docs/`).
 
 Product: Android app (Expo 49 / RN 0.72, TS) that discovers on-device the ECU's PIDs/DIDs via ELM327-BLE (Vgate iCar Pro), identifies them against an offline catalog and shows telemetry. Current roadmap: `specs/PRODUCT_ROADMAP_V2.md`. Commands: see `CLAUDE.md`.
 
@@ -41,7 +41,7 @@ Code root: `packages/mobile/src/` (paths below are relative to it). Tests coloca
 | Internal logs | `services/log_repository.ts:enqueueLog` (batches) / `flushLogs` | `services/app_startup.ts:runStartupHousekeeping` (purge at startup, call-site `App.tsx`), `lib/logger.ts` (`logDecision`, `logZodError`), `lib/log_context.ts:setLogContext` (sessionId/connection), `screens/LogsScreen.tsx` | — |
 | Per-request ELM327 log (requestId, tx/rx, timeout) | `infrastructure/ble/logging_byte_pipe.ts:LoggingBleBytePipe` | mounted in `vgate_stack.ts:createVgateStack`; `elm327_device_connector.ts:send` (rejected response) | — |
 | Global errors / promises without catch | `services/global_error_handlers.ts:installGlobalErrorHandlers` | `App.tsx` | — |
-| Diagnostics bundle (anonymized logs + trace) | `services/diagnostics_export.ts:buildDiagnosticsBundle` | `lib/log_anonymizer.ts:anonymizeLogs`, `lib/trace_anonymizer.ts` | — |
+| Diagnostics bundle (anonymized logs + trace; v2 `scope`: 'new' since last export / 'all') | `services/diagnostics_export.ts:exportDiagnosticsBundle`, `:pickTraceRecording` (latest non-empty, not yet exported), `:nextExportCursor` | `services/export_cursor_repository.ts` (cursor in `app_meta`), `services/log_repository.ts:getLogsAfter`, `lib/log_anonymizer.ts:anonymizeLogs`, `lib/trace_anonymizer.ts` | — |
 | BLE permissions / scan | `services/ble_permissions.ts:ensureBlePermissions` | `services/ble_scanner.ts:BLEScanner` (exposes `serviceUUIDs`, `allowDuplicates: true`), `services/device_repository.ts` | — |
 | Scan list: OBD adapters, «Último usado» (Last used), ghosts | `lib/obd_adapter_ranking.ts:rankScannedDevices` (`OBD_NAME_PATTERNS`, `OBD_SERVICE_UUIDS`, `pruneStaleDevices`) | `screens/DevicesScreen.tsx` (`clearDevices` when scanning, pruning every 2 s with `STALE_DEVICE_MS`, «Mostrar todos» (Show all) toggle, `getSavedDevices` → last used, for the scan on unmount), `store/device_store.ts:addDevice` (upsert)/`retainDevices` | sorting or filtering in the screen without going through `rankScannedDevices` |
 | Android manifest permissions | `../plugins/with_android_permissions.js:applyPermissions` | `services/ble_permissions.ts:requiredBlePermissions` | `src/config/android_permissions_plugin.test.ts` |

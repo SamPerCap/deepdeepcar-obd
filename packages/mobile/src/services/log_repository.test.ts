@@ -53,6 +53,7 @@ jest.mock('expo-sqlite', () => ({
 import {
   insertLog,
   getRecentLogs,
+  getLogsAfter,
   purgeOld,
   enqueueLog,
   flushLogs,
@@ -104,6 +105,28 @@ describe('insertLog (CA1)', () => {
     await expect(
       insertLog({ level: 'error', tag: 't', message: 'm', timestamp: 1 })
     ).rejects.toThrow('mock sql failure');
+  });
+});
+
+describe('getLogsAfter (incremental diagnostics export)', () => {
+  it('reads only rows after the given id, newest first, capped', async () => {
+    queueResult({
+      rows: { _array: [{ id: 9, level: 'info', tag: 't', message: 'm', meta: null, timestamp: 900 }], length: 1 }
+    });
+
+    const result = await getLogsAfter(8, 100);
+
+    expect(result.map((l) => l.id)).toEqual([9]);
+    const selectCall = mockExecCalls.find((c) => c.sql.includes('SELECT'));
+    expect(selectCall?.sql).toContain('WHERE id > ?');
+    expect(selectCall?.sql).toContain('ORDER BY id DESC');
+    expect(selectCall?.params).toEqual([8, 100]);
+  });
+
+  it('is resilient: [] on SQL failure', async () => {
+    await initConnectionTables();
+    mockFailNext = true;
+    await expect(getLogsAfter(0, 10)).resolves.toEqual([]);
   });
 });
 

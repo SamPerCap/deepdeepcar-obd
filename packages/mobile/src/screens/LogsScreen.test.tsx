@@ -13,6 +13,11 @@ jest.mock('@/services/log_repository', () => ({
   purgeOld: (...args: unknown[]) => mockPurgeOld(...args)
 }));
 
+const mockExportBundle = jest.fn().mockResolvedValue(undefined);
+jest.mock('@/services/diagnostics_export', () => ({
+  exportDiagnosticsBundle: (...args: unknown[]) => mockExportBundle(...args)
+}));
+
 import React from 'react';
 import { Share } from 'react-native';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
@@ -95,5 +100,14 @@ describe('LogsScreen (SPEC 0029)', () => {
     render(<LogsScreen />);
     await waitFor(() => expect(mockGetRecentLogs).toHaveBeenCalled());
     expect(screen.queryByTestId('app-header')).toBeNull();
+  });
+
+  it('exports only new data by default and everything on "Exportar todo"', () => {
+    render(<LogsScreen />);
+
+    fireEvent.press(screen.getByTestId('logs-export-bundle-button'));
+    fireEvent.press(screen.getByTestId('logs-export-all-button'));
+
+    expect(mockExportBundle.mock.calls).toEqual([['new'], ['all']]);
   });
 });
