@@ -93,7 +93,7 @@ these has ever been tried. All on 7E0/7E8 unless stated; scaling from OBDb, test
 
 Cluster fuel DIDs (`714 22 2206`, `22 229A`, `22 2294` range) are in the signalset but have no
 2017+ capture: try them, do not trust them yet. Reaching 710/713/714/746 needs `ATSH` + `ATCRA`
-to the matching response IDs; today the app only talks to 7E0/7E1.
+to the matching response IDs; today the app (SPEC 0057) only addresses 7E0-7E7 with response = request + 8.
 
 ## 4. Licensing
 
