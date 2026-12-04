@@ -105,7 +105,10 @@ function describe(def: SensorDefinition | undefined, support: CodeStatus): strin
   const scope =
     def.source === 'obd_standard'
       ? 'Dato estándar OBD-II: lo puede dar cualquier coche que lo anuncie.'
-      : 'Dato propio del fabricante: solo en coches del grupo VAG.';
+      : def.source === 'obdb'
+        ? // SPEC 0059: CC BY-SA 4.0 attribution travels with the data it describes.
+          'Dato propio del fabricante: solo en coches del grupo VAG. Datos de OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0.'
+        : 'Dato propio del fabricante: solo en coches del grupo VAG.';
   return `${def.summary}\n${def.category}. ${scope}`;
 }
 

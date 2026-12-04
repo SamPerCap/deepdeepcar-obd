@@ -29,10 +29,16 @@ jest.mock('@/store/device_store', () => ({
   useDeviceStore: (sel: (s: { connectionStatus: string; activeSession: unknown }) => unknown) =>
     sel({ connectionStatus: 'connected', activeSession: mockSession })
 }));
+jest.mock('@/services/pedal_calibration_repository', () => ({
+  loadPedalCalibrations: jest.fn(async () => ({ 'PID:49': { minSeen: 14.1, maxSeen: 72.9 } })),
+  savePedalCalibrations: jest.fn(async () => undefined)
+}));
 const mockRunRetry = jest.fn();
 jest.mock('@/services/extended_retry_runner', () => ({ runExtendedRetry: (...a: unknown[]) => mockRunRetry(...a) }));
 const mockSlots = {
-  'PID:0C': { ok: true, dto: { did: 'PID:0C', value: 812, unit: 'rpm', withinRange: true, range: [0, 16383] }, at: 2000, prevAt: 1000 }
+  'PID:0C': { ok: true, dto: { did: 'PID:0C', value: 812, unit: 'rpm', withinRange: true, range: [0, 16383] }, at: 2000, prevAt: 1000 },
+  'PID:49': { ok: true, dto: { did: 'PID:49', value: 43.5, unit: '%', withinRange: true, range: [0, 100] }, at: 2000, prevAt: 1000 },
+  'PID:11': { ok: true, dto: { did: 'PID:11', value: 14.1, unit: '%', withinRange: true, range: [0, 100] }, at: 2000, prevAt: 1000 }
 };
 const mockUseReadings = jest.fn((..._a: unknown[]) => mockSlots);
 jest.mock('@/hooks/useExplorerReadings', () => ({ useExplorerReadings: (...a: unknown[]) => mockUseReadings(...a) }));
@@ -245,5 +251,37 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
     mockList = mockItems;
     await renderScreen();
     expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
+  });
+});
+
+describe('ExplorerScreen — pedal and throttle (SPEC 0059 AC6)', () => {
+  const pedalItems = buildExplorerItems(
+    [
+      DiscoveredCode.create({ kind: 'PID', id: '49', ecuAddress: '7E0', status: 'SUPPORTED', payloadLength: 1, sampleBytes: [0x24] }),
+      DiscoveredCode.create({ kind: 'PID', id: '11', ecuAddress: '7E0', status: 'SUPPORTED', payloadLength: 1, sampleBytes: [0x24] })
+    ],
+    catalogIndex()
+  );
+
+  beforeEach(() => {
+    mockList = pedalItems;
+    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+  });
+
+  it('the pedal detail card shows «Pisado: N %» with the stored calibration', async () => {
+    await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-row-PID:49'));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getAllByText('Posición del pedal del acelerador').length).toBeGreaterThan(0);
+    expect(txt('explorer-detail-pedal')).toBe('Pisado: 50 %');
+  });
+
+  it('the throttle plate shows its new name and no «Pisado» line', async () => {
+    await renderScreen();
+    expect(screen.getByText('Apertura de la mariposa')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('explorer-row-PID:11'));
+    expect(screen.queryByTestId('explorer-detail-pedal')).toBeNull();
   });
 });

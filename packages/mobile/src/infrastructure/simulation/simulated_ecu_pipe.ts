@@ -26,6 +26,10 @@ const trim = (pct: number): number => u8((pct * 128) / 100 + 128);
 /** Monitors (PID 01): misfire/fuel/components + catalyst, EVAP, O2 sensor and its heater. */
 const NON_CONTINUOUS = 0x01 | 0x04 | 0x20 | 0x40;
 
+/** SPEC 0059: pedal D raw bytes from OBDb's 2023 Ibiza capture (foot off / pressed). */
+export const SIM_PEDAL_REST_RAW = 0x24;
+export const SIM_PEDAL_PRESSED_RAW = 0xba;
+
 const PIDS: Readonly<Record<number, PidEncoder>> = {
   0x01: (_s, sc) => [
     (sc.milOn ? 0x80 : 0) | sc.storedDtcs.length,
@@ -52,6 +56,8 @@ const PIDS: Readonly<Record<number, PidEncoder>> = {
   0x42: (s) => u16(s.voltage * 1000),
   0x44: (s) => u16(s.commandedLambda * 32768), // P1-6: commanded lambda, 2/65536 per bit
   0x46: (s) => [u8(s.ambientC + 40)],
+  // SPEC 0059: pedal D follows the throttle between OBDb's 2023 Ibiza rest (0x24 = 14.1 %) and pressed (0xBA = 72.9 %) raw values.
+  0x49: (s) => [u8(SIM_PEDAL_REST_RAW + ((SIM_PEDAL_PRESSED_RAW - SIM_PEDAL_REST_RAW) * s.throttlePct) / 100)],
   0x4d: (_s, sc) => u16(sc.minutesWithMil),
   0x4e: (_s, sc) => u16(sc.minutesSinceClear),
   0x5c: (s) => [u8(s.oilC + 40)]
@@ -97,6 +103,16 @@ export const TCM_ECU = '7E9';
 export const SIM_DID_EXTENDED_ONLY = 0x0010;
 export const SIM_DID_SECURITY_LOCKED = 0x0020;
 export const SIM_DID_TCM = 0x0030;
+
+/**
+ * SPEC 0059: engine DIDs answered with OBDb's 2023 Seat Ibiza test responses (github.com/OBDb/Seat-Ibiza,
+ * CC BY-SA 4.0): 24FC = 40 L, 11BD = 85.3 °C, 14CB = 3rd gear. The other OBDb catalog DIDs answer 7F 22 31.
+ */
+export const SIM_OBDB_DIDS: Readonly<Record<number, readonly number[]>> = {
+  0x24fc: [0x01, 0x90],
+  0x11bd: [0x0e, 0x00],
+  0x14cb: [0x03]
+};
 
 type UdsSession = 'default' | 'extended';
 
@@ -300,6 +316,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
       if (this.engineSession !== 'extended') return [0x7f, 0x22, 0x7f]; // serviceNotSupportedInActiveSession
       return [0x62, 0x00, 0x10, u8(this.state().oilC + 40)];
     }
+    const obdb = SIM_OBDB_DIDS[did];
+    if (obdb) return [0x62, did >> 8, did & 0xff, ...obdb];
     return [0x7f, 0x22, 0x31];
   }
 

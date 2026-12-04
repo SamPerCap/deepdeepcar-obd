@@ -9,6 +9,7 @@ import { BooleanIndicator } from '@/components/BooleanIndicator';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 import { formatValue } from '@/lib/chart_scale';
 import type { TimedPoint } from '@/lib/sensor_status';
+import { usePedalTravel } from '@/hooks/usePedalTravel';
 
 export interface TelemetryWidgetCardProps {
   testID: string;
@@ -67,6 +68,8 @@ export function TelemetryWidgetCard({
   onUnpin,
   onOpen
 }: TelemetryWidgetCardProps): React.JSX.Element {
+  // SPEC 0059: pedal PIDs never read 0-100 %; the subtitle rescales them to how much it is pressed.
+  const pedalText = usePedalTravel(meta.did, reading?.value);
   return (
     <View testID={testID} style={styles.card}>
       <View style={styles.header}>
@@ -84,6 +87,11 @@ export function TelemetryWidgetCard({
       ) : (
         <WidgetBody meta={meta} reading={reading} history={history} />
       )}
+      {pedalText !== null ? (
+        <Text testID={`${testID}-pedal`} style={styles.subtitle}>
+          {pedalText}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -107,6 +115,12 @@ const styles = StyleSheet.create({
     fontFamily: fonts.display,
     fontSize: typography.caption,
     flexShrink: 1
+  },
+  subtitle: {
+    color: colors.muted,
+    fontFamily: fonts.mono,
+    fontSize: typography.caption,
+    textAlign: 'center'
   },
   unpin: {
     color: colors.accent,

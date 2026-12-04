@@ -1,6 +1,6 @@
 # SPEC 0059 — Catalog fixes (throttle vs pedal) and OBDb engine DIDs
 
-Status: backlog · Estimated effort: M (1-2 days) · Depends on: 0032 (bundled catalog), 0036 (raw DID read), 0057 (per-ECU discovery, `scanIds`) · Research: `docs/research/2026-12-04_sensor_sources.md`
+Status: active (headless done 2026-12-04; AC7/AC8 pending on the car) · Estimated effort: M (1-2 days) · Depends on: 0032 (bundled catalog), 0036 (raw DID read), 0057 (per-ECU discovery, `scanIds`) · Research: `docs/research/2026-12-04_sensor_sources.md`
 
 ## Objective
 
@@ -46,12 +46,12 @@ On the real car (Seat Ibiza 6F, bundles of 2026-12-02/03) two values looked wron
 
 ## Acceptance criteria
 
-- [ ] AC1 Catalog: RF1 names/texts and RF2 entries load through the zod schema; SAE oracle test (`obd_standard_catalog.sae_oracle.test.ts`) covers 0x30, 0x49, 0x4C, 0x56 with values computed programmatically (§14).
-- [ ] AC2 `pedalTravel`: rest → 0, full → 100, below rest/above full clamped, defaults until the 40-point span is learned, calibration never shrinks; property test with fast-check.
-- [ ] AC3 `obdb_did_catalog.json` loads; decoding each DID with the OBDb 2023 test responses gives OBDb's expected values (table test, responses copied from `tests/test_cases/2023/commands/*.yaml`); codes unique across catalogs.
-- [ ] AC4 Discovery: the engine report contains the catalog DIDs outside the range with their probe status; other ECUs do not get them; existing discovery tests unchanged.
-- [ ] AC5 Simulator end to end: discovery finds 24FC/11BD/14CB as SUPPORTED, `readCode` returns 40 L / 85.3 °C / 3.
-- [ ] AC6 UI: 0x49 widget and detail card show «Pisado: N %»; renamed throttle entries render with their new names (pins keep working: keys `PID:11` etc. unchanged).
+- [x] AC1 Catalog: RF1 names/texts and RF2 entries load through the zod schema; SAE oracle test (`obd_standard_catalog.sae_oracle.test.ts`) covers 0x30, 0x49, 0x4C, 0x56 with values computed programmatically (§14).
+- [x] AC2 `pedalTravel`: rest → 0, full → 100, below rest/above full clamped, defaults until the 40-point span is learned, calibration never shrinks; property test with fast-check.
+- [x] AC3 `obdb_did_catalog.json` loads; decoding each DID with the OBDb 2023 test responses gives OBDb's expected values (table test, responses copied from `tests/test_cases/2023/commands/*.yaml`); codes unique across catalogs.
+- [x] AC4 Discovery: the engine report contains the catalog DIDs outside the range with their probe status; other ECUs do not get them; existing discovery tests unchanged.
+- [x] AC5 Simulator end to end: discovery finds 24FC/11BD/14CB as SUPPORTED, `readCode` returns 40 L / 85.3 °C / 3.
+- [x] AC6 UI: 0x49 widget and detail card show «Pisado: N %»; renamed throttle entries render with their new names (pins keep working: keys `PID:11` etc. unchanged).
 - [ ] AC7 Real car: which of the RF4 DIDs answer on this Ibiza, and whether 24FC/14B4 agree with 0x2F and with the dash gauge — **manual user verification**.
 - [ ] AC8 Real car: «Pisado» reads ~0 % with the foot off and approaches 100 % at full throttle — **manual user verification**.
 
@@ -68,3 +68,7 @@ Prompt-score: Clarity 9 · Specificity 9 · Context 9 · Actionability 8 (RF3 UI
 ## Licensing
 
 OBDb data is CC BY-SA 4.0. The app is personal/test use (user decision, 2026-12-04), so OBDb's request to contact them before shipping a product does not apply. Because this repository is public, the attribution line in RF4 is kept.
+
+## Closing notes (2026-12-04, headless)
+
+RF1-RF6 implemented; AC1-AC6 verified by tests (`obd_standard_catalog.sae_oracle.test.ts`, `obdb_did_catalog.test.ts` with OBDb's 2023 responses copied verbatim, `pedal_travel.test.ts` with fast-check, `pedal_calibration_store.test.ts`, `code_discovery_service.test.ts`, `simulated_obdb_dids.test.ts`, `TelemetryWidgetCard.test.tsx`, `ExplorerScreen.test.tsx`); AC7/AC8 stay open for the car. Deviations, all deliberate: PID 56 is named «Corrección de la sonda trasera aprendida (banco 1)» to match 55/57/58 (SPEC 0056 style) instead of the draft wording; oil temperature 11BD also gets dangerHigh 140 °C so it matches PID 5C exactly; the OBDb JSON is `{ attribution, entries }` (a JSON array cannot carry a header) and the schema rejects it without the attribution, which is also shown in the Sensores detail text; each pedal PID (49, 4A) keeps its own learned calibration under the one `pedal_calibration:<vehicleId>` key, since D and E rest at different raw values; with the default range 0x00-0xFF only the OBDb DIDs fall outside it (the VAG DIDs 0001/0002/0093 are inside), so the engine sweep grows by 10 requests; the simulator's pedal follows its throttle between OBDb's rest/pressed raws.

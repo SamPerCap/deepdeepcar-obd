@@ -7,9 +7,11 @@ import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
 import { TesterPresentEcuProbe } from '@/infrastructure/ecu_presence_probe';
+import { engineCatalogDids } from '@/infrastructure/sensor_catalog_loader';
 
-/** The app's single vehicle (single-vehicle app). Catalog persistence key. */
-export const LOCAL_VEHICLE_ID = 'seat-ibiza-6f';
+/** The app's single vehicle (single-vehicle app). Catalog persistence key. Lives in config/vehicle.ts (SPEC 0059). */
+import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+export { LOCAL_VEHICLE_ID };
 
 /** Default target ECU of the single-vehicle app (same constant CodeDiscoveryService uses). */
 export const DEFAULT_ECU_ADDRESS = '7E0';
@@ -45,6 +47,7 @@ export function withQueuedTransport<T extends object>(target: T, methodName: key
  * Builds the discovery stack over the live session and runs discoverAll() (SPEC 0057:
  * engine + every other ECU that answers TesterPresent). Returns the engine report,
  * which is what Settings shows; the other ECUs' reports are persisted for the Explorer.
+ * The engine also probes the catalog DIDs outside the sweep range (SPEC 0059).
  * Each request is its own mutex operation (the scanner passes the ECU address to send()).
  */
 export async function runDiscovery(
@@ -53,7 +56,7 @@ export async function runDiscovery(
 ): Promise<DiscoveryReport> {
   const queued = withQueuedTransport(session.connector, 'send');
   const didScanner = new UdsDidScanner(queued);
-  const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository);
+  const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository, engineCatalogDids());
   const [engine] = await service.discoverAll({
     vehicleId: LOCAL_VEHICLE_ID,
     onProgress,

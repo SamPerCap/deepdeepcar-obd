@@ -34,23 +34,38 @@ export interface DiscoverAllInput extends Omit<DiscoverInput, 'ecuAddress'> {
  * the three core interfaces (DIP); never constructs concretes.
  */
 export class CodeDiscoveryService {
+  /**
+   * @param engineCatalogDids SPEC 0059: DIDs of the bundled catalog (OBDb, VAG curated) that are
+   *   probed on the ENGINE on top of `didRange`; the ones inside the range are not probed twice.
+   *   Other ECUs never get them (a DID number means something else on another ECU).
+   */
   constructor(
     private readonly pidScanner: IObdPidScanner,
     private readonly didScanner: IUdsDidScanner,
-    private readonly repository: ICodeCatalogRepository
+    private readonly repository: ICodeCatalogRepository,
+    private readonly engineCatalogDids: readonly number[] = []
   ) {}
 
   async discover(input: DiscoverInput): Promise<DiscoveryReport> {
     const ecu = input.ecuAddress ?? DEFAULT_ECU_ADDRESS;
     const opts: DiscoveryOptions = { ...DEFAULT_DISCOVERY_OPTIONS, ...input.options };
     const pidCodes = await this.scanPids(opts, ecu);
+    const extraDids = this.catalogDidsOutsideRange(opts, ecu);
+    const rangeSize = opts.didRange.end - opts.didRange.start + 1;
     const didCodes = await this.didScanner.scanRange(
       opts.didRange.start,
       opts.didRange.end,
-      this.buildDidOpts(opts, ecu, input.onProgress)
+      this.buildDidOpts(opts, ecu, extraDids.length > 0 ? offsetProgress(input.onProgress, 0, 0, extraDids.length) : input.onProgress)
     );
+    const catalogCodes =
+      extraDids.length > 0 && !opts.signal?.aborted
+        ? await this.didScanner.scanIds(
+            extraDids,
+            this.buildDidOpts(opts, ecu, offsetProgress(input.onProgress, rangeSize, countFound(didCodes), 0))
+          )
+        : [];
     const previous = await this.repository.load(input.vehicleId, ecu);
-    const merged = mergeCodes(previous?.codes ?? [], [...pidCodes, ...didCodes]);
+    const merged = mergeCodes(previous?.codes ?? [], [...pidCodes, ...didCodes, ...catalogCodes]);
     const report = DiscoveryReport.create(input.vehicleId, ecu, merged);
     await this.repository.save(report);
     return report;
@@ -97,6 +112,12 @@ export class CodeDiscoveryService {
     );
   }
 
+  private catalogDidsOutsideRange(opts: DiscoveryOptions, ecu: string): number[] {
+    if (ecu !== DEFAULT_ECU_ADDRESS) return [];
+    const { start, end } = opts.didRange;
+    return [...new Set(this.engineCatalogDids)].filter((did) => did < start || did > end).sort((a, b) => a - b);
+  }
+
   private buildDidOpts(
     opts: DiscoveryOptions,
     ecu: string,
@@ -104,4 +125,28 @@ export class CodeDiscoveryService {
   ): DidScanOptions {
     return { delayMs: opts.delayMs, ecuAddress: ecu, signal: opts.signal, onProgress };
   }
+}
+
+function countFound(codes: readonly DiscoveredCode[]): number {
+  return codes.filter((c) => c.status === 'SUPPORTED').length;
+}
+
+/**
+ * SPEC 0059: the range sweep and the catalog-DID probe report as ONE sweep: `scanned`/`found`
+ * shifted by what the earlier phase did, `total` grown by what the later phase will do.
+ */
+function offsetProgress(
+  onProgress: ((p: DidScanProgress) => void) | undefined,
+  scannedBefore: number,
+  foundBefore: number,
+  remainingAfter: number
+): ((p: DidScanProgress) => void) | undefined {
+  if (!onProgress) return undefined;
+  return (p) =>
+    onProgress({
+      ...p,
+      scanned: p.scanned + scannedBefore,
+      total: p.total + scannedBefore + remainingAfter,
+      found: p.found + foundBefore
+    });
 }

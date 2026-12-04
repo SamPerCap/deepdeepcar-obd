@@ -5,9 +5,9 @@ import { vagDidEntrySchema } from './sensor_catalog_schema';
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
 
 describe('loadStandardCatalog (RF2)', () => {
-  it('loads 69 Mode 01 PIDs, all kind PID / source obd_standard with 2-hex code', () => {
+  it('loads 73 Mode 01 PIDs, all kind PID / source obd_standard with 2-hex code', () => {
     const catalog = loadStandardCatalog();
-    expect(catalog).toHaveLength(69);
+    expect(catalog).toHaveLength(73);
     for (const def of catalog) {
       expect(def.kind).toBe('PID');
       expect(def.source).toBe('obd_standard');
@@ -34,9 +34,10 @@ describe('loadVagCatalog (RF3)', () => {
 });
 
 describe('catalogIndex (RF4)', () => {
-  it('indexes the 72 sensors by kind:code (69 PIDs + 3 VAG DIDs)', () => {
+  it('indexes the 86 sensors by kind:code (73 PIDs + 3 VAG DIDs + 10 OBDb DIDs)', () => {
     const index = catalogIndex();
-    expect(index.size).toBe(72);
+    expect(index.size).toBe(86);
+    expect(index.get('DID:11BD')?.source).toBe('obdb');
     expect(index.get('PID:0C')?.name).toBe('Régimen del motor');
     expect(index.get('DID:0093')?.name).toBe('Presión del refrigerante del aire acondicionado');
     expect(index.get('PID:0093')).toBeUndefined();

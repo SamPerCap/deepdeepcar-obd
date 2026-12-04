@@ -49,6 +49,9 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
     expect(pidScannerArg).toBeInstanceOf(MockedObdPidScanner);
     expect(didScannerArg).toBeInstanceOf(MockedUdsDidScanner);
     expect(repoArg).toBe(discoveryRepository);
+    // SPEC 0059: the engine also probes the catalog DIDs (OBDb + VAG) by id.
+    const catalogDids = MockedCodeDiscoveryService.mock.calls[0][3];
+    expect(catalogDids).toEqual(expect.arrayContaining([0x24fc, 0x11bd, 0x14cb, 0x0093]));
   });
 
   it('calls discoverAll (SPEC 0057, every ECU) and returns the engine report', async () => {

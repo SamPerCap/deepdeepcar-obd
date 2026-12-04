@@ -1,0 +1,240 @@
+{
+  "attribution": "Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0",
+  "entries": [
+    {
+      "kind": "DID",
+      "code": "24FC",
+      "source": "obdb",
+      "obdbId": "IBIZA_FLI_INPUT_VAR_2",
+      "name": "Combustible en el depósito",
+      "nameEn": "Fuel in Tank",
+      "summary": "Litros de combustible en el depósito según la centralita del motor. Sirve para contrastar el porcentaje de «Nivel de combustible» y la aguja del cuadro.",
+      "typical": "Entre 0 L y la capacidad del depósito (40 L en el Ibiza 6F).",
+      "unit": "L",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 10,
+        "offset": 0
+      },
+      "category": "Combustible",
+      "min": 0,
+      "max": 80,
+      "vizKind": "gauge",
+      "decimals": 1
+    },
+    {
+      "kind": "DID",
+      "code": "14B4",
+      "source": "obdb",
+      "obdbId": "IBIZA_FUEL_LEVEL_INPUT_V1",
+      "name": "Nivel de combustible (litros)",
+      "nameEn": "Fuel Level Input",
+      "summary": "Otra lectura en litros del aforador del depósito que publica la centralita del motor. Debería coincidir con «Combustible en el depósito».",
+      "typical": "Entre 0 L y la capacidad del depósito (40 L en el Ibiza 6F).",
+      "unit": "L",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 100,
+        "offset": 0
+      },
+      "category": "Combustible",
+      "min": 0,
+      "max": 80,
+      "vizKind": "gauge",
+      "decimals": 1
+    },
+    {
+      "kind": "DID",
+      "code": "102A",
+      "source": "obdb",
+      "obdbId": "IBIZA_ACCEL_PEDAL_SENS_1_V",
+      "name": "Tensión del sensor del pedal 1",
+      "nameEn": "Accelerator Pedal Sensor 1 Voltage",
+      "summary": "Tensión de la primera pista del sensor del pedal del acelerador. Sube al pisar; la centralita la compara con la segunda pista para detectar fallos.",
+      "typical": "Unos 700 mV sin pisar y hasta unos 3800 mV a fondo.",
+      "unit": "mV",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 5,
+        "offset": 0
+      },
+      "category": "Admisión",
+      "min": 0,
+      "max": 5000,
+      "vizKind": "line",
+      "decimals": 0
+    },
+    {
+      "kind": "DID",
+      "code": "102B",
+      "source": "obdb",
+      "obdbId": "IBIZA_ACCEL_PEDAL_SENS_2_V",
+      "name": "Tensión del sensor del pedal 2",
+      "nameEn": "Accelerator Pedal Sensor 2 Voltage",
+      "summary": "Tensión de la segunda pista del sensor del pedal del acelerador, de respaldo. Debe moverse a la vez que la pista 1, más o menos a la mitad de su valor.",
+      "typical": "Unos 350 mV sin pisar; sube al pisar, más o menos a la mitad que la pista 1.",
+      "unit": "mV",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 5,
+        "offset": 0
+      },
+      "category": "Admisión",
+      "min": 0,
+      "max": 5000,
+      "vizKind": "line",
+      "decimals": 0
+    },
+    {
+      "kind": "DID",
+      "code": "11BD",
+      "source": "obdb",
+      "obdbId": "IBIZA_EOT_ECM",
+      "name": "Temperatura del aceite",
+      "nameEn": "Engine Oil Temperature",
+      "summary": "Temperatura del aceite del motor medida por la centralita. Tarda más que el refrigerante en calentarse: conviene no exigir al motor hasta que suba.",
+      "unit": "°C",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 10,
+        "offset": -273.1
+      },
+      "category": "Motor",
+      "min": -40,
+      "max": 160,
+      "vizKind": "gauge",
+      "decimals": 1,
+      "thresholds": {
+        "warnHigh": 130,
+        "dangerHigh": 140,
+        "basis": "Aceite de motor: 90-120 °C en uso normal; por encima de 130 °C el aceite convencional pierde viscosidad y desde 140 °C se degrada rápido (criterio habitual de los fabricantes de lubricantes). Mismos límites que el PID 5C."
+      }
+    },
+    {
+      "kind": "DID",
+      "code": "11F0",
+      "source": "obdb",
+      "obdbId": "IBIZA_ACT_TURBO_BOOST",
+      "name": "Presión de sobrealimentación real",
+      "nameEn": "Actual Boost Pressure (absolute)",
+      "summary": "Presión absoluta en la admisión después del turbo. Al ralentí ronda la presión atmosférica (unos 100 kPa); lo que pase de ahí es lo que sopla el turbo.",
+      "typical": "Unos 95-100 kPa al ralentí; sube al acelerar con carga (hasta unos 185 kPa en la captura de OBDb).",
+      "unit": "kPa",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 128,
+        "offset": 0
+      },
+      "category": "Admisión",
+      "min": 0,
+      "max": 300,
+      "vizKind": "gauge",
+      "decimals": 0
+    },
+    {
+      "kind": "DID",
+      "code": "14CB",
+      "source": "obdb",
+      "obdbId": "IBIZA_GEAR_V2",
+      "name": "Marcha engranada",
+      "nameEn": "Engaged Gear",
+      "summary": "Marcha que la centralita del motor cree que llevas metida. 0 suele ser punto muerto y 255 significa que no tiene el dato.",
+      "typical": "De 1 a 5 o 6 en marcha; 0 en punto muerto; 255 = sin dato.",
+      "unit": "marcha",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 1,
+        "mul": 1,
+        "div": 1,
+        "offset": 0
+      },
+      "category": "Vehículo",
+      "min": 0,
+      "max": 255,
+      "vizKind": "line",
+      "decimals": 0
+    },
+    {
+      "kind": "DID",
+      "code": "10E0",
+      "source": "obdb",
+      "obdbId": "IBIZA_ODO_7E0",
+      "name": "Kilometraje (motor)",
+      "nameEn": "Odometer (engine ECU)",
+      "summary": "Kilómetros totales que guarda la centralita del motor. Sirve para contrastarlos con el cuentakilómetros del cuadro.",
+      "typical": "El mismo valor que el cuentakilómetros del cuadro, o muy parecido.",
+      "unit": "km",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 4,
+        "mul": 1,
+        "div": 1,
+        "offset": 0
+      },
+      "category": "Vehículo",
+      "min": 0,
+      "max": 999999,
+      "vizKind": "line",
+      "decimals": 0
+    },
+    {
+      "kind": "DID",
+      "code": "1010",
+      "source": "obdb",
+      "obdbId": "IBIZA_ENG_TQ",
+      "name": "Par motor",
+      "nameEn": "Engine Torque",
+      "summary": "Par que la centralita calcula que está dando el motor en este momento. Puede ser negativo al retener con una marcha metida y sin pisar.",
+      "typical": "Cerca de 0 Nm al ralentí; sube al acelerar con carga.",
+      "unit": "Nm",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 1,
+        "div": 10,
+        "offset": 0,
+        "signed": true
+      },
+      "category": "Motor",
+      "min": -100,
+      "max": 400,
+      "vizKind": "line",
+      "decimals": 1
+    },
+    {
+      "kind": "DID",
+      "code": "1097",
+      "source": "obdb",
+      "obdbId": "IBIZA_GEN_POWER",
+      "name": "Potencia del alternador",
+      "nameEn": "Alternator Power",
+      "summary": "Potencia eléctrica que está generando el alternador. Sube al encender luces, ventilador, luneta térmica u otros consumidores.",
+      "typical": "Unos cientos de vatios con pocos consumidores encendidos.",
+      "unit": "W",
+      "decode": {
+        "type": "BYTES_LINEAR",
+        "bytes": 2,
+        "mul": 9.4247,
+        "div": 1,
+        "offset": 0
+      },
+      "category": "Eléctrico",
+      "min": 0,
+      "max": 3000,
+      "vizKind": "line",
+      "decimals": 0
+    }
+  ]
+}

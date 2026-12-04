@@ -1,6 +1,6 @@
 # Catalog warning and danger thresholds
 
-Source of truth: the `thresholds` field of each entry in `packages/mobile/src/infrastructure/obd_standard_catalog.json` and `vag_did_catalog.json`, validated with zod (`sensor_catalog_schema.ts:catalogThresholdsSchema`: ordered limits and mandatory `basis`). This document summarizes that data; if they disagree, the JSON wins.
+Source of truth: the `thresholds` field of each entry in `packages/mobile/src/infrastructure/obd_standard_catalog.json`, `vag_did_catalog.json` and `obdb_did_catalog.json` (SPEC 0059), validated with zod (`sensor_catalog_schema.ts:catalogThresholdsSchema`: ordered limits and mandatory `basis`). This document summarizes that data; if they disagree, the JSON wins.
 
 ## How a reading is classified
 
@@ -38,6 +38,7 @@ The "Valor normal" text on the Explorer detail card and the Live sensor modal is
 | PID 3E | Catalyst temperature B1S2 | — / — / 850 / 950 °C | Catalyst (bank 1, sensor 2): same criterion as 3C. |
 | PID 3F | Catalyst temperature B2S2 | — / — / 850 / 950 °C | Catalyst (bank 2, sensor 2): same criterion as 3C. |
 | DID 0093 | HVAC refrigerant pressure | — / — / 18 / 25 bar | High-side pressure of the HVAC circuit (R1234yf): 10-18 bar in normal operation; more than 25 bar indicates a clogged condenser or overcharge. Same limits as the gauge before SPEC 0032. |
+| DID 11BD | Oil temperature (engine ECU, OBDb) | — / — / 130 / 140 °C | Same criterion and limits as PID 5C (same physical quantity read through UDS 22 11BD). |
 
 ## Deliberately without thresholds
 

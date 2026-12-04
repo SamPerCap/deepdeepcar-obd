@@ -159,3 +159,81 @@ describe('CodeDiscoveryService.discoverAll (SPEC 0057, multi-ECU)', () => {
     expect(isPresent).not.toHaveBeenCalled();
   });
 });
+
+describe('CodeDiscoveryService catalog DIDs (SPEC 0059 RF5)', () => {
+  const engineDid = (id: string, status: 'SUPPORTED' | 'NOT_SUPPORTED'): DiscoveredCode =>
+    DiscoveredCode.create({ kind: 'DID', id, ecuAddress: '7E0', status, ...(status === 'SUPPORTED' ? { payloadLength: 2, sampleBytes: [0x0e, 0x00] } : {}) });
+
+  it('probes the catalog DIDs outside didRange on the engine, once each, and merges them into the same report', async () => {
+    const scanRange = jest.fn(async (_s: number, _e: number, o: DidScanOptions) => {
+      o.onProgress?.({ scanned: 256, total: 256, found: 1 });
+      return [didSupported0093];
+    });
+    const scanIds = jest.fn(async (ids: readonly number[], o: DidScanOptions) => {
+      o.onProgress?.({ scanned: ids.length, total: ids.length, found: 1 });
+      return [engineDid('11BD', 'SUPPORTED'), engineDid('24FC', 'NOT_SUPPORTED')];
+    });
+    const { save, repo } = buildRepository(null);
+    const progress: unknown[] = [];
+    // 0x0093 lies inside the default range: it must not be probed a second time.
+    const service = new CodeDiscoveryService(buildPidScanner([]), { scanRange, scanIds }, repo, [0x24fc, 0x0093, 0x11bd, 0x24fc]);
+
+    const report = await service.discover({ vehicleId: 'v1', onProgress: (p) => progress.push(p) });
+
+    expect(scanIds).toHaveBeenCalledTimes(1);
+    expect(scanIds.mock.calls[0][0]).toEqual([0x11bd, 0x24fc]);
+    expect((scanIds.mock.calls[0][1] as DidScanOptions).ecuAddress).toBe('7E0');
+    expect(report.codes.map((c) => `${c.id}:${c.status}`).sort()).toEqual(['0093:SUPPORTED', '11BD:SUPPORTED', '24FC:NOT_SUPPORTED']);
+    expect(save).toHaveBeenCalledTimes(1);
+    // One sweep for the progress bar: 256 range DIDs + 2 catalog DIDs.
+    expect(progress).toEqual([
+      { scanned: 256, total: 258, found: 1 },
+      { scanned: 258, total: 258, found: 2 }
+    ]);
+  });
+
+  it('other ECUs never get the catalog DIDs', async () => {
+    const { scanner } = buildDidScanner([]);
+    const { repo } = buildRepository(null);
+    const service = new CodeDiscoveryService(buildPidScanner([]), scanner, repo, [0x11bd]);
+
+    await service.discover({ vehicleId: 'v1', ecuAddress: '7E1', options: { includePidScan: false } });
+
+    expect(scanner.scanIds).not.toHaveBeenCalled();
+  });
+
+  it('discoverAll: only the engine report contains catalog DIDs', async () => {
+    const engineIds = jest.fn().mockResolvedValue([engineDid('11BD', 'SUPPORTED')]);
+    const engineScanner: IUdsDidScanner = { scanRange: jest.fn().mockResolvedValue([]), scanIds: engineIds };
+    const tcmIds = jest.fn().mockResolvedValue([]);
+    const tcmScanner: IUdsDidScanner = { scanRange: jest.fn().mockResolvedValue([]), scanIds: tcmIds };
+    const { repo } = buildRepository(null);
+    const service = new CodeDiscoveryService(buildPidScanner([]), engineScanner, repo, [0x11bd]);
+
+    const reports = await service.discoverAll({
+      vehicleId: 'v1',
+      presence: { isPresent: async () => true },
+      scannerFor: (ecu) => (ecu === '7E0' ? engineScanner : tcmScanner),
+      options: { ecuAddresses: ['7E0', '7E1'] }
+    });
+
+    expect(reports[0].codes.map((c) => c.id)).toEqual(['11BD']);
+    expect(reports[1].codes).toEqual([]);
+    expect(tcmIds).not.toHaveBeenCalled();
+  });
+
+  it('skips the catalog probe after an abort during the range sweep', async () => {
+    const controller = new AbortController();
+    const scanRange = jest.fn(async () => {
+      controller.abort();
+      return [];
+    });
+    const scanIds = jest.fn().mockResolvedValue([]);
+    const { repo } = buildRepository(null);
+    const service = new CodeDiscoveryService(buildPidScanner([]), { scanRange, scanIds }, repo, [0x11bd]);
+
+    await service.discover({ vehicleId: 'v1', options: { signal: controller.signal } });
+
+    expect(scanIds).not.toHaveBeenCalled();
+  });
+});

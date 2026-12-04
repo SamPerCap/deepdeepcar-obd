@@ -17,7 +17,7 @@ export const REPLAY_PIDS: Readonly<Record<number, PidFormula>> = {
   0x0d: { label: 'Velocidad', unit: 'km/h', bytes: 1, decode: (d) => d[0] },
   0x05: { label: 'Refrigerante', unit: '°C', bytes: 1, decode: (d) => d[0] - 40 },
   0x42: { label: 'Tensión módulo', unit: 'V', bytes: 2, decode: (d) => (d[0] * 256 + d[1]) / 1000 },
-  0x11: { label: 'Acelerador', unit: '%', bytes: 1, decode: (d) => Math.round((d[0] * 100) / 255) },
+  0x11: { label: 'Mariposa', unit: '%', bytes: 1, decode: (d) => Math.round((d[0] * 100) / 255) },
   0x04: { label: 'Carga motor', unit: '%', bytes: 1, decode: (d) => Math.round((d[0] * 100) / 255) }
 };
 

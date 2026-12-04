@@ -4,9 +4,10 @@ import { InvalidFormulaConfigError } from '@/core/exceptions/odx_error';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { sensorKey } from '@/core/value_objects/sensor_definition';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
-import { obdStandardCatalogSchema, vagDidCatalogSchema } from '@/infrastructure/sensor_catalog_schema';
+import { obdbDidCatalogSchema, obdStandardCatalogSchema, vagDidCatalogSchema } from '@/infrastructure/sensor_catalog_schema';
 import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
 import vagDidCatalogJson from '@/infrastructure/vag_did_catalog.json';
+import obdbDidCatalogJson from '@/infrastructure/obdb_did_catalog.json';
 
 /**
  * Loads the identification catalogs bundled by Metro (static
@@ -17,6 +18,7 @@ import vagDidCatalogJson from '@/infrastructure/vag_did_catalog.json';
 
 let standardCache: readonly SensorDefinition[] | null = null;
 let vagCache: readonly SensorDefinition[] | null = null;
+let obdbCache: readonly SensorDefinition[] | null = null;
 let indexCache: ReadonlyMap<string, SensorDefinition> | null = null;
 
 function summarizeZodError(error: ZodError): string {
@@ -49,13 +51,43 @@ export function loadVagCatalog(): readonly SensorDefinition[] {
   return vagCache;
 }
 
-/** Cross-reference index 'kind:code' → definition, over BOTH catalogs (RF4). */
+/**
+ * SPEC 0059: engine-ECU DIDs from OBDb's Seat-Ibiza signalset (CC BY-SA 4.0, attribution in the file
+ * and checked by the schema). No odxId: read raw (mode 22) and decoded from `decode`.
+ */
+export function loadObdbCatalog(): readonly SensorDefinition[] {
+  if (!obdbCache) {
+    const result = obdbDidCatalogSchema.safeParse(obdbDidCatalogJson);
+    if (!result.success) {
+      logZodError('sensor_catalog', result.error, { source: 'obdb_did_catalog.json' });
+      throw new InvalidFormulaConfigError(`obdb_did_catalog: ${summarizeZodError(result.error)}`);
+    }
+    obdbCache = result.data.entries;
+  }
+  return obdbCache;
+}
+
+/**
+ * Cross-reference index 'kind:code' → definition, over ALL bundled catalogs (RF4, SPEC 0059).
+ * A code repeated across catalogs is a catalog bug: fail fast instead of silently shadowing one.
+ */
 export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   if (!indexCache) {
-    const all = [...loadStandardCatalog(), ...loadVagCatalog()];
-    indexCache = new Map(all.map((def): [string, SensorDefinition] => [sensorKey(def.kind, def.code), def]));
+    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
+    const index = new Map<string, SensorDefinition>();
+    for (const def of all) {
+      const key = sensorKey(def.kind, def.code);
+      if (index.has(key)) throw new InvalidFormulaConfigError(`duplicate catalog code ${key} (${index.get(key)?.source} / ${def.source})`);
+      index.set(key, def);
+    }
+    indexCache = index;
   }
   return indexCache;
+}
+
+/** SPEC 0059 RF5: DIDs of the catalog (VAG curated + OBDb) that the engine discovery probes by id. */
+export function engineCatalogDids(): number[] {
+  return [...loadVagCatalog(), ...loadObdbCatalog()].map((def) => parseInt(def.code, 16));
 }
 
 /**

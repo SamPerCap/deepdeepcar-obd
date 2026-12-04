@@ -10,6 +10,13 @@ import '@testing-library/react-native/extend-expect';
 import { TelemetryWidgetCard } from './TelemetryWidgetCard';
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
+import { usePedalCalibration } from '@/store/pedal_calibration_store';
+
+const mockSavePedal = jest.fn(async () => undefined);
+jest.mock('@/services/pedal_calibration_repository', () => ({
+  loadPedalCalibrations: jest.fn(async () => ({})),
+  savePedalCalibrations: (...a: unknown[]) => mockSavePedal(...(a as []))
+}));
 
 /** Real meta of the HVAC pressure sensor (gauge, min 5, max 16) — the one from the bug. */
 const hvacGaugeMeta = getDisplayMeta('DID:0093');
@@ -88,5 +95,50 @@ describe('TelemetryWidgetCard — timed series (UI step 8 leftovers)', () => {
     walk(toJSON());
     const line = paths.find((d) => !d.endsWith('Z'));
     expect(line?.match(/M/g)).toHaveLength(2);
+  });
+});
+
+describe('TelemetryWidgetCard — pedal travel (SPEC 0059 RF3, AC6)', () => {
+  const pedal = (value: number): SensorReadingResponseDTO => ({ did: 'PID:49', value, unit: '%', withinRange: true, range: [0, 100] });
+
+  beforeEach(() => {
+    mockSavePedal.mockClear();
+    // OBDb 2023 Ibiza PID 49 extremes, already learned and stored.
+    usePedalCalibration.setState({
+      vehicleId: 'seat-ibiza-6f',
+      hydrated: true,
+      calibrations: { 'PID:49': { minSeen: 14.1, maxSeen: 72.9 } }
+    });
+  });
+
+  it('shows «Pisado: N %» under the pedal value, rescaled with the learned calibration', () => {
+    const meta = getDisplayMeta('PID:49');
+    if (!meta) throw new Error('PID:49 must be in the catalog');
+    expect(meta.name).toBe('Posición del pedal del acelerador');
+    render(<TelemetryWidgetCard testID="w" meta={meta} reading={pedal(43.5)} />);
+    expect(screen.getByTestId('w-pedal')).toHaveTextContent('Pisado: 50 %');
+  });
+
+  it('foot off reads 0 % and a new maximum widens and persists the calibration', () => {
+    const meta = getDisplayMeta('PID:49');
+    if (!meta) throw new Error('fixture');
+    const { rerender } = render(<TelemetryWidgetCard testID="w" meta={meta} reading={pedal(14.1)} />);
+    expect(screen.getByTestId('w-pedal')).toHaveTextContent('Pisado: 0 %');
+    expect(mockSavePedal).not.toHaveBeenCalled();
+    rerender(<TelemetryWidgetCard testID="w" meta={meta} reading={pedal(80)} />);
+    expect(screen.getByTestId('w-pedal')).toHaveTextContent('Pisado: 100 %');
+    expect(mockSavePedal).toHaveBeenCalledWith('seat-ibiza-6f', { 'PID:49': { minSeen: 14.1, maxSeen: 80 } });
+  });
+
+  it('no line without a reading, nor for the throttle plate (renamed, same pin key)', () => {
+    const pedalMeta = getDisplayMeta('PID:49');
+    const throttle = getDisplayMeta('PID:11');
+    if (!pedalMeta || !throttle) throw new Error('fixture');
+    render(<TelemetryWidgetCard testID="p" meta={pedalMeta} reading={null} />);
+    expect(screen.queryByTestId('p-pedal')).toBeNull();
+    expect(throttle.name).toBe('Apertura de la mariposa');
+    render(<TelemetryWidgetCard testID="t" meta={throttle} reading={{ ...pedal(14), did: 'PID:11' }} />);
+    expect(screen.getByText('Apertura de la mariposa')).toBeTruthy();
+    expect(screen.queryByTestId('t-pedal')).toBeNull();
   });
 });

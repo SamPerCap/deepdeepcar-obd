@@ -3932,6 +3932,13 @@ Screen shows the rotating 3D model
               <td>New tests: &lt;code&gt;sensors_view.test.ts&lt;/code&gt;, &lt;code&gt;quick_access.test.ts&lt;/code&gt;, &lt;code&gt;explorer_favorites_store.test.ts&lt;/code&gt; + extended Explorer, Home, Live and Dashboard suites</td>
               <td>Delta of the Explorer (UI step 4) and Home. The Explorer becomes «Sensores»: four counters (Disponibles / Protegidos / No compatibles / Sin identificar) that are also filters, grouping by category or by ECU, and a star on every row. Home gets a «Sensores de tu coche» card (counters open the view pre-filtered; not a sixth tab: five already need a capped label scale) and «Acceso rápido»: favourites or a preset (Temperaturas, Consumo, Arranque y batería) built from the codes this car offers, with live values. Favourites are one list shared by Sensores, En vivo, Dashboard and Home. Caps: 3 widgets + 4 quick tiles + 2 health values = 9 sequential reads per Home tick, about 1 s at an estimated 80-120 ms per BLE request (unmeasured).</td>
             </tr>
+            <tr>
+              <td><strong>0059</strong></td>
+              <td>Catalog fixes (throttle vs pedal) and OBDb engine DIDs</td>
+              <td>Implemented 2026-12-04 (headless + simulator); real-car verification pending</td>
+              <td>New tests: &lt;code&gt;obdb_did_catalog.test.ts&lt;/code&gt; (OBDb 2023 Ibiza test responses as oracle), &lt;code&gt;pedal_travel.test.ts&lt;/code&gt; (fast-check), &lt;code&gt;pedal_calibration_store.test.ts&lt;/code&gt;, &lt;code&gt;simulated_obdb_dids.test.ts&lt;/code&gt; + extended SAE oracle, discovery, widget and Explorer suites</td>
+              <td>Delta of the catalog (0032/0056) and discovery (0057). PIDs 11/45/47/48 are the throttle plate and are now named «Apertura … de la mariposa» (they never read 0 %); new PIDs 49 (pedal), 4C (commanded throttle), 30 (warm-ups since clear), 56 (secondary O2 long trim). The pedal value gets a «Pisado: N %» line rescaled between the rest and full values learned per vehicle. New &lt;code&gt;obdb_did_catalog.json&lt;/code&gt;: 10 engine (7E0) DIDs verified by OBDb on a 2023 Ibiza 6F (fuel litres 24FC/14B4, oil temperature 11BD, boost 11F0, gear 14CB, pedal voltages, odometer, torque, alternator power), read raw and probed by discovery outside the 0000-00FF sweep. Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0.</td>
+            </tr>
           </tbody>
         </table>
 

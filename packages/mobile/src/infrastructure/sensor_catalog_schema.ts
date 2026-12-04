@@ -90,6 +90,21 @@ export const vagDidEntrySchema = z
   })
   .refine(requiresRange, RANGE_MESSAGE);
 
+/**
+ * SPEC 0059: engine-ECU (7E0) DIDs taken from OBDb's Seat-Ibiza signalset (verified on a 2023 Ibiza 6F).
+ * No odxId: they are read raw (mode 22) and decoded from `decode`. `obdbId` = OBDb's signal id.
+ */
+export const obdbDidEntrySchema = z
+  .object({
+    kind: z.literal('DID'),
+    code: z.string().regex(/^[0-9A-F]{4}$/),
+    source: z.literal('obdb'),
+    obdbId: z.string().regex(/^[A-Z0-9_]+$/),
+    ...baseEntryShape
+  })
+  .strict()
+  .refine(requiresRange, RANGE_MESSAGE);
+
 function uniqueCodes(entries: ReadonlyArray<{ kind: string; code: string }>): boolean {
   return new Set(entries.map((e) => `${e.kind}:${e.code}`)).size === entries.length;
 }
@@ -97,3 +112,12 @@ const UNIQUE_MESSAGE = { message: 'duplicate kind:code in catalog' };
 
 export const obdStandardCatalogSchema = z.array(obdStandardEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);
 export const vagDidCatalogSchema = z.array(vagDidEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);
+
+/** CC BY-SA 4.0 requires the attribution to travel with the data: the file carries it and the loader checks it. */
+export const OBDB_ATTRIBUTION = 'Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0';
+export const obdbDidCatalogSchema = z
+  .object({
+    attribution: z.literal(OBDB_ATTRIBUTION),
+    entries: z.array(obdbDidEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE)
+  })
+  .strict();

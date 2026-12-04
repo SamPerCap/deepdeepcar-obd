@@ -5,7 +5,7 @@ import type { ThresholdBands } from '@/core/value_objects/threshold_bands';
 export type CatalogThresholds = (ThresholdBands & { readonly basis: string }) | { readonly profile: 'voltage'; readonly basis: string };
 
 /** Origin of the catalog entry (RF1). */
-export type SensorSource = 'obd_standard' | 'vag_curated';
+export type SensorSource = 'obd_standard' | 'vag_curated' | 'obdb';
 
 /** Intended render form (same literal union as VizKind of sensor_display_catalog). */
 export type SensorVizKind = 'line' | 'gauge' | 'boolean';
@@ -67,6 +67,8 @@ export interface SensorDefinition {
   /** Legacy ODX label ('IDE00193') — VAG entries only. Key of the map of
    * loadOdxFormulas() and `did` of the backward-compatible derived entries (RF5). */
   readonly odxId?: string;
+  /** OBDb signal id ('IBIZA_EOT_ECM') — `obdb` entries only (SPEC 0059), for traceability to the source. */
+  readonly obdbId?: string;
   /** No thresholds → the reading status is «No disponible», never «Correcto». */
   readonly thresholds?: CatalogThresholds;
 }

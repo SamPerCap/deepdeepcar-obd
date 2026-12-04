@@ -50,6 +50,7 @@ import {
 } from '@/lib/explorer_view';
 import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { usePedalTravel } from '@/hooks/usePedalTravel';
 
 const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
@@ -199,6 +200,8 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
         ? 'Telemetría llena (máx. 3)'
         : 'Añadir a telemetría';
   const pinDisabled = !canPin || pinState === 'limit';
+  // SPEC 0059 RF3: «Pisado: N %» under the pedal value (PID 49 / 4A).
+  const pedalText = usePedalTravel(item.key, slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null);
   return (
     <Modal testID="explorer-detail" visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -218,6 +221,11 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
               <Text testID="explorer-detail-value" style={styles.heroValue}>
                 {valueText(item, slot)}
               </Text>
+              {pedalText !== null ? (
+                <Text testID="explorer-detail-pedal" style={styles.sheetHelp}>
+                  {pedalText}
+                </Text>
+              ) : null}
               <StateBadge state={state} testID="explorer-detail-state" />
               <Text style={styles.sheetHelp}>{STATE_HELP[state]}</Text>
               {reason ? (
