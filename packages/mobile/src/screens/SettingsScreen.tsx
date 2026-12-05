@@ -19,7 +19,8 @@ import type { SettingsScreenProps } from '@/navigation/types';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
 import { humanizeError } from '@/lib/humanize_error';
 import { DRIVING_BLOCKED_MESSAGE } from '@/lib/driving_mode';
-import { useDrivingMode } from '@/store/driving_store';
+import { useDrivingRestricted } from '@/store/driving_store';
+import { CopilotToggle } from '@/components/CopilotToggle';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
 import { MoreInfo } from '@/components/ui/MoreInfo';
@@ -71,7 +72,7 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
   const [report, setReport] = useState<DiscoveryReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [otherEcus, setOtherEcus] = useState<string | null>(null);
-  const driving = useDrivingMode();
+  const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
   const startedRef = useRef(false);
   const isMountedRef = useRef(true);
 
@@ -131,6 +132,10 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
         <Group>
           <ListRow testID="settings-open-devices" icon="hardware-chip-outline" title="Dispositivos" subtitle="Emparejar y conectar el adaptador" onPress={() => navigation?.navigate('Devices')} />
         </Group>
+        <SectionHeader icon="people-outline" title="Modo copiloto" subtitle="Usar toda la app con el coche en marcha" />
+        <Card style={styles.cardGap}>
+          <CopilotToggle always testID="settings-copilot" />
+        </Card>
         <SectionHeader icon="search-outline" title="Sensores de mi coche" subtitle="Qué datos da tu coche. Una vez por coche, sin Internet." />
         <Card style={styles.cardGap}>
         {report ? (

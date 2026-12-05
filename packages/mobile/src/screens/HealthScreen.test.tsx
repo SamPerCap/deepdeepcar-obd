@@ -32,11 +32,13 @@ import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { HealthScreen } from './HealthScreen';
 import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 
 beforeEach(() => {
   mockWithTransport.mockReset();
   mockStatus = 'connected';
   useDrivingStore.getState().reset();
+  useCopilotStore.setState({ enabled: false });
 });
 
 describe('HealthScreen — DTC (SPEC 0046)', () => {
@@ -236,6 +238,17 @@ describe('HealthScreen — driving mode (Audit P1-17)', () => {
     fireEvent.press(getByTestId('health-check-action'));
     expect(mockWithTransport).not.toHaveBeenCalled();
     expect(queryByTestId('health-trip-price')).toBeNull();
+  });
+
+  it('SPEC 0060: with co-pilot mode on while driving everything is enabled again', () => {
+    act(() => useDrivingStore.getState().updateSpeed(60));
+    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-copilot'));
+    expect(queryByTestId('health-driving')).toBeNull();
+    expect(getByTestId('health-trip-price')).toBeTruthy();
+    expect(getByTestId('health-dtc-action').props.accessibilityState).toMatchObject({ disabled: false });
+    expect(getByTestId('health-check-action').props.accessibilityState).toMatchObject({ disabled: false });
+    expect(getByTestId('health-usedcar-action').props.accessibilityState).toMatchObject({ disabled: false });
   });
 });
 

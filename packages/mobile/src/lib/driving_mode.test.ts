@@ -1,4 +1,4 @@
-import { nextDrivingState, DRIVING_ENTER_KMH, DRIVING_EXIT_KMH } from './driving_mode';
+import { nextDrivingState, isDrivingRestricted, DRIVING_ENTER_KMH, DRIVING_EXIT_KMH } from './driving_mode';
 
 describe('driving_mode (P1-17)', () => {
   it('enters above 5 km/h', () => {
@@ -13,5 +13,16 @@ describe('driving_mode (P1-17)', () => {
   it('without speed data keeps the state', () => {
     expect(nextDrivingState(true, null)).toBe(true);
     expect(nextDrivingState(false, null)).toBe(false);
+  });
+});
+
+describe('isDrivingRestricted (SPEC 0060)', () => {
+  it.each([
+    [false, false, false],
+    [false, true, false],
+    [true, false, true],
+    [true, true, false]
+  ])('driving=%s copilot=%s -> restricted=%s', (driving, copilot, expected) => {
+    expect(isDrivingRestricted(driving, copilot)).toBe(expected);
   });
 });

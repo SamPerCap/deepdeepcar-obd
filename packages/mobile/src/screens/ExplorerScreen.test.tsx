@@ -23,7 +23,6 @@ jest.mock('@/services/explorer_favorites_repository', () => ({
 const mockTogglePin = jest.fn();
 jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: [], toggle: mockTogglePin, ready: true }) }));
 jest.mock('@/hooks/usePollingActive', () => ({ usePollingActive: () => true }));
-jest.mock('@/store/driving_store', () => ({ useDrivingMode: () => false }));
 const mockSession = { id: 'session' };
 jest.mock('@/store/device_store', () => ({
   useDeviceStore: (sel: (s: { connectionStatus: string; activeSession: unknown }) => unknown) =>
@@ -45,6 +44,8 @@ jest.mock('@/hooks/useExplorerReadings', () => ({ useExplorerReadings: (...a: un
 
 import { ExplorerScreen } from './ExplorerScreen';
 import { useExplorerFavorites } from '@/store/explorer_favorites_store';
+import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 
 type Node = string | { children?: Node[] };
 function flatten(n: Node): string {
@@ -251,6 +252,40 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
     mockList = mockItems;
     await renderScreen();
     expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
+  });
+});
+
+describe('ExplorerScreen — driving and co-pilot mode (SPEC 0060)', () => {
+  beforeEach(() => {
+    mockList = protectedItems;
+    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+    useCopilotStore.setState({ enabled: false });
+    act(() => useDrivingStore.getState().updateSpeed(60));
+  });
+  afterEach(() => act(() => useDrivingStore.getState().reset()));
+
+  it('while driving with the mode off: notice, no search, no retry, readings paused, toggle visible', async () => {
+    await renderScreen();
+    expect(screen.getByTestId('explorer-driving')).toBeTruthy();
+    expect(screen.queryByTestId('explorer-search')).toBeNull();
+    expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
+    expect(mockUseReadings.mock.calls.at(-1)?.[1]).toBe(false);
+    expect(screen.getByTestId('explorer-copilot')).toBeTruthy();
+  });
+
+  it('turning co-pilot mode on lifts every restriction', async () => {
+    await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-copilot'));
+    expect(screen.queryByTestId('explorer-driving')).toBeNull();
+    expect(screen.getByTestId('explorer-search')).toBeTruthy();
+    expect(screen.getByTestId('explorer-retry-extended')).toBeTruthy();
+    expect(mockUseReadings.mock.calls.at(-1)?.[1]).toBe(true);
+  });
+
+  it('stopped: no toggle', async () => {
+    act(() => useDrivingStore.getState().reset());
+    await renderScreen();
+    expect(screen.queryByTestId('explorer-copilot')).toBeNull();
   });
 });
 

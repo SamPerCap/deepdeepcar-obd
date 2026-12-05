@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { nextDrivingState } from '@/lib/driving_mode';
+import { isDrivingRestricted, nextDrivingState } from '@/lib/driving_mode';
+import { useCopilotMode } from '@/store/copilot_store';
 
 /**
  * Audit P1-17 — «driving» state. Fed by the alert monitor with
@@ -21,3 +22,9 @@ export const useDrivingStore = create<DrivingState>((set) => ({
 
 /** true if the car is driving; screens use it to limit interaction. */
 export const useDrivingMode = (): boolean => useDrivingStore((s) => s.driving);
+
+/**
+ * SPEC 0060 — true when a driving restriction applies: the car is moving and co-pilot
+ * mode is off. Screens gate reads, discovery, text fields and lists with this.
+ */
+export const useDrivingRestricted = (): boolean => isDrivingRestricted(useDrivingMode(), useCopilotMode());

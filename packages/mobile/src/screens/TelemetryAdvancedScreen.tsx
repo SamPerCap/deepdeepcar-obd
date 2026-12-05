@@ -23,7 +23,8 @@ import { useLiveReadings } from '@/hooks/useLiveReadings';
 import { TelemetryWidgetCard } from '@/components/TelemetryWidgetCard';
 import { LineChart } from '@/components/LineChart';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
-import { useDrivingMode } from '@/store/driving_store';
+import { useDrivingRestricted } from '@/store/driving_store';
+import { CopilotToggle } from '@/components/CopilotToggle';
 import type { TelemetryAdvancedScreenProps } from '@/navigation/types';
 import { usePollingActive } from '@/hooks/usePollingActive';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
@@ -159,7 +160,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   const { sensors, source } = useIdentifiedCatalog();
   const { pinned, toggle } = usePinnedWidgets();
   const { isFavorite, toggle: toggleFavorite } = useFavorites();
-  const driving = useDrivingMode();
+  const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
 
   const identifiedRefs = useMemo(
     () => sensors.filter(isIdentified).map((s) => sensorKey(s.kind, s.code)),
@@ -217,6 +218,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
     return (
       <View testID="telemetry-advanced-screen" style={styles.screen}>
         <EcuSilentBanner />
+        <CopilotToggle testID="adv-copilot" />
         <DrivingView refs={drivingRefs} readings={readings} />
       </View>
     );
@@ -225,6 +227,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   return (
     <View testID="telemetry-advanced-screen" style={styles.screen}>
       <EcuSilentBanner />
+      <CopilotToggle testID="adv-copilot" />
       {/* UI step 7: filters in a scrollable row; they used to take a third of the screen. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersBar} contentContainerStyle={styles.filters}>
         <View testID="adv-filters" style={styles.filtersRow}>

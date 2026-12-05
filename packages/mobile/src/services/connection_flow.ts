@@ -4,6 +4,7 @@ import { establishSession } from '@/services/connection_session';
 import type { ConnectionProgress, ConnectionStage } from '@/lib/connection_stages';
 import { errorMeta } from '@/lib/error_meta';
 import { logError, logInfo } from '@/lib/logger';
+import { useCopilotStore } from '@/store/copilot_store';
 
 /** Protocol from the response header (ATH1): 7E8-7EF = CAN 11 bit, 18DAF1xx = CAN 29 bit. */
 export function protocolFromEcu(ecu: string | null): string {
@@ -28,6 +29,7 @@ export async function connectWithStages(
     report({ stage, failure: null, detail });
   };
   let stack: VgateStack | null = null;
+  useCopilotStore.getState().reset(); // SPEC 0060: every connection the user starts begins with co-pilot mode off
   enter('searching');
   try {
     stack = await establishSession(address, factory, enter);

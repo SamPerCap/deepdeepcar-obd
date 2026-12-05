@@ -3939,6 +3939,13 @@ Screen shows the rotating 3D model
               <td>New tests: &lt;code&gt;obdb_did_catalog.test.ts&lt;/code&gt; (OBDb 2023 Ibiza test responses as oracle), &lt;code&gt;pedal_travel.test.ts&lt;/code&gt; (fast-check), &lt;code&gt;pedal_calibration_store.test.ts&lt;/code&gt;, &lt;code&gt;simulated_obdb_dids.test.ts&lt;/code&gt; + extended SAE oracle, discovery, widget and Explorer suites</td>
               <td>Delta of the catalog (0032/0056) and discovery (0057). PIDs 11/45/47/48 are the throttle plate and are now named «Apertura … de la mariposa» (they never read 0 %); new PIDs 49 (pedal), 4C (commanded throttle), 30 (warm-ups since clear), 56 (secondary O2 long trim). The pedal value gets a «Pisado: N %» line rescaled between the rest and full values learned per vehicle. New &lt;code&gt;obdb_did_catalog.json&lt;/code&gt;: 10 engine (7E0) DIDs verified by OBDb on a 2023 Ibiza 6F (fuel litres 24FC/14B4, oil temperature 11BD, boost 11F0, gear 14CB, pedal voltages, odometer, torque, alternator power), read raw and probed by discovery outside the 0000-00FF sweep. Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0.</td>
             </tr>
+            <tr>
+              <td><strong>0060</strong></td>
+              <td>Co-pilot mode («Modo copiloto»)</td>
+              <td>Implemented 2026-12-05 (headless); use as a passenger in a moving car pending manual verification</td>
+              <td>New tests: &lt;code&gt;copilot_store.test.ts&lt;/code&gt;, &lt;code&gt;CopilotToggle.test.tsx&lt;/code&gt;, &lt;code&gt;isDrivingRestricted&lt;/code&gt; truth table + extended Explorer, Health, Settings, Live and connection-flow suites</td>
+              <td>Delta of driving mode (P1-17). One toggle lifts every driving restriction (Sensores readings, search and extended retry; Diagnóstico checks and trip price; Ajustes detection; the full En vivo list). Shown in Ajustes and, while the car moves, on those screens, with a passenger-only warning. Memory only: off at app start and on every connection the user starts; the silent BLE reconnection keeps it.</td>
+            </tr>
           </tbody>
         </table>
 

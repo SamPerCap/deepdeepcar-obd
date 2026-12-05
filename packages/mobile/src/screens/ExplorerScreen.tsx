@@ -25,7 +25,8 @@ import {
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useExplorerReadings } from '@/hooks/useExplorerReadings';
 import { usePollingActive } from '@/hooks/usePollingActive';
-import { useDrivingMode } from '@/store/driving_store';
+import { useDrivingRestricted } from '@/store/driving_store';
+import { CopilotToggle } from '@/components/CopilotToggle';
 import { useDeviceStore } from '@/store/device_store';
 import { pinButtonState } from '@/lib/sensor_display_catalog';
 import { normalRangeText } from '@/lib/sensor_meaning';
@@ -288,7 +289,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   const [grouping, setGrouping] = useState<SensorsGrouping>('category');
   const { favorites, toggle: toggleFavorite } = useFavorites();
   const { pinned, toggle: togglePin } = usePinnedWidgets();
-  const driving = useDrivingMode();
+  const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   const pollingActive = usePollingActive();
   const activeSession = useDeviceStore((s) => s.activeSession);
@@ -414,6 +415,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
           <Counter key={f} filter={f} value={COUNTER_VALUE[f](counts)} active={filter === f} onPress={() => toggleCounter(f)} />
         ))}
       </View>
+      <CopilotToggle testID="explorer-copilot" />
       {connected && !driving && counts.protected > 0 ? (
         <PressableScale
           testID="explorer-retry-extended"

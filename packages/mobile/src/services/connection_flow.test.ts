@@ -6,6 +6,7 @@ jest.mock('@/services/connection_session', () => ({
 
 import { connectWithStages } from './connection_flow';
 import type { ConnectionProgress } from '@/lib/connection_stages';
+import { useCopilotStore } from '@/store/copilot_store';
 
 function fakeStack(reply: (hex: string) => { ecu: string | null; data: Buffer }[]) {
   return {
@@ -64,5 +65,14 @@ describe('connectWithStages (UI paso 5a)', () => {
     await expect(connectWithStages('AA', (p) => seen.push(p))).rejects.toThrow();
     expect(seen[seen.length - 1]).toMatchObject({ stage: 'connecting' });
     expect(seen[seen.length - 1].failure).toBeInstanceOf(Error);
+  });
+
+  it('SPEC 0060: starting a connection turns co-pilot mode off, even if it then fails', async () => {
+    useCopilotStore.setState({ enabled: true });
+    mockEstablish.mockImplementation(async () => {
+      throw new Error('boom');
+    });
+    await expect(connectWithStages('AA', () => undefined)).rejects.toThrow('boom');
+    expect(useCopilotStore.getState().enabled).toBe(false);
   });
 });

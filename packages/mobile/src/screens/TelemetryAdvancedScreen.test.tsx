@@ -43,6 +43,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { act } from '@testing-library/react-native';
 import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 import { useExplorerFavorites } from '@/store/explorer_favorites_store';
 
 function identifiedFixture(kind: CodeKind, code: string): IdentifiedKnownSensor {
@@ -193,7 +194,12 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
   });
 
   describe('Audit P1-16/P1-17', () => {
-    afterEach(() => act(() => useDrivingStore.getState().reset()));
+    afterEach(() =>
+      act(() => {
+        useDrivingStore.getState().reset();
+        useCopilotStore.setState({ enabled: false });
+      })
+    );
 
     it('the list is a FlatList and at most only the initial rows are polled', () => {
       mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
@@ -212,6 +218,18 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
       const polled = mockUseLiveReadings.mock.calls.at(-1)![0] as string[];
       expect(polled).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
       expect(screen.getByTestId('adv-driving-DID:0093')).toBeTruthy();
+      expect(screen.getByTestId('adv-copilot')).toBeTruthy();
+    });
+
+    it('SPEC 0060: co-pilot mode while driving shows the full list, with the toggle on top', () => {
+      mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
+      act(() => useDrivingStore.getState().updateSpeed(80));
+      render(<TelemetryAdvancedScreen />);
+      fireEvent.press(screen.getByTestId('adv-copilot'));
+      expect(screen.queryByTestId('adv-driving-view')).toBeNull();
+      expect(screen.getByTestId('adv-sensor-list')).toBeTruthy();
+      expect(screen.getByTestId('adv-filters')).toBeTruthy();
+      expect(screen.getByTestId('adv-copilot').props.accessibilityState).toMatchObject({ checked: true });
     });
   });
   it('SPEC 0058: the star on a row toggles the shared favourites', () => {

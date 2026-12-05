@@ -12,7 +12,8 @@ import { DTC_DISCLAIMER, SEVERITY_LABEL, VERDICT_LABEL, formatValue, type Traffi
 import { severityBadge, trafficBadge } from '@/lib/status_badge';
 import { DTC_GLOSSARY, dtcNextStep, dtcSummary, sortDtcs } from '@/lib/dtc_advice';
 import { DRIVING_BLOCKED_MESSAGE } from '@/lib/driving_mode';
-import { useDrivingMode } from '@/store/driving_store';
+import { useDrivingRestricted } from '@/store/driving_store';
+import { CopilotToggle } from '@/components/CopilotToggle';
 import { USED_CAR_DISCLAIMER } from '@/application/services/used_car_service';
 import { HEALTH_CHECK_DISCLAIMER } from '@/application/services/health_check_service';
 import { TRIP_DISCLAIMER } from '@/application/services/trip_service';
@@ -293,7 +294,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
   const connectionStatus = useDeviceStore((s) => s.connectionStatus);
   const connected = connectionStatus === 'connected';
   // P1-17: while driving no new reads are launched nor writes made; the trip continues and can be stopped.
-  const driving = useDrivingMode();
+  const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
   const canStart = connected && !driving;
 
   return (
@@ -303,6 +304,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
           Conecta el adaptador para leer el coche.
         </Text>
       ) : null}
+      <CopilotToggle testID="health-copilot" />
       {driving ? (
         <Text testID="health-driving" style={[styles.drivingBanner, styles.banner]}>
           {DRIVING_BLOCKED_MESSAGE}

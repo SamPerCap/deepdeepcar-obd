@@ -30,7 +30,7 @@ jest.mock('@/services/clipboard', () => ({
 }));
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react-native';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react-native';
 import '@testing-library/react-native/extend-expect';
 import { SettingsScreen } from './SettingsScreen';
 import { useDeviceStore } from '@/store/device_store';
@@ -39,6 +39,7 @@ import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { humanizeError } from '@/lib/humanize_error';
 import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 
 /** U7: the technical list lives in Opciones avanzadas; waits for the summary and opens it. */
 async function openAdvanced(): Promise<void> {
@@ -222,6 +223,22 @@ describe('SettingsScreen (SPEC 0028)', () => {
       fireEvent.press(screen.getByTestId('settings-discover-button'));
       expect(mockRunDiscovery).not.toHaveBeenCalled();
       useDrivingStore.getState().reset();
+    });
+
+    it('SPEC 0060: the co-pilot toggle is always visible and, on, lifts the driving block', () => {
+      useCopilotStore.setState({ enabled: false });
+      useDeviceStore.setState({ activeSession: fakeSession, connectionStatus: 'connected' });
+      render(<SettingsScreen />);
+      expect(screen.getByTestId('settings-copilot')).toBeTruthy();
+      act(() => useDrivingStore.getState().updateSpeed(50));
+      expect(screen.getByTestId('settings-discover-button').props.accessibilityState).toMatchObject({ disabled: true });
+      fireEvent.press(screen.getByTestId('settings-copilot'));
+      expect(screen.queryByTestId('settings-driving-note')).toBeNull();
+      expect(screen.getByTestId('settings-discover-button').props.accessibilityState).toMatchObject({ disabled: false });
+      act(() => {
+        useDrivingStore.getState().reset();
+        useCopilotStore.setState({ enabled: false });
+      });
     });
   });
 });
