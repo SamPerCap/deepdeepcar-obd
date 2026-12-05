@@ -1,6 +1,9 @@
 import { execAsync, initConnectionTables } from '@/db/database';
 import { PINNED_WIDGETS_TABLE, APP_META_TABLE } from '@/db/schema';
-import { DEFAULT_PINNED, sanitizePinned, defaultPinnedRefs } from '@/lib/sensor_display_catalog';
+import { DEFAULT_PINNED, sanitizePinned, defaultPinnedRefs, dropRejectedPins } from '@/lib/sensor_display_catalog';
+import { rejectedRefs } from '@/lib/identify_codes';
+import { loadDiscoveryReport } from '@/services/discovery_repository';
+import { LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS } from '@/services/discovery_runner';
 import { loadIdentifiedCatalog } from '@/services/identified_catalog';
 import { logWarn } from '@/lib/logger';
 
@@ -27,6 +30,16 @@ async function pinsConfigured(): Promise<boolean> {
   return result.rows.length > 0;
 }
 
+/** Engine refs rejected in the persisted discovery; empty if none or on error. */
+async function loadRejectedRefs(): Promise<ReadonlySet<string>> {
+  try {
+    const report = await loadDiscoveryReport(LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS);
+    return report ? rejectedRefs(report.codes) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 /**
  * Reads the pins (ORDER BY position), migrates the legacy format 'IDE00193' →
  * 'DID:0093' (RF4/CA4) and filters to renderable refs. If the user has
@@ -42,9 +55,13 @@ export async function loadPinnedWidgets(): Promise<string[]> {
       `SELECT did FROM ${PINNED_WIDGETS_TABLE} ORDER BY position ASC`
     );
     const stored = (result.rows._array as PinnedRow[]).map((r) => r.did);
-    const valid = sanitizePinned(stored);
-    // Configured (flag or rows present) → respect the user's choice, even if empty.
-    if (stored.length > 0 || (await pinsConfigured())) {
+    const sanitized = sanitizePinned(stored);
+    // A pin the ECU rejected in discovery never reads: drop it (e.g. the old VAG HVAC defaults).
+    const valid = sanitized.length > 0 ? dropRejectedPins(sanitized, await loadRejectedRefs()) : sanitized;
+    // Configured (flag or rows present) → respect the user's choice, even if empty,
+    // unless every pin was rejected by the car: then fall back to the vehicle default.
+    const allRejected = sanitized.length > 0 && valid.length === 0;
+    if (!allRejected && (stored.length > 0 || (await pinsConfigured()))) {
       return valid;
     }
     const catalog = await loadIdentifiedCatalog();

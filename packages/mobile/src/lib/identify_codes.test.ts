@@ -1,7 +1,7 @@
 import { Buffer } from 'buffer';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import type { DiscoveredCodeProps } from '@/core/value_objects/discovered_code';
-import { identifyCodes, isIdentified, fallbackVagSensors } from './identify_codes';
+import { identifyCodes, isIdentified, fallbackVagSensors, fallbackEssentialSensors, rejectedRefs } from './identify_codes';
 import type { IdentifiedSensor, IdentifiedKnownSensor } from './identify_codes';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { ODXTranslator } from '@/infrastructure/odx_translator';
@@ -87,6 +87,29 @@ describe('identifyCodes — support bitmaps (SPEC 0056)', () => {
   it('does not report PID 20/40/60 as unidentified sensors', () => {
     const result = identifyCodes([supported('PID', '20', [0x80, 0, 0, 1]), supported('PID', '40', [0, 0, 0, 0]), supported('PID', '0C', [0x1a, 0xf8])]);
     expect(result.map((s) => s.code)).toEqual(['0C']);
+  });
+});
+
+describe('fallbackEssentialSensors / rejectedRefs', () => {
+  it('synthesizes the essential standard PIDs as identified, without data', () => {
+    const sensors = fallbackEssentialSensors();
+    expect(sensors.map((s) => `${s.kind}:${s.code}`)).toEqual(['PID:0C', 'PID:05', 'PID:42', 'PID:0D', 'PID:04', 'PID:2F']);
+    for (const s of sensors) {
+      expect(s.identified).toBe(true);
+      expect(s.payloadLength).toBe(0);
+      expect(s.sampleBytes).toEqual([]);
+    }
+  });
+
+  it('rejectedRefs keeps only NOT_SUPPORTED (protected/inconclusive may still answer)', () => {
+    const codes = [
+      DiscoveredCode.create({ kind: 'DID', id: '0093', ecuAddress: '7E0', status: 'NOT_SUPPORTED' }),
+      DiscoveredCode.create({ kind: 'DID', id: '0010', ecuAddress: '7E0', status: 'NEGATIVE', nrc: 0x7f }),
+      DiscoveredCode.create({ kind: 'DID', id: '0020', ecuAddress: '7E0', status: 'LOCKED', nrc: 0x33 }),
+      DiscoveredCode.create({ kind: 'PID', id: '06', ecuAddress: '7E0', status: 'INCONCLUSIVE' }),
+      supported('PID', '0C', [0x1a, 0xf8])
+    ];
+    expect([...rejectedRefs(codes)]).toEqual(['DID:0093']);
   });
 });
 

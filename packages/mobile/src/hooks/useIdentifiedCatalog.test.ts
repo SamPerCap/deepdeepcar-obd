@@ -36,14 +36,14 @@ beforeEach(() => {
 });
 
 describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
-  it('exposes the VAG fallback synchronously before hydrating (CA2)', () => {
+  it('exposes the essential-PID fallback synchronously before hydrating (CA2)', () => {
     mockLoadCatalog.mockReturnValue(new Promise(() => {}));
 
     const { result } = renderHook(() => useIdentifiedCatalog());
 
     expect(result.current.ready).toBe(false);
     expect(result.current.source).toBe('fallback');
-    expect(result.current.sensors).toHaveLength(3);
+    expect(result.current.sensors).toHaveLength(6);
   });
 
   it('hydrates with the service result and marks ready', async () => {
@@ -63,7 +63,7 @@ describe('useIdentifiedCatalog (SPEC 0034 RF1)', () => {
     await waitFor(() => expect(result.current.ready).toBe(true));
 
     expect(result.current.source).toBe('fallback');
-    expect(result.current.sensors).toHaveLength(3);
+    expect(result.current.sensors).toHaveLength(6);
   });
 
   it('hydrates exactly once even when re-rendering', async () => {

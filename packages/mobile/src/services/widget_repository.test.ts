@@ -122,6 +122,34 @@ describe('loadPinnedWidgets', () => {
   });
 });
 
+describe('loadPinnedWidgets — pins the ECU rejected', () => {
+  const rejected = (id: string) => ({ kind: 'DID', id, status: 'NOT_SUPPORTED', payload_length: null, sample_bytes: null, nrc: null });
+  const ok = (id: string, bytes: number[]) => ({
+    kind: 'PID',
+    id,
+    status: 'SUPPORTED',
+    payload_length: bytes.length,
+    sample_bytes: JSON.stringify(bytes),
+    nrc: null
+  });
+
+  it('drops only the rejected pins and keeps the rest in order', async () => {
+    queueResult({ rows: { _array: [{ did: 'DID:0093' }, { did: 'PID:0C' }], length: 2 } }); // SELECT pinned_widgets
+    queueResult({ rows: { _array: [rejected('0093'), ok('0C', [26, 248])], length: 2 } }); // SELECT discovered_codes
+
+    await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C']);
+  });
+
+  it('all pins rejected (the old VAG HVAC defaults) → vehicle default from the discovery, essentials first', async () => {
+    const codes = [rejected('0093'), rejected('0001'), rejected('0002'), ok('04', [18]), ok('05', [127]), ok('0C', [14, 234])];
+    queueResult({ rows: { _array: [{ did: 'DID:0093' }, { did: 'DID:0001' }, { did: 'DID:0002' }], length: 3 } });
+    queueResult({ rows: { _array: codes, length: codes.length } }); // rejected refs
+    queueResult({ rows: { _array: codes, length: codes.length } }); // identified catalog
+
+    await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C', 'PID:05', 'PID:04']);
+  });
+});
+
 describe('savePinnedWidgets', () => {
   it('deletes then inserts one row per DID with its position', async () => {
     await savePinnedWidgets(['IDE00201', 'IDE00193']);

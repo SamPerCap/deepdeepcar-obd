@@ -65,20 +65,20 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect((s3 as UnidentifiedSensor).label).toBe('PID AB');
   });
 
-  it('CA2: without persisted discovery returns the VAG fallback', async () => {
+  it('CA2: without persisted discovery returns the essential standard PIDs (not the VAG HVAC DIDs)', async () => {
     mockLoadReport.mockResolvedValue(null);
 
     const result = await loadIdentifiedCatalog();
 
     expect(result.source).toBe('fallback');
-    expect(result.sensors).toHaveLength(3);
+    expect(result.sensors).toHaveLength(6);
     for (const s of result.sensors) {
       expect(s.identified).toBe(true);
       expect(s.payloadLength).toBe(0);
       expect(s.sampleBytes).toEqual([]);
     }
-    expect(result.sensors.map((s) => s.code)).toEqual(['0093', '0001', '0002']);
-    expect(result.sensors[0].label).toBe('IDE0093');
+    expect(result.sensors.map((s) => s.code)).toEqual(['0C', '05', '42', '0D', '04', '2F']);
+    expect(result.sensors[0].label).toBe('PID 0C');
   });
 
   it('a discovery without any SUPPORTED falls back (screens never empty)', async () => {
@@ -105,6 +105,6 @@ describe('fallbackCatalog', () => {
     const result = fallbackCatalog();
 
     expect(result.source).toBe('fallback');
-    expect(result.sensors).toHaveLength(3);
+    expect(result.sensors).toHaveLength(6);
   });
 });

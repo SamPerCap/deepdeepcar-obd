@@ -25,6 +25,7 @@ import {
   migrateStoredPin,
   sanitizePinned,
   defaultPinnedRefs,
+  dropRejectedPins,
   readingTraffic,
   bandsFor,
   bandsToGaugeThresholds
@@ -235,8 +236,27 @@ describe('defaultPinnedRefs (RF4)', () => {
     expect(defaultPinnedRefs(sensors)).toHaveLength(MAX_WIDGETS);
   });
 
-  it('without identified sensors falls back to the default VAG', () => {
+  it('puts the essentials this car has first (RPM, coolant, voltage...), then the rest in discovery order', () => {
+    const sensors = [identifiedFixture('PID', '04'), identifiedFixture('DID', '11BD'), identifiedFixture('PID', '42'), identifiedFixture('PID', '0C')];
+
+    expect(defaultPinnedRefs(sensors)).toEqual(['PID:0C', 'PID:42', 'PID:04']);
+  });
+
+  it('without identified sensors falls back to DEFAULT_PINNED (essential PIDs)', () => {
     expect(defaultPinnedRefs([])).toEqual([...DEFAULT_PINNED]);
+  });
+});
+
+describe('dropRejectedPins', () => {
+  it('removes rejected refs and keeps the order of the rest', () => {
+    expect(dropRejectedPins(['DID:0093', 'PID:0C', 'DID:0001', 'PID:05'], new Set(['DID:0093', 'DID:0001']))).toEqual([
+      'PID:0C',
+      'PID:05'
+    ]);
+  });
+
+  it('nothing rejected → unchanged', () => {
+    expect(dropRejectedPins(['PID:0C'], new Set())).toEqual(['PID:0C']);
   });
 });
 
@@ -245,8 +265,8 @@ describe('DISPLAY_META / MAX_WIDGETS / DEFAULT_PINNED constants', () => {
     expect(MAX_WIDGETS).toBe(3);
   });
 
-  it('DEFAULT_PINNED contains the 3 VAG catalog refs in canonical form (SPEC 0034)', () => {
-    expect([...DEFAULT_PINNED]).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
+  it('DEFAULT_PINNED is the first essential standard PIDs (the VAG HVAC DIDs are rejected by the real engine ECU)', () => {
+    expect([...DEFAULT_PINNED]).toEqual(['PID:0C', 'PID:05', 'PID:42']);
   });
 
   it('DISPLAY_META has an entry for every catalog DID', () => {

@@ -1,5 +1,6 @@
 import { loadVagCatalog, catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
+import { ESSENTIAL_REFS } from '@/core/constants/essential_sensors';
 import { parseSensorKey, sensorKey } from '@/core/value_objects/sensor_definition';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { classifyBands, voltageBands, type ThresholdBands } from '@/core/value_objects/threshold_bands';
@@ -50,11 +51,10 @@ export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry {} 
 
 export const MAX_WIDGETS = 3;
 
-/** Canonical refs of the curated VAG catalog, in file order (0032 §4). */
-const VAG_REFS: readonly string[] = loadVagCatalog().map((d) => sensorKey(d.kind, d.code));
+export { ESSENTIAL_REFS };
 
-/** Synchronous static fallback (no discovery): the 3 VAG HVAC ones as canonical refs (RF4). */
-export const DEFAULT_PINNED: readonly string[] = VAG_REFS.slice(0, MAX_WIDGETS);
+/** Synchronous static fallback (no discovery yet): the first essentials. */
+export const DEFAULT_PINNED: readonly string[] = ESSENTIAL_REFS.slice(0, MAX_WIDGETS);
 
 /** Gauge ceiling not yet modeled in SensorDefinition, by odxId (VAG) or canonical ref. */
 const GAUGE_MAX_EXTRAS: Readonly<Record<string, number>> = { IDE00193: 30 };
@@ -211,11 +211,19 @@ export interface PinCandidate {
   readonly code: string;
 }
 
-/** RF4: vehicle default = first MAX_WIDGETS identified-with-formula; no identified → VAG. */
+/**
+ * RF4: vehicle default = the essentials this car has, then the other identified
+ * sensors, capped to MAX_WIDGETS; nothing identified → DEFAULT_PINNED.
+ */
 export function defaultPinnedRefs(sensors: readonly PinCandidate[]): string[] {
-  const refs = sensors
-    .filter((s) => s.identified)
-    .map((s) => sensorKey(s.kind, s.code))
-    .slice(0, MAX_WIDGETS);
+  const identified = sensors.filter((s) => s.identified).map((s) => sensorKey(s.kind, s.code));
+  const available = new Set(identified);
+  const ordered = [...ESSENTIAL_REFS.filter((r) => available.has(r)), ...identified];
+  const refs = [...new Set(ordered)].slice(0, MAX_WIDGETS);
   return refs.length ? refs : [...DEFAULT_PINNED];
+}
+
+/** Drops pins the ECU has definitively rejected in discovery (order kept). */
+export function dropRejectedPins(refs: readonly string[], rejected: ReadonlySet<string>): string[] {
+  return refs.filter((r) => !rejected.has(r));
 }

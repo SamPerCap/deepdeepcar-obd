@@ -1,6 +1,6 @@
 import { loadDiscoveryReport } from '@/services/discovery_repository';
 import { LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS } from '@/services/discovery_runner';
-import { identifyCodes, fallbackVagSensors } from '@/lib/identify_codes';
+import { identifyCodes, fallbackEssentialSensors } from '@/lib/identify_codes';
 import type { IdentifiedSensor } from '@/lib/identify_codes';
 
 /** Origin of the sensor list exposed to the UI (RF1). */
@@ -11,15 +11,15 @@ export interface IdentifiedCatalogResult {
   readonly source: CatalogSource;
 }
 
-/** Synchronous fallback (CA2): identities of the curated VAG catalog — screens never empty. */
+/** Synchronous fallback (CA2): identities of the essential standard PIDs — screens never empty. */
 export function fallbackCatalog(): IdentifiedCatalogResult {
-  return { sensors: fallbackVagSensors(DEFAULT_ECU_ADDRESS), source: 'fallback' };
+  return { sensors: fallbackEssentialSensors(DEFAULT_ECU_ADDRESS), source: 'fallback' };
 }
 
 /**
  * RF1, React-free core: persisted DiscoveredCode (SQLite, single vehicle/ECU pair
  * of the app) × identifyCodes (0032). Without discovery, without any
- * SUPPORTED, or on error → VAG fallback. Never throws (pattern
+ * SUPPORTED, or on error → essential-PID fallback. Never throws (pattern
  * loadPinnedWidgets: resilience by degradation, not by exception).
  */
 export async function loadIdentifiedCatalog(): Promise<IdentifiedCatalogResult> {

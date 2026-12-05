@@ -4,6 +4,7 @@ import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { isSupportBitmapPid, sensorKey } from '@/core/value_objects/sensor_definition';
 import { catalogIndex, loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 import { codeLabel } from '@/lib/discovered_code_view';
+import { ESSENTIAL_REFS } from '@/core/constants/essential_sensors';
 
 /** Common fields of an identified entry (RF4). */
 export interface IdentifiedSensorBase {
@@ -83,4 +84,40 @@ export function fallbackVagSensors(ecuAddress: string = '7E0'): IdentifiedKnownS
     identified: true,
     definition
   }));
+}
+
+/**
+ * Canonical refs the ECU definitively rejected in discovery: DIDs answered
+ * with NRC 0x31 (requestOutOfRange → NOT_SUPPORTED). Protected / inconclusive
+ * codes are NOT included: they may still answer in another session.
+ */
+export function rejectedRefs(discovered: readonly DiscoveredCode[]): Set<string> {
+  return new Set(discovered.filter((c) => c.status === 'NOT_SUPPORTED').map((c) => sensorKey(c.kind, c.id)));
+}
+
+/**
+ * Fallback without a persisted discovery: identities of the essential standard
+ * PIDs (no readings). Replaces the VAG HVAC fallback, which this platform's
+ * engine ECU does not serve.
+ */
+export function fallbackEssentialSensors(
+  ecuAddress: string = '7E0',
+  index: ReadonlyMap<string, SensorDefinition> = catalogIndex()
+): IdentifiedKnownSensor[] {
+  return ESSENTIAL_REFS.flatMap((ref) => {
+    const definition = index.get(ref);
+    if (!definition) return [];
+    return [
+      {
+        kind: definition.kind,
+        code: definition.code,
+        ecuAddress,
+        label: syntheticLabel(definition.kind, definition.code),
+        payloadLength: 0,
+        sampleBytes: [],
+        identified: true as const,
+        definition
+      }
+    ];
+  });
 }

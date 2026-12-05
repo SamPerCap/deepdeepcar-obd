@@ -119,7 +119,7 @@ interface RawViewProps {
 /**
  * Real-time detail dashboard (SPEC 0006 + 0008 + 0035 generalisation). Resolves
  * a canonical/legacy ref from an explicit prop, a direct `sensorRef` override,
- * the route param, or DEFAULT_PINNED[0] (DID:0093, formerly IDE00193; P1-9) so a bare `<DashboardScreen />`
+ * the route param, or DEFAULT_PINNED[0] (PID:0C; was DID:0093 until the HVAC defaults were dropped) so a bare `<DashboardScreen />`
  * behaves exactly like 0006. Polls readCodeByRef(ref) every 500ms via
  * useAutoRefresh (mutex 0033) and branches boolean vs. numeric on the resolved
  * meta (getDisplayMeta): boolean → BitfieldView; numeric (gauge|line) →

@@ -74,7 +74,7 @@ describe('DashboardScreen (SPEC 0006 smoke)', () => {
 
   it('shows the alert banner when the reading is out of range (CA4)', async () => {
     mockRead.mockResolvedValue({ ...baseReading, value: 30, withinRange: false });
-    render(<DashboardScreen />);
+    render(<DashboardScreen sensorRef="DID:0093" />);
 
     jest.advanceTimersByTime(600);
 
