@@ -12,7 +12,9 @@ import {
   CREATE_HEALTH_BASELINES_TABLE_SQL,
   CREATE_HISTORY_EVENTS_TABLE_SQL,
   CREATE_HISTORY_EVENTS_INDEX_SQL,
-  CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL
+  CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL,
+  CREATE_TRIPS_TABLE_SQL,
+  CREATE_TRIP_CHUNKS_TABLE_SQL
 } from '@/db/schema';
 
 /**
@@ -53,6 +55,11 @@ export const MIGRATIONS: readonly Migration[] = [
     // SPEC 0061: identification card (and presence) of every control unit found by discovery.
     version: 3,
     statements: [CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL]
+  },
+  {
+    // SPEC 0069: trip logging (every supported sensor over a drive), written in chunks.
+    version: 4,
+    statements: [CREATE_TRIPS_TABLE_SQL, CREATE_TRIP_CHUNKS_TABLE_SQL]
   }
 ];
 

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { TripLogCard } from '@/components/TripLogCard';
 import { useDeviceStore } from '@/store/device_store';
 import { useHealthReportStore } from '@/store/health_report_store';
 import { useConnection } from '@/hooks/useConnection';
@@ -260,6 +261,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
           showWireframe={vehicle.make === 'SEAT'}
           connectionStatus={connectionStatus}
         />
+        <TripLogCard />
 
         {connected ? statusSection : actionsSection}
         {connected ? actionsSection : statusSection}

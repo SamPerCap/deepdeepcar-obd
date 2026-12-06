@@ -297,15 +297,57 @@ export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> 
   const started = Date.now();
   const key = sampleKey(ref);
   try {
-    const dto = await readCodeUnsampled(ref);
-    sampleReading(key, { ok: true, value: dto.value, unit: dto.unit, latencyMs: Date.now() - started });
+    const { dto, data } = await readCodeUnsampled(ref);
+    const latencyMs = Date.now() - started;
+    sampleReading(key, { ok: true, value: dto.value, unit: dto.unit, latencyMs });
+    emitTap(key, { ok: true, raw: data, latencyMs });
     return dto;
   } catch (error) {
     // SPEC 0064 RF5: every outcome feeds the readings windows of the bundle (not «no session»: nothing was asked).
     if (!(error instanceof NoActiveSessionError)) {
-      sampleReading(key, { ok: false, reason: failureReason(error), latencyMs: Date.now() - started });
+      const latencyMs = Date.now() - started;
+      const reason = failureReason(error);
+      sampleReading(key, { ok: false, reason, latencyMs });
+      emitTap(key, { ok: false, reason, latencyMs, error, rawHex: error instanceof DecodeFailedError ? error.rawHex : undefined });
     }
-    throw error;
+    throw error instanceof DecodeFailedError ? error.cause : error;
+  }
+}
+
+/**
+ * SPEC 0069 RF1 — outcome of every readCode, raw bytes included, for the trip logger. One tap
+ * sees the trip loop's reads and the widgets' reads alike (they share this single read path).
+ */
+export type ReadTapOutcome =
+  | { readonly ok: true; readonly raw: ArrayLike<number>; readonly latencyMs: number }
+  | { readonly ok: false; readonly reason: string; readonly latencyMs: number; readonly error: unknown; readonly rawHex?: string };
+export type ReadTap = (key: string, outcome: ReadTapOutcome) => void;
+
+const readTaps = new Set<ReadTap>();
+
+/** Registers a tap; returns its removal. A throwing tap never breaks a read. */
+export function addReadTap(tap: ReadTap): () => void {
+  readTaps.add(tap);
+  return () => {
+    readTaps.delete(tap);
+  };
+}
+
+function emitTap(key: string, outcome: ReadTapOutcome): void {
+  for (const tap of readTaps) {
+    try {
+      tap(key, outcome);
+    } catch {
+      /* observability never breaks a read */
+    }
+  }
+}
+
+/** The bytes arrived but the catalog formula rejected them: the tap gets the raw hex, callers the original error. */
+class DecodeFailedError extends Error {
+  constructor(readonly rawHex: string, readonly cause: unknown) {
+    super('decode failed');
+    this.name = cause instanceof Error ? cause.name : 'DecodeFailedError';
   }
 }
 
@@ -318,7 +360,7 @@ function sampleKey(ref: CodeRef): string {
   }
 }
 
-async function readCodeUnsampled(ref: CodeRef): Promise<SensorReadingResponseDTO> {
+async function readCodeUnsampled(ref: CodeRef): Promise<{ dto: SensorReadingResponseDTO; data: Buffer }> {
   const session = requireSession();
   assertValidCode(ref);
   const key = refKey(ref);
@@ -368,10 +410,15 @@ async function readCodeUnsampled(ref: CodeRef): Promise<SensorReadingResponseDTO
   answeredBySession.set(session, answered);
   setEcuSilent(session, false, key);
   if (!def) {
-    return rawDto(key, data);
+    return { dto: rawDto(key, data), data };
   }
-  const sv = getCatalogTranslator().parse(key, data);
-  return { did: def.odxId ?? key, value: sv.value, unit: sv.unit, withinRange: sv.isWithinRange(), range: sv.range };
+  let sv: ReturnType<ODXTranslator['parse']>;
+  try {
+    sv = getCatalogTranslator().parse(key, data);
+  } catch (error) {
+    throw new DecodeFailedError(rawDto(key, data).rawHex ?? '', error);
+  }
+  return { dto: { did: def.odxId ?? key, value: sv.value, unit: sv.unit, withinRange: sv.isWithinRange(), range: sv.range }, data };
 }
 
 /**

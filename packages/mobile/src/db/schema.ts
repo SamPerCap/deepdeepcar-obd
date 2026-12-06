@@ -5,7 +5,7 @@
  */
 
 /** Connection schema version = last migration of `db/migrations.ts` (PRAGMA user_version). A test ties it. */
-export const SCHEMA_VERSION = 3; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3); v3 = unit_identifications (SPEC 0061)
+export const SCHEMA_VERSION = 4; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3); v3 = unit_identifications (SPEC 0061); v4 = trips + trip_chunks (SPEC 0069)
 
 /** Name of the on-device SQLite database file. */
 export const DB_NAME = 'coche.db';
@@ -178,5 +178,32 @@ export const CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL = `
     read_at INTEGER NOT NULL,
     fields_json TEXT NOT NULL,
     PRIMARY KEY (vehicle_id, ecu_address)
+  );
+`;
+
+/**
+ * SPEC 0069 RF4 — trip logging. One row per trip (meta_json = signals + scheduler, `TripMeta` without
+ * the end fields), chunks of samples/events written in batches (payload = `TripChunk` JSON).
+ * `bytes` = sum of chunk payload lengths (retention cap); `ended_at` null = in progress or interrupted.
+ */
+export const TRIPS_TABLE = 'trips';
+export const CREATE_TRIPS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${TRIPS_TABLE} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER,
+    end_reason TEXT,
+    meta_json TEXT NOT NULL,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    samples INTEGER NOT NULL DEFAULT 0
+  );
+`;
+export const TRIP_CHUNKS_TABLE = 'trip_chunks';
+export const CREATE_TRIP_CHUNKS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${TRIP_CHUNKS_TABLE} (
+    trip_id INTEGER NOT NULL,
+    seq INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (trip_id, seq)
   );
 `;

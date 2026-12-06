@@ -38,17 +38,28 @@ describe('v2 (UI step 3): history_events', () => {
     const v2 = MIGRATIONS.find((x) => x.version === 2)!;
     expect(v2.statements.join('\n')).toMatch(/CREATE TABLE IF NOT EXISTS history_events/);
     expect(v2.statements.join('\n')).toMatch(/CREATE INDEX IF NOT EXISTS idx_history_events_created/);
-    expect(pendingMigrations(1).map((x) => x.version)).toEqual([2, 3]);
+    expect(pendingMigrations(1).map((x) => x.version)).toEqual([2, 3, 4]);
   });
 });
 
 describe('v3 (SPEC 0061): unit_identifications', () => {
-  it('creates one row per (vehicle, unit) idempotently and is the only step from v2', () => {
+  it('creates one row per (vehicle, unit) idempotently and is the next step from v2', () => {
     const v3 = MIGRATIONS.find((x) => x.version === 3)!;
     const sql = v3.statements.join('\n');
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS unit_identifications/);
     expect(sql).toMatch(/PRIMARY KEY \(vehicle_id, ecu_address\)/);
-    expect(pendingMigrations(2).map((x) => x.version)).toEqual([3]);
-    expect(SCHEMA_VERSION).toBe(3);
+    expect(pendingMigrations(2).map((x) => x.version)).toEqual([3, 4]);
+  });
+});
+
+describe('v4 (SPEC 0069): trips + trip_chunks', () => {
+  it('creates both tables idempotently and is the only step from v3', () => {
+    const v4 = MIGRATIONS.find((x) => x.version === 4)!;
+    const sql = v4.statements.join('\n');
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS trips/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS trip_chunks/);
+    expect(sql).toMatch(/PRIMARY KEY \(trip_id, seq\)/);
+    expect(pendingMigrations(3).map((x) => x.version)).toEqual([4]);
+    expect(SCHEMA_VERSION).toBe(4);
   });
 });

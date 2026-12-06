@@ -12,6 +12,8 @@ import { AlertMonitor } from '@/hooks/useAlertMonitor';
 import { InAppAlertBanner } from '@/components/InAppAlertBanner';
 import { createRouteChangeDetector, type NavStateLike } from '@/lib/nav_log';
 import { logInfo } from '@/lib/logger';
+import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
+import { useTripActive } from '@/store/trip_store';
 
 // Keep the splash visible while custom fonts load (SPEC 0025 RF2).
 void SplashScreen.preventAutoHideAsync();
@@ -33,6 +35,12 @@ function logNavigation(state: NavStateLike | undefined): void {
  * native fallback instead of hanging on the splash. SafeAreaProvider wraps
  * NavigationContainer which hosts the root stack.
  */
+/** SPEC 0069: keeps the screen (and the JS thread) on while a trip is being logged, on any screen. */
+function TripKeepAwake(): null {
+  useKeepAwakeWhile(useTripActive(), 'trip-log');
+  return null;
+}
+
 export default function App(): React.JSX.Element | null {
   const [fontsLoaded, fontError] = useFonts({
     Orbitron_700Bold,
@@ -58,6 +66,7 @@ export default function App(): React.JSX.Element | null {
           <RootNavigator />
           {/* SPEC 0050: live alerts while connected, on any screen. */}
           <AlertMonitor />
+          <TripKeepAwake />
           {/* Audit P1-18: the alert is also visible inside the app, with or without notification permission. */}
           <InAppAlertBanner />
         </NavigationContainer>

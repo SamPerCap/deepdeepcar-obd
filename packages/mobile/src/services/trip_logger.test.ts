@@ -1,0 +1,196 @@
+jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
+
+import { TripLogger, FLUSH_EVERY_MS, type TripLoggerDeps } from './trip_logger';
+import { createMemoryTripStore } from './trip_repository';
+import type { ReadTap } from './sensor_reader';
+import type { TripSignal } from '@/lib/trip_format';
+import { decodeTripFile, encodeTripFile } from '@/lib/trip_format';
+
+const signal = (ref: string, tier: TripSignal['tier']): TripSignal => ({ ref, name: null, unit: null, decode: null, valid: null, display: null, tier, bytes: 1 });
+const SIGNALS = [signal('PID:0C', 'fast'), signal('PID:0D', 'fast'), signal('PID:05', 'medium'), signal('DID:2203@714', 'slow')];
+
+class NamedError extends Error {
+  constructor(name: string) {
+    super(name);
+    this.name = name;
+  }
+}
+
+const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+/** Virtual clock + fake bus. `read` advances the clock by the latency and calls the taps like readCode does. */
+function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string> } = {}) {
+  let clock = 1_000_000;
+  let session = true;
+  let silent = false;
+  const taps = new Set<ReadTap>();
+  const reads: string[] = [];
+  const store = createMemoryTripStore();
+  const emit = (key: string, ok: boolean, latencyMs: number, reason = ''): void => {
+    for (const tap of taps) tap(key, ok ? { ok: true, raw: [0x12], latencyMs } : { ok: false, reason, latencyMs, error: new NamedError(reason) });
+  };
+  const deps: TripLoggerDeps = {
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+      await tick();
+    },
+    read: async (ref) => {
+      await tick(); // a real read always yields to the event loop
+      if (!session) throw new NamedError('NoActiveSessionError');
+      reads.push(ref);
+      const fail = opts.failRefs?.[ref] ?? (silent ? 'EcuSilentError' : undefined);
+      const latency = fail === 'EcuSilentError' || fail === 'CodeNotSupportedError' ? 0 : 100;
+      clock += latency;
+      emit(ref, fail === undefined, latency, fail);
+      if (fail) throw new NamedError(fail);
+    },
+    hasSession: () => session,
+    addReadTap: (tap) => {
+      taps.add(tap);
+      return () => taps.delete(tap);
+    },
+    store,
+    appVersion: '0.1.0',
+    idleStopMs: opts.idleStopMs ?? 5 * 60_000
+  };
+  return {
+    deps,
+    store,
+    reads,
+    taps,
+    widgetRead: (ref: string) => {
+      clock += 100;
+      emit(ref, true, 100);
+    },
+    advance: (ms: number) => {
+      clock += ms;
+    },
+    setSession: (on: boolean) => {
+      session = on;
+    },
+    setSilent: (on: boolean) => {
+      silent = on;
+    },
+    clock: () => clock
+  };
+}
+
+/** Lets the loop run until the virtual clock passes `untilMs` from now. */
+async function runFor(h: ReturnType<typeof harness>, untilMs: number): Promise<void> {
+  const end = h.clock() + untilMs;
+  while (h.clock() < end) await new Promise((r) => setImmediate(r));
+}
+
+describe('TripLogger (SPEC 0069)', () => {
+  it('logs every signal, writes in chunks (no write per sample) and stops cleanly', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(SIGNALS);
+    await runFor(h, 120_000);
+    await logger.stop();
+    const trip = await h.store.loadTrip(id);
+    expect(trip?.summary.endReason).toBe('user');
+    const samples = trip?.chunks.reduce((n, c) => n + c.s.length, 0) ?? 0;
+    expect(samples).toBeGreaterThan(200);
+    // one write per FLUSH_EVERY_MS at most (+ create, final flush, finish)
+    expect(h.store.writes).toBeLessThanOrEqual(Math.ceil(120_000 / FLUSH_EVERY_MS) + 4);
+    expect(new Set(h.reads)).toEqual(new Set(SIGNALS.map((s) => s.ref)));
+    // after stop: no tap, no more reads, no more writes
+    const writes = h.store.writes;
+    const readCount = h.reads.length;
+    expect(h.taps.size).toBe(0);
+    await runFor(h, 0);
+    await new Promise((r) => setImmediate(r));
+    expect(h.store.writes).toBe(writes);
+    expect(h.reads.length).toBe(readCount);
+    expect(logger.isActive()).toBe(false);
+  });
+
+  it('keeps one trip id across a reconnect and records link_lost + reconnect', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(SIGNALS);
+    await runFor(h, 10_000);
+    h.setSession(false);
+    await runFor(h, 30_000);
+    h.setSession(true);
+    await runFor(h, 10_000);
+    await logger.stop();
+    const trips = await h.store.listTrips();
+    expect(trips).toHaveLength(1);
+    const trip = await h.store.loadTrip(id);
+    const types = trip?.chunks.flatMap((c) => c.e.map((e) => e[1])) ?? [];
+    expect(types).toEqual(expect.arrayContaining(['start', 'link_lost', 'reconnect', 'stop']));
+    expect(logger.status().reconnects).toBe(1);
+  });
+
+  it('auto-stops after the idle period without a successful reading (ignition off)', async () => {
+    const h = harness({ idleStopMs: 60_000 });
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(SIGNALS);
+    await runFor(h, 5_000);
+    h.setSilent(true);
+    await logger.finished;
+    const trip = await h.store.loadTrip(id);
+    expect(trip?.summary.endReason).toBe('idle');
+    expect(trip?.meta.endedAt).toBeGreaterThanOrEqual(1_000_000 + 65_000);
+    // the silent ECU fails fast: the loop sleeps instead of spinning
+    expect(h.reads.length).toBeLessThan(400);
+  });
+
+  it('records a widget read through the tap and the scheduler does not read that ref again right away', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    await logger.start([signal('DID:2203@714', 'slow'), signal('PID:05', 'medium')]);
+    await runFor(h, 1_000); // first pass reads both
+    const before = h.reads.filter((r) => r === 'DID:2203@714').length;
+    h.widgetRead('DID:2203@714');
+    await runFor(h, 30_000);
+    expect(h.reads.filter((r) => r === 'DID:2203@714').length).toBe(before);
+    await logger.stop();
+    expect(logger.status().samples).toBeGreaterThan(before);
+  });
+
+  it('skips a code the ECU does not offer and merges repeated failures into one event', async () => {
+    const h = harness({ failRefs: { 'PID:0D': 'CodeNotSupportedError', 'PID:05': 'Elm327Error:NO DATA' } });
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(SIGNALS);
+    await runFor(h, 60_000);
+    await logger.stop();
+    expect(h.reads.filter((r) => r === 'PID:0D')).toHaveLength(1);
+    const trip = await h.store.loadTrip(id);
+    if (!trip) throw new Error('no trip');
+    const file = encodeTripFile(trip.meta, trip.chunks, id);
+    const events = file.events.filter((e) => e[2] === 1 || e[2] === 2);
+    expect(events.filter((e) => e[1] === 'skip')).toHaveLength(1);
+    expect(file.stats[2].fail).toBeGreaterThanOrEqual(8);
+    expect(file.stats[2].n).toBe(0);
+    expect(decodeTripFile(file).samples[0].length).toBe(file.stats[0].n);
+  });
+
+  it('gives skipped codes another chance after a reconnect (the unsupported flag is per connection)', async () => {
+    const h = harness({ failRefs: { 'PID:0D': 'CodeNotSupportedError' } });
+    const logger = new TripLogger(h.deps);
+    await logger.start(SIGNALS);
+    await runFor(h, 10_000);
+    expect(h.reads.filter((r) => r === 'PID:0D')).toHaveLength(1);
+    h.setSession(false);
+    await runFor(h, 5_000);
+    h.setSession(true);
+    await runFor(h, 10_000);
+    await logger.stop();
+    expect(h.reads.filter((r) => r === 'PID:0D')).toHaveLength(2);
+  });
+
+  it('refuses to start without signals and twice (one instance per trip)', async () => {
+    const h = harness();
+    await expect(new TripLogger(h.deps).start([])).rejects.toThrow();
+    const logger = new TripLogger(h.deps);
+    await logger.start(SIGNALS);
+    await expect(logger.start(SIGNALS)).rejects.toThrow();
+    await logger.stop();
+    await logger.stop(); // idempotent
+    await expect(logger.start(SIGNALS)).rejects.toThrow();
+  });
+});

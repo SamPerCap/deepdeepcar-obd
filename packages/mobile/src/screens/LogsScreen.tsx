@@ -11,6 +11,7 @@ import {
   type LevelFilter,
 } from '@/lib/log_view';
 import { exportDiagnosticsBundle, type ExportMode } from '@/services/diagnostics_export';
+import { exportLatestTrip } from '@/services/trip_export';
 import { errorMeta } from '@/lib/error_meta';
 import { logError } from '@/lib/logger';
 import type { LogsScreenProps } from '@/navigation/types';
@@ -86,6 +87,10 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
     );
   };
 
+  // SPEC 0069 RF5: the latest trip as a separate `ddc-trip` file.
+  const handleExportTrip = (): void => {
+    void exportLatestTrip().catch((error: unknown) => logError('LogsScreen', 'trip export failed', errorMeta(error)));
+  };
 
   return (
     <View testID="logs-screen" style={styles.screen}>
@@ -120,6 +125,9 @@ export function LogsScreen(_props?: Partial<LogsScreenProps>): React.JSX.Element
         </PressableScale>
         <PressableScale testID="logs-export-all-button" accessibilityRole="button" onPress={() => handleExportBundle('all')} style={styles.actionButton}>
           <Text style={styles.actionLabel}>Exportar todo</Text>
+        </PressableScale>
+        <PressableScale testID="logs-export-trip-button" accessibilityRole="button" onPress={handleExportTrip} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Exportar último viaje</Text>
         </PressableScale>
       </View>
       {visibleLogs.length === 0 ? (

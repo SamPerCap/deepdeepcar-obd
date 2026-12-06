@@ -1,0 +1,366 @@
+import { errorMeta } from '@/lib/error_meta';
+import { logInfo, logWarn } from '@/lib/logger';
+import {
+  FailRunTracker,
+  rawValue,
+  type TripChunk,
+  type TripEvent,
+  type TripMeta,
+  type TripSample,
+  type TripSignal
+} from '@/lib/trip_format';
+import { TIER_TARGET_MS, ThroughputMeter, TripScheduler, planTierPeriods, type TierPeriods } from '@/lib/trip_scheduler';
+import type { ReadTap, ReadTapOutcome } from '@/services/sensor_reader';
+import type { TripStore } from '@/services/trip_repository';
+
+/**
+ * SPEC 0069 — trip logger: a polling loop over every supported signal (round-robin by tier,
+ * `lib/trip_scheduler.ts`) that records every readCode outcome seen through the read tap (its own
+ * reads and the pinned widgets') into chunks written in batches. One trip id across BLE reconnects;
+ * auto-stop after `idleStopMs` without a successful reading. Clock, sleep, reader and store are
+ * injected (the app wires them in `services/trip_service.ts`; tests use a virtual clock).
+ */
+export interface TripLoggerDeps {
+  now(): number;
+  sleep(ms: number): Promise<void>;
+  /** readCodeByRef in the app; must also report through the taps registered with addReadTap. */
+  read(ref: string): Promise<unknown>;
+  hasSession(): boolean;
+  addReadTap(tap: ReadTap): () => void;
+  store: TripStore;
+  appVersion: string;
+  idleStopMs: number;
+  /** Outside events (copilot toggles, ECU silent); returns the unsubscribe. */
+  subscribe?(emit: (type: string, info: Record<string, unknown> | null) => void): () => void;
+  /** Progress for the UI, at most once per STATUS_EVERY_MS and on start/stop. */
+  onStatus?(status: TripStatus): void;
+}
+
+export interface TripStatus {
+  readonly active: boolean;
+  readonly tripId: number | null;
+  readonly startedAt: number | null;
+  readonly samples: number;
+  readonly signals: number;
+  readonly activeSignals: number;
+  readonly rps: number | null;
+  readonly reconnects: number;
+  readonly endReason: string | null;
+}
+
+/** A chunk is written every 30 s or every 1,500 samples, whichever first (RF4). */
+export const FLUSH_EVERY_MS = 30_000;
+export const FLUSH_EVERY_SAMPLES = 1500;
+/** The periods are re-planned from the measured rate this often (RF3). */
+export const REPLAN_EVERY_MS = 15_000;
+/** Assumed rate until the first measurement (car bundle 2026-12-06: ~2.8 req/s with idle gaps). */
+export const INITIAL_RPS = 5;
+/** Re-plan only when the measured rate moved more than this since the last plan, and log it (a `rate` event) only if a period moves more than this. */
+const REPLAN_THRESHOLD = 0.2;
+const STATUS_EVERY_MS = 1000;
+/** Wait after a read that failed without touching the bus (no session, ECU silent). */
+const BACKOFF_MS = 1000;
+/** Longest idle sleep, so stop and link changes are noticed quickly. */
+const MAX_IDLE_SLEEP_MS = 250;
+/** Unflushed samples kept when the DB keeps failing; beyond this the oldest chunk is dropped. */
+const MAX_PENDING_SAMPLES = 20_000;
+
+/**
+ * Failures that never reached the bus: no latency to measure. The meter times the loop's own reads
+ * with the injected clock (widget reads share the queue, so their cost shows up as latency).
+ */
+const OFF_BUS = new Set(['NoActiveSessionError', 'EcuSilentError', 'CodeNotSupportedError', 'AdapterUnsupportedError', 'ConnectionError']);
+/** The code is not offered on this connection: skipped for the rest of the trip. */
+const NOT_OFFERED = new Set(['CodeNotSupportedError', 'AdapterUnsupportedError']);
+
+const reasonName = (reason: string): string => reason.split(':')[0];
+const errorName = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
+const changed = (a: TierPeriods, b: TierPeriods): boolean =>
+  (Object.keys(a) as (keyof TierPeriods)[]).some((k) => Math.abs(a[k] - b[k]) / b[k] > REPLAN_THRESHOLD);
+const roundPeriods = (p: TierPeriods): TierPeriods => ({ fast: Math.round(p.fast), medium: Math.round(p.medium), slow: Math.round(p.slow) });
+
+export class TripLogger {
+  private tripId: number | null = null;
+  private startedAt = 0;
+  private signals: TripSignal[] = [];
+  private index = new Map<string, number>();
+  private skippedRefs = new Set<string>();
+  private scheduler = new TripScheduler([]);
+  private readonly meter = new ThroughputMeter();
+  private readonly fails = new FailRunTracker();
+  private samples: TripSample[] = [];
+  private events: TripEvent[] = [];
+  private seq = 0;
+  private totalSamples = 0;
+  private reconnects = 0;
+  /** Rate the current periods were planned for (null = the initial assumption). */
+  private plannedRps: number | null = null;
+  private lastOkAt = 0;
+  private lastFlushAt = 0;
+  private lastStatusAt = 0;
+  private stopRequested = false;
+  private endReason: string | null = null;
+  private running = false;
+  private started = false;
+  private cleanups: (() => void)[] = [];
+  private flushChain: Promise<void> = Promise.resolve();
+  /** Resolves on stop: a read or sleep in flight is not waited for (a hung read never blocks the stop). */
+  private stopSignal: Promise<void> = Promise.resolve();
+  private signalStop: () => void = () => undefined;
+  /** Resolves when the trip is finished and written (user stop or auto-stop). */
+  finished: Promise<void> = Promise.resolve();
+
+  constructor(private readonly deps: TripLoggerDeps) {}
+
+  isActive(): boolean {
+    return this.running;
+  }
+
+  status(): TripStatus {
+    return {
+      active: this.running,
+      tripId: this.tripId,
+      startedAt: this.tripId === null ? null : this.startedAt,
+      samples: this.totalSamples,
+      signals: this.signals.length,
+      activeSignals: this.scheduler.activeCount(),
+      rps: this.meter.rps(),
+      reconnects: this.reconnects,
+      endReason: this.endReason
+    };
+  }
+
+  /** Creates the trip and starts the loop. One instance per trip. @throws without signals or when already started. */
+  async start(signals: readonly TripSignal[]): Promise<number> {
+    if (this.started) throw new Error('a TripLogger logs one trip; create a new one');
+    this.started = true;
+    if (signals.length === 0) throw new Error('no signals to log');
+    this.signals = [...signals];
+    this.index = new Map(signals.map((s, i) => [s.ref, i]));
+    this.skippedRefs = new Set();
+    this.scheduler = new TripScheduler(signals.map((s) => ({ ref: s.ref, tier: s.tier })));
+    this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
+    this.startedAt = this.deps.now();
+    this.tripId = await this.deps.store.createTrip(this.meta(null, null));
+    this.running = true;
+    this.stopRequested = false;
+    this.stopSignal = new Promise((resolve) => {
+      this.signalStop = resolve;
+    });
+    this.endReason = null;
+    this.lastOkAt = this.startedAt;
+    this.lastFlushAt = this.startedAt;
+    this.event('start', null, { signals: signals.length, periodsMs: roundPeriods(this.scheduler.currentPeriods()) });
+    this.cleanups = [this.deps.addReadTap(this.onTap)];
+    if (this.deps.subscribe) this.cleanups.push(this.deps.subscribe((type, info) => this.event(type, null, info)));
+    logInfo('trip_logger', 'trip started', { tripId: this.tripId, signals: signals.length });
+    this.finished = this.run();
+    this.publishStatus(true);
+    return this.tripId;
+  }
+
+  /** Stops the loop, writes what is left and closes the trip. Idempotent; resolves when written. */
+  stop(reason: string = 'user'): Promise<void> {
+    if (this.running && !this.stopRequested) {
+      this.stopRequested = true;
+      this.endReason = reason;
+      this.signalStop();
+    }
+    return this.finished;
+  }
+
+  private meta(endedAt: number | null, endReason: string | null): TripMeta {
+    return {
+      startedAt: this.startedAt,
+      endedAt,
+      endReason,
+      appVersion: this.deps.appVersion,
+      signals: this.signals,
+      scheduler: { targetsMs: TIER_TARGET_MS, periodsMs: roundPeriods(this.scheduler.currentPeriods()), rps: this.roundedRps() }
+    };
+  }
+
+  private roundedRps(): number | null {
+    const rps = this.meter.rps();
+    return rps === null ? null : Math.round(rps * 100) / 100;
+  }
+
+  private rel(): number {
+    return this.deps.now() - this.startedAt;
+  }
+
+  private event(type: string, sig: number | null, info: Record<string, unknown> | null): void {
+    this.events.push([this.rel(), type, sig, info]);
+  }
+
+  /** Every readCode outcome, from the trip loop or a widget (RF1). */
+  private readonly onTap = (key: string, outcome: ReadTapOutcome): void => {
+    const sig = this.index.get(key);
+    if (sig === undefined || !this.running || this.stopRequested) return;
+    const now = this.deps.now();
+    this.scheduler.markRead(key, now - outcome.latencyMs);
+    if (outcome.ok) {
+      this.samples.push([sig, now - this.startedAt, rawValue(outcome.raw)]);
+      this.totalSamples++;
+      this.fails.success(sig);
+      this.lastOkAt = now;
+      return;
+    }
+    const name = reasonName(outcome.reason);
+    if (NOT_OFFERED.has(name)) {
+      if (!this.skippedRefs.has(key)) {
+        this.skippedRefs.add(key);
+        this.scheduler.skip(key);
+        this.event('skip', sig, { r: outcome.reason });
+      }
+      return;
+    }
+    const merged =
+      outcome.rawHex !== undefined
+        ? this.fails.fail(sig, now - this.startedAt, outcome.reason, 'decode_fail', { raw: outcome.rawHex })
+        : this.fails.fail(sig, now - this.startedAt, outcome.reason);
+    if (merged) this.events.push(merged);
+  };
+
+  private async run(): Promise<void> {
+    try {
+      await this.loop();
+    } catch (error) {
+      logWarn('trip_logger', 'trip loop failed', errorMeta(error));
+      this.endReason = this.endReason ?? 'error';
+    }
+    await this.finish();
+  }
+
+  private async loop(): Promise<void> {
+    let linked = this.deps.hasSession();
+    let lastReplan = this.deps.now();
+    while (!this.stopRequested) {
+      const now = this.deps.now();
+      if (now - this.lastOkAt >= this.deps.idleStopMs) {
+        this.endReason = 'idle';
+        logInfo('trip_logger', 'trip auto-stopped: no data', { idleMs: now - this.lastOkAt });
+        return;
+      }
+      if (now - this.lastFlushAt >= FLUSH_EVERY_MS || this.samples.length >= FLUSH_EVERY_SAMPLES) this.flush();
+      this.publishStatus(false);
+      const hasSession = this.deps.hasSession();
+      if (hasSession !== linked) {
+        linked = hasSession;
+        if (hasSession) {
+          this.reconnects++;
+          // sensor_reader's «unsupported» flags are per connection: give skipped codes another chance.
+          const revived = this.skippedRefs.size;
+          this.skippedRefs.clear();
+          this.scheduler.unskipAll();
+          this.event('reconnect', null, revived > 0 ? { unskipped: revived } : null);
+        } else {
+          this.event('link_lost', null, null);
+        }
+      }
+      if (!hasSession) {
+        await this.pause(BACKOFF_MS);
+        continue;
+      }
+      if (now - lastReplan >= REPLAN_EVERY_MS) {
+        lastReplan = now;
+        this.replan();
+      }
+      const { batch, waitMs } = this.scheduler.next(now);
+      if (batch.length === 0) {
+        await this.pause(Math.min(waitMs, MAX_IDLE_SLEEP_MS));
+        continue;
+      }
+      for (const ref of batch) {
+        if (this.stopRequested) return;
+        const started = this.deps.now();
+        this.scheduler.markRead(ref, started);
+        try {
+          const read = this.deps.read(ref).then(() => true);
+          read.catch(() => undefined); // if stop wins the race, a later rejection is not «unhandled»
+          const answered = await Promise.race([read, this.stopSignal.then(() => false)]);
+          if (!answered) return;
+          this.meter.record(this.deps.now() - started);
+        } catch (error) {
+          const name = errorName(error);
+          if (!OFF_BUS.has(name)) this.meter.record(this.deps.now() - started); // NRC, NO DATA, timeout: the bus answered
+          if (name === 'NoActiveSessionError' || name === 'ConnectionError' || name === 'EcuSilentError') {
+            await this.pause(BACKOFF_MS);
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /** Sleeps, or returns at once when the trip is stopped. */
+  private pause(ms: number): Promise<void> {
+    return Promise.race([this.deps.sleep(ms), this.stopSignal]);
+  }
+
+  /** RF3: re-plans the tier periods from the measured rate; a real change is a `rate` event. */
+  private replan(): void {
+    this.meter.closeWindow();
+    const rps = this.meter.rps();
+    if (rps === null) return;
+    if (this.plannedRps !== null && Math.abs(rps - this.plannedRps) / this.plannedRps <= REPLAN_THRESHOLD) return;
+    const next = planTierPeriods(this.scheduler.tierCounts(), rps);
+    this.plannedRps = rps;
+    if (!changed(next, this.scheduler.currentPeriods())) return;
+    this.scheduler.setPeriods(next);
+    this.event('rate', null, { rps: Math.round(rps * 100) / 100, periodsMs: roundPeriods(next) });
+  }
+
+  /** Swaps the buffers and writes them as one chunk; writes are serialised, a failure keeps the data. */
+  private flush(): Promise<void> {
+    this.lastFlushAt = this.deps.now();
+    if (this.samples.length === 0 && this.events.length === 0) return this.flushChain;
+    const chunk: TripChunk = { s: this.samples, e: this.events };
+    this.samples = [];
+    this.events = [];
+    this.fails.closeAll();
+    const tripId = this.tripId;
+    if (tripId === null) return this.flushChain;
+    const seq = this.seq++;
+    const meta = this.meta(null, null);
+    this.flushChain = this.flushChain.then(() =>
+      this.deps.store.appendChunk(tripId, seq, chunk, meta).catch((error: unknown) => {
+        logWarn('trip_logger', 'trip chunk write failed', { tripId, seq, samples: chunk.s.length, ...errorMeta(error) });
+        if (this.samples.length + chunk.s.length <= MAX_PENDING_SAMPLES) {
+          this.samples = [...chunk.s, ...this.samples];
+          this.events = [...chunk.e, ...this.events];
+        }
+      })
+    );
+    return this.flushChain;
+  }
+
+  private async finish(): Promise<void> {
+    for (const cleanup of this.cleanups.splice(0)) cleanup();
+    const endedAt = this.deps.now();
+    this.endReason = this.endReason ?? 'user';
+    this.event('stop', null, { reason: this.endReason });
+    await this.flush();
+    if (this.samples.length > 0 || this.events.length > 0) await this.flush(); // one retry of a failed write
+    const tripId = this.tripId;
+    if (tripId !== null) {
+      await this.deps.store
+        .finishTrip(tripId, this.meta(endedAt, this.endReason))
+        .catch((error: unknown) => logWarn('trip_logger', 'trip finish write failed', { tripId, ...errorMeta(error) }));
+    }
+    this.running = false;
+    logInfo('trip_logger', 'trip stopped', { tripId, reason: this.endReason, samples: this.totalSamples, reconnects: this.reconnects });
+    this.publishStatus(true);
+  }
+
+  private publishStatus(force: boolean): void {
+    const now = this.deps.now();
+    if (!force && now - this.lastStatusAt < STATUS_EVERY_MS) return;
+    this.lastStatusAt = now;
+    try {
+      this.deps.onStatus?.(this.status());
+    } catch {
+      /* the UI never breaks the trip */
+    }
+  }
+}
