@@ -81,3 +81,17 @@ describe('parseElm327Messages — cabeceras CAN (P1-1)', () => {
     expect(() => parseElm327Messages('NO DATA\r>')).toThrow(/NO DATA/);
   });
 });
+
+describe('parseElm327Messages — gateway-routed unit ids (SPEC 0061)', () => {
+  it('keeps the 11-bit CAN-ID of non-7Ex responses (77E, 7B0) and reassembles their ISO-TP', () => {
+    expect(parseElm327Messages('77E027E00AAAAAAAAAA\r\r>')).toEqual([{ ecu: '77E', data: Buffer.from([0x7e, 0x00]) }]);
+    expect(parseElm327Messages('7B0100A62F187354631\r7B02130393230AAAAAA\r\r>')).toEqual([
+      { ecu: '7B0', data: Buffer.from('62F187' + Buffer.from('5F10920', 'ascii').toString('hex'), 'hex') }
+    ]);
+  });
+
+  it('a headerless line is never mistaken for a 3-hex header (even length vs odd)', () => {
+    expect(parseElm327Messages('7F2231\r\r>')).toEqual([{ ecu: null, data: Buffer.from([0x7f, 0x22, 0x31]) }]);
+    expect(parseElm327Messages('62F1974B4F4D42\r\r>')).toEqual([{ ecu: null, data: Buffer.from('62F1974B4F4D42', 'hex') }]);
+  });
+});

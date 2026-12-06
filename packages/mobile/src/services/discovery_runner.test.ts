@@ -11,6 +11,15 @@ jest.mock('@/application/services/code_discovery_service');
 jest.mock('@/infrastructure/obd_pid_scanner');
 jest.mock('@/infrastructure/uds_did_scanner');
 jest.mock('@/services/discovery_repository', () => ({ discoveryRepository: {} }));
+const mockIdentify = jest.fn();
+const mockSaveCard = jest.fn();
+jest.mock('@/application/services/unit_identification', () => ({ identifyUnit: (...a: unknown[]) => mockIdentify(...a) }));
+const mockPrune = jest.fn();
+jest.mock('@/services/unit_identification_repository', () => ({
+  saveUnitIdentification: (...a: unknown[]) => mockSaveCard(...a),
+  pruneUnitIdentifications: (...a: unknown[]) => mockPrune(...a)
+}));
+jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
 
 import { runDiscovery, LOCAL_VEHICLE_ID } from './discovery_runner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
@@ -20,6 +29,8 @@ import { UdsDidScanner } from '@/infrastructure/uds_did_scanner';
 import { discoveryRepository } from '@/services/discovery_repository';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import type { DiscoveryReport } from '@/core/value_objects/discovery_report';
+import { ConnectionError } from '@/core/exceptions/connection_error';
+import { logWarn } from '@/lib/logger';
 
 const MockedCodeDiscoveryService = CodeDiscoveryService as jest.MockedClass<typeof CodeDiscoveryService>;
 const MockedObdPidScanner = ObdPidScanner as jest.MockedClass<typeof ObdPidScanner>;
@@ -33,6 +44,34 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mockResolvedValue([fakeReport, { id: 'tcm' }]);
+    mockIdentify.mockImplementation(async (_ports: unknown, ecu: string) => ({ ecuAddress: ecu, readAt: 1 }));
+    mockSaveCard.mockResolvedValue(undefined);
+    mockPrune.mockResolvedValue(undefined);
+  });
+
+  it('SPEC 0061: identifies and saves every ECU found, after the discovery', async () => {
+    (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mockResolvedValue([
+      { ecuAddress: '7E0' },
+      { ecuAddress: '714' }
+    ]);
+    await runDiscovery(fakeSession, onProgress);
+    expect(mockIdentify.mock.calls.map((c) => c[1])).toEqual(['7E0', '714']);
+    expect(mockSaveCard.mock.calls.map((c) => [c[0], c[1].ecuAddress])).toEqual([
+      [LOCAL_VEHICLE_ID, '7E0'],
+      [LOCAL_VEHICLE_ID, '714']
+    ]);
+    // Cards of units not found this time (e.g. a simulator session's 710) are dropped.
+    expect(mockPrune).toHaveBeenCalledWith(LOCAL_VEHICLE_ID, ['7E0', '714']);
+  });
+
+  it('SPEC 0061: a failed card is logged and does not fail the discovery; a link loss does', async () => {
+    (MockedCodeDiscoveryService.prototype.discoverAll as jest.Mock).mockResolvedValue([{ ecuAddress: '7E0' }, { ecuAddress: '714' }]);
+    mockSaveCard.mockRejectedValueOnce(new Error('sql'));
+    await expect(runDiscovery(fakeSession, onProgress)).resolves.toEqual({ ecuAddress: '7E0' });
+    expect(logWarn).toHaveBeenCalledWith('discovery', 'unit identification not saved', expect.objectContaining({ ecu: '7E0' }));
+    expect(mockSaveCard).toHaveBeenCalledTimes(2);
+    mockIdentify.mockRejectedValueOnce(new ConnectionError('lost'));
+    await expect(runDiscovery(fakeSession, onProgress)).rejects.toBeInstanceOf(ConnectionError);
   });
 
   it('builds the discovery stack: ObdPidScanner(connector), UdsDidScanner(connector), discoveryRepository', async () => {

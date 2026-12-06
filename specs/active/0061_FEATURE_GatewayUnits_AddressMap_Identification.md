@@ -1,6 +1,6 @@
 # SPEC 0061 — Gateway-routed control units: address map, per-unit ELM327 addressing, presence and identification
 
-Status: backlog · Estimated effort: M (1-2 days) · Depends on: 0057 (per-ECU sessions, `CodeRef.ecu`, presence probe), P1-1 (ATH1 headers) · Research: `docs/research/2026-12-05_ecu_functions.md` §1, §3.3, §4.1 · Followed by: 0062 (non-engine DIDs), 0063 (per-unit fault memory)
+Status: active (deterministic part done 2026-12-06; AC7/AC8 await the car) · Estimated effort: M (1-2 days) · Depends on: 0057 (per-ECU sessions, `CodeRef.ecu`, presence probe), P1-1 (ATH1 headers) · Research: `docs/research/2026-12-05_ecu_functions.md` §1, §3.3, §4.1 · Followed by: 0062 (non-engine DIDs), 0063 (per-unit fault memory)
 
 ## Objective
 
@@ -32,18 +32,36 @@ On the Seat Ibiza 6F only the engine (7E0) answers; 7E1-7E7 are silent because t
 
 ## Acceptance criteria
 
-- [ ] AC1 `responseIdFor`/`ecuName` table test: every `VAG_UNITS` row, 7E0..7E7 (+8), unknown → null / «Centralita XXX».
-- [ ] AC2 Connector: target 714 emits `ATSH714`, `ATCRA77E`, `ATFCSH714`, `ATFCSD300000`, `ATFCSM1` once, picks the 77E response; back to 7E0/7DF restores `ATCRA` and `ATFCSM0`; repeated requests to the same target send no AT commands; no-target behaviour byte-identical (existing connector tests unchanged).
-- [ ] AC3 Capability probe: `?` to `AT CRA` → non-7Ex targets throw `AdapterUnsupportedError` and discovery skips them with a log line; connection still succeeds.
-- [ ] AC4 Discovery with `SIM:vag_gateway`: reports for 7E0, 710, 714 only; absent units cost one probe each.
-- [ ] AC5 Identification with the simulator: 714 card shows the F187 part number assembled from the multi-frame answer; with FC disabled the field is absent and the error is logged, nothing else breaks.
-- [ ] AC6 FAZIT/serial requests are not logged in clear (anonymizer table test).
+- [x] AC1 `responseIdFor`/`ecuName` table test: every `VAG_UNITS` row, 7E0..7E7 (+8), unknown → null / «Centralita XXX».
+- [x] AC2 Connector: target 714 emits `ATSH714`, `ATCRA77E`, `ATFCSH714`, `ATFCSD300000`, `ATFCSM1` once, picks the 77E response; back to 7E0/7DF restores `ATCRA` and `ATFCSM0`; repeated requests to the same target send no AT commands; no-target behaviour byte-identical (existing connector tests unchanged).
+- [x] AC3 Capability probe: `?` to `AT CRA` → non-7Ex targets throw `AdapterUnsupportedError` and discovery skips them with a log line; connection still succeeds.
+- [x] AC4 Discovery with `SIM:vag_gateway`: reports for 7E0, 710, 714 only; absent units cost one probe each.
+- [x] AC5 Identification with the simulator: 714 card shows the F187 part number assembled from the multi-frame answer; with FC disabled the field is absent and the error is logged, nothing else breaks.
+- [x] AC6 FAZIT/serial requests are not logged in clear (anonymizer table test).
 - [ ] AC7 Real car: `AT CRA` / `AT FC SH` replies of the Vgate iCar Pro, and which units answer `3E 00` on the Ibiza — **manual user verification**.
 - [ ] AC8 Real car: identification cards of the units found (at least gateway and cluster), including a multi-frame F187 — **manual user verification**.
 
 ## Scope reconciliation
 
 Deterministic (headless, tests + simulator): RF1-RF7, AC1-AC6. Requires hardware (deferred to the user): AC7, AC8. If AC7 shows the adapter cannot filter, the SPEC still closes with 7Ex behaviour intact and the finding recorded; 0062/0063 then stay blocked.
+
+**Implemented and tested headless (2026-12-06):**
+
+- RF1 `core/constants/ecu_names.ts`: `VAG_UNITS`, `DIAGNOSTIC_ECU_ADDRESSES`, `isGatewayUnit`, `isEngineFamily`; `responseIdFor`/`ecuName` cover both families (AC1, the +0x6A rule checked programmatically).
+- RF2 `Elm327DeviceConnector.probeCapabilities` / `capabilities()`. **Deviation:** the probe is lazy, once per connection right before the first request to a gateway unit, not at connect. Reason: AC2 asks for unchanged no-target behaviour and the existing connector tests script the exact connect sequence; a connection that only talks to 7Ex is now byte-identical to before (also replayed traces). After `AT CRA 7E8` the probe sends `AT CRA` so broadcast keeps hearing every ECU.
+- RF3 `selectReceive` (ATCRA/ATFC per unit, cached, restored for 7Ex/7DF); `AdapterUnsupportedError` (`core/exceptions`) without a filter, and for a multi-frame first frame without flow control (not retried). An FC setup rejected at use time degrades the session to single-frame. The codec now keeps any 11-bit `7xx` response CAN-ID (`elm327_codec.ts:HEADER_FRAME`; before, 77E fell back to `ecu: null`).
+- RF4 `DiscoveryOptions.ecuAddresses` = `DIAGNOSTIC_ECU_ADDRESSES`; `CodeDiscoveryService.discoverAll` persists a present unit's report without a DID sweep (previous codes kept) and skips `AdapterUnsupportedError` with a log line (AC3, AC4).
+- RF5 `application/services/unit_identification.ts:identifyUnit` + `infrastructure/unit_identification_ports.ts` + `services/discovery_runner.ts:identifyFoundUnits` (after discovery, one mutex op per request) + migration v3 `unit_identifications` (`services/unit_identification_repository.ts`) + Explorer «Centralitas» (`components/UnitCardsSection.tsx`, `lib/unit_card_view.ts`). An empty report persists no rows, so the identification row is what records a unit's presence for the Explorer (AC5).
+- RF6 `22F17C` added to `trace_anonymizer.ts:VIN_REQUESTS` and `logging_byte_pipe.ts:IDENTIFYING_TX` (AC6).
+- RF7 `SimulatedEcuPipe` scenario `vag_gateway` (options `noFilter`, `noFlowControl`); the simulated adapter drops non-7Ex answers without `AT CRA`, and a unit's multi-frame stops after the first frame unless `AT FC SM 1` + `AT FC SH <req>` (`simulated_vag_gateway.test.ts`).
+
+**Awaiting the real car / Vgate iCar Pro (manual user verification, not ticked):**
+
+- AC7: replies of the adapter to `AT CRA 7E8` / `AT CRA` / `AT FC SM 0` / `AT FC SH 714` (look for the `adapter capabilities` log line after «Detectar sensores»), and which units answer `3E 00` on the Ibiza.
+- AC8: identification cards in Sensores › «Centralitas» for the units found (at least gateway and cluster), including the multi-frame F187.
+- Unverified assumption: the adapter's default receive filter drops 77E without `AT CRA` (modelled that way in the simulator).
+
+Closing note: the connector's no-target path is unchanged; every gateway-unit capability degrades to a typed skip, so if the adapter cannot filter, discovery and the engine keep working and only the units are absent.
 
 ## Affected files (from `.claude/PROJECT_MAP.md`)
 

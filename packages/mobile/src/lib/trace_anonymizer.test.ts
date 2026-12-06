@@ -64,4 +64,24 @@ describe('anonymizeTrace (SPEC 0044 CA5)', () => {
     expect(rx.startsWith('62F18C')).toBe(true);
     expect(rx).not.toContain(Buffer.from(serial, 'ascii').toString('hex').toUpperCase());
   });
+
+  it.each([
+    ['0902', '490201'],
+    ['22F190', '62F190'],
+    ['22F18C', '62F18C'],
+    ['22F17C', '62F17C']
+  ])('SPEC 0061 AC6: the positive answer to %s is masked (identifying table)', (tx, prefix) => {
+    const secret = Buffer.from('FAZITSECRET0123456789', 'ascii').toString('hex').toUpperCase();
+    const trace: SessionTrace = {
+      header: traceWithPii().header,
+      frames: [
+        { seq: 0, tMs: 0, dir: 'tx', hex: hex(`${tx}\r`) },
+        // ATH1 multi-frame from a gateway unit: the identifying payload spans two lines.
+        { seq: 1, tMs: 5, dir: 'rx', hex: hex(`77E1018${prefix}${secret.slice(0, 6)}\r77E21${secret.slice(6, 20)}\r\r>`) }
+      ]
+    };
+    const rx = Buffer.from(anonymizeTrace(trace).frames[1].hex, 'hex').toString('ascii');
+    expect(rx.startsWith(prefix)).toBe(true);
+    expect(rx).not.toContain(secret.slice(6, 20));
+  });
 });

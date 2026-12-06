@@ -16,6 +16,8 @@ const mockItems = buildExplorerItems(
 );
 let mockList = mockItems;
 jest.mock('@/services/explorer_catalog', () => ({ loadExplorerItems: jest.fn(async () => mockList) }));
+let mockUnitCards: unknown[] = [];
+jest.mock('@/services/unit_identification_repository', () => ({ loadUnitIdentifications: jest.fn(async () => mockUnitCards) }));
 jest.mock('@/services/explorer_favorites_repository', () => ({
   loadExplorerFavorites: jest.fn(async () => []),
   saveExplorerFavorites: jest.fn(async () => undefined)
@@ -74,6 +76,7 @@ const protectedItems = buildExplorerItems(
 describe('ExplorerScreen', () => {
   beforeEach(() => {
     mockList = mockItems;
+    mockUnitCards = [];
     mockTogglePin.mockClear();
     useExplorerFavorites.setState({ favorites: [], hydrated: true });
   });
@@ -87,6 +90,24 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-state-DID:0093')).toMatch(/Descubierto, sin leer/);
     expect(txt('explorer-state-PID:5E')).toMatch(/No compatible/);
     expect(txt('explorer-value-PID:0C')).toContain('812 rpm');
+  });
+
+  it('SPEC 0061: no «Centralitas» section without identification cards', async () => {
+    await renderScreen();
+    expect(screen.queryByTestId('explorer-units-toggle')).toBeNull();
+  });
+
+  it('SPEC 0061: «Centralitas» lists each unit found with what it said about itself', async () => {
+    mockUnitCards = [
+      { ecuAddress: '714', readAt: 1, partNumber: 'ZZZ920SIM01', systemName: 'KOMB' },
+      { ecuAddress: '710', readAt: 1 }
+    ];
+    await renderScreen();
+    expect(txt('explorer-units-toggle')).toContain('Centralitas · 2');
+    fireEvent.press(screen.getByTestId('explorer-units-toggle'));
+    expect(txt('explorer-unit-714')).toContain('Cuadro de instrumentos');
+    expect(txt('explorer-unit-714-Referencia')).toBe('ZZZ920SIM01');
+    expect(txt('explorer-unit-710')).toContain('no ha dado su identificación');
   });
 
   it('only polls supported codes', async () => {

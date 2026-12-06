@@ -174,8 +174,12 @@ export interface EcuMessage {
   readonly data: Buffer;
 }
 
-/** Frame with header (ATH1/ATS0): 11-bit response CAN-ID 7E8-7EF or 29-bit 18DAF1xx, PCI and data. */
-const HEADER_FRAME = /^(7E[89A-F]|18DAF1[0-9A-F]{2})((?:[0-9A-F]{2}){2,})$/;
+/**
+ * Frame with header (ATH1/ATS0): 11-bit response CAN-ID 7xx (7E8-7EF, and SPEC 0061 the
+ * gateway-routed units 774..7DD) or 29-bit 18DAF1xx, PCI and data. A headerless line has an
+ * even number of hex digits and a 3-hex header makes the line odd, so they cannot be confused.
+ */
+const HEADER_FRAME = /^(7[0-9A-F]{2}|18DAF1[0-9A-F]{2})((?:[0-9A-F]{2}){2,})$/;
 
 /**
  * Audit P1-1 - responses from one or several ECUs. If ALL lines carry a

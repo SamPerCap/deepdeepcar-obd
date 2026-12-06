@@ -116,6 +116,14 @@ export const SIM_OBDB_DIDS: Readonly<Record<number, readonly number[]>> = {
 
 type UdsSession = 'default' | 'extended';
 
+/** SPEC 0061: synthetic identification of the simulated cluster 714 (not from any real car). */
+export const SIM_UNIT_PART_NUMBER = 'ZZZ920SIM01'; // 11 chars: 22 F187 answers in 2 CAN frames
+export const SIM_UNIT_SYSTEM_NAME = 'KOMB'; // 4 chars: 22 F197 fits in a single frame
+/** SPEC 0061: simulated gateway-routed units (request → response CAN-ID). */
+const SIM_UNITS: Readonly<Record<string, string>> = { '710': '77A', '714': '77E' };
+/** Adapter default receive filter (no AT CRA): the engine/gearbox family only. */
+const DEFAULT_RECEIVE = /^7E[89A-F]$/;
+
 /** Mode 01 PIDs declared by the gearbox ECU (besides the 00 bitmap). */
 const TCM_PIDS: Readonly<Record<number, PidEncoder>> = { 0x0d: (s) => [u8(s.speedKmh)] };
 
@@ -137,6 +145,10 @@ export interface SimulatedEcuOptions {
   readonly latencyMs?: number;
   /** Audit C1: the ECU rejects the extended session (10 03 → 7F 10 12), like many non-VAG cars. */
   readonly rejectExtendedSession?: boolean;
+  /** SPEC 0061: the adapter answers `?` to AT CRA (no receive filter). */
+  readonly noFilter?: boolean;
+  /** SPEC 0061: the adapter answers `?` to AT FC … (no flow-control setup). */
+  readonly noFlowControl?: boolean;
 }
 
 export class SimulatedEcuPipe implements BleBytePipe {
@@ -146,6 +158,12 @@ export class SimulatedEcuPipe implements BleBytePipe {
   private readonly now: () => number;
   private readonly latencyMs: number;
   private readonly rejectExtendedSession: boolean;
+  private readonly noFilter: boolean;
+  private readonly noFlowControl: boolean;
+  /** SPEC 0061: AT CRA receive filter (null = adapter default) and AT FC flow control. */
+  private receiveFilter: string | null = null;
+  private fcHeader: string | null = null;
+  private fcMode = 0;
   private readonly disconnectListeners = new Set<(error: Error) => void>();
   /** P1-1: simulated adapter state (ATH1 / ATSH). */
   private headersOn = false;
@@ -161,6 +179,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
     this.now = options.now ?? Date.now;
     this.latencyMs = options.latencyMs ?? 30;
     this.rejectExtendedSession = options.rejectExtendedSession ?? false;
+    this.noFilter = options.noFilter ?? false;
+    this.noFlowControl = options.noFlowControl ?? false;
   }
 
   onDisconnected(listener: (error: Error) => void): () => void {
@@ -225,7 +245,12 @@ export class SimulatedEcuPipe implements BleBytePipe {
       this.header = '7DF';
       this.engineSession = 'default';
       this.tcmSession = 'default';
+      this.receiveFilter = null;
+      this.fcHeader = null;
+      this.fcMode = 0;
     }
+    const adapter = this.adapterCommand(cmd);
+    if (adapter !== null) return adapter;
     if (cmd === 'ATH1' || cmd === 'ATH0') this.headersOn = cmd === 'ATH1';
     if (/^ATSH[0-9A-F]{3}$/.test(cmd)) this.header = cmd.slice(4);
     if (cmd.startsWith('AT') || !/^[0-9A-F]+$/.test(cmd) || cmd.length % 2 !== 0) return this.engineReply(cmd) as string;
@@ -240,8 +265,60 @@ export class SimulatedEcuPipe implements BleBytePipe {
       const tcm = this.tcmReply(bytes);
       if (tcm) answers.push([TCM_ECU, tcm]);
     }
-    if (answers.length === 0) return 'NO DATA';
-    return answers.map(([id, b]) => (this.headersOn ? formatResponseWithHeaders(id, b) : formatResponse(b))).join('\r');
+    const unit = this.scenario.vagUnits ? SIM_UNITS[this.header] : undefined;
+    if (unit) {
+      const resp = this.unitReply(this.header, bytes);
+      if (resp) answers.push([unit, resp]);
+    }
+    const heard = answers.filter(([id]) => (this.receiveFilter === null ? DEFAULT_RECEIVE.test(id) : id === this.receiveFilter));
+    if (heard.length === 0) return 'NO DATA';
+    return heard.map(([id, b]) => this.formatAnswer(id, b)).join('\r');
+  }
+
+  /**
+   * SPEC 0061: a unit's multi-frame answer only continues past the first frame if the adapter
+   * sends flow control to the unit's request id (AT FC SM 1 + AT FC SH <req>), as on a real bus.
+   */
+  private formatAnswer(id: string, bytes: number[]): string {
+    const text = this.headersOn ? formatResponseWithHeaders(id, bytes) : formatResponse(bytes);
+    const unitRequest = Object.keys(SIM_UNITS).find((req) => SIM_UNITS[req] === id);
+    if (!unitRequest || bytes.length <= 7 || (this.fcMode === 1 && this.fcHeader === unitRequest)) return text;
+    return text.split('\r').slice(0, this.headersOn ? 1 : 2).join('\r');
+  }
+
+  /** SPEC 0061: AT CRA / AT AR / AT FC …; null for any other command. */
+  private adapterCommand(cmd: string): string | null {
+    if (cmd === 'ATAR') {
+      this.receiveFilter = null;
+      return 'OK';
+    }
+    if (cmd.startsWith('ATCRA')) {
+      if (this.noFilter) return '?';
+      const id = cmd.slice(5);
+      if (id !== '' && !/^[0-9A-F]{3}$/.test(id)) return '?';
+      this.receiveFilter = id === '' ? null : id;
+      return 'OK';
+    }
+    if (cmd.startsWith('ATFC')) {
+      if (this.noFlowControl) return '?';
+      if (/^ATFCSH[0-9A-F]{3}$/.test(cmd)) this.fcHeader = cmd.slice(6);
+      else if (/^ATFCSM[0-2]$/.test(cmd)) this.fcMode = Number(cmd.slice(6));
+      else if (!/^ATFCSD([0-9A-F]{2}){1,5}$/.test(cmd)) return '?';
+      return 'OK';
+    }
+    return null;
+  }
+
+  /** SPEC 0061: gateway 710 and cluster 714, read-only (TesterPresent and identification DIDs). */
+  private unitReply(request: string, bytes: number[]): number[] | null {
+    const [service] = bytes;
+    if (service === 0x3e) return [0x7e, 0x00];
+    if (service !== 0x22 || bytes.length < 3) return [0x7f, service, 0x11]; // serviceNotSupported
+    const did = (bytes[1] << 8) | bytes[2];
+    const ascii = (s: string): number[] => [...Buffer.from(s, 'ascii')];
+    if (request === '714' && did === 0xf187) return [0x62, 0xf1, 0x87, ...ascii(SIM_UNIT_PART_NUMBER)];
+    if (request === '714' && did === 0xf197) return [0x62, 0xf1, 0x97, ...ascii(SIM_UNIT_SYSTEM_NAME)];
+    return [0x7f, 0x22, 0x31];
   }
 
   /** SPEC 0057: DiagnosticSessionControl of one ECU; returns the response and the new session. */

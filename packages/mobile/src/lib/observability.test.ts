@@ -107,6 +107,13 @@ describe('LoggingBleBytePipe (CA2)', () => {
     expect(JSON.stringify(lastEntry())).not.toContain('5756575a');
   });
 
+  it.each(['22F18C', '22F17C', '22F190'])('SPEC 0061 AC6: does not log the response of %s (serial / FAZIT / VIN)', async (tx) => {
+    const pipe = new LoggingBleBytePipe(new FakePipe([Buffer.from('77E1014' + '62' + tx.slice(2) + '46415A\r\r>')]), () => 0);
+    await pipe.writeAndRead(Buffer.from(`${tx}\r`));
+    expect(lastEntry().message).toMatch(/identificador omitido/);
+    expect(JSON.stringify(lastEntry()).toLowerCase()).not.toContain('46415a');
+  });
+
   it('printableAscii makes CR/LF and non-printable characters visible', () => {
     expect(printableAscii(Buffer.from([0x41, 0x0d, 0x0a, 0x00, 0x3e]))).toBe('A\\r\\n.>');
   });

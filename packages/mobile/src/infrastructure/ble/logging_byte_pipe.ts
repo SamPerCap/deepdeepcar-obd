@@ -11,8 +11,8 @@ export function printableAscii(buf: Buffer): string {
     .replace(/[^\x20-\x7e\\]/g, '.');
 }
 
-/** Requests whose response identifies the car (VIN 09 02, UDS F190, serial no. F18C): their rx is not logged. */
-const IDENTIFYING_TX = /^(0902|22F190|22F18C)/;
+/** Requests whose response identifies the car (VIN 09 02, UDS F190, serial no. F18C, FAZIT F17C): their rx is not logged. */
+const IDENTIFYING_TX = /^(0902|22F190|22F18C|22F17C)/;
 
 /**
  * SPEC 0054 RF2 - BleBytePipe decorator that records each request with

@@ -5,7 +5,7 @@
  */
 
 /** Connection schema version = last migration of `db/migrations.ts` (PRAGMA user_version). A test ties it. */
-export const SCHEMA_VERSION = 2; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3)
+export const SCHEMA_VERSION = 3; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3); v3 = unit_identifications (SPEC 0061)
 
 /** Name of the on-device SQLite database file. */
 export const DB_NAME = 'coche.db';
@@ -162,4 +162,21 @@ export const CREATE_HISTORY_EVENTS_TABLE_SQL = `
 export const CREATE_HISTORY_EVENTS_INDEX_SQL = `
   CREATE INDEX IF NOT EXISTS idx_${HISTORY_EVENTS_TABLE}_created
   ON ${HISTORY_EVENTS_TABLE} (created_at);
+`;
+
+/**
+ * SPEC 0061 (migration v3): identification card of each control unit found by discovery
+ * (engine and gateway-routed units). One row per (vehicle, unit), replaced on every read;
+ * fields_json = the fields the unit answered (part number, software version, ...).
+ * A row also records that the unit is fitted, even when it answered no identification DID.
+ */
+export const UNIT_IDENTIFICATIONS_TABLE = 'unit_identifications';
+export const CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${UNIT_IDENTIFICATIONS_TABLE} (
+    vehicle_id TEXT NOT NULL,
+    ecu_address TEXT NOT NULL,
+    read_at INTEGER NOT NULL,
+    fields_json TEXT NOT NULL,
+    PRIMARY KEY (vehicle_id, ecu_address)
+  );
 `;

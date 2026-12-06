@@ -11,7 +11,8 @@ import {
   CREATE_RECORDING_FRAMES_TABLE_SQL,
   CREATE_HEALTH_BASELINES_TABLE_SQL,
   CREATE_HISTORY_EVENTS_TABLE_SQL,
-  CREATE_HISTORY_EVENTS_INDEX_SQL
+  CREATE_HISTORY_EVENTS_INDEX_SQL,
+  CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL
 } from '@/db/schema';
 
 /**
@@ -47,6 +48,11 @@ export const MIGRATIONS: readonly Migration[] = [
     // UI evolution, step 3: checks, fault readings and reports for the History tab.
     version: 2,
     statements: [CREATE_HISTORY_EVENTS_TABLE_SQL, CREATE_HISTORY_EVENTS_INDEX_SQL]
+  },
+  {
+    // SPEC 0061: identification card (and presence) of every control unit found by discovery.
+    version: 3,
+    statements: [CREATE_UNIT_IDENTIFICATIONS_TABLE_SQL]
   }
 ];
 

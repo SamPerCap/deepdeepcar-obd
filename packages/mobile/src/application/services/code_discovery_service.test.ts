@@ -10,7 +10,13 @@
  * includePidScan contracts called out in the SPEC 0028 architecture contract
  * (§4.1, CA1).
  */
+jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn() }));
+
 import { CodeDiscoveryService } from './code_discovery_service';
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
+import { DEFAULT_DISCOVERY_OPTIONS } from '@/config/discovery_options';
+import { DIAGNOSTIC_ECU_ADDRESSES } from '@/core/constants/ecu_names';
+import { logInfo } from '@/lib/logger';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import type { IObdPidScanner } from '@/core/interfaces/obd_pid_scanner';
@@ -235,5 +241,66 @@ describe('CodeDiscoveryService catalog DIDs (SPEC 0059 RF5)', () => {
     await service.discover({ vehicleId: 'v1', options: { signal: controller.signal } });
 
     expect(scanIds).not.toHaveBeenCalled();
+  });
+});
+
+describe('CodeDiscoveryService.discoverAll — gateway-routed units (SPEC 0061 RF4)', () => {
+  it('default addresses include the VAG units after 7E0..7E7', () => {
+    expect(DEFAULT_DISCOVERY_OPTIONS.ecuAddresses).toEqual(DIAGNOSTIC_ECU_ADDRESSES);
+    expect(DEFAULT_DISCOVERY_OPTIONS.ecuAddresses).toContain('714');
+  });
+
+  it('a present unit gets a persisted report without any DID sweep; previous codes are kept', async () => {
+    const { scanner: engineScanner } = buildDidScanner([]);
+    const unitScanner: IUdsDidScanner = { scanRange: jest.fn(), scanIds: jest.fn() };
+    const kept = DiscoveredCode.create({ kind: 'DID', id: '22D1', ecuAddress: '714', status: 'SUPPORTED', payloadLength: 1, sampleBytes: [1] });
+    const load = jest.fn(async (_v: string, ecu: string) => (ecu === '714' ? DiscoveryReport.create('v1', '714', [kept]) : null));
+    const save = jest.fn().mockResolvedValue(undefined);
+    const service = new CodeDiscoveryService(buildPidScanner([]), engineScanner, { save, load });
+
+    const reports = await service.discoverAll({
+      vehicleId: 'v1',
+      presence: { isPresent: async (ecu) => ecu === '710' || ecu === '714' },
+      scannerFor: () => unitScanner,
+      options: { ecuAddresses: ['7E0', '710', '714', '746'] }
+    });
+
+    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0', '710', '714']);
+    expect(unitScanner.scanRange).not.toHaveBeenCalled();
+    expect(unitScanner.scanIds).not.toHaveBeenCalled();
+    expect(reports[2].codes.map((c) => c.id)).toEqual(['22D1']);
+    expect(save.mock.calls.map((c) => (c[0] as DiscoveryReport).ecuAddress)).toEqual(['7E0', '710', '714']);
+  });
+
+  it('AdapterUnsupportedError on a unit is logged and skipped; the sweep goes on', async () => {
+    const { scanner } = buildDidScanner([]);
+    const { repo } = buildRepository(null);
+    const isPresent = jest.fn(async (ecu: string) => {
+      if (ecu === '714' || ecu === '710') throw new AdapterUnsupportedError('no receive filter');
+      return ecu === '7E1';
+    });
+    const service = new CodeDiscoveryService(buildPidScanner([]), scanner, repo);
+    const reports = await service.discoverAll({
+      vehicleId: 'v1',
+      presence: { isPresent },
+      scannerFor: () => scanner,
+      options: { ecuAddresses: ['7E0', '710', '714', '7E1'] }
+    });
+    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0', '7E1']);
+    expect(logInfo).toHaveBeenCalledWith('discovery', expect.stringMatching(/adapter/), expect.objectContaining({ ecu: '710' }));
+  });
+
+  it('other presence errors still propagate', async () => {
+    const { scanner } = buildDidScanner([]);
+    const { repo } = buildRepository(null);
+    const service = new CodeDiscoveryService(buildPidScanner([]), scanner, repo);
+    await expect(
+      service.discoverAll({
+        vehicleId: 'v1',
+        presence: { isPresent: async () => Promise.reject(new Error('link')) },
+        scannerFor: () => scanner,
+        options: { ecuAddresses: ['7E0', '714'] }
+      })
+    ).rejects.toThrow('link');
   });
 });

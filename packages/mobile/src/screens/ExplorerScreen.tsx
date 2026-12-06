@@ -52,6 +52,10 @@ import {
 import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { usePedalTravel } from '@/hooks/usePedalTravel';
+import { UnitCardsSection } from '@/components/UnitCardsSection';
+import { loadUnitIdentifications } from '@/services/unit_identification_repository';
+import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+import { unitCards, type UnitCard } from '@/lib/unit_card_view';
 
 const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
@@ -282,6 +286,7 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
  */
 export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.Element {
   const [items, setItems] = useState<ExplorerItem[] | null>(null);
+  const [units, setUnits] = useState<readonly UnitCard[]>([]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SensorsFilter>('all');
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -301,6 +306,10 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
     mountedRef.current = true;
     void loadExplorerItems().then((list) => {
       if (mountedRef.current) setItems(list);
+    });
+    // SPEC 0061: identification cards of the units found by the last discovery.
+    void loadUnitIdentifications(LOCAL_VEHICLE_ID).then((cards) => {
+      if (mountedRef.current) setUnits(unitCards(cards));
     });
     return () => {
       mountedRef.current = false;
@@ -477,6 +486,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={units.length > 0 ? <UnitCardsSection cards={units} /> : null}
         ListEmptyComponent={
           items === null ? null : (
             <Text testID="explorer-no-results" style={styles.notice}>

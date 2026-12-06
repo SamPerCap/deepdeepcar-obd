@@ -3,6 +3,7 @@ import { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import { ConnectionError } from '@/core/exceptions/connection_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { TimeoutError } from '@/core/exceptions/timeout_error';
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
 import {
   ELM327_CR,
   encodeUdsToElm327,
@@ -12,7 +13,7 @@ import {
   isStatusEcho
 } from '@/infrastructure/ble/elm327_codec';
 import { errorMeta } from '@/lib/error_meta';
-import { responseIdFor } from '@/core/constants/ecu_names';
+import { isGatewayUnit, responseIdFor } from '@/core/constants/ecu_names';
 import { logInfo, logWarn } from '@/lib/logger';
 
 export interface Elm327ConnectorOptions {
@@ -43,6 +44,14 @@ export const DEFAULT_ELM327_OPTIONS: Elm327ConnectorOptions = {
 /** P1-1: OBD services (SAE J1979) requested via broadcast; the rest (UDS 10/22/3E/19) go to the physical ECU. */
 const FUNCTIONAL_SERVICES = new Set([0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a]);
 
+/** SPEC 0061 RF2: what the adapter accepted at connect time (AT CRA / AT FC). */
+export interface AdapterCapabilities {
+  /** `AT CRA <id>` answered OK: responses of gateway-routed units can be let through. */
+  readonly canFilter: boolean;
+  /** `AT FC SM 0` answered OK (and no later FC setup was rejected): multi-frame answers from units. */
+  readonly canFlowControl: boolean;
+}
+
 /** SPEC 0045 RF5: only transient failures are retried; NO DATA, '?' or an NRC are final responses. */
 function isRetryable(error: unknown): boolean {
   if (error instanceof TimeoutError) return true;
@@ -67,6 +76,14 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   private currentHeader: string | null = null;
   /** false if the adapter or trace rejected the functional ATSH: everything goes to the physical header. */
   private functionalUsable = true;
+  /** SPEC 0061: probed once per connection, before the first gateway-unit request; false until then. */
+  private capabilitiesProbed = false;
+  private canFilter = false;
+  private canFlowControl = false;
+  /** SPEC 0061: gateway unit the receive filter / flow control currently point at (null = adapter defaults). */
+  private unitTarget: string | null = null;
+  /** true while AT FC SM 1 is active on the adapter. */
+  private flowControlOn = false;
 
   constructor(
     private readonly pipe: BleBytePipe,
@@ -103,9 +120,47 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         logWarn('elm327_connector', 'optional init command rejected; continuing', { cmd, ...errorMeta(error) });
       }
     }
+    this.capabilitiesProbed = false;
+    this.unitTarget = null;
+    this.flowControlOn = false;
     await this.runAtCommand('ATSH' + this.options.header);
     this.currentHeader = this.options.header;
     this.connected = true;
+  }
+
+  /** SPEC 0061 RF2: what the adapter accepted; null until the first gateway-unit request of this connection. */
+  capabilities(): AdapterCapabilities | null {
+    return this.capabilitiesProbed ? { canFilter: this.canFilter, canFlowControl: this.canFlowControl } : null;
+  }
+
+  /**
+   * SPEC 0061 RF2: once per connection, right before the first request to a gateway unit (lazy, so
+   * a connection that only talks to 7Ex is byte-identical to before). `AT CRA 7E8` then `AT CRA`
+   * (back to automatic filtering, so broadcast still hears every ECU) and `AT FC SM 0`. Any adapter
+   * answer other than OK only lowers the capability; only a link failure propagates. If the adapter
+   * takes `AT CRA 7E8` but not the bare reset, `AT AR` puts automatic filtering back (otherwise the
+   * filter would stay on 7E8 and broadcast would stop hearing the gearbox).
+   */
+  private async probeCapabilities(): Promise<void> {
+    this.capabilitiesProbed = true;
+    const filterOk = await this.tryAtCommands(['ATCRA7E8']);
+    const resetOk = filterOk && (await this.tryAtCommands(['ATCRA']));
+    if (filterOk && !resetOk) await this.tryAtCommands(['ATAR']); // best effort: back to automatic filtering
+    this.canFilter = resetOk;
+    this.canFlowControl = await this.tryAtCommands(['ATFCSM0']);
+    logInfo('elm327_connector', 'adapter capabilities', { canFilter: this.canFilter, canFlowControl: this.canFlowControl });
+  }
+
+  /** Runs the AT commands in order; false at the first adapter-side failure. */
+  private async tryAtCommands(cmds: readonly string[]): Promise<boolean> {
+    try {
+      for (const cmd of cmds) await this.runAtCommand(cmd);
+      return true;
+    } catch (error) {
+      if (error instanceof ConnectionError) throw error;
+      logWarn('elm327_connector', 'adapter capability not available', { cmds: cmds.join(' '), ...errorMeta(error) });
+      return false;
+    }
   }
 
   async disconnect(): Promise<void> {
@@ -116,7 +171,8 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   /**
    * SPEC 0057: `target` = physical request address of another ECU ('7E1'); applies to
    * UDS services only (OBD modes stay functional). With headers, the response of that
-   * ECU (target + 8) is returned; if only other ECUs answered, it is NO DATA for the target.
+   * ECU (`responseIdFor(target)`: +8 for 7Ex, the table for gateway units, SPEC 0061) is
+   * returned; if only other ECUs answered, it is NO DATA for the target.
    */
   async send(data: Buffer, target?: string): Promise<Buffer> {
     const messages = await this.sendAllEcu(data, target);
@@ -145,7 +201,17 @@ export class Elm327DeviceConnector implements IDeviceConnector {
       throw new ConnectionError('Elm327DeviceConnector.send() called before connect().');
     }
     const requestLine = Buffer.from(encodeUdsToElm327(data), 'ascii');
-    await this.selectHeader(data[0], target ?? this.options.header);
+    const physical = target ?? this.options.header;
+    const unit = !FUNCTIONAL_SERVICES.has(data[0]) && isGatewayUnit(physical) ? physical.toUpperCase() : null;
+    if (unit !== null && !this.capabilitiesProbed) await this.probeCapabilities();
+    if (unit !== null && !this.canFilter) {
+      throw new AdapterUnsupportedError(`ELM327: the adapter cannot filter responses from unit ${unit} (AT CRA rejected).`);
+    }
+    // Leaving a unit: drop its receive filter BEFORE the header changes, so a failed restore never
+    // leaves a 7Ex/7DF header behind a filter that only lets the unit through. Entering: header first.
+    if (unit === null) await this.selectReceive(null);
+    await this.selectHeader(data[0], unit ?? physical);
+    if (unit !== null) await this.selectReceive(unit);
     const retries = this.options.maxRetries ?? 1;
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
@@ -157,6 +223,10 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         return await this.sendOnce(data, requestLine);
       } catch (error) {
         lastError = error;
+        // SPEC 0061 RF3: without flow control a unit's multi-frame answer stops after the first frame.
+        if (unit !== null && !this.flowControlOn && error instanceof Elm327Error && /incomplete multi-frame/.test(error.message)) {
+          throw new AdapterUnsupportedError(`ELM327: multi-frame answer from unit ${unit} needs flow control the adapter does not support.`, error);
+        }
         if (!isRetryable(error)) throw error;
       }
     }
@@ -179,6 +249,39 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         await this.runAtCommand('ATSH' + physical);
         this.currentHeader = physical;
       }
+    }
+  }
+
+  /**
+   * SPEC 0061 RF3: receive filter and ISO-TP flow control for a gateway-routed unit (`unit`),
+   * or back to the adapter defaults (null: 7Ex or functional). Only sent when the active unit
+   * changes. An FC setup the adapter rejects degrades the session to single-frame reads.
+   */
+  private async selectReceive(unit: string | null): Promise<void> {
+    if (unit === this.unitTarget) return;
+    if (unit === null) {
+      await this.runAtCommand('ATCRA');
+      if (this.flowControlOn) await this.runAtCommand('ATFCSM0');
+      this.flowControlOn = false;
+      this.unitTarget = null;
+      return;
+    }
+    await this.runAtCommand('ATCRA' + (responseIdFor(unit) as string));
+    this.unitTarget = unit;
+    if (!this.canFlowControl) return;
+    try {
+      await this.runAtCommand('ATFCSH' + unit);
+      await this.runAtCommand('ATFCSD300000');
+      await this.runAtCommand('ATFCSM1');
+      this.flowControlOn = true;
+    } catch (error) {
+      if (!(error instanceof Elm327Error)) throw error;
+      this.canFlowControl = false;
+      this.flowControlOn = false;
+      logWarn('elm327_connector', 'flow control setup rejected; single-frame reads only', { unit, ...errorMeta(error) });
+      await this.runAtCommand('ATFCSM0').catch((e: unknown) => {
+        if (e instanceof ConnectionError) throw e; // only a link loss matters here
+      });
     }
   }
 

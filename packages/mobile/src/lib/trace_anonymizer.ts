@@ -1,7 +1,10 @@
 import { normalizeTxHex, type SessionTrace, type TraceFrame } from '@/core/value_objects/session_trace';
 
-/** Commands whose response identifies the car: VIN (OBD 09 02, UDS F190) and ECU serial no. (UDS F18C, SPEC 0054). */
-const VIN_REQUESTS: Readonly<Record<string, string>> = { '0902': '490201', '22F190': '62F190', '22F18C': '62F18C' };
+/**
+ * Commands whose response identifies the car: VIN (OBD 09 02, UDS F190), ECU serial no. (UDS F18C,
+ * SPEC 0054) and FAZIT id (UDS F17C, SPEC 0061; the app never sends it, masked in case a trace does).
+ */
+const VIN_REQUESTS: Readonly<Record<string, string>> = { '0902': '490201', '22F190': '62F190', '22F18C': '62F18C', '22F17C': '62F17C' };
 const MASKED_VIN = 'X'.repeat(17);
 const MAC_RE = /\b[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/gi;
 

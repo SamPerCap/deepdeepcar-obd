@@ -78,7 +78,8 @@ describe('initConnectionTables (RF0/RF5)', () => {
     // inserted after pinned_widgets (7→8). All previous DDL preserved.
     // SPEC 0044: recording_sessions + recording_frames appended (8→10).
     // SPEC 0052: health_baselines appended (10→11).
-    expect(mockExecCalls).toHaveLength(16); // PRAGMA read + 11 DDL v1 + seal 1 + 2 DDL v2 + seal 2
+    // SPEC 0061: migration v3 (unit_identifications) adds 1 DDL + its seal (16→18).
+    expect(mockExecCalls).toHaveLength(18); // PRAGMA read + 11 DDL v1 + seal 1 + 2 DDL v2 + seal 2 + 1 DDL v3 + seal 3
     mockExecCalls.shift();
     expect(mockExecCalls[0].sql).toContain(`CREATE TABLE IF NOT EXISTS ${PAIRED_DEVICES_TABLE}`);
     expect(mockExecCalls[1].sql).toContain('CREATE INDEX IF NOT EXISTS');

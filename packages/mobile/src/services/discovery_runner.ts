@@ -8,6 +8,12 @@ import { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
 import { TesterPresentEcuProbe } from '@/infrastructure/ecu_presence_probe';
 import { engineCatalogDids } from '@/infrastructure/sensor_catalog_loader';
+import { identifyUnit } from '@/application/services/unit_identification';
+import { connectorIdentificationPorts } from '@/infrastructure/unit_identification_ports';
+import { pruneUnitIdentifications, saveUnitIdentification } from '@/services/unit_identification_repository';
+import { ConnectionError } from '@/core/exceptions/connection_error';
+import { logWarn } from '@/lib/logger';
+import { errorMeta } from '@/lib/error_meta';
 
 /** The app's single vehicle (single-vehicle app). Catalog persistence key. Lives in config/vehicle.ts (SPEC 0059). */
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
@@ -49,6 +55,7 @@ export function withQueuedTransport<T extends object>(target: T, methodName: key
  * which is what Settings shows; the other ECUs' reports are persisted for the Explorer.
  * The engine also probes the catalog DIDs outside the sweep range (SPEC 0059).
  * Each request is its own mutex operation (the scanner passes the ECU address to send()).
+ * SPEC 0061: then every ECU found (engine and gateway units) gets its identification card.
  */
 export async function runDiscovery(
   session: VgateStack,
@@ -57,11 +64,37 @@ export async function runDiscovery(
   const queued = withQueuedTransport(session.connector, 'send');
   const didScanner = new UdsDidScanner(queued);
   const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository, engineCatalogDids());
-  const [engine] = await service.discoverAll({
+  const reports = await service.discoverAll({
     vehicleId: LOCAL_VEHICLE_ID,
     onProgress,
     presence: new TesterPresentEcuProbe(queued),
     scannerFor: () => didScanner
   });
-  return engine;
+  await identifyFoundUnits(session, reports.map((r) => r.ecuAddress));
+  return reports[0];
+}
+
+/**
+ * SPEC 0061 RF5: identification card of each ECU found, persisted per (vehicle, unit), and the
+ * cards of units not found this time are dropped. Every request is its own mutex op. A failed card
+ * is logged and never fails the discovery; a link loss stops it (the supervisor reconnects).
+ */
+export async function identifyFoundUnits(session: VgateStack, ecus: readonly string[]): Promise<void> {
+  const queuedSend = withQueuedTransport(session.connector, 'send');
+  const queuedSendAll = withQueuedTransport(session.connector, 'sendAllEcu');
+  const ports = connectorIdentificationPorts({
+    send: (data, target) => queuedSend.send(data, target),
+    sendAllEcu: (data, target) => queuedSendAll.sendAllEcu(data, target)
+  });
+  for (const ecu of ecus) {
+    try {
+      await saveUnitIdentification(LOCAL_VEHICLE_ID, await identifyUnit(ports, ecu));
+    } catch (error) {
+      if (error instanceof ConnectionError) throw error;
+      logWarn('discovery', 'unit identification not saved', { ecu, ...errorMeta(error) });
+    }
+  }
+  await pruneUnitIdentifications(LOCAL_VEHICLE_ID, ecus).catch((error: unknown) => {
+    logWarn('discovery', 'stale unit identifications not pruned', errorMeta(error));
+  });
 }

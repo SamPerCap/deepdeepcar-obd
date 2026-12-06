@@ -5,7 +5,7 @@
  * Plausible physical values, NOT calibrated against a real car.
  */
 
-export type ScenarioId = 'healthy' | 'vacuum_leak' | 'weak_battery' | 'overheating' | 'cleared_dtcs' | 'mil_on' | 'multi_ecu' | 'ignition_off';
+export type ScenarioId = 'healthy' | 'vacuum_leak' | 'weak_battery' | 'overheating' | 'cleared_dtcs' | 'mil_on' | 'multi_ecu' | 'ignition_off' | 'vag_gateway';
 
 export interface Scenario {
   readonly id: ScenarioId;
@@ -33,6 +33,8 @@ export interface Scenario {
   readonly tcmStoredDtcs: readonly string[];
   /** UI step 5a: ignition off. The adapter answers the AT commands, the ECU answers nothing (UNABLE TO CONNECT). */
   readonly ecuOff: boolean;
+  /** SPEC 0061: gateway-routed VAG units 710 (gateway) and 714 (cluster) answer behind J533. */
+  readonly vagUnits: boolean;
 }
 
 const BASE: Omit<Scenario, 'id' | 'label' | 'expect'> = {
@@ -53,7 +55,8 @@ const BASE: Omit<Scenario, 'id' | 'label' | 'expect'> = {
   minutesWithMil: 0,
   tcm: false,
   tcmStoredDtcs: [],
-  ecuOff: false
+  ecuOff: false,
+  vagUnits: false
 };
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
@@ -118,6 +121,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
     label: 'Contacto quitado',
     expect: 'El adaptador conecta pero la centralita no responde: la conexión falla en «ECU detectada» con la causa y Reintentar.',
     ecuOff: true
+  },
+  vag_gateway: {
+    ...BASE,
+    id: 'vag_gateway',
+    label: 'Pasarela y cuadro (VAG)',
+    expect: 'Además del motor responden la pasarela (710) y el cuadro de instrumentos (714); el cuadro da su referencia en varias tramas.',
+    vagUnits: true
   }
 };
 

@@ -10,6 +10,10 @@ import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { mergeCodes } from '@/application/services/code_merge';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DiscoveryOptions, DEFAULT_DISCOVERY_OPTIONS } from '@/config/discovery_options';
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
+import { isEngineFamily } from '@/core/constants/ecu_names';
+import { logInfo } from '@/lib/logger';
+import { errorMeta } from '@/lib/error_meta';
 
 const DEFAULT_ECU_ADDRESS = '7E0';
 
@@ -75,6 +79,8 @@ export class CodeDiscoveryService {
    * SPEC 0057: the engine as `discover` (PIDs + DIDs); every other address in
    * `options.ecuAddresses` gets a presence probe and, if it answers, a DID-only
    * sweep with its own persisted report. Returns the reports of the ECUs found.
+   * SPEC 0061: a present gateway-routed unit (non-7Ex) gets a persisted report WITHOUT a DID
+   * sweep (its previous codes kept); a unit the adapter cannot address is skipped with a log line.
    */
   async discoverAll(input: DiscoverAllInput): Promise<DiscoveryReport[]> {
     const opts: DiscoveryOptions = { ...DEFAULT_DISCOVERY_OPTIONS, ...input.options };
@@ -82,7 +88,11 @@ export class CodeDiscoveryService {
     for (const ecu of opts.ecuAddresses) {
       if (ecu === DEFAULT_ECU_ADDRESS) continue;
       if (opts.signal?.aborted) break;
-      if (!(await input.presence.isPresent(ecu))) continue;
+      if (!(await this.isPresent(input.presence, ecu))) continue;
+      if (!isEngineFamily(ecu)) {
+        reports.push(await this.persistPresence(input.vehicleId, ecu));
+        continue;
+      }
       const service = new CodeDiscoveryService(this.pidScanner, input.scannerFor(ecu), this.repository);
       const onProgress = input.onProgress;
       reports.push(
@@ -95,6 +105,24 @@ export class CodeDiscoveryService {
       );
     }
     return reports;
+  }
+
+  private async isPresent(presence: IEcuPresenceProbe, ecu: string): Promise<boolean> {
+    try {
+      return await presence.isPresent(ecu);
+    } catch (error) {
+      if (!(error instanceof AdapterUnsupportedError)) throw error;
+      logInfo('discovery', 'unit skipped: the adapter cannot address it', { ecu, ...errorMeta(error) });
+      return false;
+    }
+  }
+
+  /** SPEC 0061 RF4: presence of a gateway unit, keeping whatever a later SPEC already stored for it. */
+  private async persistPresence(vehicleId: string, ecu: string): Promise<DiscoveryReport> {
+    const previous = await this.repository.load(vehicleId, ecu);
+    const report = DiscoveryReport.create(vehicleId, ecu, [...(previous?.codes ?? [])]);
+    await this.repository.save(report);
+    return report;
   }
 
   private async scanPids(opts: DiscoveryOptions, ecu: string): Promise<DiscoveredCode[]> {
