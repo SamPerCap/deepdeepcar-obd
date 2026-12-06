@@ -44,6 +44,13 @@ describe('faultSummary', () => {
     expect(faultSummary(null, true).state).toBe('problem');
     expect(faultSummary(report([]), true).title).toMatch(/testigo/i);
   });
+  it('SPEC 0063: a unit that could not be read makes the read incomplete; one that does not offer it does not', () => {
+    const unit = (outcome: string) => ({ ecu: '714', unitName: 'Cuadro', outcome, dtcs: [] });
+    const unread = faultSummary({ ...report([]), units: [unit('no_answer')] } as Parameters<typeof faultSummary>[0], false);
+    expect(unread).toMatchObject({ state: 'unread', title: 'Lectura de averías incompleta' });
+    expect(unread.detail).toMatch(/1 centralita no se pudo leer/);
+    expect(faultSummary({ ...report([]), units: [unit('not_offered'), unit('ok')] } as Parameters<typeof faultSummary>[0], false).state).toBe('ok');
+  });
   it('confirmed = problem, with singular/plural count', () => {
     expect(faultSummary(report([dtc('P0301', 'stored')]), false).title).toBe('1 avería confirmada');
     expect(faultSummary(report([dtc('P0301', 'stored'), dtc('P0302', 'stored'), dtc('P0420', 'pending')]), false)).toMatchObject({

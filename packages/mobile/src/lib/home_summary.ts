@@ -99,7 +99,11 @@ export function faultSummary(dtc: DtcReport | null, milOn: boolean | null): Faul
   }
   const stored = dtc?.dtcs.filter((d) => d.status === 'stored').length ?? 0;
   const pending = dtc?.dtcs.filter((d) => d.status === 'pending').length ?? 0;
-  const failed = dtc && dtc.errors.length > 0 ? ' Algún modo de lectura no respondió.' : '';
+  // SPEC 0063: a unit that could not be read (not one that does not offer its memory) makes the read incomplete.
+  const unreadUnits = dtc?.units?.filter((u) => u.outcome !== 'ok' && u.outcome !== 'not_offered').length ?? 0;
+  const failed =
+    (dtc && dtc.errors.length > 0 ? ' Algún modo de lectura no respondió.' : '') +
+    (unreadUnits > 0 ? ` ${plural(unreadUnits, 'centralita no se pudo leer', 'centralitas no se pudieron leer')}.` : '');
   const pendingNote = pending > 0 ? ` Además, ${plural(pending, 'pendiente', 'pendientes')}.` : '';
   const milNote = milOn === true ? 'Testigo de motor encendido.' : milOn === false ? 'Testigo de motor apagado.' : 'Estado del testigo no leído.';
 
@@ -116,7 +120,7 @@ export function faultSummary(dtc: DtcReport | null, milOn: boolean | null): Faul
   if (!dtc) {
     return { state: 'unread', title: 'Testigo de motor apagado', detail: `Averías no leídas.${failed}` };
   }
-  if (dtc.errors.length > 0) {
+  if (dtc.errors.length > 0 || unreadUnits > 0) {
     return { state: 'unread', title: 'Lectura de averías incompleta', detail: `${milNote}${failed} Vuelve a leer con el contacto dado.` };
   }
   return { state: 'ok', title: 'Sin averías en la última lectura', detail: `${milNote}${failed}` };

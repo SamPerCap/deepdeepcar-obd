@@ -139,6 +139,27 @@ describe('fault report serialization', () => {
     const back = deserializeDtcReport(JSON.parse(JSON.stringify(serializeDtcReport(report))));
     expect(back.freezeFrame!.values[0].data.equals(Buffer.from([0x1a, 0xf8]))).toBe(true);
     expect(back.dtcs).toEqual(report.dtcs);
+    expect('units' in back || 'monitors' in back).toBe(false); // older events stay as they were
+  });
+
+  it('SPEC 0063: per-unit results (all outcomes) and mode 06 tests survive the round trip', () => {
+    const report: DtcReport = {
+      dtcs: [{ code: 'B1234', system: 'B', generic: false, status: 'stored', ecu: '714', source: 'uds', unitName: 'Cuadro de instrumentos', udsCode: 'B1234-1B', udsStatus: 9 } as DtcReport['dtcs'][number]],
+      freezeFrame: null,
+      errors: [],
+      units: [
+        { ecu: '714', unitName: 'Cuadro de instrumentos', outcome: 'ok', dtcs: [{ code: 'B1234-1B', saeCode: 'B1234', statusByte: 9, extendedHex: '5906' }] },
+        { ecu: '710', unitName: 'Pasarela', outcome: 'ok', dtcs: [] },
+        { ecu: '746', unitName: 'Climatización', outcome: 'not_offered', dtcs: [], message: 'La centralita no ofrece su memoria de averías' }
+      ],
+      monitors: [{ mid: 0xa3, tid: 0x0b, uasId: 0x24, value: 12, min: 0, max: 10, unit: '', scaled: true, pass: false }]
+    };
+    const back = deserializeDtcReport(JSON.parse(JSON.stringify(serializeDtcReport(report))));
+    expect(back).toEqual(report);
+    const notOffered = deserializeDtcReport(JSON.parse(JSON.stringify(serializeDtcReport({ ...report, monitors: null }))));
+    expect(notOffered.monitors).toBeNull();
+    const corrupt = { ...serializeDtcReport(report), units: [null, { ecu: 7 }, ...report.units!] } as unknown as Parameters<typeof deserializeDtcReport>[0];
+    expect(deserializeDtcReport(corrupt).units).toEqual(report.units);
   });
 });
 

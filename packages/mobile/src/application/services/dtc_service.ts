@@ -6,7 +6,10 @@ import {
   type DtcStatus
 } from '@/core/value_objects/dtc';
 import { describeDtc, type DtcInfo } from '@/infrastructure/dtc_catalog_loader';
-import { ecuName } from '@/core/constants/ecu_names';
+import { decodeDtcBytes, encodeDtc } from '@/core/value_objects/dtc';
+import type { UnitDtcResult } from '@/application/services/unit_dtc_service';
+import type { MonitorTest } from '@/core/value_objects/monitor_results';
+import { ecuName, ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
@@ -25,6 +28,16 @@ export interface ReportedDtc extends DtcInfo {
   readonly status: DtcStatus;
   /** Audit P1-1: CAN-ID of the ECU reporting it ('7E8'); null if the adapter gives no headers. */
   readonly ecu?: string | null;
+  /** SPEC 0063 RF4: 'uds' = read from a unit's own fault memory (19 02); absent = 'obd' (modes 03/07/0A). */
+  readonly source?: 'obd' | 'uds';
+  /** SPEC 0063 RF4: unit name for a UDS DTC («Cuadro de instrumentos»). */
+  readonly unitName?: string;
+  /** SPEC 0063 RF6: also reported by mode 0A (permanent DTC: survives a clear until the monitor passes). */
+  readonly permanent?: boolean;
+  /** SPEC 0063: full UDS code with failure type («B1234-1B»), its status byte and `19 06` raw hex. */
+  readonly udsCode?: string;
+  readonly udsStatus?: number;
+  readonly extendedHex?: string;
 }
 
 /** Audit P1-1: usual ECU name by its response CAN-ID (typical J1979 assignment, not guaranteed). */
@@ -50,6 +63,10 @@ export interface DtcReport {
   readonly freezeFrame: FreezeFrame | null;
   /** Modes that failed (e.g. ECU not implementing 07), to show it instead of hiding it. */
   readonly errors: readonly { mode: string; error: string }[];
+  /** SPEC 0063 RF2: per-unit fault-memory result (absent in reports that did not read the units). */
+  readonly units?: readonly UnitDtcResult[];
+  /** SPEC 0063 RF5: mode 06 results; null = the engine does not offer mode 06; absent = not read. */
+  readonly monitors?: readonly MonitorTest[] | null;
 }
 
 /** Freeze frame PIDs requested if the ECU stores them (those useful to understand the fault). */
@@ -65,15 +82,24 @@ function isNoData(error: unknown): boolean {
   return error instanceof Error && /NO DATA/.test(error.message);
 }
 
-async function readMode(requester: ObdRequester, mode: 0x03 | 0x07, errors: DtcReport['errors'][number][]): Promise<TaggedDtc[]> {
+/** SPEC 0063 RF6: a negative answer (`7F mode nrc`) from one ECU is that ECU saying «not supported». */
+const isNegative = (data: Buffer): boolean => data.length > 0 && data[0] === 0x7f;
+
+async function readMode(requester: ObdRequester, mode: 0x03 | 0x07 | 0x0a, errors: DtcReport['errors'][number][]): Promise<TaggedDtc[]> {
   try {
     if (requester.sendAllEcu) {
-      const messages = await requester.sendAllEcu(request(mode));
+      const messages = (await requester.sendAllEcu(request(mode))).filter((m) => !isNegative(m.data));
       return messages.flatMap((m) => parseDtcResponses([m.data], mode + 0x40).map((d) => ({ ...d, ecu: m.ecu })));
     }
-    return parseDtcResponses(await requester.sendAll(request(mode)), mode + 0x40).map((d) => ({ ...d, ecu: null }));
+    const responses = (await requester.sendAll(request(mode))).filter((r) => !isNegative(r));
+    return parseDtcResponses(responses, mode + 0x40).map((d) => ({ ...d, ecu: null }));
   } catch (error) {
     if (isNoData(error)) return []; // some ECUs answer NO DATA when there are no codes
+    if (mode === 0x0a) {
+      // SPEC 0063 RF6: mode 0A is optional on EU cars (NRC 0x11 seen on two of them): silently absent.
+      logInfo('dtc_service', 'mode 0A not read', errorMeta(error));
+      return [];
+    }
     logWarn('dtc_service', 'DTC mode read failed', { mode: `0${mode}`, ...errorMeta(error) });
     errors.push({ mode: `0${mode}`, error: errorMeta(error).errorMessage });
     return [];
@@ -112,19 +138,63 @@ export async function readDtcReport(requester: ObdRequester): Promise<DtcReport>
   const errors: DtcReport['errors'][number][] = [];
   const stored = await readMode(requester, 0x03, errors);
   const pending = await readMode(requester, 0x07, errors);
+  const permanent = await readMode(requester, 0x0a, errors);
   const key = (d: TaggedDtc): string => `${d.ecu ?? ''}:${d.code}`;
   const storedCodes = new Set(stored.map(key));
+  const pendingCodes = new Set(pending.map(key));
+  const permanentCodes = new Set(permanent.map(key));
   const withEcu = (d: TaggedDtc) => (d.ecu === null ? {} : { ecu: d.ecu });
+  const withPermanent = (d: TaggedDtc) => (permanentCodes.has(key(d)) ? { permanent: true } : {});
+  const describe = (d: TaggedDtc) => describeDtc({ code: d.code, system: d.system, generic: d.generic });
   const dtcs: ReportedDtc[] = [
-    ...stored.map((d) => ({ ...describeDtc({ code: d.code, system: d.system, generic: d.generic }), status: 'stored' as const, ...withEcu(d) })),
-    ...pending.filter((d) => !storedCodes.has(key(d))).map((d) => ({ ...describeDtc({ code: d.code, system: d.system, generic: d.generic }), status: 'pending' as const, ...withEcu(d) }))
+    ...stored.map((d) => ({ ...describe(d), status: 'stored' as const, ...withEcu(d), ...withPermanent(d) })),
+    ...pending.filter((d) => !storedCodes.has(key(d))).map((d) => ({ ...describe(d), status: 'pending' as const, ...withEcu(d), ...withPermanent(d) })),
+    // A permanent DTC missing from 03/07 (e.g. after a clear) is still a stored fault.
+    ...permanent
+      .filter((d) => !storedCodes.has(key(d)) && !pendingCodes.has(key(d)))
+      .map((d) => ({ ...describe(d), status: 'stored' as const, ...withEcu(d), permanent: true }))
   ];
   const freezeFrame = dtcs.length > 0 ? await readFreezeFrame(requester) : null;
   logInfo('dtc_service', 'DTC report', {
     stored: stored.map(key),
     pending: pending.map(key),
+    permanent: permanent.map(key),
     freezeFrameDtc: freezeFrame?.dtc?.code ?? null,
     errors: errors.length
   });
   return { dtcs, freezeFrame, errors };
+}
+
+/** SPEC 0063 RF4: text of a UDS DTC whose code the catalog does not describe (no invented texts). */
+export const ASK_A_WORKSHOP_TEXT = 'Consulta el código con un taller';
+
+/**
+ * SPEC 0063 RF4: the OBD report + every unit's fault memory + mode 06. A UDS DTC is added to `dtcs`
+ * with `source: 'uds'`, unless it is the engine's own code already reported by 03/07/0A (same SAE
+ * code from the engine): that one is kept once, as the OBD entry. P/U codes use the catalog
+ * description; B/C codes show «Consulta el código con un taller» with unknown severity.
+ * Confirmed (status bit 3) → 'stored', otherwise 'pending'.
+ */
+export function mergeUnitDtcs(report: DtcReport, units: readonly UnitDtcResult[], monitors: readonly MonitorTest[] | null): DtcReport {
+  const fromEngine = (ecu: string | null | undefined): boolean => ecu === undefined || ecu === null || ecu.toUpperCase() === '7E8';
+  const engineObdCodes = new Set(report.dtcs.filter((d) => d.source !== 'uds' && fromEngine(d.ecu)).map((d) => d.code));
+  const extra: ReportedDtc[] = [];
+  for (const unit of units) {
+    for (const entry of unit.dtcs) {
+      if (unit.ecu.toUpperCase() === ENGINE_ECU_ADDRESS && engineObdCodes.has(entry.saeCode)) continue;
+      const sae = decodeDtcBytes(...encodeDtc(entry.saeCode));
+      const info = sae.system === 'P' || sae.system === 'U' ? describeDtc(sae) : { ...sae, description: ASK_A_WORKSHOP_TEXT, severity: 'unknown' as const, known: false };
+      extra.push({
+        ...info,
+        status: (entry.statusByte & 0x08) !== 0 ? 'stored' : 'pending',
+        ecu: unit.ecu,
+        source: 'uds',
+        unitName: unit.unitName,
+        udsCode: entry.code,
+        udsStatus: entry.statusByte,
+        ...(entry.extendedHex ? { extendedHex: entry.extendedHex } : {})
+      });
+    }
+  }
+  return { ...report, dtcs: [...report.dtcs, ...extra], units, monitors };
 }

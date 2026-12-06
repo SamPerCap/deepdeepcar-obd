@@ -3954,6 +3954,20 @@ Screen shows the rotating 3D model
               <td>New tests: &lt;code&gt;elm327_device_connector.units.test.ts&lt;/code&gt;, &lt;code&gt;unit_identification.test.ts&lt;/code&gt;, &lt;code&gt;simulated_vag_gateway.test.ts&lt;/code&gt;, &lt;code&gt;unit_identification_repository.test.ts&lt;/code&gt;, &lt;code&gt;unit_card_view.test.ts&lt;/code&gt; + extended ecu_names, codec, discovery, migrations, anonymizer and Explorer suites</td>
               <td>Delta of multi-ECU discovery (0057). On the Ibiza 6F only the engine answers on 7E0..7E7; the other units (gateway 710, cluster 714, HVAC 746, ABS 713, airbag 715…) sit behind the gateway J533 and answer on request + 0x6A. The connector now addresses them with a receive filter (AT CRA) and ISO-TP flow control (AT FC), after a one-off capability probe of the adapter; if the adapter cannot filter, the units are skipped and everything else works as before. Discovery probes them with TesterPresent (presence only, no DID sweep) and reads each unit's identification (part number, software version, system name; engine CALID/CVN from mode 09), shown in Sensores › «Centralitas». Read-only; the FAZIT id (F17C) is never logged. Exercised with &lt;code&gt;SIM:vag_gateway&lt;/code&gt;.</td>
             </tr>
+            <tr>
+              <td><strong>0062</strong></td>
+              <td>Telemetry from units other than the engine (cluster, gateway, HVAC, ABS, airbag)</td>
+              <td>Implemented 2026-12-06 (headless + simulator); which DIDs answer on the car pending real-car verification</td>
+              <td>New tests: &lt;code&gt;obdb_unit_did_catalog.test.ts&lt;/code&gt;, &lt;code&gt;simulated_unit_dids.test.ts&lt;/code&gt;, &lt;code&gt;poll_plan.test.ts&lt;/code&gt;, &lt;code&gt;fuel_crosscheck.test.ts&lt;/code&gt; + extended catalog, discovery, identification, widget and live-reading suites</td>
+              <td>Delta of the OBDb catalog (0059) and the gateway units (0061). A catalog entry is now identified by (kind, code, unit), so the same DID on two units never mixes. 30 new OBDb Seat-Ibiza DIDs: cluster 714 (odometer, outside temperature, fuel level, service), gateway 710 (battery), HVAC 746, ABS 713, airbag 715 and three engine extras; entries not captured on a 6F say «Dato sin confirmar en este modelo». Discovery probes each present unit's own catalog DIDs; unit codes are read in their default session, grouped per unit and at most every 2 s. Sensores shows the engine's and the cluster's fuel litres side by side. Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0.</td>
+            </tr>
+            <tr>
+              <td><strong>0063</strong></td>
+              <td>Fault memory of every unit (UDS 0x19), engine self-tests (mode 06) and permanent codes (mode 0A)</td>
+              <td>Implemented 2026-12-06 (headless + simulator); which units answer and whether the engine offers mode 06 pending real-car verification</td>
+              <td>New tests: &lt;code&gt;uds_dtc.test.ts&lt;/code&gt;, &lt;code&gt;monitor_results.test.ts&lt;/code&gt;, &lt;code&gt;read_only_services.test.ts&lt;/code&gt;, &lt;code&gt;elm327_device_connector.read_only.test.ts&lt;/code&gt;, &lt;code&gt;unit_dtc_service.test.ts&lt;/code&gt;, &lt;code&gt;monitor_results_service.test.ts&lt;/code&gt;, &lt;code&gt;unit_dtc_view.test.ts&lt;/code&gt;, &lt;code&gt;simulated_unit_faults.test.ts&lt;/code&gt; + extended DTC, history, home and Health suites</td>
+              <td>Delta of the DTC report (0046). «Averías» now reads each present unit's own fault memory (19 02 FF; extended data 19 06 kept as raw hex) and groups the codes by unit, with «Sin averías» or the reason a unit could not be read. B/C codes say «Consulta el código con un taller» (no invented texts). Mode 0A tags permanent codes; mode 06 results (value against limits, pass/fail, Spanish monitor names) appear only when the engine answers 06 00. Every request goes through a read-only whitelist in the connector: clearing codes (14, mode 04), writes, routines, output tests and security access throw before reaching the bus.</td>
+            </tr>
           </tbody>
         </table>
 

@@ -1,4 +1,9 @@
-import { readDtcReport, type DtcReport } from '@/application/services/dtc_service';
+import { mergeUnitDtcs, readDtcReport, type DtcReport } from '@/application/services/dtc_service';
+import { readUnitDtcs } from '@/application/services/unit_dtc_service';
+import { readMonitorResults } from '@/application/services/monitor_results_service';
+import { loadUnitIdentifications } from '@/services/unit_identification_repository';
+import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import { runPreItv, type PreItvResult } from '@/application/services/pre_itv_service';
 import { runUsedCarCheck, type UsedCarResult } from '@/application/services/used_car_service';
 import { analyzeDrift, type DriftMetric, type DriftResult } from '@/application/services/drift_detection';
@@ -11,7 +16,28 @@ import { saveDtcReadEvent } from '@/services/history_repository';
  * Use cases of the Health screen already wired to the transport (P1-10): each
  * one takes the mutex once (`interactive` priority) and the screen only paints.
  */
-export const readDtcs = (): Promise<DtcReport> => withTransport((s) => readDtcReport(s.connector));
+export async function readDtcs(): Promise<DtcReport> {
+  const obd = await withTransport((s) => readDtcReport(s.connector));
+  // SPEC 0063: every request below is its own mutex op (never nested), so live polling interleaves.
+  const units = await presentUnits();
+  const unitResults = await readUnitDtcs({ request: (ecu, data) => withTransport((s) => s.connector.send(data, ecu)) }, units);
+  const monitors = await readMonitorResults({
+    request: async (data) => {
+      const messages = await withTransport((s) => s.connector.sendAllEcu(data));
+      const engine = messages.find((m) => m.ecu === '7E8') ?? messages[0];
+      if (!engine) throw new Error('NO DATA');
+      return engine.data;
+    }
+  });
+  return mergeUnitDtcs(obd, unitResults, monitors);
+}
+
+/** SPEC 0063: the engine plus every unit the last discovery identified (SPEC 0061 cards), engine first. */
+export async function presentUnits(): Promise<string[]> {
+  const cards = await loadUnitIdentifications(LOCAL_VEHICLE_ID);
+  const others = cards.map((c) => c.ecuAddress.toUpperCase()).filter((e) => e !== ENGINE_ECU_ADDRESS);
+  return [ENGINE_ECU_ADDRESS, ...[...new Set(others)].sort()];
+}
 export const checkPreItv = (): Promise<PreItvResult> => withTransport((s) => runPreItv(s.connector));
 export const checkUsedCar = (): Promise<UsedCarResult> => withTransport((s) => runUsedCarCheck(s.connector));
 

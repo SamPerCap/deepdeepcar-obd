@@ -143,6 +143,69 @@ const TCM_PIDS: Readonly<Record<number, PidEncoder>> = { 0x0d: (s) => [u8(s.spee
  * P1-1: ATH1/ATS0 format - each CAN frame with its CAN-ID and ISO-TP PCI visible,
  * padded to 8 bytes with 0xAA as real ECUs do.
  */
+/**
+ * SPEC 0063 RF7: fault memory of the simulated units (`19 02 FF`): DTC code, failure type, status.
+ * 714 has two (one confirmed: its `19 06` extended data answers; the list needs two CAN frames);
+ * 710 and 715 answer an empty list; 746 does not offer it (NRC 0x11).
+ */
+export const SIM_UNIT_FAULTS: Readonly<Record<string, ReadonlyArray<readonly [string, number, number]> | null>> = {
+  '714': [
+    ['B1234', 0x1b, 0x09], // testFailed + confirmed
+    ['U0155', 0x00, 0x24] // pending + failedSinceLastClear
+  ],
+  '710': [],
+  '715': [],
+  '746': null
+};
+/** Raw `19 06` record data after the DTC + status (VAG layout unverified: kept as hex by the app). */
+export const SIM_EXTENDED_DATA: readonly number[] = [0x01, 0x02, 0x02, 0x05, 0x03, 0x30, 0x39];
+
+/** SPEC 0063 RF7: engine mode 06 tests (MID, TID, UAS, value, min, max); A3 fails (12 misfires > 10). */
+export const SIM_MONITOR_TESTS: ReadonlyArray<readonly [number, number, number, number, number, number]> = [
+  [0x01, 0x01, 0x0b, 450, 100, 900],
+  [0x21, 0x80, 0x01, 3, 0, 10],
+  [0xa2, 0x0b, 0x24, 0, 0, 10],
+  [0xa3, 0x0b, 0x24, 12, 0, 10],
+  [0xa4, 0x0b, 0x24, 1, 0, 10]
+];
+
+/** `46 <base> A B C D`: test MIDs in this block + the next bitmap while a later test MID exists. */
+function monitorBitmap(base: number): number[] {
+  const bytes = [0, 0, 0, 0];
+  const mark = (mid: number): void => {
+    const i = mid - base - 1;
+    bytes[i >> 3] |= 0x80 >> (i & 7);
+  };
+  for (const [mid] of SIM_MONITOR_TESTS) if (mid > base && mid <= base + 0x20) mark(mid);
+  if (SIM_MONITOR_TESTS.some(([mid]) => mid > base + 0x20)) mark(base + 0x20);
+  return [0x46, base, ...bytes];
+}
+
+/** Engine mode 06 answer; null = NO DATA. */
+export function simMonitorAnswer(mid: number): number[] | null {
+  if (mid % 0x20 === 0) {
+    if (mid > 0 && !SIM_MONITOR_TESTS.some(([m]) => m > mid - 0x20)) return null;
+    return monitorBitmap(mid);
+  }
+  const blocks = SIM_MONITOR_TESTS.filter(([m]) => m === mid);
+  if (blocks.length === 0) return null;
+  const w = (n: number): number[] => [(n >> 8) & 0xff, n & 0xff];
+  return [0x46, ...blocks.flatMap(([m, tid, uas, v, min, max]) => [m, tid, uas, ...w(v), ...w(min), ...w(max)])];
+}
+
+/** SPEC 0063 RF7: ReadDTCInformation of a simulated unit (only sub-functions 02 and 06 have data). */
+function unitFaultReply(request: string, bytes: number[]): number[] {
+  const faults = SIM_UNIT_FAULTS[request];
+  if (faults === null || faults === undefined) return [0x7f, 0x19, 0x11];
+  const records = faults.map(([code, ftb, status]) => [...encodeDtc(code), ftb, status]);
+  if (bytes[1] === 0x02) return [0x59, 0x02, 0xff, ...records.flat()];
+  if (bytes[1] === 0x06 && bytes.length >= 5) {
+    const rec = records.find((r) => r[0] === bytes[2] && r[1] === bytes[3] && r[2] === bytes[4]);
+    return rec ? [0x59, 0x06, ...rec, ...SIM_EXTENDED_DATA] : [0x7f, 0x19, 0x31];
+  }
+  return [0x7f, 0x19, 0x12];
+}
+
 export function formatResponseWithHeaders(canId: string, bytes: number[]): string {
   const pad = (b: number[]): number[] => [...b, ...Array(Math.max(0, 8 - b.length)).fill(0xaa)];
   if (bytes.length <= 7) return canId + hex(pad([bytes.length, ...bytes]));
@@ -325,6 +388,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
   private unitReply(request: string, bytes: number[]): number[] | null {
     const [service] = bytes;
     if (service === 0x3e) return [0x7e, 0x00];
+    if (service === 0x19) return unitFaultReply(request, bytes);
     if (service !== 0x22 || bytes.length < 3) return [0x7f, service, 0x11]; // serviceNotSupported
     const did = (bytes[1] << 8) | bytes[2];
     const ascii = (s: string): number[] => [...Buffer.from(s, 'ascii')];
@@ -395,6 +459,16 @@ export class SimulatedEcuPipe implements BleBytePipe {
         return [0x7e, 0x00]; // TesterPresent positivo
       case 0x22:
         return this.engineDid((bytes[1] << 8) | bytes[2]);
+      // SPEC 0063 RF7 (vag_gateway only): own fault memory = its stored DTCs, mode 06, NRC 0x11 to 0A.
+      case 0x19:
+        if (!sc.vagUnits || pid !== 0x02) return 'NO DATA';
+        return [0x59, 0x02, 0xff, ...sc.storedDtcs.flatMap((c) => [...encodeDtc(c), 0x00, 0x09])];
+      case 0x06: {
+        const answer = sc.vagUnits ? simMonitorAnswer(pid ?? 0) : null;
+        return answer ?? 'NO DATA';
+      }
+      case 0x0a:
+        return sc.vagUnits ? [0x7f, 0x0a, 0x11] : 'NO DATA';
       default:
         return 'NO DATA';
     }

@@ -162,20 +162,35 @@ export interface StoredDtcReport {
   dtcs: DtcReport['dtcs'];
   freezeFrame: { dtc: NonNullable<DtcReport['freezeFrame']>['dtc']; values: { pid: number; hex: string }[] } | null;
   errors: DtcReport['errors'];
+  /** SPEC 0063: per-unit result and mode 06 tests (absent in older events). */
+  units?: DtcReport['units'];
+  monitors?: DtcReport['monitors'];
 }
 
 export function serializeDtcReport(r: DtcReport): StoredDtcReport {
   return {
     dtcs: r.dtcs,
     freezeFrame: r.freezeFrame ? { dtc: r.freezeFrame.dtc, values: r.freezeFrame.values.map((v) => ({ pid: v.pid, hex: Buffer.from(v.data).toString('hex') })) } : null,
-    errors: r.errors
+    errors: r.errors,
+    ...(r.units !== undefined ? { units: r.units } : {}),
+    ...(r.monitors !== undefined ? { monitors: r.monitors } : {})
   };
+}
+
+type StoredUnit = NonNullable<DtcReport['units']>[number];
+/** SPEC 0063: a malformed stored unit is dropped, never crashes the history detail. */
+function isStoredUnit(u: unknown): u is StoredUnit {
+  if (u === null || typeof u !== 'object') return false;
+  const o = u as Record<string, unknown>;
+  return typeof o.ecu === 'string' && typeof o.unitName === 'string' && typeof o.outcome === 'string' && Array.isArray(o.dtcs);
 }
 
 export function deserializeDtcReport(s: StoredDtcReport): DtcReport {
   return {
     dtcs: s.dtcs,
     freezeFrame: s.freezeFrame ? { dtc: s.freezeFrame.dtc, values: s.freezeFrame.values.map((v) => ({ pid: v.pid, data: Buffer.from(v.hex, 'hex') })) } : null,
-    errors: s.errors
+    errors: s.errors,
+    ...(Array.isArray(s.units) ? { units: s.units.filter(isStoredUnit) } : {}),
+    ...(s.monitors === null || Array.isArray(s.monitors) ? { monitors: s.monitors } : {})
   };
 }

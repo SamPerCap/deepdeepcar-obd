@@ -6,6 +6,12 @@ jest.mock('@/services/sensor_reader', () => ({
   withTransport: (...a: unknown[]) => mockWithTransport(...a),
   decodePidData: () => ({ name: 'RPM', value: 1726, unit: 'rpm' })
 }));
+// SPEC 0063: the per-unit fault memory and mode 06 reads are stubbed; withTransport only serves the OBD report.
+const mockReadUnitDtcs = jest.fn(async (..._a: unknown[]): Promise<unknown[]> => []);
+const mockReadMonitors = jest.fn(async (..._a: unknown[]): Promise<unknown> => null);
+jest.mock('@/application/services/unit_dtc_service', () => ({ readUnitDtcs: (...a: unknown[]) => mockReadUnitDtcs(...a) }));
+jest.mock('@/application/services/monitor_results_service', () => ({ readMonitorResults: (...a: unknown[]) => mockReadMonitors(...a) }));
+jest.mock('@/services/unit_identification_repository', () => ({ loadUnitIdentifications: async () => [] }));
 let mockStatus = 'connected';
 jest.mock('@/store/device_store', () => ({
   useDeviceStore: (sel: (s: { connectionStatus: string }) => unknown) => sel({ connectionStatus: mockStatus })
@@ -36,6 +42,8 @@ import { useCopilotStore } from '@/store/copilot_store';
 
 beforeEach(() => {
   mockWithTransport.mockReset();
+  mockReadUnitDtcs.mockReset().mockResolvedValue([]);
+  mockReadMonitors.mockReset().mockResolvedValue(null);
   mockStatus = 'connected';
   useDrivingStore.getState().reset();
   useCopilotStore.setState({ enabled: false });
@@ -304,6 +312,34 @@ describe('HealthScreen — informe (SPEC 0053)', () => {
     await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
     fireEvent.press(getByTestId('health-report-action'));
     await waitFor(() => expect(mockExportReport).toHaveBeenCalled());
-    expect((mockExportReport.mock.calls[0][0] as { dtc: unknown }).dtc).toEqual({ dtcs: [], freezeFrame: null, errors: [] });
+    expect((mockExportReport.mock.calls[0][0] as { dtc: unknown }).dtc).toEqual({ dtcs: [], freezeFrame: null, errors: [], units: [], monitors: null });
+  });
+});
+
+describe('HealthScreen — fault memory per unit and self-test results (SPEC 0063)', () => {
+  it('groups by unit, «Sin averías» and «no ofrece» per unit, mode 06 rows only when answered', async () => {
+    mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
+    mockReadUnitDtcs.mockResolvedValue([
+      { ecu: '7E0', unitName: 'Motor', outcome: 'ok', dtcs: [] },
+      { ecu: '710', unitName: 'Pasarela', outcome: 'ok', dtcs: [] },
+      { ecu: '714', unitName: 'Cuadro de instrumentos', outcome: 'ok', dtcs: [{ code: 'B1234-1B', saeCode: 'B1234', statusByte: 0x09, extendedHex: '590601' }] },
+      { ecu: '746', unitName: 'Climatización', outcome: 'not_offered', dtcs: [], message: 'La centralita no ofrece su memoria de averías' }
+    ]);
+    mockReadMonitors.mockResolvedValue([{ mid: 0xa3, tid: 0x0b, uasId: 0x24, value: 12, min: 0, max: 10, unit: '', scaled: true, pass: false }]);
+    const { getByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-unit-714')).toBeTruthy());
+    expect(getByTestId('health-dtc-unit-710-note').props.children).toBe('Sin averías');
+    expect(getByTestId('health-dtc-unit-746-note').props.children).toBe('La centralita no ofrece su memoria de averías');
+    expect(getByTestId('health-dtc-714-B1234').props.accessibilityLabel).toMatch(/B1234-1B · confirmada/);
+    expect(getByTestId('health-monitor-163:11').props.accessibilityLabel).toMatch(/Fallos de encendido cilindro 2 · prueba 0B · fallida/);
+  });
+
+  it('no self-test section when mode 06 is not offered', async () => {
+    mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
+    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    fireEvent.press(getByTestId('health-dtc-action'));
+    await waitFor(() => expect(getByTestId('health-dtc-unit-engine')).toBeTruthy());
+    expect(queryByTestId('health-monitors')).toBeNull();
   });
 });

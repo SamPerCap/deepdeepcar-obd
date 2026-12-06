@@ -4,6 +4,7 @@ import { ConnectionError } from '@/core/exceptions/connection_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { TimeoutError } from '@/core/exceptions/timeout_error';
 import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
+import { assertReadOnlyRequest } from '@/core/constants/read_only_services';
 import {
   ELM327_CR,
   encodeUdsToElm327,
@@ -200,6 +201,8 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     if (!this.connected) {
       throw new ConnectionError('Elm327DeviceConnector.send() called before connect().');
     }
+    // SPEC 0063 RF3: read-only whitelist, checked before any byte (header included) reaches the adapter.
+    assertReadOnlyRequest(data);
     const requestLine = Buffer.from(encodeUdsToElm327(data), 'ascii');
     const physical = target ?? this.options.header;
     const unit = !FUNCTIONAL_SERVICES.has(data[0]) && isGatewayUnit(physical) ? physical.toUpperCase() : null;

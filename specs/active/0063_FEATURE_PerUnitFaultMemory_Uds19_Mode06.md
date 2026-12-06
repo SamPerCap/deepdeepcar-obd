@@ -1,6 +1,6 @@
 # SPEC 0063 — Fault memory of every control unit (UDS 0x19) and on-board monitor results (mode 06)
 
-Status: backlog · Estimated effort: M (2 days) · Depends on: 0061 (units present + per-unit addressing with flow control), 0046 (DTC report, catalog, freeze frame) · Research: `docs/research/2026-12-05_ecu_functions.md` §3.2, §4.2, §4.3
+Status: active (headless part done; AC6/AC7 pending on the car) · Estimated effort: M (2 days) · Depends on: 0061 (units present + per-unit addressing with flow control), 0046 (DTC report, catalog, freeze frame) · Research: `docs/research/2026-12-05_ecu_functions.md` §3.2, §4.2, §4.3
 
 ## Objective
 
@@ -31,17 +31,31 @@ Modes 03/07 only show the emissions faults the engine reports. A warning on the 
 
 ## Acceptance criteria
 
-- [ ] AC1 Parser table test: availability mask, 0/1/N DTCs, status flags, code strings computed programmatically (§14), truncated response rejected.
-- [ ] AC2 Whitelist: `19 02` passes, `19 05`, `14 FF FF FF` and mode `04` throw without a bus write.
-- [ ] AC3 Per-unit read with the simulator: 714 two DTCs grouped under «Cuadro de instrumentos», 710 «Sin averías», a unit answering 0x11 shows the «no ofrece» text; history saves all three.
-- [ ] AC4 Mode 06 parser: 9-byte blocks with min/max, UAS scaling for the subset, pass/fail; simulator shows the A3 failure.
-- [ ] AC5 Mode 0A NRC 0x11 leaves the report unchanged.
+- [x] AC1 Parser table test: availability mask, 0/1/N DTCs, status flags, code strings computed programmatically (§14), truncated response rejected. — `uds_dtc.test.ts`
+- [x] AC2 Whitelist: `19 02` passes, `19 05`, `14 FF FF FF` and mode `04` throw without a bus write. — `read_only_services.test.ts`, `elm327_device_connector.read_only.test.ts`
+- [x] AC3 Per-unit read with the simulator: 714 two DTCs grouped under «Cuadro de instrumentos», 710 «Sin averías», a unit answering 0x11 shows the «no ofrece» text; history saves all three. — `simulated_unit_faults.test.ts`, `HealthScreen.test.tsx`, `history_timeline.test.ts`
+- [x] AC4 Mode 06 parser: 9-byte blocks with min/max, UAS scaling for the subset, pass/fail; simulator shows the A3 failure. — `monitor_results.test.ts`, `monitor_results_service.test.ts`, `simulated_unit_faults.test.ts`
+- [x] AC5 Mode 0A NRC 0x11 leaves the report unchanged. — `dtc_service.test.ts` (mode 0A), `simulated_unit_faults.test.ts`
 - [ ] AC6 Real car: which units answer `19 02` and with what (compare with the dash warnings) — **manual user verification**.
 - [ ] AC7 Real car: whether the engine answers `06 00` and which MIDs — **manual user verification**.
 
 ## Scope reconciliation
 
 Deterministic (headless): RF1-RF7, AC1-AC5. Requires hardware (deferred to the user): AC6, AC7. If the car does not support mode 06, RF5 stays in the code but its section never shows.
+
+Done 2026-12-06 (headless): RF1-RF7, AC1-AC5 verified by tests. Pending, **manual user verification** on the car: AC6 (which units answer `19 02 FF` and whether their codes match the dash warnings), AC7 (whether the engine answers `06 00` and which MIDs).
+
+Deviations:
+- 0x19 is sent in the default session (ISO 14229 allows it): no `ensureSession` per unit, no keep-alive timers, same as the 0062 unit DIDs.
+- Present units = the identification cards SPEC 0061 stores; before the first discovery only the engine is read.
+- An extra outcome `unreachable` («El adaptador no puede dirigirse a esta centralita») separates an adapter without `AT CRA` from a multi-frame answer without flow control (`too_long`).
+- «Resultados de autodiagnóstico» is shown inside «Averías» (it comes from the same read), not in «Salud del coche».
+- A permanent (0A) code missing from 03/07 is listed as stored with the «permanente» tag.
+- The connector whitelist lives in `core/constants/read_only_services.ts` (called first in `sendAllEcu`); `dtc_service.ts:request` keeps its own mode check.
+
+## Closing notes
+
+Per-unit fault memory, mode 06 and mode 0A read-only behind a connector whitelist; check.ps1 green (174 suites, 2342 tests). Real-car answers (AC6/AC7) decide whether mode 06 stays visible.
 
 ## Affected files (from `.claude/PROJECT_MAP.md`)
 

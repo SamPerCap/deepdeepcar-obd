@@ -11,6 +11,7 @@ import { decodePidData } from '@/services/sensor_reader';
 import { DTC_DISCLAIMER, SEVERITY_LABEL, VERDICT_LABEL, formatValue, type Traffic } from '@/lib/health_view';
 import { severityBadge, trafficBadge } from '@/lib/status_badge';
 import { DTC_GLOSSARY, dtcNextStep, dtcSummary, sortDtcs } from '@/lib/dtc_advice';
+import { groupDtcsByUnit, monitorRows, unitDtcLabel } from '@/lib/unit_dtc_view';
 import { DRIVING_BLOCKED_MESSAGE } from '@/lib/driving_mode';
 import { useDrivingRestricted } from '@/store/driving_store';
 import { CopilotToggle } from '@/components/CopilotToggle';
@@ -63,7 +64,28 @@ function DtcSection({ connected }: { connected: boolean }): React.JSX.Element {
           </Text>
         </View>
       ) : null}
-      {result
+      {result && result.units !== undefined
+        ? groupDtcsByUnit(result).map((g) => (
+            <View key={g.key} testID={`health-dtc-unit-${g.key}`}>
+              <Text style={sectionStyles.subtitle}>{g.title}</Text>
+              {g.note ? (
+                <Text testID={`health-dtc-unit-${g.key}-note`} style={sectionStyles.muted}>
+                  {g.note}
+                </Text>
+              ) : null}
+              {g.dtcs.map((d) => (
+                <StatusRow
+                  key={`${d.ecu ?? ''}:${d.udsCode ?? d.code}`}
+                  testID={g.key === 'engine' ? `health-dtc-${d.code}` : `health-dtc-${g.key}-${d.code}`}
+                  label={unitDtcLabel(d)}
+                  detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.${d.extendedHex ? ` Datos ampliados: ${d.extendedHex}` : ''}`}
+                  badge={severityBadge(d.severity)}
+                />
+              ))}
+            </View>
+          ))
+        : null}
+      {result && result.units === undefined
         ? sortDtcs(result.dtcs).map((d) => (
             <StatusRow
               key={`${d.ecu ?? ''}:${d.code}`}
@@ -98,6 +120,21 @@ function DtcSection({ connected }: { connected: boolean }): React.JSX.Element {
             );
           })}
         </>
+      ) : null}
+      {result?.monitors ? (
+        <View testID="health-monitors">
+          <Text style={sectionStyles.subtitle}>Resultados de autodiagnóstico</Text>
+          {result.monitors.length === 0 ? <Text style={sectionStyles.muted}>El motor no tiene resultados guardados.</Text> : null}
+          {monitorRows(result.monitors).map((m) => (
+            <StatusRow
+              key={m.key}
+              testID={`health-monitor-${m.key}`}
+              label={m.label}
+              detail={m.detail}
+              badge={trafficBadge(m.pass ? 'green' : 'red')}
+            />
+          ))}
+        </View>
       ) : null}
       {result?.errors.map((e) => (
         <Text key={e.mode} style={sectionStyles.error}>

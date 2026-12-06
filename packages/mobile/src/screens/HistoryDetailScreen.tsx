@@ -15,6 +15,7 @@ import { dateTimeLabel, HISTORY_KIND_TITLES, REPORT_SECTION_LABELS, formatDurati
 import { trafficBadge, severityBadge } from '@/lib/status_badge';
 import { DTC_DISCLAIMER, formatValue } from '@/lib/health_view';
 import { sortDtcs } from '@/lib/dtc_advice';
+import { groupDtcsByUnit } from '@/lib/unit_dtc_view';
 import { humanizeError } from '@/lib/humanize_error';
 import { errorMeta } from '@/lib/error_meta';
 import { logError } from '@/lib/logger';
@@ -160,13 +161,22 @@ function DtcDetail({ report }: { report: DtcReport }): React.JSX.Element {
   return (
     <View testID="detail-dtc" style={styles.section}>
       {report.dtcs.length === 0 ? <Text style={styles.body}>No había averías registradas ni pendientes.</Text> : null}
+      {report.units !== undefined
+        ? groupDtcsByUnit(report)
+            .filter((g) => g.note)
+            .map((g) => (
+              <Text key={g.key} testID={`detail-dtc-unit-${g.key}`} style={styles.body}>
+                {g.title}: {g.note}
+              </Text>
+            ))
+        : null}
       {sortDtcs(report.dtcs).map((d) => {
         const b = severityBadge(d.severity);
-        const ecu = ecuLabel(d.ecu);
+        const ecu = d.unitName ?? ecuLabel(d.ecu);
         return (
           <View key={`${d.code}-${d.status}-${d.ecu ?? ''}`} style={styles.card}>
             <Text style={styles.label}>
-              {d.code} · {d.status === 'stored' ? 'confirmado' : 'pendiente'}
+              {d.udsCode ?? d.code} · {d.status === 'stored' ? 'confirmado' : 'pendiente'}
               {ecu ? ` · ${ecu}` : ''}
             </Text>
             <Text style={styles.body}>{d.description}</Text>
