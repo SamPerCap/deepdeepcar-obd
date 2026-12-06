@@ -9,7 +9,8 @@ export function anonymizeText(text: string): string {
   return text.replace(MAC_RE, '[mac]').replace(VIN_RE, MASKED_VIN);
 }
 
-function anonymizeValue(value: unknown): unknown {
+/** Recursive copy of any JSON-like value with VIN/MAC masked in every string (SPEC 0064: bundle context). */
+export function anonymizeValue(value: unknown): unknown {
   if (typeof value === 'string') return anonymizeText(value);
   if (Array.isArray(value)) return value.map(anonymizeValue);
   if (value && typeof value === 'object') {

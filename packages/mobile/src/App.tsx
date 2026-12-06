@@ -10,6 +10,8 @@ import { installGlobalErrorHandlers } from '@/services/global_error_handlers';
 import { runStartupHousekeeping } from '@/services/app_startup';
 import { AlertMonitor } from '@/hooks/useAlertMonitor';
 import { InAppAlertBanner } from '@/components/InAppAlertBanner';
+import { createRouteChangeDetector, type NavStateLike } from '@/lib/nav_log';
+import { logInfo } from '@/lib/logger';
 
 // Keep the splash visible while custom fonts load (SPEC 0025 RF2).
 void SplashScreen.preventAutoHideAsync();
@@ -17,6 +19,12 @@ void SplashScreen.preventAutoHideAsync();
 installGlobalErrorHandlers();
 // Audit 2026-11-29 R2: log purge at startup and queue flush when going to the background.
 runStartupHousekeeping();
+// SPEC 0064 RF6: every screen change is one log row (tag `nav`) in the diagnostics bundle.
+const routeChanged = createRouteChangeDetector();
+function logNavigation(state: NavStateLike | undefined): void {
+  const route = routeChanged(state);
+  if (route) logInfo('nav', 'screen', { ...route });
+}
 
 /**
  * App root (SPEC 0008, D1; SPEC 0025 RF2 font loading). Loads the Revlink
@@ -46,7 +54,7 @@ export default function App(): React.JSX.Element | null {
   return (
     <View style={{ flex: 1 }} onLayout={onLayoutRootView}>
       <SafeAreaProvider>
-        <NavigationContainer>
+        <NavigationContainer onStateChange={logNavigation}>
           <RootNavigator />
           {/* SPEC 0050: live alerts while connected, on any screen. */}
           <AlertMonitor />

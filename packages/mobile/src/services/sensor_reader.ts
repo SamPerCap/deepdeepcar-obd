@@ -5,6 +5,7 @@ import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
+import { failureReason, sampleReading } from '@/services/reading_sampler';
 import { ProtocolError } from '@/core/exceptions/protocol_error';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
@@ -289,6 +290,31 @@ function rawDto(did: string, data: Buffer): SensorReadingResponseDTO {
  *   UDSNegativeResponseError/InvalidSensorDataError on malformed responses.
  */
 export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> {
+  const started = Date.now();
+  const key = sampleKey(ref);
+  try {
+    const dto = await readCodeUnsampled(ref);
+    sampleReading(key, { ok: true, value: dto.value, unit: dto.unit, latencyMs: Date.now() - started });
+    return dto;
+  } catch (error) {
+    // SPEC 0064 RF5: every outcome feeds the readings windows of the bundle (not «no session»: nothing was asked).
+    if (!(error instanceof NoActiveSessionError)) {
+      sampleReading(key, { ok: false, reason: failureReason(error), latencyMs: Date.now() - started });
+    }
+    throw error;
+  }
+}
+
+/** refKey that never throws (an invalid ref must keep its own error). */
+function sampleKey(ref: CodeRef): string {
+  try {
+    return refKey(ref);
+  } catch {
+    return `${String(ref.kind)}:${String(ref.code)}`;
+  }
+}
+
+async function readCodeUnsampled(ref: CodeRef): Promise<SensorReadingResponseDTO> {
   const session = requireSession();
   assertValidCode(ref);
   const key = refKey(ref);
