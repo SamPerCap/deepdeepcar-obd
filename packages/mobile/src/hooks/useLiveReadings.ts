@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { readCodeByRef } from '@/services/sensor_reader';
+import { planPollCycle } from '@/lib/poll_plan';
 
 export interface LiveReadingsState {
   [ref: string]: SensorReadingResponseDTO | null;
@@ -25,6 +26,8 @@ function nullMap(refs: readonly string[]): LiveReadingsState {
  * no session → null (no-data). Clears the interval on unmount.
  * `read` is injectable for tests. `enabled=false` stops polling without clearing
  * the last readings (R3: screen without focus or app in the background).
+ * SPEC 0062 RF5: each tick reads refs grouped per unit (one header switch per unit) and a
+ * gateway-unit code at most every NON_ENGINE_POLL_MS; a skipped code keeps its last reading.
  */
 export function useLiveReadings(
   refs: readonly string[],
@@ -53,16 +56,18 @@ export function useLiveReadings(
     }
     let cancelled = false;
     let inFlight = false;
+    const polledAt = new Map<string, number>();
     const tick = async (): Promise<void> => {
       if (inFlight) {
         return;
       }
       inFlight = true;
       try {
-        for (const ref of current) {
+        for (const ref of planPollCycle(current, polledAt, Date.now())) {
           if (cancelled) {
             return;
           }
+          polledAt.set(ref, Date.now());
           try {
             const r = await readRef.current(ref);
             if (!cancelled) {

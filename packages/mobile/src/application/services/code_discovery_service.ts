@@ -42,12 +42,15 @@ export class CodeDiscoveryService {
    * @param engineCatalogDids SPEC 0059: DIDs of the bundled catalog (OBDb, VAG curated) that are
    *   probed on the ENGINE on top of `didRange`; the ones inside the range are not probed twice.
    *   Other ECUs never get them (a DID number means something else on another ECU).
+   * @param unitCatalogDids SPEC 0062 RF4: per gateway-routed unit ('714'), the only DIDs probed there
+   *   when it is present (its own catalog entries; no range sweep).
    */
   constructor(
     private readonly pidScanner: IObdPidScanner,
     private readonly didScanner: IUdsDidScanner,
     private readonly repository: ICodeCatalogRepository,
-    private readonly engineCatalogDids: readonly number[] = []
+    private readonly engineCatalogDids: readonly number[] = [],
+    private readonly unitCatalogDids: Readonly<Record<string, readonly number[]>> = {}
   ) {}
 
   async discover(input: DiscoverInput): Promise<DiscoveryReport> {
@@ -81,6 +84,7 @@ export class CodeDiscoveryService {
    * sweep with its own persisted report. Returns the reports of the ECUs found.
    * SPEC 0061: a present gateway-routed unit (non-7Ex) gets a persisted report WITHOUT a DID
    * sweep (its previous codes kept); a unit the adapter cannot address is skipped with a log line.
+   * SPEC 0062 RF4: that report also probes the unit's own catalog DIDs, merged with what it had.
    */
   async discoverAll(input: DiscoverAllInput): Promise<DiscoveryReport[]> {
     const opts: DiscoveryOptions = { ...DEFAULT_DISCOVERY_OPTIONS, ...input.options };
@@ -90,7 +94,7 @@ export class CodeDiscoveryService {
       if (opts.signal?.aborted) break;
       if (!(await this.isPresent(input.presence, ecu))) continue;
       if (!isEngineFamily(ecu)) {
-        reports.push(await this.persistPresence(input.vehicleId, ecu));
+        reports.push(await this.discoverUnit(input, opts, ecu));
         continue;
       }
       const service = new CodeDiscoveryService(this.pidScanner, input.scannerFor(ecu), this.repository);
@@ -117,10 +121,20 @@ export class CodeDiscoveryService {
     }
   }
 
-  /** SPEC 0061 RF4: presence of a gateway unit, keeping whatever a later SPEC already stored for it. */
-  private async persistPresence(vehicleId: string, ecu: string): Promise<DiscoveryReport> {
-    const previous = await this.repository.load(vehicleId, ecu);
-    const report = DiscoveryReport.create(vehicleId, ecu, [...(previous?.codes ?? [])]);
+  /**
+   * SPEC 0061 RF4 + 0062 RF4: a present gateway unit's report = previous codes merged (never
+   * downgraded) with a probe of its catalog DIDs (a DID whose answer the adapter cannot carry is
+   * INCONCLUSIVE, see UdsDidScanner).
+   */
+  private async discoverUnit(input: DiscoverAllInput, opts: DiscoveryOptions, ecu: string): Promise<DiscoveryReport> {
+    const ids = [...new Set(this.unitCatalogDids[ecu] ?? [])].sort((a, b) => a - b);
+    const onProgress = input.onProgress;
+    const probed =
+      ids.length > 0 && !opts.signal?.aborted
+        ? await input.scannerFor(ecu).scanIds(ids, this.buildDidOpts(opts, ecu, onProgress ? (p) => onProgress({ ...p, ecuAddress: ecu }) : undefined))
+        : [];
+    const previous = await this.repository.load(input.vehicleId, ecu);
+    const report = DiscoveryReport.create(input.vehicleId, ecu, mergeCodes(previous?.codes ?? [], probed));
     await this.repository.save(report);
     return report;
   }

@@ -102,4 +102,16 @@ describe('useLiveReadings (SPEC 0026 §7.4)', () => {
     });
     expect(read).toHaveBeenCalledTimes(1);
   });
+
+  it('SPEC 0062 RF5: a gateway-unit code is read at most every 2 s; engine codes every tick', async () => {
+    const read = jest.fn().mockResolvedValue(baseReading);
+    const { result } = renderHook(() => useLiveReadings(['DID:2203@714', 'PID:0C'], 1000, read));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4000);
+    });
+    const calls = (ref: string): number => read.mock.calls.filter(([r]) => r === ref).length;
+    expect(calls('PID:0C')).toBe(5); // t = 0, 1, 2, 3, 4 s
+    expect(calls('DID:2203@714')).toBe(3); // t = 0, 2, 4 s
+    expect(result.current['DID:2203@714']).toEqual(baseReading); // a skipped tick keeps the last reading
+  });
 });

@@ -2,7 +2,8 @@ import { logZodError } from '@/lib/logger';
 import { ZodError } from 'zod';
 import { InvalidFormulaConfigError } from '@/core/exceptions/odx_error';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
-import { sensorKey } from '@/core/value_objects/sensor_definition';
+import { definitionKey } from '@/core/value_objects/sensor_definition';
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { obdbDidCatalogSchema, obdStandardCatalogSchema, vagDidCatalogSchema } from '@/infrastructure/sensor_catalog_schema';
 import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
@@ -68,15 +69,17 @@ export function loadObdbCatalog(): readonly SensorDefinition[] {
 }
 
 /**
- * Cross-reference index 'kind:code' → definition, over ALL bundled catalogs (RF4, SPEC 0059).
- * A code repeated across catalogs is a catalog bug: fail fast instead of silently shadowing one.
+ * Cross-reference index → definition, over ALL bundled catalogs (RF4, SPEC 0059). Keys are
+ * catalogKey: 'DID:11BD' for the engine, 'DID:2203@714' for another unit (SPEC 0062 RF1), so an
+ * engine code never resolves to a cluster entry nor the other way round. A repeated
+ * (kind, code, ecu) across catalogs is a catalog bug: fail fast instead of silently shadowing one.
  */
 export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   if (!indexCache) {
     const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
     const index = new Map<string, SensorDefinition>();
     for (const def of all) {
-      const key = sensorKey(def.kind, def.code);
+      const key = definitionKey(def);
       if (index.has(key)) throw new InvalidFormulaConfigError(`duplicate catalog code ${key} (${index.get(key)?.source} / ${def.source})`);
       index.set(key, def);
     }
@@ -85,9 +88,28 @@ export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   return indexCache;
 }
 
-/** SPEC 0059 RF5: DIDs of the catalog (VAG curated + OBDb) that the engine discovery probes by id. */
+function probedDids(): SensorDefinition[] {
+  return [...loadVagCatalog(), ...loadObdbCatalog()].filter((def) => def.kind === 'DID' && def.deprecated === undefined);
+}
+
+/**
+ * SPEC 0059 RF5: DIDs of the catalog (VAG curated + OBDb) that the engine discovery probes by id.
+ * SPEC 0062: engine entries only (other units have their own list) and never a deprecated one.
+ */
 export function engineCatalogDids(): number[] {
-  return [...loadVagCatalog(), ...loadObdbCatalog()].map((def) => parseInt(def.code, 16));
+  return probedDids()
+    .filter((def) => (def.ecu ?? ENGINE_ECU_ADDRESS) === ENGINE_ECU_ADDRESS)
+    .map((def) => parseInt(def.code, 16));
+}
+
+/** SPEC 0062 RF4: catalog DIDs per gateway-routed unit ('714' → [0x2203, …]), the only DIDs probed there. */
+export function unitCatalogDids(): Readonly<Record<string, readonly number[]>> {
+  const byUnit: Record<string, number[]> = {};
+  for (const def of probedDids()) {
+    if (def.ecu === undefined || def.ecu === ENGINE_ECU_ADDRESS) continue;
+    (byUnit[def.ecu] ??= []).push(parseInt(def.code, 16));
+  }
+  return byUnit;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
-import { isSupportBitmapPid, sensorKey } from '@/core/value_objects/sensor_definition';
+import { catalogKey, isSupportBitmapPid } from '@/core/value_objects/sensor_definition';
 import { catalogIndex, loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
 import { codeLabel } from '@/lib/discovered_code_view';
 import { ESSENTIAL_REFS } from '@/core/constants/essential_sensors';
@@ -51,10 +51,16 @@ export function identifyCodes(
       payloadLength: code.payloadLength ?? 0,
       sampleBytes: code.sampleBytes ?? []
     };
-    const definition = index.get(sensorKey(code.kind, code.id));
+    // SPEC 0062 RF1: a non-engine code is identified only by an entry of its own unit.
+    const definition = index.get(catalogKey(code.kind, code.id, code.ecuAddress));
     out.push(definition ? { ...base, identified: true, definition } : { ...base, identified: false });
   }
   return out;
+}
+
+/** SPEC 0062: canonical ref of an identified sensor ('PID:0C', 'DID:2203@714'), what readCode and pins use. */
+export function identifiedRef(s: Pick<IdentifiedSensorBase, 'kind' | 'code' | 'ecuAddress'>): string {
+  return catalogKey(s.kind, s.code, s.ecuAddress);
 }
 
 /** Type guard for narrowing in screens (SPEC 0034). */
@@ -92,7 +98,7 @@ export function fallbackVagSensors(ecuAddress: string = '7E0'): IdentifiedKnownS
  * codes are NOT included: they may still answer in another session.
  */
 export function rejectedRefs(discovered: readonly DiscoveredCode[]): Set<string> {
-  return new Set(discovered.filter((c) => c.status === 'NOT_SUPPORTED').map((c) => sensorKey(c.kind, c.id)));
+  return new Set(discovered.filter((c) => c.status === 'NOT_SUPPORTED').map((c) => catalogKey(c.kind, c.id, c.ecuAddress)));
 }
 
 /**

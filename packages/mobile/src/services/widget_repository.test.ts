@@ -143,7 +143,8 @@ describe('loadPinnedWidgets — pins the ECU rejected', () => {
   it('all pins rejected (the old VAG HVAC defaults) → vehicle default from the discovery, essentials first', async () => {
     const codes = [rejected('0093'), rejected('0001'), rejected('0002'), ok('04', [18]), ok('05', [127]), ok('0C', [14, 234])];
     queueResult({ rows: { _array: [{ did: 'DID:0093' }, { did: 'DID:0001' }, { did: 'DID:0002' }], length: 3 } });
-    queueResult({ rows: { _array: codes, length: codes.length } }); // rejected refs
+    queueResult({ rows: { _array: codes, length: codes.length } }); // rejected refs (engine)
+    queueResult({ rows: { _array: [], length: 0 } }); // rejected refs of the other units (SPEC 0062): none
     queueResult({ rows: { _array: codes, length: codes.length } }); // identified catalog
 
     await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C', 'PID:05', 'PID:04']);

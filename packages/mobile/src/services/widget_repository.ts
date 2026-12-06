@@ -2,7 +2,7 @@ import { execAsync, initConnectionTables } from '@/db/database';
 import { PINNED_WIDGETS_TABLE, APP_META_TABLE } from '@/db/schema';
 import { DEFAULT_PINNED, sanitizePinned, defaultPinnedRefs, dropRejectedPins } from '@/lib/sensor_display_catalog';
 import { rejectedRefs } from '@/lib/identify_codes';
-import { loadDiscoveryReport } from '@/services/discovery_repository';
+import { loadDiscoveryReport, loadDiscoveryReports } from '@/services/discovery_repository';
 import { LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS } from '@/services/discovery_runner';
 import { loadIdentifiedCatalog } from '@/services/identified_catalog';
 import { logWarn } from '@/lib/logger';
@@ -30,11 +30,21 @@ async function pinsConfigured(): Promise<boolean> {
   return result.rows.length > 0;
 }
 
-/** Engine refs rejected in the persisted discovery; empty if none or on error. */
+/**
+ * Refs rejected in the persisted discovery: the engine's, plus (SPEC 0062) every other unit's, whose
+ * catalog codes can be pinned now. Empty if none or on error; a failure loading the units keeps the engine's.
+ */
 async function loadRejectedRefs(): Promise<ReadonlySet<string>> {
   try {
     const report = await loadDiscoveryReport(LOCAL_VEHICLE_ID, DEFAULT_ECU_ADDRESS);
-    return report ? rejectedRefs(report.codes) : new Set();
+    const rejected = new Set(report ? rejectedRefs(report.codes) : []);
+    try {
+      const others = (await loadDiscoveryReports(LOCAL_VEHICLE_ID)).filter((r) => r.ecuAddress !== DEFAULT_ECU_ADDRESS);
+      for (const r of others) for (const ref of rejectedRefs(r.codes)) rejected.add(ref);
+    } catch {
+      // the engine's list is still valid
+    }
+    return rejected;
   } catch {
     return new Set();
   }

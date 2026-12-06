@@ -26,6 +26,7 @@ jest.mock('@/store/device_store', () => ({
   }
 }));
 
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
 import {
   readCodeByRef,
   NoActiveSessionError,
@@ -172,6 +173,28 @@ describe('sensor_reader (SPEC 0026)', () => {
       await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
       expect(mockSetEcuSilent).toHaveBeenLastCalledWith(false);
       await expect(readCodeByRef('IDE00201')).resolves.toBeDefined();
+    });
+
+    it('SPEC 0062: a gateway unit going NO DATA fails alone; the engine keeps reading', async () => {
+      const send = jest.fn().mockResolvedValueOnce(Buffer.from([0x62, 0x10, 0x14, 0x77]));
+      (mockActiveSession as unknown as Record<string, unknown>).connector = { send, isConnected: () => true };
+      mockReadDataByIdentifier.mockResolvedValue(Buffer.from([0x18]));
+      await expect(readCodeByRef('DID:1014@714')).resolves.toMatchObject({ value: 9.5 });
+
+      send.mockRejectedValue(noData());
+      await expect(readCodeByRef('DID:1014@714')).rejects.toBeInstanceOf(Elm327Error);
+      expect(mockSetEcuSilent).not.toHaveBeenCalledWith(true);
+      await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
+      // Gateway units are read in their default session: no 10 03 went out.
+      expect(send.mock.calls.every(([data]) => (data as Buffer)[0] === 0x22)).toBe(true);
+    });
+
+    it('SPEC 0062: an answer the adapter cannot carry is flagged, not retried every poll', async () => {
+      const send = jest.fn().mockRejectedValue(new AdapterUnsupportedError('no flow control'));
+      (mockActiveSession as unknown as Record<string, unknown>).connector = { send, isConnected: () => true };
+      await expect(readCodeByRef('DID:1800@713')).rejects.toBeInstanceOf(AdapterUnsupportedError);
+      await expect(readCodeByRef('DID:1800@713')).rejects.toBeInstanceOf(CodeNotSupportedError);
+      expect(send).toHaveBeenCalledTimes(1);
     });
 
     it('NO DATA on a code that never answered still means unsupported', async () => {

@@ -52,8 +52,12 @@ describe('favoriteTileRefs', () => {
     expect(favoriteTileRefs(['PID:05', 'PID:0C'])).toEqual(['PID:05', 'PID:0C']);
   });
 
-  it('drops other ECUs (never polled as telemetry) and unidentified codes', () => {
+  it('drops raw codes of other ECUs (no formula) and unidentified codes', () => {
     expect(favoriteTileRefs(['DID:0030@7E1', 'PID:A6', 'PID:0C'])).toEqual(['PID:0C']);
+  });
+
+  it('SPEC 0062: keeps a gateway unit code that has a catalog entry', () => {
+    expect(favoriteTileRefs(['DID:1014@714', 'DID:1014', 'PID:0C'])).toEqual(['DID:1014@714', 'PID:0C']);
   });
 
   it('caps at MAX_QUICK_TILES', () => {

@@ -1,3 +1,4 @@
+import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import {
@@ -264,5 +265,21 @@ describe('protected state (SPEC 0057)', () => {
     expect(item.definition).toBeUndefined();
     expect(item.origin).toBe('unknown');
     expect(get('DID:0020').ecuName).toBe('Motor');
+  });
+
+  it('SPEC 0062: a unit code is identified only by its own unit entry, with the unit name', () => {
+    const index = catalogIndex();
+    const unitCode = (id: string, ecuAddress: string): DiscoveredCode =>
+      DiscoveredCode.create({ kind: 'DID', id, ecuAddress, status: 'SUPPORTED', payloadLength: 1, sampleBytes: [0x77] });
+    const [cluster, sameNumberOnHvac, engineNumberOnCluster] = buildExplorerItems(
+      [unitCode('1014', '714'), unitCode('1014', '746'), unitCode('11BD', '714')],
+      index
+    );
+    expect(cluster.key).toBe('DID:1014@714');
+    expect(cluster.definition?.name).toBe('Temperatura exterior');
+    expect(cluster.ecuName).toBe('Cuadro de instrumentos');
+    expect(cluster.origin).not.toBe('unknown');
+    expect(sameNumberOnHvac.definition).toBeUndefined();
+    expect(engineNumberOnCluster.definition).toBeUndefined();
   });
 });

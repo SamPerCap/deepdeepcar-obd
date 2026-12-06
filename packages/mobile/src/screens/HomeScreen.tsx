@@ -17,13 +17,12 @@ import { QuickAccessSection } from '@/components/QuickAccessSection';
 import { SensorsSummaryCard } from '@/components/SensorsSummaryCard';
 import { useFavorites } from '@/hooks/useFavorites';
 import { availablePresets, quickTileRefs, type QuickSelection } from '@/lib/quick_access';
-import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useLiveReadings } from '@/hooks/useLiveReadings';
 import { useReadingHistory } from '@/hooks/useReadingHistory';
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
 import { usePollingActive } from '@/hooks/usePollingActive';
-import { isIdentified } from '@/lib/identify_codes';
+import { identifiedRef, isIdentified } from '@/lib/identify_codes';
 import { vehicleFromVin, faultSummary, healthCardFromReading, HOME_HEALTH_REFS, type FaultState } from '@/lib/home_summary';
 import { humanizeError } from '@/lib/humanize_error';
 import { logError } from '@/lib/logger';
@@ -93,7 +92,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   const { favorites, isFavorite, toggle: toggleFavorite } = useFavorites();
   const [quickSelection, setQuickSelection] = useState<QuickSelection>('favorites');
   const carRefs = useMemo(
-    () => (source === 'discovery' ? sensors.filter(isIdentified).map((s) => sensorKey(s.kind, s.code)) : []),
+    () => (source === 'discovery' ? sensors.filter(isIdentified).map(identifiedRef) : []),
     [sensors, source]
   );
   const presets = useMemo(() => availablePresets(carRefs), [carRefs]);

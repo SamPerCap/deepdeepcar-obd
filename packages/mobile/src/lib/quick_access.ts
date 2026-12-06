@@ -53,14 +53,14 @@ export function availablePresets(carRefs: Iterable<string>): QuickPreset[] {
 }
 
 /**
- * Favourites that can be shown as live tiles: engine codes with a catalog formula.
- * Other ECUs are never polled as telemetry; they stay reachable in «Sensores».
+ * Favourites that can be shown as live tiles: codes with a catalog formula. SPEC 0062: that includes
+ * another unit's catalog code ('DID:2203@714'); a raw code of another ECU has no formula and stays in «Sensores».
  */
 export function favoriteTileRefs(
   favorites: readonly string[],
   isTelemetryRef: (ref: string) => boolean = (ref) => getDisplayMeta(ref) !== undefined
 ): string[] {
-  return favorites.filter((k) => !k.includes('@') && isTelemetryRef(k)).slice(0, MAX_QUICK_TILES);
+  return favorites.filter((k) => isTelemetryRef(k)).slice(0, MAX_QUICK_TILES);
 }
 
 export function quickTileRefs(selection: QuickSelection, favorites: readonly string[], carRefs: Iterable<string>): string[] {

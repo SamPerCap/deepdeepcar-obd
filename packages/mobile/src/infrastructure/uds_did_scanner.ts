@@ -9,6 +9,7 @@ import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { TimeoutError } from '@/core/exceptions/timeout_error';
 import { buildUdsReadRequest, parseUdsReadResponse } from '@/infrastructure/raw_read_codec';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
 
 const DEFAULT_ECU_ADDRESS = '7E0';
 const NRC_REQUEST_OUT_OF_RANGE = 0x31;
@@ -70,7 +71,9 @@ export class UdsDidScanner implements IUdsDidScanner {
       });
     } catch (e) {
       if (e instanceof UDSNegativeResponseError) return this.classifyNrc(hex4, ecu, e.errorCode);
-      if (e instanceof TimeoutError || e instanceof Elm327Error) {
+      // SPEC 0062: a gateway unit's multi-frame answer the adapter cannot carry (no flow control) is
+      // INCONCLUSIVE for that DID only; the rest of the unit's DIDs are still probed.
+      if (e instanceof TimeoutError || e instanceof Elm327Error || e instanceof AdapterUnsupportedError) {
         return DiscoveredCode.create({ kind: 'DID', id: hex4, ecuAddress: ecu, status: 'INCONCLUSIVE' });
       }
       throw e;

@@ -4,8 +4,10 @@
  * 0032 catalog, fallbackVagSensors) is real and pure.
  */
 const mockLoadReport = jest.fn();
+const mockLoadReports = jest.fn();
 jest.mock('@/services/discovery_repository', () => ({
-  loadDiscoveryReport: (...a: unknown[]) => mockLoadReport(...a)
+  loadDiscoveryReport: (...a: unknown[]) => mockLoadReport(...a),
+  loadDiscoveryReports: (...a: unknown[]) => mockLoadReports(...a)
 }));
 
 import { loadIdentifiedCatalog, fallbackCatalog } from './identified_catalog';
@@ -63,6 +65,32 @@ describe('loadIdentifiedCatalog (SPEC 0034 RF1)', () => {
     expect((s2 as IdentifiedKnownSensor).definition.odxId).toBe('IDE00193');
     expect(s3.identified).toBe(false);
     expect((s3 as UnidentifiedSensor).label).toBe('PID AB');
+  });
+
+  it('SPEC 0062 RF5: appends the catalog-identified sensors of the other units, never their unknown codes', async () => {
+    const engine = DiscoveryReport.create('seat-ibiza-6f', '7E0', [supported('PID', '0C', [0x1a, 0xf8])]);
+    const unit = (id: string, ecuAddress: string): DiscoveredCode =>
+      DiscoveredCode.create({ kind: 'DID', id, ecuAddress, status: 'SUPPORTED', payloadLength: 1, sampleBytes: [0x77] });
+    mockLoadReport.mockResolvedValue(engine);
+    mockLoadReports.mockResolvedValue([
+      engine,
+      DiscoveryReport.create('seat-ibiza-6f', '714', [unit('1014', '714'), unit('F1F1', '714')]),
+      DiscoveryReport.create('seat-ibiza-6f', '7E1', [unit('0030', '7E1')])
+    ]);
+
+    const result = await loadIdentifiedCatalog();
+
+    expect(result.sensors.map((s) => `${s.code}@${s.ecuAddress}`)).toEqual(['0C@7E0', '1014@714']);
+  });
+
+  it('SPEC 0062: a failure loading the other units keeps the engine list', async () => {
+    mockLoadReport.mockResolvedValue(DiscoveryReport.create('seat-ibiza-6f', '7E0', [supported('PID', '0C', [0x1a, 0xf8])]));
+    mockLoadReports.mockRejectedValue(new Error('sql'));
+
+    const result = await loadIdentifiedCatalog();
+
+    expect(result.source).toBe('discovery');
+    expect(result.sensors).toHaveLength(1);
   });
 
   it('CA2: without persisted discovery returns the essential standard PIDs (not the VAG HVAC DIDs)', async () => {

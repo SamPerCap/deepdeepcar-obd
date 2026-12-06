@@ -34,9 +34,9 @@ describe('loadVagCatalog (RF3)', () => {
 });
 
 describe('catalogIndex (RF4)', () => {
-  it('indexes the 86 sensors by kind:code (73 PIDs + 3 VAG DIDs + 10 OBDb DIDs)', () => {
+  it('indexes the 116 sensors (73 PIDs + 3 VAG DIDs + 40 OBDb DIDs, SPEC 0062)', () => {
     const index = catalogIndex();
-    expect(index.size).toBe(86);
+    expect(index.size).toBe(116);
     expect(index.get('DID:11BD')?.source).toBe('obdb');
     expect(index.get('PID:0C')?.name).toBe('Régimen del motor');
     expect(index.get('DID:0093')?.name).toBe('Presión del refrigerante del aire acondicionado');

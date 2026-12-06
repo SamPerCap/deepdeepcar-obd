@@ -1,7 +1,7 @@
 import { loadVagCatalog, catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { ESSENTIAL_REFS } from '@/core/constants/essential_sensors';
-import { parseSensorKey, sensorKey } from '@/core/value_objects/sensor_definition';
+import { catalogKey, definitionKey, parseSensorKey, sensorKey } from '@/core/value_objects/sensor_definition';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import { classifyBands, voltageBands, type ThresholdBands } from '@/core/value_objects/threshold_bands';
 import type { Traffic } from '@/core/value_objects/traffic';
@@ -87,7 +87,7 @@ export function bandsFor(def: SensorDefinition, profile: VoltageProfile = curren
 }
 
 function toDisplayMeta(def: SensorDefinition): DisplayMeta {
-  const key = def.odxId ?? sensorKey(def.kind, def.code);
+  const key = def.odxId ?? definitionKey(def);
   const bands = bandsFor(def);
   return {
     category: def.category,
@@ -209,6 +209,8 @@ export interface PinCandidate {
   readonly identified: boolean;
   readonly kind: CodeKind;
   readonly code: string;
+  /** SPEC 0062: owning unit; defaults never pin another unit's code (engine only, as before). */
+  readonly ecuAddress?: string;
 }
 
 /**
@@ -216,7 +218,10 @@ export interface PinCandidate {
  * sensors, capped to MAX_WIDGETS; nothing identified → DEFAULT_PINNED.
  */
 export function defaultPinnedRefs(sensors: readonly PinCandidate[]): string[] {
-  const identified = sensors.filter((s) => s.identified).map((s) => sensorKey(s.kind, s.code));
+  const identified = sensors
+    .filter((s) => s.identified)
+    .map((s) => catalogKey(s.kind, s.code, s.ecuAddress))
+    .filter((ref) => !ref.includes('@'));
   const available = new Set(identified);
   const ordered = [...ESSENTIAL_REFS.filter((r) => available.has(r)), ...identified];
   const refs = [...new Set(ordered)].slice(0, MAX_WIDGETS);

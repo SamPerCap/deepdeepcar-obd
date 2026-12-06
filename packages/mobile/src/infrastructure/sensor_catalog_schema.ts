@@ -86,6 +86,8 @@ export const vagDidEntrySchema = z
     code: z.string().regex(/^[0-9A-F]{4}$/),
     source: z.literal('vag_curated'),
     odxId: z.string().regex(/^IDE[0-9A-F]+$/),
+    /** SPEC 0062 RF3: kept loadable for old pins, never probed; the note says where the value lives. */
+    deprecated: z.string().min(10).optional(),
     ...baseEntryShape
   })
   .refine(requiresRange, RANGE_MESSAGE);
@@ -93,6 +95,8 @@ export const vagDidEntrySchema = z
 /**
  * SPEC 0059: engine-ECU (7E0) DIDs taken from OBDb's Seat-Ibiza signalset (verified on a 2023 Ibiza 6F).
  * No odxId: they are read raw (mode 22) and decoded from `decode`. `obdbId` = OBDb's signal id.
+ * SPEC 0062: `ecu` = request id of the gateway-routed unit that owns the DID (omitted = engine 7E0);
+ * `capture` = whether OBDb has a test response from a 6F, only from the 6J, or none.
  */
 export const obdbDidEntrySchema = z
   .object({
@@ -100,24 +104,37 @@ export const obdbDidEntrySchema = z
     code: z.string().regex(/^[0-9A-F]{4}$/),
     source: z.literal('obdb'),
     obdbId: z.string().regex(/^[A-Z0-9_]+$/),
+    ecu: z.string().regex(/^[0-9A-F]{3}$/).refine((e) => e !== '7E0', { message: 'omit ecu for the engine (7E0)' }).optional(),
+    capture: z.enum(['6F', '6J', 'none']),
     ...baseEntryShape
   })
   .strict()
   .refine(requiresRange, RANGE_MESSAGE);
 
-function uniqueCodes(entries: ReadonlyArray<{ kind: string; code: string }>): boolean {
-  return new Set(entries.map((e) => `${e.kind}:${e.code}`)).size === entries.length;
+/** SPEC 0062 RF1: catalog identity is the triple (kind, code, ecu); ecu omitted = engine. */
+function uniqueCodes(entries: ReadonlyArray<{ kind: string; code: string; ecu?: string }>): boolean {
+  return new Set(entries.map((e) => `${e.kind}:${e.code}@${e.ecu ?? '7E0'}`)).size === entries.length;
 }
-const UNIQUE_MESSAGE = { message: 'duplicate kind:code in catalog' };
+const UNIQUE_MESSAGE = { message: 'duplicate (kind, code, ecu) in catalog' };
 
 export const obdStandardCatalogSchema = z.array(obdStandardEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);
 export const vagDidCatalogSchema = z.array(vagDidEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE);
+
+/** SPEC 0062 RF2: wording every entry without a 6F capture carries in its summary. */
+export const UNCONFIRMED_NOTE = 'Dato sin confirmar en este modelo';
 
 /** CC BY-SA 4.0 requires the attribution to travel with the data: the file carries it and the loader checks it. */
 export const OBDB_ATTRIBUTION = 'Data: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0';
 export const obdbDidCatalogSchema = z
   .object({
     attribution: z.literal(OBDB_ATTRIBUTION),
-    entries: z.array(obdbDidEntrySchema).min(1).refine(uniqueCodes, UNIQUE_MESSAGE)
+    entries: z
+      .array(obdbDidEntrySchema)
+      .min(1)
+      .refine(uniqueCodes, UNIQUE_MESSAGE)
+      // SPEC 0062 RF2: a formula never checked on a 6F says so to the user.
+      .refine((entries) => entries.every((e) => e.capture === '6F' || e.summary.includes(UNCONFIRMED_NOTE)), {
+        message: `entries without a 6F capture must say «${UNCONFIRMED_NOTE}» in their summary`
+      })
   })
   .strict();

@@ -7,7 +7,7 @@ import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import { enqueueTransportOp } from '@/services/sensor_reader';
 import { TesterPresentEcuProbe } from '@/infrastructure/ecu_presence_probe';
-import { engineCatalogDids } from '@/infrastructure/sensor_catalog_loader';
+import { engineCatalogDids, unitCatalogDids } from '@/infrastructure/sensor_catalog_loader';
 import { identifyUnit } from '@/application/services/unit_identification';
 import { connectorIdentificationPorts } from '@/infrastructure/unit_identification_ports';
 import { pruneUnitIdentifications, saveUnitIdentification } from '@/services/unit_identification_repository';
@@ -53,7 +53,8 @@ export function withQueuedTransport<T extends object>(target: T, methodName: key
  * Builds the discovery stack over the live session and runs discoverAll() (SPEC 0057:
  * engine + every other ECU that answers TesterPresent). Returns the engine report,
  * which is what Settings shows; the other ECUs' reports are persisted for the Explorer.
- * The engine also probes the catalog DIDs outside the sweep range (SPEC 0059).
+ * The engine also probes the catalog DIDs outside the sweep range (SPEC 0059); a present gateway unit
+ * probes only its own catalog DIDs (SPEC 0062).
  * Each request is its own mutex operation (the scanner passes the ECU address to send()).
  * SPEC 0061: then every ECU found (engine and gateway units) gets its identification card.
  */
@@ -63,7 +64,7 @@ export async function runDiscovery(
 ): Promise<DiscoveryReport> {
   const queued = withQueuedTransport(session.connector, 'send');
   const didScanner = new UdsDidScanner(queued);
-  const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository, engineCatalogDids());
+  const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository, engineCatalogDids(), unitCatalogDids());
   const reports = await service.discoverAll({
     vehicleId: LOCAL_VEHICLE_ID,
     onProgress,

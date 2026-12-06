@@ -1,11 +1,18 @@
 import type { CodeKind } from '@/core/value_objects/discovered_code';
 import type { ThresholdBands } from '@/core/value_objects/threshold_bands';
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 
 /** Catalog thresholds: fixed bands or from the voltage profile (Audit P1-5). `basis` = criterion or source. */
 export type CatalogThresholds = (ThresholdBands & { readonly basis: string }) | { readonly profile: 'voltage'; readonly basis: string };
 
 /** Origin of the catalog entry (RF1). */
 export type SensorSource = 'obd_standard' | 'vag_curated' | 'obdb';
+
+/**
+ * SPEC 0062: where an OBDb entry's formula was checked against a real capture. '6F' = a test
+ * response from an Ibiza 6F (2018+, our platform); '6J' = only the previous generation; 'none' = never.
+ */
+export type CaptureEvidence = '6F' | '6J' | 'none';
 
 /** Intended render form (same literal union as VizKind of sensor_display_catalog). */
 export type SensorVizKind = 'line' | 'gauge' | 'boolean';
@@ -71,11 +78,40 @@ export interface SensorDefinition {
   readonly obdbId?: string;
   /** No thresholds → the reading status is «No disponible», never «Correcto». */
   readonly thresholds?: CatalogThresholds;
+  /**
+   * SPEC 0062 RF1: request address of the unit that owns the code ('714'); omitted = engine (7E0).
+   * Catalog identity is (kind, code, ecu): a DID number means something else on another unit.
+   */
+  readonly ecu?: string;
+  /** SPEC 0062: evidence of the formula on a real car (OBDb entries). */
+  readonly capture?: CaptureEvidence;
+  /** SPEC 0062 RF3: kept loadable for old pins, never probed by discovery. Says where the value lives now. */
+  readonly deprecated?: string;
+}
+
+/** True when `ecu` is the engine (omitted or 7E0). */
+function isEngineAddress(ecu: string | undefined): boolean {
+  return ecu === undefined || ecu.toUpperCase() === ENGINE_ECU_ADDRESS;
 }
 
 /** Canonical catalog join key: 'PID:0C', 'DID:0093'. */
 export function sensorKey(kind: CodeKind, code: string): string {
   return `${kind}:${code}`;
+}
+
+/**
+ * SPEC 0062 RF1: key of a code on a given unit. Engine codes keep the bare key ('DID:11BD'), so pins
+ * and favourites stay valid; any other unit carries its address ('DID:2203@714'). Same form as
+ * sensor_reader.ts:refKey, so the catalog index answers a ref directly.
+ */
+export function catalogKey(kind: CodeKind, code: string, ecu?: string): string {
+  const base = sensorKey(kind, code);
+  return isEngineAddress(ecu) ? base : `${base}@${(ecu as string).toUpperCase()}`;
+}
+
+/** Catalog key of a definition (its own `ecu`, engine when omitted). */
+export function definitionKey(def: Pick<SensorDefinition, 'kind' | 'code' | 'ecu'>): string {
+  return catalogKey(def.kind, def.code, def.ecu);
 }
 
 /**
@@ -87,20 +123,20 @@ export function isSupportBitmapPid(kind: CodeKind, code: string): boolean {
   return kind === 'PID' && parseInt(code, 16) % 0x20 === 0;
 }
 
-const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)$/;
+const SENSOR_KEY_PATTERN = /^(PID|DID):([0-9A-F]+)(?:@([0-9A-F]{3}))?$/;
 
 /**
- * Inverse of sensorKey (SPEC 0034): 'PID:0C' → { kind: 'PID', code: '0C' };
- * any other string (e.g. the legacy odxId 'IDE00193') → null.
+ * Inverse of catalogKey (SPEC 0034, 0062): 'PID:0C' → { kind: 'PID', code: '0C' };
+ * 'DID:2203@714' → { kind: 'DID', code: '2203', ecu: '714' }; any other string
+ * (e.g. the legacy odxId 'IDE00193') → null. '@7E0' normalizes to the engine (no ecu).
  * Note: deliberately duplicates the parseRefString pattern (sensor_reader,
  * 0033) so as not to invert the core←services dependency; keep in sync.
- * SPEC 0057: parseRefString also accepts an '@ECU' suffix ('DID:0030@7E1'); that
- * form is deliberately NOT a catalog key (other ECUs are never identified or pinned).
  */
-export function parseSensorKey(key: string): { kind: CodeKind; code: string } | null {
+export function parseSensorKey(key: string): { kind: CodeKind; code: string; ecu?: string } | null {
   const match = SENSOR_KEY_PATTERN.exec(key);
   if (!match) {
     return null;
   }
-  return { kind: match[1] === 'PID' ? 'PID' : 'DID', code: match[2] };
+  const kind: CodeKind = match[1] === 'PID' ? 'PID' : 'DID';
+  return isEngineAddress(match[3]) ? { kind, code: match[2] } : { kind, code: match[2], ecu: match[3] };
 }

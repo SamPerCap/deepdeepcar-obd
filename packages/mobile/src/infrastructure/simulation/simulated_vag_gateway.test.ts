@@ -47,15 +47,15 @@ async function discover(connector: Elm327DeviceConnector) {
 beforeEach(() => jest.clearAllMocks());
 
 describe('SIM:vag_gateway (SPEC 0061)', () => {
-  it('AC4: reports for 7E0, 710 and 714 only; every absent unit costs exactly one probe', async () => {
+  it('AC4: reports for the simulated units only (0062 added 746 and 715); every absent unit costs exactly one probe', async () => {
     const { pipe, connector } = await setup();
     pipe.requests.length = 0;
     const reports = await discover(connector);
-    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0', '710', '714']);
+    expect(reports.map((r) => r.ecuAddress)).toEqual(['7E0', '710', '714', '746', '715']);
     expect(connector.capabilities()).toEqual({ canFilter: true, canFlowControl: true });
     const probed = DEFAULT_DISCOVERY_OPTIONS.ecuAddresses.filter((a) => a !== '7E0');
     expect(pipe.requests.filter((r) => r === '3E00')).toHaveLength(probed.length);
-    // Units 710/714 get no DID sweep (0062 decides what to read): only the engine range 0000..0003.
+    // Units get no DID sweep (no unit catalog DIDs given here): only the engine range 0000..0003.
     expect(pipe.requests.filter((r) => r.startsWith('22'))).toHaveLength(4);
   });
 

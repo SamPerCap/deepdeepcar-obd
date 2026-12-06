@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { CodeNotSupportedError, isUnsupportedResponse, parseRefString, readCode } from '@/services/sensor_reader';
 import type { ReadSlot } from '@/lib/explorer_view';
+import { planPollCycle } from '@/lib/poll_plan';
 
 export type ExplorerReadFn = (key: string) => Promise<SensorReadingResponseDTO>;
 
@@ -18,6 +19,7 @@ const defaultRead: ExplorerReadFn = (key) => {
  * vs. no response) and the timestamps of the last two
  * readings, from which the status and frequency are derived. Sequential tick, skipped
  * if the previous one is still in flight; `enabled=false` to stop without clearing what was read.
+ * SPEC 0062 RF5: same per-unit grouping and NON_ENGINE_POLL_MS throttle as useLiveReadings.
  */
 export function useExplorerReadings(
   keys: readonly string[],
@@ -38,12 +40,14 @@ export function useExplorerReadings(
     const current = keysKey.split(',');
     let cancelled = false;
     let inFlight = false;
+    const polledAt = new Map<string, number>();
     const tick = async (): Promise<void> => {
       if (inFlight) return;
       inFlight = true;
       try {
-        for (const key of current) {
+        for (const key of planPollCycle(current, polledAt, now())) {
           if (cancelled) return;
+          polledAt.set(key, now());
           let slot: ReadSlot;
           try {
             const dto = await readRef.current(key);

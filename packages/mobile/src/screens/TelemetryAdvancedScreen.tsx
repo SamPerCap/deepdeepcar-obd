@@ -12,9 +12,8 @@ import {
   pinButtonState,
   PIN_LABELS
 } from '@/lib/sensor_display_catalog';
-import { isIdentified, type UnidentifiedSensor } from '@/lib/identify_codes';
+import { identifiedRef, isIdentified, type UnidentifiedSensor } from '@/lib/identify_codes';
 import { sampleBytesHex } from '@/lib/discovered_code_view';
-import { sensorKey } from '@/core/value_objects/sensor_definition';
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
 import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useFavorites } from '@/hooks/useFavorites';
@@ -163,7 +162,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
 
   const identifiedRefs = useMemo(
-    () => sensors.filter(isIdentified).map((s) => sensorKey(s.kind, s.code)),
+    () => sensors.filter(isIdentified).map(identifiedRef),
     [sensors]
   );
   const unidentified = useMemo(() => sensors.filter((s): s is UnidentifiedSensor => !s.identified), [sensors]);

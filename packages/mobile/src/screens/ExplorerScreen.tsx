@@ -56,6 +56,7 @@ import { UnitCardsSection } from '@/components/UnitCardsSection';
 import { loadUnitIdentifications } from '@/services/unit_identification_repository';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { unitCards, type UnitCard } from '@/lib/unit_card_view';
+import { fuelCompanion, fuelCrossCheckText, ENGINE_FUEL_REF } from '@/lib/fuel_crosscheck';
 
 const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
@@ -184,6 +185,8 @@ function Field({ label, value, testID }: { label: string; value: string; testID?
 interface DetailProps {
   item: ExplorerItem;
   slot: ReadSlot;
+  /** SPEC 0062 RF6: reading of the other fuel source (14B4 / 2206@714), when this item is one of them. */
+  companionSlot?: ReadSlot;
   favorite: boolean;
   pinned: readonly string[];
   onTogglePin: (key: string) => void;
@@ -191,7 +194,12 @@ interface DetailProps {
   onClose: () => void;
 }
 
-function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
+/** Decoded value of a slot, null when there is none (failed, raw bytes or not read yet). */
+function slotValue(slot: ReadSlot | undefined): number | null {
+  return slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null;
+}
+
+function ExplorerDetail({ item, slot, companionSlot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
   const state = deriveState(item, slot);
   const reason = supportExplanation(item);
   const normal = item.definition ? normalRangeText(item.definition) : undefined;
@@ -206,7 +214,11 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
         : 'Añadir a telemetría';
   const pinDisabled = !canPin || pinState === 'limit';
   // SPEC 0059 RF3: «Pisado: N %» under the pedal value (PID 49 / 4A).
-  const pedalText = usePedalTravel(item.key, slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null);
+  const pedalText = usePedalTravel(item.key, slotValue(slot));
+  const engineIsThis = item.key === ENGINE_FUEL_REF;
+  const fuelText = fuelCompanion(item.key)
+    ? fuelCrossCheckText(slotValue(engineIsThis ? slot : companionSlot), slotValue(engineIsThis ? companionSlot : slot))
+    : null;
   return (
     <Modal testID="explorer-detail" visible transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -229,6 +241,11 @@ function ExplorerDetail({ item, slot, favorite, pinned, onTogglePin, onToggleFav
               {pedalText !== null ? (
                 <Text testID="explorer-detail-pedal" style={styles.sheetHelp}>
                   {pedalText}
+                </Text>
+              ) : null}
+              {fuelText !== null ? (
+                <Text testID="explorer-detail-fuel" style={styles.sheetHelp}>
+                  {fuelText}
                 </Text>
               ) : null}
               <StateBadge state={state} testID="explorer-detail-state" />
@@ -365,8 +382,13 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
     const readable = new Set(candidates.filter((i) => i.support === 'SUPPORTED').map((i) => i.key));
     const seen = viewable.filter((k) => readable.has(k));
     const base = seen.length > 0 ? seen : [...readable].slice(0, INITIAL_ROWS);
-    return openKey && readable.has(openKey) && !base.includes(openKey) ? [openKey, ...base] : base;
-  }, [candidates, viewable, openKey]);
+    const withOpen = openKey && readable.has(openKey) && !base.includes(openKey) ? [openKey, ...base] : base;
+    // SPEC 0062 RF6: the fuel detail card compares engine and cluster litres, so both are read.
+    // Checked against every item, not the filtered list: a search must not hide the comparison.
+    const companion = openKey ? fuelCompanion(openKey) : null;
+    const companionReadable = companion !== null && all.some((i) => i.key === companion && i.support === 'SUPPORTED');
+    return companion && companionReadable && !withOpen.includes(companion) ? [...withOpen, companion] : withOpen;
+  }, [all, candidates, viewable, openKey]);
 
   const slots = useExplorerReadings(polled, pollingActive && connected && !driving);
   const counts = useMemo(() => countSensors(all, slots), [all, slots]);
@@ -398,6 +420,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   );
 
   const openItem = openKey ? all.find((i) => i.key === openKey) : undefined;
+  const openCompanion = openKey ? fuelCompanion(openKey) : null;
   const navigation = props?.navigation;
 
   if (items !== null && items.length === 0) {
@@ -503,6 +526,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         <ExplorerDetail
           item={openItem}
           slot={slots[openItem.key]}
+          companionSlot={openCompanion ? slots[openCompanion] : undefined}
           favorite={favoriteSet.has(openItem.key)}
           pinned={pinned}
           onTogglePin={togglePin}

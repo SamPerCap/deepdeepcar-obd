@@ -1,6 +1,6 @@
 # SPEC 0062 — Non-engine DID catalog and telemetry (cluster, gateway battery, HVAC, ABS, airbag) + engine oil level
 
-Status: backlog · Estimated effort: M (1-2 days) · Depends on: 0061 (address map, per-unit addressing; blocked if the adapter cannot filter), 0059 (OBDb catalog pattern, `scanIds`) · Research: `docs/research/2026-12-05_ecu_functions.md` §2
+Status: active (headless done 2026-12-06; AC6/AC7 pending on the car) · Estimated effort: M (1-2 days) · Depends on: 0061 (address map, per-unit addressing; blocked if the adapter cannot filter), 0059 (OBDb catalog pattern, `scanIds`) · Research: `docs/research/2026-12-05_ecu_functions.md` §2
 
 ## Objective
 
@@ -39,17 +39,27 @@ Give the passenger the values the engine ECU does not have — outside and cabin
 
 ## Acceptance criteria
 
-- [ ] AC1 Loader: triple uniqueness; `DID:2203@714` identifies the cluster entry, `DID:2203` (engine) does not; existing keys unchanged.
-- [ ] AC2 Decode table test: each RF2 entry with a capture decodes the OBDb test response to OBDb's expected value; uncaptured entries decode a programmatically built response (§14).
-- [ ] AC3 Discovery: present units get only their own catalog DIDs probed; absent units cost nothing beyond the 0061 presence probe; 0093/0001/0002 are no longer probed on 7E0.
-- [ ] AC4 Polling: a dashboard with two 714 codes and one 7E0 code produces one target switch per unit per cycle (connector call log), and 714 codes are not read faster than `NON_ENGINE_POLL_MS`.
-- [ ] AC5 Simulator end to end: discovery + pin + live read of `1014@714` and `2A0A@710`.
+- [x] AC1 Loader: triple uniqueness; `DID:2203@714` identifies the cluster entry, `DID:2203` (engine) does not; existing keys unchanged.
+- [x] AC2 Decode table test: each RF2 entry with a capture decodes the OBDb test response to OBDb's expected value; uncaptured entries decode a programmatically built response (§14).
+- [x] AC3 Discovery: present units get only their own catalog DIDs probed; absent units cost nothing beyond the 0061 presence probe; 0093/0001/0002 are no longer probed on 7E0.
+- [x] AC4 Polling: a dashboard with two 714 codes and one 7E0 code produces one target switch per unit per cycle (connector call log), and 714 codes are not read faster than `NON_ENGINE_POLL_MS`.
+- [x] AC5 Simulator end to end: discovery + pin + live read of `1014@714` and `2A0A@710`.
 - [ ] AC6 Real car: which RF2 DIDs answer on this Ibiza, and whether `1014@714`, `2609@746` agree with the dash outside temperature — **manual user verification**.
 - [ ] AC7 Real car: `2206@714` vs `14B4` vs the fuel gauge after a full tank — **manual user verification**.
 
 ## Scope reconciliation
 
-Deterministic (headless): RF1-RF7, AC1-AC5. Requires hardware (deferred to the user): AC6, AC7. Entries that do not answer on the car stay in the catalog («No compatible») until a later clean-up.
+Deterministic (headless), done 2026-12-06: RF1-RF7, AC1-AC5. Requires hardware (deferred to the user, **manual user verification**): AC6, AC7. Entries that do not answer on the car stay in the catalog («No compatible») until a later clean-up.
+
+Deviations and decisions:
+- `capture` comes from the OBDb test files themselves, not only the research note: OBDb also has 2023 (6F) captures for 710 `2A07/2A09/2A0C/2A10`, 713 `1800-1803` and 746 `2603/2605/2609/2612/2613` (`fc=1` files the note had not listed), so those are `6F`. Only `2206`, `2294`, `229A` (6J) and `482B` (none) carry «Dato sin confirmar en este modelo»; the schema enforces it.
+- Wheel speeds are named «Velocidad de rueda delantera izquierda/…» (plain Spanish) instead of the SPEC's DI/DD/TI/TD shorthand. Crash counters get a new category «Seguridad».
+- `482B` is a raw `estado` value (meaning undocumented), not a boolean.
+- Gateway units are read in their default session (no `10 03`, no per-unit keep-alive), as OBDb reads them; a unit going NO DATA fails that read only (the session-wide «ECU silent» pause stays engine-only); a unit answer the adapter cannot carry (multi-frame without flow control) is flagged unsupported for the connection.
+- Polling groups by target header (7DF PIDs, 7E0 DIDs, each unit) in `lib/poll_plan.ts`, used by both `useLiveReadings` and the Explorer.
+- The simulator also serves 746 and 715 (so SPEC 0061's AC4 expectation now lists 7E0, 710, 714, 746, 715).
+
+Closing notes: catalog identity is `(kind, code, ecu)` through `catalogKey`; engine keys are unchanged, so pins and favourites survive. 30 new OBDb entries (7 cluster, 5 gateway, 6 HVAC, 4 ABS, 5 airbag, 3 engine), decoded against OBDb's captures and, for every entry, against OBDb's `fmt` on generated raws.
 
 ## Affected files (from `.claude/PROJECT_MAP.md`)
 

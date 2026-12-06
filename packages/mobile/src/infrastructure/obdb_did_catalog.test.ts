@@ -50,12 +50,16 @@ function payloadOf(did: string, response: string): Buffer {
   return Buffer.from(body.slice(6), 'hex');
 }
 
+/** The 10 engine DIDs of SPEC 0059 (SPEC 0062 entries are checked in obdb_unit_did_catalog.test.ts). */
+const SPEC_0059_DIDS = ['24FC', '14B4', '102A', '102B', '11BD', '11F0', '14CB', '10E0', '1010', '1097'];
+
 describe('OBDb engine DID catalog (SPEC 0059 RF4)', () => {
-  const catalog = loadObdbCatalog();
+  const catalog = loadObdbCatalog().filter((d) => SPEC_0059_DIDS.includes(d.code) && d.ecu === undefined);
   const translator = new ODXTranslator(new Map(catalog.map((def) => [def.code, toOdxFormula(def)])));
 
   it('loads the 10 engine DIDs of the SPEC, all DID / source obdb / without odxId, with an OBDb id', () => {
-    expect(catalog.map((d) => d.code)).toEqual(['24FC', '14B4', '102A', '102B', '11BD', '11F0', '14CB', '10E0', '1010', '1097']);
+    expect(catalog.map((d) => d.code)).toEqual(SPEC_0059_DIDS);
+    expect(loadObdbCatalog().slice(0, 10)).toEqual(catalog);
     for (const def of catalog) {
       expect(def.kind).toBe('DID');
       expect(def.source).toBe('obdb');
@@ -95,7 +99,7 @@ describe('OBDb engine DID catalog (SPEC 0059 RF4)', () => {
   });
 
   it('codes are unique across the three bundled catalogs', () => {
-    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...catalog];
+    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
     expect(catalogIndex().size).toBe(all.length);
     expect(catalogIndex().get('DID:24FC')?.name).toBe('Combustible en el depósito');
   });

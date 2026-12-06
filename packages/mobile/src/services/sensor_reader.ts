@@ -2,7 +2,7 @@ import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { useDeviceStore } from '@/store/device_store';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
-import { sensorKey } from '@/core/value_objects/sensor_definition';
+import { catalogKey } from '@/core/value_objects/sensor_definition';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 import { failureReason, sampleReading } from '@/services/reading_sampler';
@@ -12,7 +12,8 @@ import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { ODXTranslator } from '@/infrastructure/odx_translator';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { catalogIndex, loadVagCatalog, toOdxFormula } from '@/infrastructure/sensor_catalog_loader';
-import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
+import { ENGINE_ECU_ADDRESS, isGatewayUnit } from '@/core/constants/ecu_names';
+import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
 import type { TransportRunner } from '@/infrastructure/uds_handler';
 import { handlerFor, targetedConnector } from '@/services/ecu_sessions';
 import {
@@ -47,8 +48,7 @@ const isEngine = (ref: CodeRef): boolean => ref.ecu === undefined || ref.ecu ===
  * SPEC 0057: another ECU's code carries its address, 'DID:0030@7E1'.
  */
 export function refKey(ref: CodeRef): string {
-  const base = sensorKey(ref.kind, ref.code);
-  return isEngine(ref) ? base : `${base}@${ref.ecu}`;
+  return catalogKey(ref.kind, ref.code, ref.ecu);
 }
 
 const REF_STRING_PATTERN = /^(PID|DID):([0-9A-F]+)(?:@([0-9A-F]{3}))?$/;
@@ -260,8 +260,12 @@ async function readDidBytes(session: VgateStack, code: string, odxId: string | u
   }
   // SPEC 0057: like the odxId path, the first DID of an ECU opens its extended session
   // (default session if rejected). Its own mutex operation, never nested in the read.
-  const handler = handlerFor(session, ecu, KEEP_ALIVE_RUNNER);
-  if (handler.sessionState() === 'none') await enqueueTransportOp(() => handler.ensureSession());
+  // SPEC 0062: gateway units are read in their default session (as OBDb reads them): no 10 03 and no
+  // keep-alive timer per unit, which would switch the adapter's header outside the polling cycle.
+  if (!isGatewayUnit(ecu)) {
+    const handler = handlerFor(session, ecu, KEEP_ALIVE_RUNNER);
+    if (handler.sessionState() === 'none') await enqueueTransportOp(() => handler.ensureSession());
+  }
   const [hi, lo] = didToBytes(code);
   const target = targetedConnector(session, ecu);
   const resp = await enqueueTransportOp(() => target.send(buildUdsReadRequest(hi, lo)));
@@ -318,8 +322,8 @@ async function readCodeUnsampled(ref: CodeRef): Promise<SensorReadingResponseDTO
   const session = requireSession();
   assertValidCode(ref);
   const key = refKey(ref);
-  // The catalog identifies engine codes only: a DID number means something else on another ECU.
-  const def = isEngine(ref) ? catalogIndex().get(key) : undefined;
+  // SPEC 0062 RF1: the key carries the unit ('DID:2203@714'), so only an entry of that same unit matches.
+  const def = catalogIndex().get(key);
   const unsupported = unsupportedBySession.get(session);
   if (unsupported?.has(key)) throw new CodeNotSupportedError(key);
   const lastProbe = silentProbeBySession.get(session);
@@ -335,11 +339,15 @@ async function readCodeUnsampled(ref: CodeRef): Promise<SensorReadingResponseDTO
         : await readDidBytes(session, ref.code, def?.odxId, ref.ecu ?? ENGINE_ECU_ADDRESS);
   } catch (error) {
     const answered = answeredBySession.get(session);
-    if (isNoData(error) && (silentProbeBySession.has(session) || answered?.has(key))) {
+    // SPEC 0062: only the engine going quiet means «ignition off»; a gateway unit that stops answering
+    // (asleep, gateway busy) fails that read alone and never pauses the rest of the telemetry.
+    if (isNoData(error) && isEngine(ref) && (silentProbeBySession.has(session) || answered?.has(key))) {
       setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
       throw new EcuSilentError();
     }
-    if (isUnsupportedResponse(error)) {
+    // SPEC 0062: an answer the adapter cannot carry (multi-frame without flow control) will not change
+    // during this connection either: flag it like an unsupported code instead of retrying every poll.
+    if (isUnsupportedResponse(error) || error instanceof AdapterUnsupportedError) {
       const set = unsupported ?? new Set<string>();
       set.add(key);
       unsupportedBySession.set(session, set);

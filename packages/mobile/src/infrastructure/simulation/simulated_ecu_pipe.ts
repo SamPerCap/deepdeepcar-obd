@@ -119,8 +119,20 @@ type UdsSession = 'default' | 'extended';
 /** SPEC 0061: synthetic identification of the simulated cluster 714 (not from any real car). */
 export const SIM_UNIT_PART_NUMBER = 'ZZZ920SIM01'; // 11 chars: 22 F187 answers in 2 CAN frames
 export const SIM_UNIT_SYSTEM_NAME = 'KOMB'; // 4 chars: 22 F197 fits in a single frame
-/** SPEC 0061: simulated gateway-routed units (request → response CAN-ID). */
-const SIM_UNITS: Readonly<Record<string, string>> = { '710': '77A', '714': '77E' };
+/** SPEC 0061: simulated gateway-routed units (request → response CAN-ID). SPEC 0062: + HVAC 746, airbag 715. */
+const SIM_UNITS: Readonly<Record<string, string>> = { '710': '77A', '714': '77E', '746': '7B0', '715': '77F' };
+
+/**
+ * SPEC 0062 RF7: unit catalog DIDs answered with OBDb's 2023 Seat Ibiza test responses
+ * (github.com/OBDb/Seat-Ibiza tests/test_cases/2023, CC BY-SA 4.0): 714 2203 = 15,501 km, 1014 = 9.5 °C,
+ * 202F = 97 °C; 710 2A0A = 15 °C; 746 2609 = 12 °C; 715 2353 = 0 crashes. Every other DID: 7F 22 31.
+ */
+export const SIM_UNIT_DIDS: Readonly<Record<string, Readonly<Record<number, readonly number[]>>>> = {
+  '714': { 0x2203: [0x00, 0x3c, 0x8d], 0x1014: [0x77], 0x202f: [0x9b] },
+  '710': { 0x2a0a: [0x37] },
+  '746': { 0x2609: [0x7c] },
+  '715': { 0x2353: [0x00] }
+};
 /** Adapter default receive filter (no AT CRA): the engine/gearbox family only. */
 const DEFAULT_RECEIVE = /^7E[89A-F]$/;
 
@@ -309,7 +321,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     return null;
   }
 
-  /** SPEC 0061: gateway 710 and cluster 714, read-only (TesterPresent and identification DIDs). */
+  /** SPEC 0061: gateway-routed units, read-only (TesterPresent, identification and SPEC 0062 catalog DIDs). */
   private unitReply(request: string, bytes: number[]): number[] | null {
     const [service] = bytes;
     if (service === 0x3e) return [0x7e, 0x00];
@@ -318,6 +330,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
     const ascii = (s: string): number[] => [...Buffer.from(s, 'ascii')];
     if (request === '714' && did === 0xf187) return [0x62, 0xf1, 0x87, ...ascii(SIM_UNIT_PART_NUMBER)];
     if (request === '714' && did === 0xf197) return [0x62, 0xf1, 0x97, ...ascii(SIM_UNIT_SYSTEM_NAME)];
+    const data = SIM_UNIT_DIDS[request]?.[did];
+    if (data) return [0x62, did >> 8, did & 0xff, ...data];
     return [0x7f, 0x22, 0x31];
   }
 

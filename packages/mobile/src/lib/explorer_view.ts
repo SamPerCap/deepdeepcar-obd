@@ -7,8 +7,8 @@ import {
   type CodeStatus,
   type DiscoveredCode
 } from '@/core/value_objects/discovered_code';
-import { isSupportBitmapPid, sensorKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
-import { ENGINE_ECU_ADDRESS, ecuName } from '@/core/constants/ecu_names';
+import { catalogKey, isSupportBitmapPid, type SensorDefinition } from '@/core/value_objects/sensor_definition';
+import { ecuName } from '@/core/constants/ecu_names';
 import { sensorSearchText } from '@/lib/sensor_meaning';
 
 /**
@@ -118,12 +118,11 @@ export function buildExplorerItems(
   index: ReadonlyMap<string, SensorDefinition>
 ): ExplorerItem[] {
   return codes.filter((c) => !isSupportBitmapPid(c.kind, c.id)).map((c) => {
-    const engine = c.ecuAddress === ENGINE_ECU_ADDRESS;
-    const catalogKey = sensorKey(c.kind, c.id);
-    // A DID number means something else on another ECU: the catalog only identifies the engine's.
-    const definition = engine ? index.get(catalogKey) : undefined;
+    // SPEC 0062 RF1: the key carries the unit, so a DID is only identified by an entry of its own unit.
+    const key = catalogKey(c.kind, c.id, c.ecuAddress);
+    const definition = index.get(key);
     return {
-      key: engine ? catalogKey : `${catalogKey}@${c.ecuAddress}`,
+      key,
       kind: c.kind,
       code: c.id,
       ecuAddress: c.ecuAddress,

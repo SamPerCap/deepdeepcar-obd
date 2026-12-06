@@ -88,9 +88,14 @@ describe('runDiscovery (SPEC 0028 §6)', () => {
     expect(pidScannerArg).toBeInstanceOf(MockedObdPidScanner);
     expect(didScannerArg).toBeInstanceOf(MockedUdsDidScanner);
     expect(repoArg).toBe(discoveryRepository);
-    // SPEC 0059: the engine also probes the catalog DIDs (OBDb + VAG) by id.
+    // SPEC 0059: the engine also probes the catalog DIDs by id; SPEC 0062: not the deprecated VAG A/C
+    // DIDs, and every gateway unit gets only its own catalog DIDs.
     const catalogDids = MockedCodeDiscoveryService.mock.calls[0][3];
-    expect(catalogDids).toEqual(expect.arrayContaining([0x24fc, 0x11bd, 0x14cb, 0x0093]));
+    expect(catalogDids).toEqual(expect.arrayContaining([0x24fc, 0x11bd, 0x14cb, 0x11ba]));
+    expect(catalogDids).not.toEqual(expect.arrayContaining([0x0093]));
+    const unitDids = MockedCodeDiscoveryService.mock.calls[0][4];
+    expect(unitDids?.['714']).toEqual(expect.arrayContaining([0x2203, 0x1014]));
+    expect(unitDids?.['710']).toEqual(expect.arrayContaining([0x2a0a]));
   });
 
   it('calls discoverAll (SPEC 0057, every ECU) and returns the engine report', async () => {

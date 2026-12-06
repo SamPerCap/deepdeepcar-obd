@@ -77,8 +77,9 @@ describe('SPEC 0059 — OBDb engine DIDs in the simulator', () => {
   });
 
   it('progress counts the catalog DIDs in the same sweep (0x36 range DIDs + the catalog DIDs outside it)', () => {
-    const outside = engineCatalogDids().filter((did) => did > 0x35).length; // 10 OBDb + VAG 0093
-    expect(outside).toBe(11);
+    // 13 OBDb engine DIDs (SPEC 0059 + 0062 11BA/15A4/113F); the deprecated VAG 0093 is no longer probed.
+    const outside = engineCatalogDids().filter((did) => did > 0x35).length;
+    expect(outside).toBe(13);
     const engineProgress = progress.filter((p) => !('ecuAddress' in p));
     expect(engineProgress.at(-1)).toEqual(expect.objectContaining({ scanned: 0x36 + outside, total: 0x36 + outside }));
   });
