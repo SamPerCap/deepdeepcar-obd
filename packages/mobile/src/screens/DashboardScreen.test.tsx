@@ -214,6 +214,27 @@ describe('DashboardScreen (SPEC 0035 — sensorRef override, RF2/RF3)', () => {
     expect(screen.queryByTestId('alert-banner')).toBeNull();
   });
 
+  it('SPEC 0068: a bit-field PID (13) lists its flags, never a dial or a chart', async () => {
+    mockRead.mockResolvedValue({ did: 'PID:13', value: 0x03, unit: 'flag', withinRange: true, range: [0, 255] });
+    render(<DashboardScreen sensorRef="PID:13" />);
+    jest.advanceTimersByTime(600);
+    await waitFor(() => {
+      expect(screen.getByTestId('dashboard-bit-0')).toHaveTextContent('Banco 1, sonda 1✓ Sí');
+    });
+    expect(screen.getByTestId('sensor-text-view')).toBeTruthy();
+    expect(screen.queryByTestId('gauge')).toBeNull();
+  });
+
+  it('SPEC 0068: gear (14CB) shows its label', async () => {
+    mockRead.mockResolvedValue({ did: 'DID:14CB', value: 2, unit: 'marcha', withinRange: true, range: [0, 255] });
+    render(<DashboardScreen sensorRef="DID:14CB" />);
+    jest.advanceTimersByTime(600);
+    await waitFor(() => {
+      expect(screen.getByTestId('dashboard-state')).toHaveTextContent('2ª');
+    });
+    expect(screen.queryByTestId('gauge')).toBeNull();
+  });
+
   it('renders a raw/unidentified ref with no crash (PID:FE -> RawView, hex payload) (CA3)', async () => {
     mockRead.mockResolvedValue({
       did: 'PID:FE',

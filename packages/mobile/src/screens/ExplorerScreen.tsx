@@ -1,6 +1,8 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, ScrollView, SectionList, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { SensorValueView } from '@/components/SensorValueView';
+import { NO_SEARCH_MATCH } from '@/lib/sensor_search';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FavoriteStar } from '@/components/FavoriteStar';
 import type { ExplorerScreenProps } from '@/navigation/types';
@@ -248,6 +250,9 @@ function ExplorerDetail({ item, slot, companionSlot, favorite, pinned, onToggleP
                   {fuelText}
                 </Text>
               ) : null}
+              {item.definition?.vizKind === 'bits' && slotValue(slot) !== null ? (
+                <SensorValueView testID="explorer-detail" spec={item.definition} value={slotValue(slot)} />
+              ) : null}
               <StateBadge state={state} testID="explorer-detail-state" />
               <Text style={styles.sheetHelp}>{STATE_HELP[state]}</Text>
               {reason ? (
@@ -474,7 +479,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
           testID="explorer-search"
           value={query}
           onChangeText={setQuery}
-          placeholder="Buscar por PID, DID o descripción"
+          placeholder="Buscar por nombre, código, unidad o centralita"
           placeholderTextColor={colors.muted}
           autoCorrect={false}
           autoCapitalize="none"
@@ -516,7 +521,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
               {filter === 'favorites' && favorites.length === 0
                 ? 'Aún no tienes favoritos. Márcalos con la estrella de cada dato.'
                 : query.trim() !== ''
-                  ? 'Nada coincide con la búsqueda.'
+                  ? NO_SEARCH_MATCH
                   : `Ningún dato en «${SENSORS_FILTER_LABELS[filter]}».`}
             </Text>
           )

@@ -46,6 +46,25 @@ const bandsThresholdsSchema = z
 const profileThresholdsSchema = z.object({ profile: z.literal('voltage'), basis: z.string().min(10) }).strict();
 export const catalogThresholdsSchema = z.union([profileThresholdsSchema, bandsThresholdsSchema]);
 
+/** SPEC 0068 RF4: physical scale of a gauge/line, separate from the decode range; `basis` = its source. */
+const displayRangeSchema = z
+  .object({ min: z.number(), max: z.number(), basis: z.string().min(10) })
+  .strict()
+  .refine((r) => r.min < r.max, { message: 'display.min must be below display.max' });
+
+/** SPEC 0068 RF2: labels of an enum by raw integer value ('0' → 'N'); `basis` = the table's source. */
+const statesSchema = z
+  .object({ basis: z.string().min(10), labels: z.record(z.string().regex(/^\d+$/), z.string().min(1)) })
+  .strict();
+
+/** SPEC 0068 RF2: meaning of each bit of a bit field (bit 0 = LSB of the decoded integer). */
+const bitsSchema = z
+  .object({
+    basis: z.string().min(10),
+    flags: z.array(z.object({ bit: z.number().int().min(0).max(31), label: z.string().min(1) }).strict()).min(1)
+  })
+  .strict();
+
 const baseEntryShape = {
   /** Spanish display name (SPEC 0056): what every screen shows. */
   name: z.string().min(1),
@@ -60,10 +79,37 @@ const baseEntryShape = {
   category: z.string().min(1),
   min: z.number().optional(),
   max: z.number().optional(),
-  vizKind: z.enum(['line', 'gauge', 'boolean']),
+  vizKind: z.enum(['line', 'gauge', 'boolean', 'value', 'state', 'bits']),
   decimals: z.number().int().min(0),
-  thresholds: catalogThresholdsSchema.optional()
+  thresholds: catalogThresholdsSchema.optional(),
+  display: displayRangeSchema.optional(),
+  states: statesSchema.optional(),
+  bits: bitsSchema.optional()
 } as const;
+
+type VizShape = {
+  vizKind: string;
+  min?: number;
+  max?: number;
+  display?: { min: number; max: number };
+  states?: unknown;
+  bits?: unknown;
+};
+
+/**
+ * SPEC 0068: `display` only on gauge/line and inside the decode range (it is a scale, never a wider
+ * validity range); `states` only on state; `bits` only on bits.
+ */
+function coherentViz(e: VizShape): boolean {
+  if (e.display) {
+    if (e.vizKind !== 'gauge' && e.vizKind !== 'line') return false;
+    if (e.min === undefined || e.max === undefined || e.display.min < e.min || e.display.max > e.max) return false;
+  }
+  if (e.states !== undefined && e.vizKind !== 'state') return false;
+  if (e.bits !== undefined && e.vizKind !== 'bits') return false;
+  return true;
+}
+const VIZ_MESSAGE = { message: 'display only on gauge/line inside min..max; states only on state; bits only on bits' };
 
 /** min/max required except BITFIELD (which is bounded to [0,1] by definition). */
 function requiresRange(entry: { decode: { type: string }; min?: number; max?: number }): boolean {
@@ -78,7 +124,8 @@ export const obdStandardEntrySchema = z
     source: z.literal('obd_standard'),
     ...baseEntryShape
   })
-  .refine(requiresRange, RANGE_MESSAGE);
+  .refine(requiresRange, RANGE_MESSAGE)
+  .refine(coherentViz, VIZ_MESSAGE);
 
 export const vagDidEntrySchema = z
   .object({
@@ -90,7 +137,8 @@ export const vagDidEntrySchema = z
     deprecated: z.string().min(10).optional(),
     ...baseEntryShape
   })
-  .refine(requiresRange, RANGE_MESSAGE);
+  .refine(requiresRange, RANGE_MESSAGE)
+  .refine(coherentViz, VIZ_MESSAGE);
 
 /**
  * SPEC 0059: engine-ECU (7E0) DIDs taken from OBDb's Seat-Ibiza signalset (verified on a 2023 Ibiza 6F).
@@ -109,7 +157,8 @@ export const obdbDidEntrySchema = z
     ...baseEntryShape
   })
   .strict()
-  .refine(requiresRange, RANGE_MESSAGE);
+  .refine(requiresRange, RANGE_MESSAGE)
+  .refine(coherentViz, VIZ_MESSAGE);
 
 /** SPEC 0062 RF1: catalog identity is the triple (kind, code, ecu); ecu omitted = engine. */
 function uniqueCodes(entries: ReadonlyArray<{ kind: string; code: string; ecu?: string }>): boolean {

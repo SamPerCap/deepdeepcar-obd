@@ -14,8 +14,30 @@ export type SensorSource = 'obd_standard' | 'vag_curated' | 'obdb';
  */
 export type CaptureEvidence = '6F' | '6J' | 'none';
 
-/** Intended render form (same literal union as VizKind of sensor_display_catalog). */
-export type SensorVizKind = 'line' | 'gauge' | 'boolean';
+/**
+ * Intended render form (same literal union as VizKind of sensor_display_catalog). SPEC 0068:
+ * 'value' = big number (odometers, counters), 'state' = labelled enum, 'bits' = list of flags.
+ */
+export type SensorVizKind = 'line' | 'gauge' | 'boolean' | 'value' | 'state' | 'bits';
+
+/** SPEC 0068 RF4: physical scale of a gauge/line (inside min..max); `basis` = where it comes from. */
+export interface DisplayRange {
+  readonly min: number;
+  readonly max: number;
+  readonly basis: string;
+}
+
+/** SPEC 0068 RF2: labels of an enum by raw integer ('0' → 'N'). */
+export interface StateTable {
+  readonly basis: string;
+  readonly labels: Readonly<Record<string, string>>;
+}
+
+/** SPEC 0068 RF2: meaning of each bit (bit 0 = LSB of the decoded integer). */
+export interface BitTable {
+  readonly basis: string;
+  readonly flags: ReadonlyArray<{ readonly bit: number; readonly label: string }>;
+}
 
 /** Linear over bytes, SAE J1979 style: raw = big-endian(bytes) → raw * mul / div + offset. */
 export interface BytesLinearDecode {
@@ -70,6 +92,12 @@ export interface SensorDefinition {
   readonly max?: number;
   readonly vizKind: SensorVizKind;
   readonly decimals: number;
+  /** SPEC 0068: dial/scale range of a gauge or line; omitted = min..max. */
+  readonly display?: DisplayRange;
+  /** SPEC 0068: labels of a 'state' entry; omitted = the raw value is shown. */
+  readonly states?: StateTable;
+  /** SPEC 0068: flags of a 'bits' entry; omitted = the raw bits are shown. */
+  readonly bits?: BitTable;
   readonly source: SensorSource;
   /** Legacy ODX label ('IDE00193') — VAG entries only. Key of the map of
    * loadOdxFormulas() and `did` of the backward-compatible derived entries (RF5). */

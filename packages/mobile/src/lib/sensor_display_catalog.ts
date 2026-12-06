@@ -1,5 +1,5 @@
 import { loadVagCatalog, catalogIndex } from '@/infrastructure/sensor_catalog_loader';
-import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
+import type { SensorDefinition, SensorVizKind } from '@/core/value_objects/sensor_definition';
 import { ESSENTIAL_REFS } from '@/core/constants/essential_sensors';
 import { catalogKey, definitionKey, parseSensorKey, sensorKey } from '@/core/value_objects/sensor_definition';
 import type { CodeKind } from '@/core/value_objects/discovered_code';
@@ -16,7 +16,8 @@ import { currentVoltageProfile } from '@/store/vehicle_profile_store';
  * no thresholds → thresholds/bands null and the state is «No disponible».
  */
 
-export type VizKind = 'line' | 'gauge' | 'boolean';
+/** SPEC 0068: + 'value' | 'state' | 'bits' (one union with the domain). */
+export type VizKind = SensorVizKind;
 
 export interface GaugeThreshold {
   limit?: number;
@@ -47,7 +48,20 @@ export interface SensorCatalogEntry {
   max?: number;
 }
 
-export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry {} // + did/name/unit/kind/min/max
+/**
+ * SPEC 0068: what the value/state/bits views and the dial scale need. Kept out of DisplayMeta so the
+ * legacy DISPLAY_META registry stays identical. `displayMin/Max` = the catalog `display` range of a
+ * gauge/line, else min/max: the dial is drawn on it; validity and line hard limits stay min/max.
+ */
+export interface VizExtras {
+  displayMin?: number;
+  displayMax?: number;
+  decode: SensorDefinition['decode'];
+  states?: SensorDefinition['states'];
+  bits?: SensorDefinition['bits'];
+}
+
+export interface ResolvedDisplayMeta extends DisplayMeta, SensorCatalogEntry, VizExtras {} // + did/name/unit/kind/min/max
 
 export const MAX_WIDGETS = 3;
 
@@ -136,6 +150,11 @@ export function getDisplayMeta(ref: string): ResolvedDisplayMeta | undefined {
     kind: def.decode.type === 'BITFIELD' ? 'BITFIELD' : 'LINEAR',
     min: def.min,
     max: def.max,
+    displayMin: def.display?.min ?? def.min,
+    displayMax: def.display?.max ?? def.max,
+    decode: def.decode,
+    states: def.states,
+    bits: def.bits,
     ...toDisplayMeta(def)
   };
 }

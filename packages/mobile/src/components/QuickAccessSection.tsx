@@ -5,6 +5,7 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { FavoriteStar } from '@/components/FavoriteStar';
 import { getDisplayMeta, readingTraffic } from '@/lib/sensor_display_catalog';
 import { trafficBadge, statusA11yLabel } from '@/lib/status_badge';
+import { readingText } from '@/lib/sensor_value_format';
 import type { QuickPreset, QuickSelection } from '@/lib/quick_access';
 import { colors, fonts, radii, spacing, touch, typography } from '@/theme/tokens';
 
@@ -35,7 +36,8 @@ function Tile({ sensorRef, reading, connected, favorite, onOpen, onToggleFavorit
   if (!meta) return null;
   // Disconnected: the last reading is stale, so no value and «No disponible» (never a stale «Correcto»).
   const value = connected && reading && Number.isFinite(reading.value) ? reading.value : null;
-  const text = value === null ? 'â€”' : `${value.toFixed(meta.decimals)}${meta.unit ? ` ${meta.unit}` : ''}`;
+  // SPEC 0068: gear, fuel type, bit fields and odometers read as words or grouped numbers.
+  const text = value === null ? 'â€”' : readingText(meta, value);
   const badge = trafficBadge(readingTraffic(meta, value));
   return (
     <View style={styles.tile}>

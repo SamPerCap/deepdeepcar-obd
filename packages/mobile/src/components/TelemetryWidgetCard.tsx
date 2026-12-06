@@ -6,6 +6,7 @@ import type { ResolvedDisplayMeta } from '@/lib/sensor_display_catalog';
 import { Gauge } from '@/components/Gauge';
 import { LineChart } from '@/components/LineChart';
 import { BooleanIndicator } from '@/components/BooleanIndicator';
+import { SensorValueView, isTextualViz } from '@/components/SensorValueView';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 import { formatValue } from '@/lib/chart_scale';
 import type { TimedPoint } from '@/lib/sensor_status';
@@ -34,12 +35,17 @@ interface WidgetBodyProps {
  * looked like real readings with the device disconnected.
  */
 function WidgetBody({ meta, reading, history }: WidgetBodyProps): React.JSX.Element {
+  // SPEC 0068: counters, enums and bit fields are text, never a dial or a chart.
+  if (isTextualViz(meta.vizKind)) {
+    return <SensorValueView testID="widget" spec={meta} value={reading ? reading.value : null} compact />;
+  }
   if (meta.vizKind === 'gauge') {
+    // SPEC 0068 RF4: the dial spans the physical display range, not the byte encoding limit.
     return (
       <Gauge
         value={reading ? reading.value : null}
-        min={meta.min ?? 0}
-        max={meta.gaugeMax ?? meta.max ?? 0}
+        min={meta.displayMin ?? meta.min ?? 0}
+        max={meta.gaugeMax ?? meta.displayMax ?? meta.max ?? 0}
         unit={meta.unit}
         thresholds={meta.thresholds}
       />
@@ -49,7 +55,7 @@ function WidgetBody({ meta, reading, history }: WidgetBodyProps): React.JSX.Elem
     return (
       <>
         <Text testID="widget-line-value" style={styles.bigValue}>
-          {reading ? formatValue(reading.value, (meta.max ?? 0) - (meta.min ?? 0)) : '—'}
+          {reading ? formatValue(reading.value, (meta.displayMax ?? meta.max ?? 0) - (meta.displayMin ?? meta.min ?? 0)) : '—'}
           {reading ? <Text style={styles.unit}>{` ${meta.unit}`}</Text> : null}
         </Text>
         <LineChart series={history ?? EMPTY} min={meta.min} max={meta.max} unit={meta.unit} thresholds={meta.thresholds} showStats />

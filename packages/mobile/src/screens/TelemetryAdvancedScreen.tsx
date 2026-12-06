@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { View, Text, FlatList, ScrollView, Modal, StyleSheet, type ViewToken } from 'react-native';
+import { View, Text, TextInput, FlatList, ScrollView, Modal, StyleSheet, type ViewToken } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import type { TimedPoint } from '@/lib/sensor_status';
@@ -33,6 +33,8 @@ import { ExplorerEntry } from '@/components/ExplorerEntry';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
 import { meaningForRef } from '@/lib/sensor_meaning';
+import { NO_SEARCH_MATCH, searchSensorRefs } from '@/lib/sensor_search';
+import { readingText } from '@/lib/sensor_value_format';
 
 const NO_POINTS: readonly TimedPoint[] = [];
 const VIEWABILITY = { itemVisiblePercentThreshold: 20 };
@@ -129,13 +131,16 @@ function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Re
         const meta = getDisplayMeta(ref);
         if (!meta) return null;
         const r = readings[ref];
-        const value = r ? r.value.toFixed(meta.decimals) : '—';
+        // SPEC 0068: gear «3ª», bit fields and counters read as words; numbers keep the large unit.
+        const numeric = meta.vizKind === 'gauge' || meta.vizKind === 'line';
+        const value = !r ? '—' : numeric ? r.value.toFixed(meta.decimals) : readingText(meta, r.value);
+        const unit = numeric ? meta.unit : '';
         return (
-          <View key={ref} testID={`adv-driving-${ref}`} style={styles.drivingItem} accessible accessibilityLabel={`${meta.name}: ${value} ${meta.unit}`}>
+          <View key={ref} testID={`adv-driving-${ref}`} style={styles.drivingItem} accessible accessibilityLabel={`${meta.name}: ${value}${unit ? ` ${unit}` : ''}`}>
             <Text style={styles.drivingName}>{meta.name}</Text>
-            <Text style={styles.drivingValue}>
+            <Text testID={`adv-driving-${ref}-value`} style={styles.drivingValue}>
               {value}
-              <Text style={styles.drivingUnit}> {meta.unit}</Text>
+              {unit ? <Text style={styles.drivingUnit}> {unit}</Text> : null}
             </Text>
           </View>
         );
@@ -154,6 +159,7 @@ function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Re
  */
 export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps>): React.JSX.Element {
   const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
+  const [query, setQuery] = useState('');
   const [expandedRef, setExpandedRef] = useState<string | null>(null);
   const [viewable, setViewable] = useState<readonly string[]>([]);
   const { sensors, source } = useIdentifiedCatalog();
@@ -167,7 +173,11 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
   );
   const unidentified = useMemo(() => sensors.filter((s): s is UnidentifiedSensor => !s.identified), [sensors]);
   const categories = useMemo(() => listCategories(identifiedRefs), [identifiedRefs]);
-  const visibleRefs = useMemo(() => filterByCategory(identifiedRefs, activeCat), [identifiedRefs, activeCat]);
+  // SPEC 0068 RF1: the search narrows the chosen category (same matcher as «Sensores»).
+  const visibleRefs = useMemo(
+    () => searchSensorRefs(filterByCategory(identifiedRefs, activeCat), query),
+    [identifiedRefs, activeCat, query]
+  );
 
   const drivingRefs = useMemo(() => {
     const pinnedKnown = pinned.filter((r) => identifiedRefs.includes(r));
@@ -227,6 +237,16 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
     <View testID="telemetry-advanced-screen" style={styles.screen}>
       <EcuSilentBanner />
       <CopilotToggle testID="adv-copilot" />
+      <TextInput
+        testID="adv-search"
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Buscar sensor: nombre, código, unidad o centralita"
+        placeholderTextColor={colors.muted}
+        autoCorrect={false}
+        autoCapitalize="none"
+        style={styles.search}
+      />
       {/* UI step 7: filters in a scrollable row; they used to take a third of the screen. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filtersBar} contentContainerStyle={styles.filters}>
         <View testID="adv-filters" style={styles.filtersRow}>
@@ -246,6 +266,13 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         contentContainerStyle={styles.list}
+        ListEmptyComponent={
+          query.trim() !== '' ? (
+            <Text testID="adv-no-results" style={styles.notice}>
+              {NO_SEARCH_MATCH}
+            </Text>
+          ) : null
+        }
         ListHeaderComponent={
           <>
             <SectionHeader first icon="pulse-outline" title="Sensores" subtitle="Toca un valor para ver su detalle" />
@@ -310,6 +337,18 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.bg
+  },
+  search: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    minHeight: touch.minTarget,
+    paddingHorizontal: spacing.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radii.sm,
+    color: colors.fg,
+    fontSize: typography.body
   },
   filtersBar: {
     flexGrow: 0,

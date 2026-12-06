@@ -10,6 +10,8 @@ import {
 import { catalogKey, isSupportBitmapPid, type SensorDefinition } from '@/core/value_objects/sensor_definition';
 import { ecuName } from '@/core/constants/ecu_names';
 import { sensorSearchText } from '@/lib/sensor_meaning';
+import { matchesSearch } from '@/lib/sensor_search';
+import { readingText } from '@/lib/sensor_value_format';
 
 /**
  * UI step 4 — PID/DID Explorer. Pure logic: building rows from
@@ -193,27 +195,19 @@ export function countItems(items: readonly ExplorerItem[], slots: Readonly<Recor
   };
 }
 
-/** Lowercase, without accents and separators, to compare «PID 0C», «pid:0c» and «0c». */
-function normalize(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
-}
-
-function compact(text: string): string {
-  return normalize(text).replace(/[\s:_-]+/g, '');
-}
-
+/**
+ * SPEC 0068 RF1: same matcher as «En vivo» (lib/sensor_search.ts): codes without separators, or
+ * every word in the names, description, unit or control-unit name («cuadro», «ABS»).
+ */
 export function matchesQuery(item: ExplorerItem, query: string): boolean {
-  const q = normalize(query.trim());
-  if (q === '') return true;
-  const qc = compact(q);
-  const codes = [item.key, item.label, item.code, item.definition?.odxId ?? ''].map(compact);
-  if (codes.some((c) => c.includes(qc))) return true;
   const names = item.definition ? sensorSearchText(item.definition) : item.name;
-  const text = normalize(`${names} ${item.description} ${item.definition?.unit ?? ''}`);
-  return text.includes(q);
+  return matchesSearch(
+    {
+      codes: [item.key, item.label, item.code, item.definition?.odxId ?? ''],
+      texts: [names, item.description, item.definition?.unit ?? '', item.ecuName]
+    },
+    query
+  );
 }
 
 export interface ExplorerQuery {
@@ -265,6 +259,7 @@ export function valueText(item: ExplorerItem, slot: ReadSlot): string {
   if (!slot || !slot.ok) return '—';
   const { dto } = slot;
   if (dto.rawHex !== undefined) return dto.rawHex.replace(/(..)(?=.)/g, '$1 ');
-  const decimals = item.definition?.decimals ?? 2;
-  return `${dto.value.toFixed(decimals)}${dto.unit ? ` ${dto.unit}` : ''}`;
+  // SPEC 0068: state/bits/value entries read as words or grouped numbers («3ª», «48.213 km»).
+  if (item.definition) return readingText(item.definition, dto.value);
+  return `${dto.value.toFixed(2)}${dto.unit ? ` ${dto.unit}` : ''}`;
 }

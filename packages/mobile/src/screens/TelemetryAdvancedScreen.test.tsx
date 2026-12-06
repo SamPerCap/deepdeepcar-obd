@@ -113,6 +113,23 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
     expect(screen.queryByTestId('adv-discovery-notice')).toBeNull();
   });
 
+  it('SPEC 0068: the search filters rows as you type and says «Ningún sensor coincide»', () => {
+    mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
+    render(<TelemetryAdvancedScreen />);
+
+    fireEvent.changeText(screen.getByTestId('adv-search'), 'velocidad');
+    expect(screen.getByTestId('adv-row-PID:0D')).toBeTruthy();
+    expect(screen.queryByTestId('adv-row-PID:0C')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('adv-search'), 'climatizacion');
+    expect(screen.getByTestId('adv-row-DID:0093')).toBeTruthy();
+    expect(screen.queryByTestId('adv-row-PID:0D')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('adv-search'), 'zzzz');
+    expect(screen.getByTestId('adv-no-results').props.children).toBe('Ningún sensor coincide');
+    fireEvent.changeText(screen.getByTestId('adv-search'), '');
+    expect(screen.getByTestId('adv-row-PID:0C')).toBeTruthy();
+    expect(screen.queryByTestId('adv-no-results')).toBeNull();
+  });
+
   it('chips derive from the catalog categories and filter rows (RF2)', () => {
     mockCatalog = { sensors: DISCOVERY_SENSORS, source: 'discovery', ready: true };
     render(<TelemetryAdvancedScreen />);
@@ -219,6 +236,23 @@ describe('TelemetryAdvancedScreen (SPEC 0034)', () => {
       expect(polled).toEqual(['DID:0093', 'DID:0001', 'DID:0002']);
       expect(screen.getByTestId('adv-driving-DID:0093')).toBeTruthy();
       expect(screen.getByTestId('adv-copilot')).toBeTruthy();
+    });
+
+    it('SPEC 0068: a pinned gear reads «2ª» in the driving view, without the «marcha» unit', () => {
+      mockPinned = ['DID:14CB'];
+      mockCatalog = { sensors: [identifiedFixture('DID', '14CB')], source: 'discovery', ready: true };
+      // Stable object: a fresh literal per call would re-trigger the history effect forever.
+      const gearReadings = { 'DID:14CB': { did: 'DID:14CB', value: 2, unit: 'marcha', withinRange: true, range: [0, 255] } };
+      mockUseLiveReadings.mockImplementation(() => gearReadings);
+      try {
+        act(() => useDrivingStore.getState().updateSpeed(80));
+        render(<TelemetryAdvancedScreen />);
+        const text = JSON.stringify(screen.getByTestId('adv-driving-DID:14CB-value').props.children);
+        expect(text).toContain('2ª');
+        expect(text).not.toContain('marcha');
+      } finally {
+        mockUseLiveReadings.mockImplementation(() => mockReadings);
+      }
     });
 
     it('SPEC 0060: co-pilot mode while driving shows the full list, with the toggle on top', () => {

@@ -142,3 +142,46 @@ describe('TelemetryWidgetCard — pedal travel (SPEC 0059 RF3, AC6)', () => {
     expect(screen.queryByTestId('t-pedal')).toBeNull();
   });
 });
+
+describe('TelemetryWidgetCard — SPEC 0068 viz kinds', () => {
+  const dto = (did: string, value: number, unit: string): SensorReadingResponseDTO => ({ did, value, unit, withinRange: true, range: [0, 255] });
+  const meta = (ref: string) => {
+    const m = getDisplayMeta(ref);
+    if (!m) throw new Error(`invalid fixture ${ref}`);
+    return m;
+  };
+
+  it('value: odometer as a grouped number, no chart or dial', () => {
+    render(<TelemetryWidgetCard testID="w" meta={meta('DID:2203@714')} reading={dto('DID:2203@714', 48213, 'km')} />);
+    expect(screen.getByTestId('widget-value')).toHaveTextContent('48.213 km');
+    expect(screen.queryByTestId('gauge-value')).toBeNull();
+    expect(screen.queryByTestId('widget-line-value')).toBeNull();
+  });
+
+  it('state: gear shows «N» / «3ª» / «—»', () => {
+    const { rerender } = render(<TelemetryWidgetCard testID="w" meta={meta('DID:14CB')} reading={dto('DID:14CB', 0, 'marcha')} />);
+    expect(screen.getByTestId('widget-state')).toHaveTextContent('N');
+    rerender(<TelemetryWidgetCard testID="w" meta={meta('DID:14CB')} reading={dto('DID:14CB', 3, 'marcha')} />);
+    expect(screen.getByTestId('widget-state')).toHaveTextContent('3ª');
+    rerender(<TelemetryWidgetCard testID="w" meta={meta('DID:14CB')} reading={null} />);
+    expect(screen.getByTestId('widget-state')).toHaveTextContent('—');
+    expect(screen.queryByTestId('gauge-value')).toBeNull();
+  });
+
+  it('bits: PID 13 lists each sensor with Sí/No; PID 41 lists only the active ones', () => {
+    const { rerender } = render(<TelemetryWidgetCard testID="w" meta={meta('PID:13')} reading={dto('PID:13', 0x03, 'flag')} />);
+    expect(screen.getByTestId('widget-bit-0')).toHaveTextContent('Banco 1, sonda 1✓ Sí');
+    expect(screen.getByTestId('widget-bit-4')).toHaveTextContent('Banco 2, sonda 1– No');
+    expect(screen.queryByTestId('gauge-value')).toBeNull();
+    rerender(<TelemetryWidgetCard testID="w" meta={meta('PID:41')} reading={dto('PID:41', 2 ** 16 + 2 ** 8, 'flag')} />);
+    expect(screen.getByTestId('widget-bits-count')).toHaveTextContent('2 de 23 activos');
+    expect(screen.getByTestId('widget-bit-16')).toBeTruthy();
+    expect(screen.queryByTestId('widget-bit-0')).toBeNull();
+  });
+
+  it('gauge: speed dial ends at the display range (220), not at 255', () => {
+    const s = JSON.stringify(render(<TelemetryWidgetCard testID="w" meta={meta('PID:0D')} reading={dto('PID:0D', 90, 'km/h')} />).toJSON());
+    expect(s).toContain('"content":"220"');
+    expect(s).not.toContain('"content":"255"');
+  });
+});

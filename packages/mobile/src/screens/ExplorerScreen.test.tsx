@@ -133,6 +133,14 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-no-results')).toMatch(/Aún no tienes favoritos/);
   });
 
+  it('SPEC 0068: searches by control unit and says «Ningún sensor coincide»', async () => {
+    await renderScreen();
+    fireEvent.changeText(screen.getByTestId('explorer-search'), 'motor');
+    expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
+    fireEvent.changeText(screen.getByTestId('explorer-search'), 'zzzz');
+    expect(txt('explorer-no-results')).toBe('Ningún sensor coincide');
+  });
+
   it('detail sheet: formula, rate, add to telemetry and favorite', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('explorer-row-PID:0C'));

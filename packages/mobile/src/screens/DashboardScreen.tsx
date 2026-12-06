@@ -12,6 +12,7 @@ import { Gauge } from '@/components/Gauge';
 import { AlertBanner } from '@/components/AlertBanner';
 import { LineChart } from '@/components/LineChart';
 import { BooleanIndicator } from '@/components/BooleanIndicator';
+import { SensorValueView, isTextualViz } from '@/components/SensorValueView';
 import type { DashboardScreenProps } from '@/navigation/types';
 import { colors, spacing, radii, typography } from '@/theme/tokens';
 import { usePollingActive } from '@/hooks/usePollingActive';
@@ -46,12 +47,15 @@ function ReconnectButton({ onPress }: { onPress: () => void }): React.JSX.Elemen
 function LinearView({ reading, history, sensor }: LinearViewProps): React.JSX.Element {
   const min = sensor.min ?? 0;
   const max = sensor.max ?? 0;
+  // SPEC 0068 RF4: the dial uses the physical display range; the chart keeps min/max as hard limits.
+  const dialMin = sensor.displayMin ?? min;
+  const dialMax = sensor.gaugeMax ?? sensor.displayMax ?? max;
   const traffic = readingTraffic(sensor, reading?.value);
   const badge = trafficBadge(traffic);
   const unit = reading?.unit ?? sensor.unit;
   return (
     <>
-      <Gauge value={reading ? reading.value : null} min={min} max={sensor.gaugeMax ?? max} unit={unit} thresholds={sensor.thresholds} />
+      <Gauge value={reading ? reading.value : null} min={dialMin} max={dialMax} unit={unit} thresholds={sensor.thresholds} />
       <View style={styles.statusRow} accessibilityLabel={`Estado: ${badge.word}`}>
         <Text style={[styles.statusIcon, { color: badge.color }]}>{badge.icon}</Text>
         <Text testID="sensor-status" style={styles.status}>
@@ -177,6 +181,10 @@ export function DashboardScreen(props: Props): React.JSX.Element {
         <RawView reading={reading} refLabel={ref} />
       ) : meta.vizKind === 'boolean' ? (
         <BitfieldView reading={reading} sensor={meta} />
+      ) : isTextualViz(meta.vizKind) ? (
+        <View testID="sensor-text-view" style={styles.textView}>
+          <SensorValueView testID="dashboard" spec={meta} value={reading ? reading.value : null} />
+        </View>
       ) : (
         <LinearView reading={reading} history={history} sensor={meta} />
       )}
@@ -195,6 +203,10 @@ const styles = StyleSheet.create({
   },
   star: {
     marginBottom: spacing.lg
+  },
+  textView: {
+    alignSelf: 'stretch',
+    marginVertical: spacing.lg
   },
   title: {
     fontSize: typography.valueCompact,

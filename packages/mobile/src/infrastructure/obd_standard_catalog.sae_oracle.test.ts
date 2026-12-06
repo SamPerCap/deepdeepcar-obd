@@ -73,7 +73,8 @@ const SAE: Readonly<Record<string, Ref>> = {
   '4C': { unit: '%', f: pct },
   '4D': { unit: 'min', f: word },
   '4E': { unit: 'min', f: word },
-  '4F': { unit: 'flag', f: raw },
+  // SPEC 0068: byte A = maximum equivalence ratio (unscaled), not a bit field; B-D are SPEC 0066's.
+  '4F': { unit: 'λ', f: raw },
   '50': { unit: 'g/s', f: (a) => 10 * a },
   '51': { unit: 'enum', f: raw },
   '55': { unit: '%', f: trim },

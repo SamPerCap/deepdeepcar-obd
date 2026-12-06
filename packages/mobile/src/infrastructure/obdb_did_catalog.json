@@ -23,6 +23,11 @@
       "min": 0,
       "max": 80,
       "vizKind": "gauge",
+      "display": {
+        "min": 0,
+        "max": 45,
+        "basis": "Depósito del Seat Ibiza 6F: 40 L (con margen para lo que admite la boca de llenado)."
+      },
       "decimals": 1
     },
     {
@@ -47,6 +52,11 @@
       "min": 0,
       "max": 80,
       "vizKind": "gauge",
+      "display": {
+        "min": 0,
+        "max": 45,
+        "basis": "Depósito del Seat Ibiza 6F: 40 L (con margen para lo que admite la boca de llenado)."
+      },
       "decimals": 1
     },
     {
@@ -170,7 +180,21 @@
       "category": "Vehículo",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "state",
+      "states": {
+        "basis": "OBDb IBIZA_GEAR_V2: 0 = punto muerto, 255 = sin dato, 1-7 = marcha engranada",
+        "labels": {
+          "0": "N",
+          "1": "1ª",
+          "2": "2ª",
+          "3": "3ª",
+          "4": "4ª",
+          "5": "5ª",
+          "6": "6ª",
+          "7": "7ª",
+          "255": "—"
+        }
+      },
       "decimals": 0
     },
     {
@@ -194,7 +218,7 @@
       "category": "Vehículo",
       "min": 0,
       "max": 999999,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -268,7 +292,7 @@
       "category": "Vehículo",
       "min": 0,
       "max": 16777215,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -323,6 +347,11 @@
       "min": -50,
       "max": 77.5,
       "vizKind": "line",
+      "display": {
+        "min": -40,
+        "max": 60,
+        "basis": "Temperatura exterior: de -40 a 60 °C cubre cualquier clima, incluido el coche al sol."
+      },
       "decimals": 1
     },
     {
@@ -347,7 +376,7 @@
       "category": "Motor",
       "min": 0,
       "max": 65535,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -373,6 +402,11 @@
       "min": 0,
       "max": 80,
       "vizKind": "gauge",
+      "display": {
+        "min": 0,
+        "max": 45,
+        "basis": "Depósito del Seat Ibiza 6F: 40 L (con margen para lo que admite la boca de llenado)."
+      },
       "decimals": 0
     },
     {
@@ -423,6 +457,11 @@
       "min": 0,
       "max": 80,
       "vizKind": "gauge",
+      "display": {
+        "min": 0,
+        "max": 45,
+        "basis": "Depósito del Seat Ibiza 6F: 40 L (con margen para lo que admite la boca de llenado)."
+      },
       "decimals": 1
     },
     {
@@ -549,6 +588,11 @@
       "min": 9,
       "max": 34.5,
       "vizKind": "line",
+      "display": {
+        "min": 10,
+        "max": 16,
+        "basis": "Batería de plomo de 12 V en reposo: 11,8-12,9 V; 10-16 V cubre de descargada a cargando."
+      },
       "decimals": 1
     },
     {
@@ -574,6 +618,11 @@
       "min": -50,
       "max": 77.5,
       "vizKind": "line",
+      "display": {
+        "min": -40,
+        "max": 60,
+        "basis": "Temperatura exterior: de -40 a 60 °C cubre cualquier clima, incluido el coche al sol."
+      },
       "decimals": 1
     },
     {
@@ -625,6 +674,11 @@
       "min": 0,
       "max": 51,
       "vizKind": "gauge",
+      "display": {
+        "min": 0,
+        "max": 30,
+        "basis": "Refrigerante R1234yf: 3-6 bar en reposo y hasta 20-25 bar en el lado de alta con el compresor en marcha."
+      },
       "decimals": 1
     },
     {
@@ -650,6 +704,11 @@
       "min": 0,
       "max": 25500,
       "vizKind": "line",
+      "display": {
+        "min": 0,
+        "max": 10000,
+        "basis": "Compresor del A/C: gira ~1,3 veces el régimen del motor (polea); con el corte a 6500 rpm, unas 8500 rpm."
+      },
       "decimals": 0
     },
     {
@@ -676,6 +735,11 @@
       "min": -42.624,
       "max": 42.291,
       "vizKind": "line",
+      "display": {
+        "min": -10,
+        "max": 40,
+        "basis": "Tras el evaporador: 1-8 °C con el aire acondicionado puesto; sin él, cerca de la temperatura exterior."
+      },
       "decimals": 1
     },
     {
@@ -700,7 +764,7 @@
       "category": "Climatización",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "state",
       "decimals": 0
     },
     {
@@ -825,7 +889,7 @@
       "category": "Seguridad",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -850,7 +914,7 @@
       "category": "Seguridad",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -875,7 +939,7 @@
       "category": "Seguridad",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -900,7 +964,7 @@
       "category": "Seguridad",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
@@ -925,7 +989,7 @@
       "category": "Seguridad",
       "min": 0,
       "max": 255,
-      "vizKind": "line",
+      "vizKind": "value",
       "decimals": 0
     },
     {
