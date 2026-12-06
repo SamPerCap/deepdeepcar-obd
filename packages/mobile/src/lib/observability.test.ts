@@ -69,6 +69,12 @@ describe('anonymizeLogs (CA5)', () => {
     expect(input[0].message).toContain(VIN);
   });
 
+  it('a 17-character ELM327 hex frame is not taken for a VIN (0100 bitmap reply)', () => {
+    const message = '#10 0100\\r -> 7E8064100BE3EB813\\r\\r>';
+    const [out] = anonymizeLogs([{ id: 1, level: 'debug', tag: 'elm327_io', timestamp: 1, message }]);
+    expect(out.message).toBe(message);
+  });
+
   it('a 17-digit string without letters is not taken for a VIN', () => {
     const [out] = anonymizeLogs([{ id: 1, level: 'debug', tag: 't', timestamp: 1, message: '12345678901234567' }]);
     expect(out.message).toBe('12345678901234567');

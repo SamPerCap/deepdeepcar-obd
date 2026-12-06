@@ -1,7 +1,12 @@
 import type { StoredLogEntry } from '@/services/log_repository';
 
-/** ISO 3779 VIN: 17 characters without I/O/Q, with at least one letter and one digit (avoids long pure hex). */
-const VIN_RE = /\b(?=[A-HJ-NPR-Z0-9]*[A-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}\b/g;
+/**
+ * ISO 3779 VIN: 17 characters without I/O/Q, with at least one digit and at least one letter
+ * outside A-F. Requiring a non-hex letter keeps ELM327 frames of exactly 17 hex characters
+ * (e.g. the 0100 bitmap reply `7E8064100BE3EB813`) from being masked as a VIN; real VINs carry
+ * one in the WMI (SEAT `VSS`, VW `WVW`).
+ */
+const VIN_RE = /\b(?=[A-HJ-NPR-Z0-9]*[G-HJ-NPR-Z])(?=[A-HJ-NPR-Z0-9]*[0-9])[A-HJ-NPR-Z0-9]{17}\b/g;
 const MAC_RE = /\b[0-9A-F]{2}(?::[0-9A-F]{2}){5}\b/gi;
 export const MASKED_VIN = 'X'.repeat(17);
 

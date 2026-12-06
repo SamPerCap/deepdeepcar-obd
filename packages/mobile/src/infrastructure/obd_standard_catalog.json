@@ -1464,7 +1464,7 @@
     "source": "obd_standard",
     "name": "Apertura de la mariposa C",
     "nameEn": "Absolute Throttle Position C",
-    "summary": "Tercera señal redundante del sensor de posición de la mariposa (no del pedal), en los coches que la tienen.",
+    "summary": "Tercera señal redundante del sensor de posición de la mariposa (no del pedal). Muchos coches anuncian este canal sin usarlo y marca siempre 0 % (así ocurre en el Ibiza 6F); no indica una avería.",
     "unit": "%",
     "decode": {
       "type": "BYTES_LINEAR",

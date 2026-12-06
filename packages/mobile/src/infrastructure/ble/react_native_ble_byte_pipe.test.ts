@@ -23,6 +23,7 @@ jest.mock('@/lib/logger', () => ({
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 import type { BleManager } from 'react-native-ble-plx';
 import {
+  connectFailureMessage,
   ReactNativeBleBytePipe,
   ReactNativeBleBytePipeOptions,
   uuidMatches
@@ -181,10 +182,20 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       }
 
       expect(caught).toBeInstanceOf(ConnectionError);
-      expect((caught as Error).message).toBe(
-        `No se pudo conectar al dispositivo BLE ${ADDRESS} tras ${OPTIONS.connectTimeoutMs}ms.`
-      );
+      // Failed instantly: the message names the native cause, not a timeout that never elapsed.
+      expect((caught as Error).message).toContain('(native connect timeout)');
+      expect((caught as Error).message).not.toContain(`tras ${OPTIONS.connectTimeoutMs}ms`);
       expect(pipe.isOpen()).toBe(false);
+    });
+
+    it('connectFailureMessage reports a timeout only when the wait used up the timeout', () => {
+      expect(connectFailureMessage(ADDRESS, 10_000, 10_000, new Error('x'))).toBe(
+        `No se pudo conectar al dispositivo BLE ${ADDRESS} tras 10000ms.`
+      );
+      expect(connectFailureMessage(ADDRESS, 13, 10_000, new Error('Device is not connectable'))).toBe(
+        `No se pudo conectar al dispositivo BLE ${ADDRESS}: falló a los 13ms (Device is not connectable). ¿Está el adaptador encendido y cerca?`
+      );
+      expect(connectFailureMessage(ADDRESS, 845, 10_000, 'raw')).not.toContain('(');
     });
 
     it('rejects and cancels the connection when no service has a notify+write pair', async () => {

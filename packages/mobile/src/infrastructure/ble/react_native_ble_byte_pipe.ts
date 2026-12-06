@@ -76,15 +76,13 @@ export class ReactNativeBleBytePipe implements BleBytePipe {
 
   async open(address: string): Promise<void> {
     let device: Device;
+    const startedAt = Date.now();
     try {
       device = await this.manager.connectToDevice(address, {
         timeout: this.options.connectTimeoutMs
       });
     } catch (error) {
-      throw new ConnectionError(
-        `No se pudo conectar al dispositivo BLE ${address} tras ${this.options.connectTimeoutMs}ms.`,
-        error
-      );
+      throw new ConnectionError(connectFailureMessage(address, Date.now() - startedAt, this.options.connectTimeoutMs, error), error);
     }
 
     await device.discoverAllServicesAndCharacteristics();
@@ -289,4 +287,18 @@ export function uuidMatches(candidate: string, target: string): boolean {
   const a = candidate.replace(/-/g, '').toLowerCase();
   const b = target.replace(/-/g, '').toLowerCase();
   return a === b || a.includes(b) || b.includes(a);
+}
+
+/**
+ * Message for a failed BLE connect. Only a failure that took (almost) the whole timeout is
+ * reported as a timeout; a fast failure (adapter off, out of range, link refused) names the
+ * native cause instead of claiming a 10 s wait that never happened (bundle of 2026-12-06:
+ * "tras 10000ms" after 13 ms).
+ */
+export function connectFailureMessage(address: string, elapsedMs: number, timeoutMs: number, cause: unknown): string {
+  if (elapsedMs >= timeoutMs * 0.9) {
+    return `No se pudo conectar al dispositivo BLE ${address} tras ${timeoutMs}ms.`;
+  }
+  const detail = cause instanceof Error && cause.message ? ` (${cause.message})` : '';
+  return `No se pudo conectar al dispositivo BLE ${address}: falló a los ${elapsedMs}ms${detail}. ¿Está el adaptador encendido y cerca?`;
 }
