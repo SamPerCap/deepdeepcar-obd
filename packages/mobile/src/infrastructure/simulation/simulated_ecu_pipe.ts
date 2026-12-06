@@ -224,6 +224,13 @@ export interface SimulatedEcuOptions {
   readonly noFilter?: boolean;
   /** SPEC 0061: the adapter answers `?` to AT FC … (no flow-control setup). */
   readonly noFlowControl?: boolean;
+  /**
+   * SPEC 0070: an old clone/ECU pair: `?` to the response-count digit, a multi-PID request answered
+   * with the first PID only, a multi-DID request answered 7F 22 13 (incorrect message length).
+   */
+  readonly legacyClone?: boolean;
+  /** SPEC 0070: the engine ignores mode 01 sent to its physical address 7E0 (functional 7DF only). */
+  readonly noPhysicalObd?: boolean;
 }
 
 export class SimulatedEcuPipe implements BleBytePipe {
@@ -235,6 +242,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
   private readonly rejectExtendedSession: boolean;
   private readonly noFilter: boolean;
   private readonly noFlowControl: boolean;
+  private readonly legacyClone: boolean;
+  private readonly noPhysicalObd: boolean;
   /** SPEC 0061: AT CRA receive filter (null = adapter default) and AT FC flow control. */
   private receiveFilter: string | null = null;
   private fcHeader: string | null = null;
@@ -256,6 +265,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
     this.rejectExtendedSession = options.rejectExtendedSession ?? false;
     this.noFilter = options.noFilter ?? false;
     this.noFlowControl = options.noFlowControl ?? false;
+    this.legacyClone = options.legacyClone ?? false;
+    this.noPhysicalObd = options.noPhysicalObd ?? false;
   }
 
   onDisconnected(listener: (error: Error) => void): () => void {
@@ -314,7 +325,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
    * that have something to say; 7E0 → engine only; 7E1 → gearbox only. With ATH0 the
    * responses come out one after another without CAN-ID (like a real ELM327).
    */
-  private reply(cmd: string): string {
+  private reply(command: string): string {
+    let cmd = command;
     if (cmd === 'ATZ') {
       this.headersOn = false;
       this.header = '7DF';
@@ -328,11 +340,19 @@ export class SimulatedEcuPipe implements BleBytePipe {
     if (adapter !== null) return adapter;
     if (cmd === 'ATH1' || cmd === 'ATH0') this.headersOn = cmd === 'ATH1';
     if (/^ATSH[0-9A-F]{3}$/.test(cmd)) this.header = cmd.slice(4);
+    // SPEC 0070: an odd trailing hex digit is the ELM327 response-count hint (frames to wait for).
+    let hint: number | null = null;
+    if (!cmd.startsWith('AT') && /^[0-9A-F]+$/.test(cmd) && cmd.length % 2 === 1 && cmd.length > 2 && !this.legacyClone) {
+      hint = parseInt(cmd.slice(-1), 16);
+      cmd = cmd.slice(0, -1);
+      if (hint === 0) return '?';
+    }
     if (cmd.startsWith('AT') || !/^[0-9A-F]+$/.test(cmd) || cmd.length % 2 !== 0) return this.engineReply(cmd) as string;
     if (this.scenario.ecuOff) return 'UNABLE TO CONNECT'; // ELM327 with ATSP0 and no ECU answering
     const bytes = cmd.match(/../g)!.map((b) => parseInt(b, 16));
     const answers: Array<[string, number[]]> = [];
-    if (this.header === '7DF' || this.header === '7E0') {
+    const ignoredPhysical = this.noPhysicalObd && this.header === '7E0' && bytes[0] === 0x01;
+    if ((this.header === '7DF' || this.header === '7E0') && !ignoredPhysical) {
       const engine = this.engineReply(cmd);
       if (Array.isArray(engine)) answers.push([ENGINE_ECU, engine]);
     }
@@ -347,7 +367,9 @@ export class SimulatedEcuPipe implements BleBytePipe {
     }
     const heard = answers.filter(([id]) => (this.receiveFilter === null ? DEFAULT_RECEIVE.test(id) : id === this.receiveFilter));
     if (heard.length === 0) return 'NO DATA';
-    return heard.map(([id, b]) => this.formatAnswer(id, b)).join('\r');
+    const text = heard.map(([id, b]) => this.formatAnswer(id, b)).join('\r');
+    // SPEC 0070: the adapter stops after `hint` frames (one line per frame with headers on).
+    return hint !== null && this.headersOn ? text.split('\r').slice(0, hint).join('\r') : text;
   }
 
   /**
@@ -439,7 +461,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     const [mode, pid] = bytes;
     switch (mode) {
       case 0x01:
-        return this.mode01(pid);
+        return bytes.length > 2 ? this.multiMode01(bytes.slice(1)) : this.mode01(pid);
       case 0x02:
         return this.mode02(pid);
       case 0x03:
@@ -458,7 +480,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
       case 0x3e:
         return [0x7e, 0x00]; // TesterPresent positivo
       case 0x22:
-        return this.engineDid((bytes[1] << 8) | bytes[2]);
+        return bytes.length > 3 ? this.multiEngineDid(bytes.slice(1)) : this.engineDid((bytes[1] << 8) | bytes[2]);
       // SPEC 0063 RF7 (vag_gateway only): own fault memory = its stored DTCs, mode 06, NRC 0x11 to 0A.
       case 0x19:
         if (!sc.vagUnits || pid !== 0x02) return 'NO DATA';
@@ -484,6 +506,27 @@ export class SimulatedEcuPipe implements BleBytePipe {
     const obdb = SIM_OBDB_DIDS[did];
     if (obdb) return [0x62, did >> 8, did & 0xff, ...obdb];
     return [0x7f, 0x22, 0x31];
+  }
+
+  /** SPEC 0070: `01 P1 P2…` → `41 P1 data P2 data…` with the supported PIDs only (legacy: first PID only). */
+  private multiMode01(pids: number[]): string | number[] {
+    const asked = this.legacyClone ? pids.slice(0, 1) : pids;
+    const parts = asked.flatMap((pid) => {
+      const one = this.mode01(pid);
+      return Array.isArray(one) ? one.slice(1) : [];
+    });
+    return parts.length === 0 ? 'NO DATA' : [0x41, ...parts];
+  }
+
+  /** SPEC 0070: `22 D1 D2…` → `62 D1 data D2 data…` (positive ones only; none → 7F 22 31; legacy → 7F 22 13). */
+  private multiEngineDid(rest: number[]): number[] {
+    if (this.legacyClone || rest.length % 2 !== 0) return [0x7f, 0x22, 0x13];
+    const parts: number[] = [];
+    for (let i = 0; i < rest.length; i += 2) {
+      const one = this.engineDid((rest[i] << 8) | rest[i + 1]);
+      if (one[0] === 0x62) parts.push(...one.slice(1));
+    }
+    return parts.length === 0 ? [0x7f, 0x22, 0x31] : [0x62, ...parts];
   }
 
   private mode01(pid: number): string | number[] {

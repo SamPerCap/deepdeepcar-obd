@@ -1,8 +1,11 @@
 /**
  * SPEC 0069 AC5 (RF7) — a 40-minute trip, headless and time-compressed: real discovery on the
  * simulator → trip signals → scheduler → readCode → read tap → chunks → ddc-trip file → decode.
- * Virtual clock: every adapter exchange (AT commands included) costs ADAPTER_MS; a 30 s link drop
- * at minute 20. Prints the measured file size and per-tier rates (docs/TRIP_FORMAT.md quotes them).
+ * Virtual clock: every adapter exchange (AT commands included) costs ADAPTER_MS, plus FRAME_MS per
+ * extra CAN frame of the reply; a 30 s link drop at minute 20. Prints the measured file size and
+ * per-tier rates (docs/TRIP_FORMAT.md quotes them).
+ * SPEC 0070 AC5: the trip reads batches with readCodesByRef (multi-PID/multi-DID, count hint, physical
+ * mode 01) as the app does; the same trip over a `legacyClone` adapter is the single-request baseline.
  */
 jest.mock('@/lib/logger', () => ({
   logDebug: jest.fn(),
@@ -31,35 +34,43 @@ import { CodeDiscoveryService } from '@/application/services/code_discovery_serv
 import type { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { disposeEcuSessions } from '@/services/ecu_sessions';
-import { addReadTap, readCodeByRef } from '@/services/sensor_reader';
+import { addReadTap, currentPidPackSize, linkTuningOf, readCodeByRef, readCodesByRef } from '@/services/sensor_reader';
 import { TripLogger } from '@/services/trip_logger';
 import { createMemoryTripStore } from '@/services/trip_repository';
 import { buildTripExport } from '@/services/trip_export';
 import { decodeTripFile, selectTripSignals, type TripFile } from '@/lib/trip_format';
-import { SimulatedEcuPipe, SIM_VIN } from './simulated_ecu_pipe';
+import { SimulatedEcuPipe, SIM_VIN, type SimulatedEcuOptions } from './simulated_ecu_pipe';
 
 /** Assumed cost of one BLE round trip to the Vgate (SPEC 0058 estimate 80-120 ms; unmeasured). */
 const ADAPTER_MS = 100;
+/** SPEC 0070: each extra CAN frame of a reply (ISO-TP consecutive frame + BLE notification), assumed. */
+const FRAME_MS = 10;
 const TRIP_MS = 40 * 60_000;
 const DROP_AT_MS = 20 * 60_000;
 const DROP_MS = 30_000;
 
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
-describe('SPEC 0069 — simulated 40-minute trip (SIM:vag_gateway)', () => {
-  let clock = Date.UTC(2026, 11, 6, 8, 0, 0);
-  const stacks: VgateStack[] = [];
-  let file: TripFile;
-  let json: string;
-  let tripsStored = 0;
+interface TripRun {
+  file: TripFile;
+  json: string;
+  tripsStored: number;
+}
 
-  beforeAll(async () => {
-    const pipe = new SimulatedEcuPipe('vag_gateway', { latencyMs: 0, now: () => clock });
+const stacks: VgateStack[] = [];
+
+async function runTrip(simOptions: SimulatedEcuOptions): Promise<TripRun> {
+  let clock = Date.UTC(2026, 11, 6, 8, 0, 0);
+  {
+    const pipe = new SimulatedEcuPipe('vag_gateway', { latencyMs: 0, now: () => clock, ...simOptions });
     const exchange = pipe.writeAndRead.bind(pipe); // every exchange (AT included) costs ADAPTER_MS
     pipe.writeAndRead = async (data: Buffer) => {
       clock += ADAPTER_MS;
       await tick();
-      return exchange(data);
+      const reply = await exchange(data);
+      const frames = reply.toString('ascii').split('\r').filter((l) => /^7[0-9A-F]{2}[0-9A-F]+$/.test(l)).length;
+      clock += FRAME_MS * Math.max(0, frames - 1);
+      return reply;
     };
     const connector = new Elm327DeviceConnector(pipe);
     await connector.connect('SIM:vag_gateway');
@@ -97,6 +108,12 @@ describe('SPEC 0069 — simulated 40-minute trip (SIM:vag_gateway)', () => {
         await tick();
       },
       read: readCodeByRef,
+      readBatch: readCodesByRef,
+      packSize: currentPidPackSize,
+      linkInfo: () => {
+        const tuning = linkTuningOf();
+        return tuning ? { ...tuning } : null;
+      },
       hasSession: () => mockActiveSession !== null,
       addReadTap,
       store,
@@ -117,15 +134,27 @@ describe('SPEC 0069 — simulated 40-minute trip (SIM:vag_gateway)', () => {
       await tick();
     }
     await logger.stop();
-    tripsStored = (await store.listTrips()).length;
-    file = await buildTripExport(id, store, { device: null, discovery: [{ ecu: '7E0', vin: SIM_VIN }] });
-    json = JSON.stringify(file);
-  }, 120_000);
-
-  afterAll(() => {
-    for (const s of stacks) disposeEcuSessions(s);
+    const tripsStored = (await store.listTrips()).length;
+    const file = await buildTripExport(id, store, { device: null, discovery: [{ ecu: '7E0', vin: SIM_VIN }] });
+    for (const s of stacks.splice(0)) disposeEcuSessions(s);
     mockActiveSession = null;
-  });
+    return { file, json: JSON.stringify(file), tripsStored };
+  }
+}
+
+const byTier = (file: TripFile, tier: string): number[] => file.signals.flatMap((s, i) => (s.tier === tier ? [file.stats[i].hz] : []));
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+
+describe('SPEC 0069/0070 — simulated 40-minute trip (SIM:vag_gateway)', () => {
+  let file: TripFile;
+  let json: string;
+  let tripsStored = 0;
+  let legacy: TripRun;
+
+  beforeAll(async () => {
+    ({ file, json, tripsStored } = await runTrip({}));
+    legacy = await runTrip({ legacyClone: true });
+  }, 240_000);
 
   it('logs one 40-minute trip across the reconnect, with every signal sampled', () => {
     expect(tripsStored).toBe(1);
@@ -142,24 +171,39 @@ describe('SPEC 0069 — simulated 40-minute trip (SIM:vag_gateway)', () => {
   });
 
   it('samples fast > medium > slow and reports the achieved rates', () => {
-    const byTier = (tier: string): number[] => file.signals.flatMap((s, i) => (s.tier === tier ? [file.stats[i].hz] : []));
-    const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
-    const fast = mean(byTier('fast'));
-    const medium = mean(byTier('medium'));
-    const slow = mean(byTier('slow'));
+    const fast = mean(byTier(file, 'fast'));
+    const medium = mean(byTier(file, 'medium'));
+    const slow = mean(byTier(file, 'slow'));
     expect(fast).toBeGreaterThan(medium);
     expect(medium).toBeGreaterThan(slow);
     expect(slow).toBeGreaterThanOrEqual(1 / 120); // at least every 2 minutes even when stretched
     const gz = gzipSync(json).length;
-    const counts = { fast: byTier('fast').length, medium: byTier('medium').length, slow: byTier('slow').length };
+    const counts = { fast: byTier(file, 'fast').length, medium: byTier(file, 'medium').length, slow: byTier(file, 'slow').length };
     const samples = file.stats.reduce((n, s) => n + s.n, 0);
     // eslint-disable-next-line no-console
     console.log(
       `SIMULATED TRIP 40 min: bytes=${json.length} gzip=${gz} samples=${samples} signals=${JSON.stringify(counts)} ` +
-        `rps=${file.scheduler.rps} periodsMs=${JSON.stringify(file.scheduler.periodsMs)} ` +
+        `rps=${file.scheduler.rps} sps=${file.scheduler.sps} periodsMs=${JSON.stringify(file.scheduler.periodsMs)} ` +
         `hz fast=${fast.toFixed(3)} medium=${medium.toFixed(3)} slow=${slow.toFixed(4)} bytesPerSample=${(json.length / samples).toFixed(2)}`
     );
-    expect(json.length).toBeLessThan(300_000); // budget in docs/TRIP_FORMAT.md (measured ~201 KB)
+    expect(json.length / samples).toBeLessThan(25); // docs/TRIP_FORMAT.md: ~18.6 bytes per sample
+  });
+
+  it('SPEC 0070: packed reads multiply signals/s over the single-request baseline (legacy clone)', () => {
+    expect(file.scheduler.link).toEqual({ physicalObd: true, countHint: true, multiPid: true, multiDid: true });
+    expect(legacy.file.scheduler.link).toEqual({ physicalObd: true, countHint: false, multiPid: false, multiDid: false });
+    const packedFast = mean(byTier(file, 'fast'));
+    const singleFast = mean(byTier(legacy.file, 'fast'));
+    expect(file.scheduler.sps as number).toBeGreaterThan(1.5 * (file.scheduler.rps as number));
+    expect(legacy.file.scheduler.sps).toBeCloseTo(legacy.file.scheduler.rps as number, 0);
+    expect(packedFast).toBeGreaterThan(2 * singleFast);
+    const samples = (f: TripFile): number => f.stats.reduce((n, st) => n + st.n, 0);
+    // eslint-disable-next-line no-console
+    console.log(
+      `SIMULATED 40 min packed: rps=${file.scheduler.rps} sps=${file.scheduler.sps} fastHz=${packedFast.toFixed(3)} samples=${samples(file)} | ` +
+        `legacy: rps=${legacy.file.scheduler.rps} sps=${legacy.file.scheduler.sps} fastHz=${singleFast.toFixed(3)} samples=${samples(legacy.file)} ` +
+        `medium=${mean(byTier(legacy.file, 'medium')).toFixed(3)} periodsMs packed=${JSON.stringify(file.scheduler.periodsMs)} legacy=${JSON.stringify(legacy.file.scheduler.periodsMs)}`
+    );
   });
 
   it('round-trips and the raw values decode with the catalog formula (rpm within range)', () => {

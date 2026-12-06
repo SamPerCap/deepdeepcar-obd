@@ -18,7 +18,10 @@ const mockReports: unknown[] = [];
 jest.mock('@/services/discovery_repository', () => ({ loadDiscoveryReports: jest.fn(async () => mockReports) }));
 jest.mock('@/services/sensor_reader', () => ({
   addReadTap: jest.fn(() => () => undefined),
-  readCodeByRef: jest.fn(async () => new Promise(() => undefined)) // never answers: the test stops the trip
+  readCodeByRef: jest.fn(async () => new Promise(() => undefined)), // never answers: the test stops the trip
+  readCodesByRef: jest.fn(async () => new Promise(() => undefined)),
+  currentPidPackSize: () => 6,
+  linkTuningOf: () => null
 }));
 jest.mock('@/db/database', () => ({
   execAsync: jest.fn(async () => ({ rows: { _array: [] } })),

@@ -45,6 +45,21 @@ export const DEFAULT_ELM327_OPTIONS: Elm327ConnectorOptions = {
 /** P1-1: OBD services (SAE J1979) requested via broadcast; the rest (UDS 10/22/3E/19) go to the physical ECU. */
 const FUNCTIONAL_SERVICES = new Set([0x01, 0x02, 0x03, 0x06, 0x07, 0x09, 0x0a]);
 
+/**
+ * SPEC 0070 RF2: per-request link options of the read path (sensor_reader only).
+ * `physical`: an OBD mode goes to the physical header (one responder, no ATSH switch next to UDS reads).
+ * `responses`: ELM327 response-count hint (1-15, the CAN frames expected), so the adapter returns on
+ * the last expected frame instead of waiting for its timeout.
+ */
+export interface SendOptions {
+  readonly physical?: boolean;
+  readonly responses?: number;
+}
+
+/** UDS «response pending» (NRC 0x78): the final answer follows later. */
+const isPendingOnly = (messages: readonly EcuMessage[]): boolean =>
+  messages.length > 0 && messages.every((m) => m.data.length >= 3 && m.data[0] === 0x7f && m.data[2] === 0x78);
+
 /** SPEC 0061 RF2: what the adapter accepted at connect time (AT CRA / AT FC). */
 export interface AdapterCapabilities {
   /** `AT CRA <id>` answered OK: responses of gateway-routed units can be let through. */
@@ -175,9 +190,15 @@ export class Elm327DeviceConnector implements IDeviceConnector {
    * ECU (`responseIdFor(target)`: +8 for 7Ex, the table for gateway units, SPEC 0061) is
    * returned; if only other ECUs answered, it is NO DATA for the target.
    */
-  async send(data: Buffer, target?: string): Promise<Buffer> {
-    const messages = await this.sendAllEcu(data, target);
+  async send(data: Buffer, target?: string, options: SendOptions = {}): Promise<Buffer> {
+    const messages = await this.sendAllEcu(data, target, options);
+    if (options.physical && FUNCTIONAL_SERVICES.has(data[0])) return this.ownMessage(messages, target ?? this.options.header);
     if (target === undefined || FUNCTIONAL_SERVICES.has(data[0])) return messages[0].data;
+    return this.ownMessage(messages, target);
+  }
+
+  /** The answer of `target` (its response CAN-ID); without headers, the first one. */
+  private ownMessage(messages: readonly EcuMessage[], target: string): Buffer {
     const expected = responseIdFor(target);
     if (expected === null || messages.every((m) => m.ecu === null)) return messages[0].data;
     const own = messages.find((m) => m.ecu === expected);
@@ -197,13 +218,18 @@ export class Elm327DeviceConnector implements IDeviceConnector {
    * P1-1: like sendAll but with the ECU that answered (CAN-ID, or null if the adapter gives no
    * headers). OBD modes go via broadcast (7DF); UDS to the physical ECU (7E0).
    */
-  async sendAllEcu(data: Buffer, target?: string): Promise<EcuMessage[]> {
+  async sendAllEcu(data: Buffer, target?: string, options: SendOptions = {}): Promise<EcuMessage[]> {
     if (!this.connected) {
       throw new ConnectionError('Elm327DeviceConnector.send() called before connect().');
     }
     // SPEC 0063 RF3: read-only whitelist, checked before any byte (header included) reaches the adapter.
     assertReadOnlyRequest(data);
-    const requestLine = Buffer.from(encodeUdsToElm327(data), 'ascii');
+    const hint = options.responses;
+    if (hint !== undefined && !(Number.isInteger(hint) && hint >= 1 && hint <= 15)) {
+      throw new RangeError(`ELM327 response-count hint must be 1-15, got ${hint}.`);
+    }
+    const plainLine = Buffer.from(encodeUdsToElm327(data), 'ascii');
+    const requestLine = hint === undefined ? plainLine : Buffer.from(encodeUdsToElm327(data).replace(ELM327_CR, hint.toString(16).toUpperCase() + ELM327_CR), 'ascii');
     const physical = target ?? this.options.header;
     const unit = !FUNCTIONAL_SERVICES.has(data[0]) && isGatewayUnit(physical) ? physical.toUpperCase() : null;
     if (unit !== null && !this.capabilitiesProbed) await this.probeCapabilities();
@@ -213,7 +239,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     // Leaving a unit: drop its receive filter BEFORE the header changes, so a failed restore never
     // leaves a 7Ex/7DF header behind a filter that only lets the unit through. Entering: header first.
     if (unit === null) await this.selectReceive(null);
-    await this.selectHeader(data[0], unit ?? physical);
+    await this.selectHeader(data[0], unit ?? physical, options.physical === true);
     if (unit !== null) await this.selectReceive(unit);
     const retries = this.options.maxRetries ?? 1;
     let lastError: unknown;
@@ -223,7 +249,13 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // discards the late response
       }
       try {
-        return await this.sendOnce(data, requestLine);
+        const messages = await this.sendOnce(data, requestLine);
+        if (hint === undefined || !isPendingOnly(messages)) return messages;
+        // SPEC 0070 RF2: the hint made the adapter stop at «response pending»; the final answer is still
+        // coming. Discard it and ask again without the hint, so it never lands in the next request.
+        logInfo('elm327_connector', 'response pending under a count hint; resend without it', { request: data.toString('hex') });
+        await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs);
+        return await this.sendOnce(data, plainLine);
       } catch (error) {
         lastError = error;
         // SPEC 0061 RF3: without flow control a unit's multi-frame answer stops after the first frame.
@@ -237,9 +269,10 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   }
 
   /** P1-1: changes the header only when needed; a rejected functional ATSH is disabled for the session. */
-  private async selectHeader(service: number, physical: string): Promise<void> {
+  private async selectHeader(service: number, physical: string, forcePhysical: boolean = false): Promise<void> {
     const functional = this.options.functionalHeader;
-    const target = functional !== undefined && this.functionalUsable && FUNCTIONAL_SERVICES.has(service) ? functional : physical;
+    const target =
+      !forcePhysical && functional !== undefined && this.functionalUsable && FUNCTIONAL_SERVICES.has(service) ? functional : physical;
     if (target === this.currentHeader) return;
     try {
       await this.runAtCommand('ATSH' + target);

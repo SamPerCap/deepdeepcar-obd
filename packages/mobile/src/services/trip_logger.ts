@@ -10,7 +10,7 @@ import {
   type TripSignal
 } from '@/lib/trip_format';
 import { TIER_TARGET_MS, ThroughputMeter, TripScheduler, planTierPeriods, type TierPeriods } from '@/lib/trip_scheduler';
-import type { ReadTap, ReadTapOutcome } from '@/services/sensor_reader';
+import type { BatchRead, ReadTap, ReadTapOutcome } from '@/services/sensor_reader';
 import type { TripStore } from '@/services/trip_repository';
 
 /**
@@ -25,6 +25,15 @@ export interface TripLoggerDeps {
   sleep(ms: number): Promise<void>;
   /** readCodeByRef in the app; must also report through the taps registered with addReadTap. */
   read(ref: string): Promise<unknown>;
+  /**
+   * SPEC 0070: readCodesByRef in the app (packs PIDs/DIDs; every item still goes through the taps).
+   * Absent → one `read` per ref.
+   */
+  readBatch?(refs: readonly string[], options?: { shouldStop?: () => boolean }): Promise<BatchRead>;
+  /** SPEC 0070: PIDs one request carries on the current connection (scheduler packing); absent = 1. */
+  packSize?(): number;
+  /** SPEC 0070: the connection's link tuning, for the trip file's `scheduler.link`. */
+  linkInfo?(): Readonly<Record<string, boolean | null>> | null;
   hasSession(): boolean;
   addReadTap(tap: ReadTap): () => void;
   store: TripStore;
@@ -44,6 +53,8 @@ export interface TripStatus {
   readonly signals: number;
   readonly activeSignals: number;
   readonly rps: number | null;
+  /** SPEC 0070: signals/s (a packed request reads several); what the card shows as «lect/s». */
+  readonly sps?: number | null;
   readonly reconnects: number;
   readonly endReason: string | null;
 }
@@ -69,7 +80,7 @@ const MAX_PENDING_SAMPLES = 20_000;
  * Failures that never reached the bus: no latency to measure. The meter times the loop's own reads
  * with the injected clock (widget reads share the queue, so their cost shows up as latency).
  */
-const OFF_BUS = new Set(['NoActiveSessionError', 'EcuSilentError', 'CodeNotSupportedError', 'AdapterUnsupportedError', 'ConnectionError']);
+const OFF_BUS = new Set(['BatchStoppedError', 'NoActiveSessionError', 'EcuSilentError', 'CodeNotSupportedError', 'AdapterUnsupportedError', 'ConnectionError']);
 /** The code is not offered on this connection: skipped for the rest of the trip. */
 const NOT_OFFERED = new Set(['CodeNotSupportedError', 'AdapterUnsupportedError']);
 
@@ -77,6 +88,7 @@ const reasonName = (reason: string): string => reason.split(':')[0];
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 const changed = (a: TierPeriods, b: TierPeriods): boolean =>
   (Object.keys(a) as (keyof TierPeriods)[]).some((k) => Math.abs(a[k] - b[k]) / b[k] > REPLAN_THRESHOLD);
+const round2 = (n: number | null): number | null => (n === null ? null : Math.round(n * 100) / 100);
 const roundPeriods = (p: TierPeriods): TierPeriods => ({ fast: Math.round(p.fast), medium: Math.round(p.medium), slow: Math.round(p.slow) });
 
 export class TripLogger {
@@ -125,6 +137,7 @@ export class TripLogger {
       signals: this.signals.length,
       activeSignals: this.scheduler.activeCount(),
       rps: this.meter.rps(),
+      sps: this.meter.sps(),
       reconnects: this.reconnects,
       endReason: this.endReason
     };
@@ -176,13 +189,22 @@ export class TripLogger {
       endReason,
       appVersion: this.deps.appVersion,
       signals: this.signals,
-      scheduler: { targetsMs: TIER_TARGET_MS, periodsMs: roundPeriods(this.scheduler.currentPeriods()), rps: this.roundedRps() }
+      scheduler: {
+        targetsMs: TIER_TARGET_MS,
+        periodsMs: roundPeriods(this.scheduler.currentPeriods()),
+        rps: round2(this.meter.rps()),
+        sps: round2(this.meter.sps()),
+        link: this.linkInfo()
+      }
     };
   }
 
-  private roundedRps(): number | null {
-    const rps = this.meter.rps();
-    return rps === null ? null : Math.round(rps * 100) / 100;
+  private linkInfo(): Readonly<Record<string, boolean | null>> | null {
+    try {
+      return this.deps.linkInfo?.() ?? null;
+    } catch {
+      return null;
+    }
   }
 
   private rel(): number {
@@ -266,9 +288,14 @@ export class TripLogger {
         lastReplan = now;
         this.replan();
       }
+      this.scheduler.setPackSize(this.packSize());
       const { batch, waitMs } = this.scheduler.next(now);
       if (batch.length === 0) {
         await this.pause(Math.min(waitMs, MAX_IDLE_SLEEP_MS));
+        continue;
+      }
+      if (this.deps.readBatch) {
+        if ((await this.readBatch(batch)) === 'stopped') return;
         continue;
       }
       for (const ref of batch) {
@@ -293,6 +320,43 @@ export class TripLogger {
     }
   }
 
+  private packSize(): number {
+    try {
+      return this.deps.packSize?.() ?? 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  /**
+   * SPEC 0070: one batch through readBatch (packed requests). The meter records the requests and the
+   * signals that reached the bus over the batch's time; the outcomes themselves arrive through the tap.
+   */
+  private async readBatch(batch: readonly string[]): Promise<'stopped' | 'done'> {
+    const readBatch = this.deps.readBatch as NonNullable<TripLoggerDeps['readBatch']>;
+    const started = this.deps.now();
+    for (const ref of batch) this.scheduler.markRead(ref, started);
+    let result: BatchRead;
+    try {
+      const read = readBatch(batch, { shouldStop: () => this.stopRequested });
+      read.catch(() => undefined); // if stop wins the race, a later rejection is not «unhandled»
+      const answered = await Promise.race([read, this.stopSignal.then(() => null)]);
+      if (answered === null) return 'stopped';
+      result = answered;
+    } catch (error) {
+      logWarn('trip_logger', 'batch read failed', errorMeta(error));
+      await this.pause(BACKOFF_MS);
+      return 'done';
+    }
+    const errors = result.items.flatMap((item) => ('error' in item ? [errorName(item.error)] : []));
+    const onBus = result.items.length - errors.filter((name) => OFF_BUS.has(name)).length;
+    if (result.requests > 0) this.meter.record(this.deps.now() - started, onBus, result.requests);
+    if (errors.some((name) => name === 'NoActiveSessionError' || name === 'ConnectionError' || name === 'EcuSilentError')) {
+      await this.pause(BACKOFF_MS);
+    }
+    return 'done';
+  }
+
   /** Sleeps, or returns at once when the trip is stopped. */
   private pause(ms: number): Promise<void> {
     return Promise.race([this.deps.sleep(ms), this.stopSignal]);
@@ -301,14 +365,15 @@ export class TripLogger {
   /** RF3: re-plans the tier periods from the measured rate; a real change is a `rate` event. */
   private replan(): void {
     this.meter.closeWindow();
-    const rps = this.meter.rps();
+    // SPEC 0070: the plan budgets signals/s (a packed request reads several); equals requests/s without packing.
+    const rps = this.meter.sps();
     if (rps === null) return;
     if (this.plannedRps !== null && Math.abs(rps - this.plannedRps) / this.plannedRps <= REPLAN_THRESHOLD) return;
     const next = planTierPeriods(this.scheduler.tierCounts(), rps);
     this.plannedRps = rps;
     if (!changed(next, this.scheduler.currentPeriods())) return;
     this.scheduler.setPeriods(next);
-    this.event('rate', null, { rps: Math.round(rps * 100) / 100, periodsMs: roundPeriods(next) });
+    this.event('rate', null, { rps: round2(this.meter.rps()), sps: round2(rps), periodsMs: roundPeriods(next) });
   }
 
   /** Swaps the buffers and writes them as one chunk; writes are serialised, a failure keeps the data. */

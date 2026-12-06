@@ -12,8 +12,10 @@ import { renderHook, act } from '@testing-library/react-native';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 
 const mockReadCodeByRef = jest.fn();
+const mockReadCodesByRef = jest.fn();
 jest.mock('@/services/sensor_reader', () => ({
-  readCodeByRef: (ref: string) => mockReadCodeByRef(ref)
+  readCodeByRef: (ref: string) => mockReadCodeByRef(ref),
+  readCodesByRef: (refs: readonly string[]) => mockReadCodesByRef(refs)
 }));
 
 import { useLiveReadings } from './useLiveReadings';
@@ -95,15 +97,19 @@ describe('useLiveReadings — mixed refs and concurrency (SPEC 0033)', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
-  it('without an injected read, uses readCodeByRef as default (RF5)', async () => {
-    mockReadCodeByRef.mockResolvedValue({ did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] });
+  it('without an injected read, reads each cycle as ONE batch with readCodesByRef (SPEC 0070 RF5)', async () => {
+    const rpm = { did: 'PID:0C', value: 1726, unit: 'rpm', withinRange: true, range: [0, 16383.75] };
+    mockReadCodesByRef.mockReset();
+    mockReadCodesByRef.mockResolvedValue({ items: [{ ref: 'PID:0C', value: rpm }, { ref: 'PID:0D', error: new Error('NO DATA') }], requests: 1 });
 
-    renderHook(() => useLiveReadings(['PID:0C']));
+    const { result } = renderHook(() => useLiveReadings(['PID:0C', 'PID:0D']));
 
     await act(async () => {
       await jest.advanceTimersByTimeAsync(1000);
     });
 
-    expect(mockReadCodeByRef).toHaveBeenCalledWith('PID:0C');
+    expect(mockReadCodesByRef).toHaveBeenCalledWith(['PID:0C', 'PID:0D']);
+    expect(mockReadCodeByRef).not.toHaveBeenCalled();
+    expect(result.current).toEqual({ 'PID:0C': rpm, 'PID:0D': null });
   });
 });

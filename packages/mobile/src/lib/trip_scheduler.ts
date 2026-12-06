@@ -41,7 +41,7 @@ export const BUDGET_SHARE = 0.9;
 export const FAST_MIN_SHARE = 0.6;
 
 /**
- * RF3: periods per tier for `rps` requests/s. Medium and slow get their targets if they fit next to
+ * RF3: periods per tier for `rps` reads/s (SPEC 0070: signals/s, a packed request carrying several). Medium and slow get their targets if they fit next to
  * at least 60 % for fast; fast takes the rest up to its 2 Hz target; medium/slow are stretched by
  * one common factor when what is left does not cover them. Never below the targets.
  */
@@ -72,12 +72,16 @@ interface Entry extends SchedulerSignal {
 
 /** Most refs of one header read back to back. */
 export const MAX_BATCH = 8;
+/** SPEC 0070: most PIDs in one batch when they are packed (two full multi-PID requests). */
+export const MAX_PID_BATCH = 12;
 
 export class TripScheduler {
   private readonly entries = new Map<string, Entry>();
   private periods: Record<TripTier, number> = { ...TIER_TARGET_MS };
   /** Header of the previous batch (unit chaining). */
   private lastTarget: string | null = null;
+  /** SPEC 0070: PIDs one request carries (1 = no multi-PID). */
+  private packSize = 1;
 
   constructor(signals: readonly SchedulerSignal[]) {
     signals.forEach((s, order) => {
@@ -87,6 +91,11 @@ export class TripScheduler {
 
   setPeriods(periods: TierPeriods): void {
     this.periods = { ...periods };
+  }
+
+  /** SPEC 0070 RF5: PID batches are topped up to a multiple of `n` (the link's multi-PID size). */
+  setPackSize(n: number): void {
+    this.packSize = Math.max(1, Math.floor(n));
   }
 
   currentPeriods(): TierPeriods {
@@ -156,11 +165,22 @@ export class TripScheduler {
     }
     const target = pollTarget(winner.ref);
     const pullAhead = isNonEngineRef(winner.ref);
-    const batch = active
+    const packing = this.packSize > 1 && target === pollTarget('PID:00');
+    const chosen = active
       .filter((e) => pollTarget(e.ref) === target && (e.due <= now || (pullAhead && nearlyDue(e))))
       .sort(byPriority)
-      .slice(0, MAX_BATCH)
-      .map((e) => e.ref);
+      .slice(0, packing ? MAX_PID_BATCH : MAX_BATCH);
+    if (packing) {
+      // SPEC 0070: a packed request costs about the same with 2 or 6 PIDs, so its empty slots take
+      // the PIDs due soonest (within half their period): read early, never late.
+      const fill = Math.min(MAX_PID_BATCH, Math.ceil(chosen.length / this.packSize) * this.packSize);
+      const taken = new Set(chosen);
+      const extra = active
+        .filter((e) => !taken.has(e) && pollTarget(e.ref) === target && nearlyDue(e))
+        .sort((a, b) => a.due - b.due || TIER_RANK[a.tier] - TIER_RANK[b.tier] || a.order - b.order);
+      chosen.push(...extra.slice(0, fill - chosen.length));
+    }
+    const batch = chosen.map((e) => e.ref);
     this.lastTarget = target;
     return { batch, waitMs: 0 };
   }
@@ -172,26 +192,39 @@ export class TripScheduler {
  * value, so one window full of unit switches does not swing the plan.
  */
 export class ThroughputMeter {
-  private reads = 0;
+  private requests = 0;
+  private signals = 0;
   private busyMs = 0;
-  private value: number | null = null;
+  private requestRate: number | null = null;
+  private signalRate: number | null = null;
 
-  record(latencyMs: number): void {
-    this.reads++;
+  /** SPEC 0070: one bus exchange of `latencyMs` that read `signals` codes in `requests` requests (packed: 6 in 1). */
+  record(latencyMs: number, signals: number = 1, requests: number = 1): void {
+    this.requests += requests;
+    this.signals += signals;
     this.busyMs += Math.max(1, latencyMs);
   }
 
   /** Ends the current window; a window without reads keeps the previous value. */
   closeWindow(): void {
-    if (this.reads === 0) return;
-    const current = (this.reads * 1000) / this.busyMs;
-    this.value = this.value === null ? current : (this.value + current) / 2;
-    this.reads = 0;
+    if (this.requests === 0) return;
+    const blend = (prev: number | null, current: number): number => (prev === null ? current : (prev + current) / 2);
+    this.requestRate = blend(this.requestRate, (this.requests * 1000) / this.busyMs);
+    this.signalRate = blend(this.signalRate, (this.signals * 1000) / this.busyMs);
+    this.requests = 0;
+    this.signals = 0;
     this.busyMs = 0;
   }
 
+  /** Requests per second of time spent reading. */
   rps(): number | null {
-    if (this.value !== null) return this.value;
-    return this.reads === 0 ? null : (this.reads * 1000) / this.busyMs;
+    if (this.requestRate !== null) return this.requestRate;
+    return this.requests === 0 ? null : (this.requests * 1000) / this.busyMs;
+  }
+
+  /** Signals per second of time spent reading: what the tier plan budgets (SPEC 0070). */
+  sps(): number | null {
+    if (this.signalRate !== null) return this.signalRate;
+    return this.requests === 0 ? null : (this.signals * 1000) / this.busyMs;
   }
 }

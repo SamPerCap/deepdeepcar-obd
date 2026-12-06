@@ -193,4 +193,34 @@ describe('TripLogger (SPEC 0069)', () => {
     await logger.stop(); // idempotent
     await expect(logger.start(SIGNALS)).rejects.toThrow();
   });
+
+  it('SPEC 0070: reads batches through readBatch, measures signals/s apart from requests/s and writes both with the link tuning', async () => {
+    const h = harness();
+    const batches: string[][] = [];
+    const deps: TripLoggerDeps = {
+      ...h.deps,
+      packSize: () => 6,
+      linkInfo: () => ({ physicalObd: true, countHint: true, multiPid: true, multiDid: null }),
+      readBatch: async (refs) => {
+        await tick();
+        batches.push([...refs]);
+        const pids = refs.filter((r) => r.startsWith('PID:'));
+        const requests = Math.ceil(pids.length / 6) + (refs.length - pids.length);
+        h.advance(120 * requests); // one packed request costs like a single one
+        for (const ref of refs) for (const tap of h.taps) tap(ref, { ok: true, raw: [0x12], latencyMs: 120 });
+        return { items: refs.map((ref) => ({ ref, value: { did: ref, value: 1, unit: '', withinRange: true, range: [0, 1] as [number, number] } })), requests };
+      }
+    };
+    const logger = new TripLogger(deps);
+    const id = await logger.start(SIGNALS);
+    await runFor(h, 60_000);
+    await logger.stop();
+    expect(h.reads).toEqual([]); // the per-ref path is not used
+    expect(batches.some((b) => b.includes('PID:0C') && b.includes('PID:0D'))).toBe(true);
+    const trip = await h.store.loadTrip(id);
+    const file = encodeTripFile(trip!.meta, trip!.chunks, id);
+    expect(file.scheduler.link).toEqual({ physicalObd: true, countHint: true, multiPid: true, multiDid: null });
+    expect(file.scheduler.sps).toBeGreaterThan(file.scheduler.rps as number);
+    expect(logger.status().sps).toBeGreaterThan(logger.status().rps as number);
+  });
 });

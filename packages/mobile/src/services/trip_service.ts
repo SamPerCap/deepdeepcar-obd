@@ -7,7 +7,7 @@ import { planTripPurge } from '@/lib/trip_retention';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { loadDiscoveryReports } from '@/services/discovery_repository';
-import { addReadTap, readCodeByRef } from '@/services/sensor_reader';
+import { addReadTap, currentPidPackSize, linkTuningOf, readCodeByRef, readCodesByRef } from '@/services/sensor_reader';
 import { APP_VERSION } from '@/services/session_pipe_selector';
 import { TripLogger } from '@/services/trip_logger';
 import { sqliteTripStore, type TripStore } from '@/services/trip_repository';
@@ -126,6 +126,13 @@ async function startLogger(): Promise<number> {
     now: Date.now,
     sleep,
     read: readCodeByRef,
+    // SPEC 0070: batches go out packed (multi-PID / multi-DID) when the connection's link tuning allows it.
+    readBatch: readCodesByRef,
+    packSize: currentPidPackSize,
+    linkInfo: () => {
+      const tuning = linkTuningOf();
+      return tuning ? { ...tuning } : null;
+    },
     hasSession: () => useDeviceStore.getState().activeSession !== null,
     addReadTap,
     store: sqliteTripStore,

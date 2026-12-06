@@ -35,7 +35,8 @@ export function tripStatusText(status: TripStatus | null, now: number): string |
     status.active ? `Grabando ${mmss(now - (status.startedAt ?? now))}` : `Último viaje ${END_REASON_TEXT[status.endReason ?? ''] ?? 'detenido'}`,
     `${status.activeSignals}/${status.signals} señales`
   ];
-  if (status.rps !== null) parts.push(`${status.rps.toFixed(1).replace('.', ',')} lect/s`);
+  const perSecond = status.sps ?? status.rps; // SPEC 0070: signals/s when the logger measures it
+  if (perSecond !== null && perSecond !== undefined) parts.push(`${perSecond.toFixed(1).replace('.', ',')} lect/s`);
   parts.push(`${grouped(status.samples)} muestras`);
   if (status.reconnects > 0) parts.push(`${status.reconnects} ${status.reconnects === 1 ? 'reconexión' : 'reconexiones'}`);
   return parts.join(' · ');

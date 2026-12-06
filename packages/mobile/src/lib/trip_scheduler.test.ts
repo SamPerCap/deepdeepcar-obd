@@ -165,3 +165,86 @@ describe('ThroughputMeter (RF3)', () => {
     expect(m.rps()).toBeCloseTo(7.5, 6);
   });
 });
+
+describe('TripScheduler PID packing (SPEC 0070 RF5)', () => {
+  const fast = ['PID:0C', 'PID:0D', 'PID:11', 'PID:0B', 'PID:04', 'PID:0E', 'PID:10', 'PID:06'].map((r) => sig(r, 'fast'));
+  const periods = { fast: 1000, medium: 7500, slow: 60_000 };
+
+  it('tops a PID batch up to the pack size with PIDs due within half their period', () => {
+    const s = new TripScheduler(fast);
+    s.setPeriods(periods);
+    s.setPackSize(6);
+    // stagger: PIDs read at t=0, 100, … 700 → due at 1000 … 1700
+    fast.forEach((f, i) => s.markRead(f.ref, i * 100));
+    const { batch } = s.next(1150); // 0C (1000) and 0D (1100) are due; the rest within 500 ms
+    expect(batch).toEqual(['PID:0C', 'PID:0D', 'PID:11', 'PID:0B', 'PID:04', 'PID:0E']);
+  });
+
+  it('without packing (pack size 1) the batch keeps only the due ones', () => {
+    const s = new TripScheduler(fast);
+    s.setPeriods(periods);
+    fast.forEach((f, i) => s.markRead(f.ref, i * 100));
+    expect(s.next(1150).batch).toEqual(['PID:0C', 'PID:0D']);
+  });
+
+  it('never pulls a PID that is not nearly due, never mixes headers, caps at two packs', () => {
+    const s = new TripScheduler([...fast, sig('DID:11BD', 'medium'), sig('PID:05', 'medium')]);
+    s.setPeriods(periods);
+    s.setPackSize(6);
+    fast.forEach((f) => s.markRead(f.ref, 0));
+    s.markRead('PID:05', 1000); // due at 8500: far away
+    s.markRead('DID:11BD', 0);
+    const { batch } = s.next(1000);
+    expect(batch).toHaveLength(8); // all 8 fast PIDs are due; 05 is not nearly due
+    expect(batch).not.toContain('PID:05');
+    expect(batch.every((r) => r.startsWith('PID:'))).toBe(true);
+    const many = new TripScheduler(Array.from({ length: 20 }, (_, i) => sig(`PID:${(0x40 + i).toString(16).toUpperCase()}`, 'fast')));
+    many.setPackSize(6);
+    expect(many.next(0).batch).toHaveLength(12);
+  });
+
+  it('packed batches read the fast tier at the planned rate with fewer requests (simulated 60 s, 120 ms per request)', () => {
+    const run = (pack: number): { requests: number; reads: number } => {
+      const s = new TripScheduler(fast);
+      s.setPeriods({ fast: 500, medium: 7500, slow: 60_000 });
+      s.setPackSize(pack);
+      let now = 0;
+      let requests = 0;
+      let reads = 0;
+      while (now < 60_000) {
+        const { batch, waitMs } = s.next(now);
+        if (batch.length === 0) {
+          now += Math.max(1, waitMs);
+          continue;
+        }
+        for (const ref of batch) s.markRead(ref, now);
+        const n = Math.ceil(batch.length / pack);
+        requests += n;
+        reads += batch.length;
+        now += 120 * n;
+      }
+      return { requests, reads };
+    };
+    const single = run(1);
+    const packed = run(6);
+    // 8 PIDs every 500 ms need 16 reads/s; singly 120 ms each caps at ~8.3/s, packed at ~6 × 8.3.
+    expect(packed.reads).toBeGreaterThan(single.reads * 1.8);
+    expect(packed.reads / packed.requests).toBeGreaterThan(3);
+  });
+});
+
+describe('ThroughputMeter signals vs requests (SPEC 0070)', () => {
+  it('counts signals per second apart from requests per second', () => {
+    const m = new ThroughputMeter();
+    m.record(200, 6, 1); // one packed request, 6 PIDs
+    m.record(200, 1, 1);
+    expect(m.rps()).toBeCloseTo(5, 6);
+    expect(m.sps()).toBeCloseTo(17.5, 6);
+    m.closeWindow();
+    m.record(100, 1, 1);
+    m.closeWindow();
+    expect(m.rps()).toBeCloseTo((5 + 10) / 2, 6);
+    expect(m.sps()).toBeCloseTo((17.5 + 10) / 2, 6);
+  });
+});
+

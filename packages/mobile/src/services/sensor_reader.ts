@@ -23,6 +23,22 @@ import {
   parseUdsReadResponse,
   didToBytes
 } from '@/infrastructure/raw_read_codec';
+import {
+  MAX_DIDS_PER_REQUEST,
+  MAX_PIDS_PER_REQUEST,
+  buildMultiDidRequest,
+  buildMultiPidRequest,
+  expectedFrames,
+  multiDidReplyLength,
+  multiPidReplyLength,
+  parseMultiDidResponse,
+  parseMultiPidResponse
+} from '@/infrastructure/multi_read_codec';
+import { probeLinkTuning, type LinkTuning } from '@/infrastructure/link_tuning';
+import type { SendOptions } from '@/infrastructure/ble/elm327_device_connector';
+import { ConnectionError } from '@/core/exceptions/connection_error';
+import { logDecision } from '@/lib/logger';
+import { recordBusRequest, recordSignal, setThroughputLinkDescriber } from '@/services/throughput_log';
 
 /** Recognisable error when there is no live UDS session. Consumers map it to "disconnected". */
 export class NoActiveSessionError extends Error {
@@ -248,15 +264,124 @@ function assertValidCode(ref: CodeRef): void {
   }
 }
 
-async function readPidBytes(session: VgateStack, code: string): Promise<Buffer> {
+/** Bus requests of one batch (SPEC 0070 RF4: the trip meter counts requests and signals). */
+interface RequestCounter {
+  requests: number;
+}
+
+/** SPEC 0070 RF6: one transport op = one bus request, timed inside the queue for the throughput log. */
+function busOp<T>(op: () => Promise<T>, counter?: RequestCounter): Promise<T> {
+  return enqueueTransportOp(async () => {
+    const started = Date.now();
+    if (counter) counter.requests++;
+    try {
+      return await op();
+    } finally {
+      recordBusRequest(Date.now() - started);
+    }
+  });
+}
+
+/**
+ * SPEC 0070 RF1: payload length of each code as this session's ECU answered it (`refKey` → bytes).
+ * Packing and the count hint use only these: the catalog decode may use fewer bytes than the PID
+ * carries (PID 24 decodes 2 of its 4), and a code that never answered is never packed.
+ */
+const lengthsBySession = new WeakMap<VgateStack, Map<string, number>>();
+
+function learnedLength(session: VgateStack, key: string): number | undefined {
+  return lengthsBySession.get(session)?.get(key);
+}
+
+/** SPEC 0070 RF3: link tuning per connection (probed lazily before the first batch). */
+interface TuningState {
+  tuning: LinkTuning | null;
+  pending: Promise<void> | null;
+  retryAt: number;
+}
+const tuningBySession = new WeakMap<VgateStack, TuningState>();
+/** After an inconclusive probe (engine silent) wait this long before probing again. */
+export const TUNING_RETRY_MS = 30_000;
+
+/** The tuning of `session`, or null while it was not probed (singles then behave as before 0070). */
+export function linkTuningOf(session: VgateStack | null = useDeviceStore.getState().activeSession): LinkTuning | null {
+  return session ? tuningBySession.get(session)?.tuning ?? null : null;
+}
+
+/** PIDs one mode 01 request of the active session carries (1 = no multi-PID). Used by the trip scheduler. */
+export function currentPidPackSize(): number {
+  return linkTuningOf()?.multiPid ? MAX_PIDS_PER_REQUEST : 1;
+}
+
+setThroughputLinkDescriber(() => linkTuningOf());
+
+async function ensureLinkTuning(session: VgateStack): Promise<LinkTuning | null> {
+  let state = tuningBySession.get(session);
+  if (!state) {
+    state = { tuning: null, pending: null, retryAt: 0 };
+    tuningBySession.set(session, state);
+  }
+  const st = state;
+  if (st.tuning) return st.tuning;
+  if (!st.pending) {
+    if (Date.now() < st.retryAt) return null;
+    st.pending = probeLinkTuning((data, options) => busOp(() => session.connector.sendAllEcu(data, undefined, options)))
+      .then((result) => {
+        if (result) st.tuning = result;
+        else st.retryAt = Date.now() + TUNING_RETRY_MS;
+      })
+      .catch((error: unknown) => {
+        st.retryAt = Date.now() + TUNING_RETRY_MS;
+        logWarn('sensor_reader', 'link tuning probe failed', errorMeta(error));
+      })
+      .finally(() => {
+        st.pending = null;
+      });
+  }
+  await st.pending;
+  return st.tuning;
+}
+
+/** Disables one packing lever for the rest of the connection (RF4), logged as a decision. */
+function disablePacking(session: VgateStack, lever: 'multiPid' | 'multiDid', why: string): void {
+  const st = tuningBySession.get(session);
+  if (!st?.tuning || st.tuning[lever] === false) return;
+  st.tuning = { ...st.tuning, [lever]: false };
+  logDecision('link_tuning', { rule: lever === 'multiPid' ? 'multi_pid' : 'multi_did', measured: why, threshold: 'every packed code answered', result: 'off' });
+}
+
+function enablePacking(session: VgateStack, lever: 'multiDid'): void {
+  const st = tuningBySession.get(session);
+  if (!st?.tuning || st.tuning[lever] !== null) return;
+  st.tuning = { ...st.tuning, [lever]: true };
+  logDecision('link_tuning', { rule: 'multi_did', measured: true, threshold: 'every packed code answered', result: 'on' });
+}
+
+/** Physical header + count hint for an engine request whose reply length is known (RF2). */
+function engineOptions(tuning: LinkTuning | null, replyLength: number | null, obd: boolean): SendOptions {
+  if (!tuning?.physicalObd) return {};
+  const responses = tuning.countHint && replyLength !== null ? expectedFrames(replyLength) : undefined;
+  return obd ? { physical: true, responses } : { responses };
+}
+
+/** Engine request; without tuning options exactly the pre-0070 call `send(request)`. */
+function sendEngine(session: VgateStack, request: Buffer, options: SendOptions): Promise<Buffer> {
+  return options.physical === undefined && options.responses === undefined
+    ? session.connector.send(request)
+    : session.connector.send(request, undefined, options);
+}
+
+async function readPidBytes(session: VgateStack, code: string, counter?: RequestCounter): Promise<Buffer> {
   const pid = parseInt(code, 16);
-  const resp = await enqueueTransportOp(() => session.connector.send(buildMode01Request(pid)));
+  const len = learnedLength(session, refKey({ kind: 'PID', code }));
+  const options = engineOptions(linkTuningOf(session), len === undefined ? null : 2 + len, true);
+  const resp = await busOp(() => sendEngine(session, buildMode01Request(pid), options), counter);
   return parseMode01Response(resp, pid);
 }
 
-async function readDidBytes(session: VgateStack, code: string, odxId: string | undefined, ecu: string): Promise<Buffer> {
+async function readDidBytes(session: VgateStack, code: string, odxId: string | undefined, ecu: string, counter?: RequestCounter): Promise<Buffer> {
   if (odxId !== undefined) {
-    return enqueueTransportOp(() => session.handler.readDataByIdentifier(odxId));
+    return busOp(() => session.handler.readDataByIdentifier(odxId), counter);
   }
   // SPEC 0057: like the odxId path, the first DID of an ECU opens its extended session
   // (default session if rejected). Its own mutex operation, never nested in the read.
@@ -264,11 +389,19 @@ async function readDidBytes(session: VgateStack, code: string, odxId: string | u
   // keep-alive timer per unit, which would switch the adapter's header outside the polling cycle.
   if (!isGatewayUnit(ecu)) {
     const handler = handlerFor(session, ecu, KEEP_ALIVE_RUNNER);
-    if (handler.sessionState() === 'none') await enqueueTransportOp(() => handler.ensureSession());
+    if (handler.sessionState() === 'none') await busOp(() => handler.ensureSession(), counter);
   }
   const [hi, lo] = didToBytes(code);
+  const request = buildUdsReadRequest(hi, lo);
+  if (ecu === ENGINE_ECU_ADDRESS) {
+    // SPEC 0070: an engine DID of known length gets the count hint (physical addressing is already the default for UDS).
+    const len = learnedLength(session, refKey({ kind: 'DID', code }));
+    const options = engineOptions(linkTuningOf(session), len === undefined ? null : 3 + len, false);
+    const resp = await busOp(() => sendEngine(session, request, options), counter);
+    return parseUdsReadResponse(resp, hi, lo);
+  }
   const target = targetedConnector(session, ecu);
-  const resp = await enqueueTransportOp(() => target.send(buildUdsReadRequest(hi, lo)));
+  const resp = await busOp(() => target.send(request), counter);
   return parseUdsReadResponse(resp, hi, lo);
 }
 
@@ -294,13 +427,18 @@ function rawDto(did: string, data: Buffer): SensorReadingResponseDTO {
  *   UDSNegativeResponseError/InvalidSensorDataError on malformed responses.
  */
 export async function readCode(ref: CodeRef): Promise<SensorReadingResponseDTO> {
-  const started = Date.now();
+  return sampled(ref, Date.now(), () => readCodeUnsampled(ref));
+}
+
+/** Every outcome feeds the bundle's readings windows and the read taps (SPEC 0064 RF5, 0069 RF1). */
+async function sampled(ref: CodeRef, started: number, run: () => Promise<Fetched>): Promise<SensorReadingResponseDTO> {
   const key = sampleKey(ref);
   try {
-    const { dto, data } = await readCodeUnsampled(ref);
+    const { dto, data } = await run();
     const latencyMs = Date.now() - started;
     sampleReading(key, { ok: true, value: dto.value, unit: dto.unit, latencyMs });
     emitTap(key, { ok: true, raw: data, latencyMs });
+    recordSignal();
     return dto;
   } catch (error) {
     // SPEC 0064 RF5: every outcome feeds the readings windows of the bundle (not «no session»: nothing was asked).
@@ -360,54 +498,68 @@ function sampleKey(ref: CodeRef): string {
   }
 }
 
-async function readCodeUnsampled(ref: CodeRef): Promise<{ dto: SensorReadingResponseDTO; data: Buffer }> {
-  const session = requireSession();
+interface Fetched {
+  readonly dto: SensorReadingResponseDTO;
+  readonly data: Buffer;
+}
+
+interface Checked {
+  readonly ref: CodeRef;
+  readonly key: string;
+  readonly def: ReturnType<ReturnType<typeof catalogIndex>['get']>;
+}
+
+/** Validation and the per-session flags; throws without touching the bus (unsupported, ECU silent). */
+function precheck(session: VgateStack, ref: CodeRef): Checked {
   assertValidCode(ref);
   const key = refKey(ref);
   // SPEC 0062 RF1: the key carries the unit ('DID:2203@714'), so only an entry of that same unit matches.
   const def = catalogIndex().get(key);
-  const unsupported = unsupportedBySession.get(session);
-  if (unsupported?.has(key)) throw new CodeNotSupportedError(key);
+  if (unsupportedBySession.get(session)?.has(key)) throw new CodeNotSupportedError(key);
   const lastProbe = silentProbeBySession.get(session);
   if (lastProbe !== undefined) {
     if (Date.now() - lastProbe < ECU_SILENT_PROBE_MS) throw new EcuSilentError();
     silentProbeBySession.set(session, Date.now()); // this read is the probe
   }
-  let data: Buffer;
-  try {
-    data =
-      ref.kind === 'PID'
-        ? await readPidBytes(session, ref.code)
-        : await readDidBytes(session, ref.code, def?.odxId, ref.ecu ?? ENGINE_ECU_ADDRESS);
-  } catch (error) {
-    const answered = answeredBySession.get(session);
-    // SPEC 0062: only the engine going quiet means «ignition off»; a gateway unit that stops answering
-    // (asleep, gateway busy) fails that read alone and never pauses the rest of the telemetry.
-    if (isNoData(error) && isEngine(ref) && (silentProbeBySession.has(session) || answered?.has(key))) {
-      setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
-      throw new EcuSilentError();
-    }
-    // SPEC 0062: an answer the adapter cannot carry (multi-frame without flow control) will not change
-    // during this connection either: flag it like an unsupported code instead of retrying every poll.
-    if (isUnsupportedResponse(error) || error instanceof AdapterUnsupportedError) {
-      const set = unsupported ?? new Set<string>();
-      set.add(key);
-      unsupportedBySession.set(session, set);
-    }
-    // SPEC 0054 RF4: the error propagates anyway; only the context of what was being read stays here.
-    logWarn('sensor_reader', 'readCode failed', {
-      kind: ref.kind,
-      code: ref.code,
-      ecu: ref.ecu ?? ENGINE_ECU_ADDRESS,
-      mode: ref.kind === 'PID' ? '01' : def?.odxId ? 'UDS-odx' : '22',
-      inCatalog: def !== undefined,
-      ...errorMeta(error)
-    });
-    throw error;
+  return { ref, key, def };
+}
+
+/** A failed read: ECU silent / unsupported flags and the log line; returns the error to throw. */
+function failed(session: VgateStack, { ref, key, def }: Checked, error: unknown): unknown {
+  const answered = answeredBySession.get(session);
+  // SPEC 0062: only the engine going quiet means «ignition off»; a gateway unit that stops answering
+  // (asleep, gateway busy) fails that read alone and never pauses the rest of the telemetry.
+  if (isNoData(error) && isEngine(ref) && (silentProbeBySession.has(session) || answered?.has(key))) {
+    setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
+    return new EcuSilentError();
   }
+  // SPEC 0062: an answer the adapter cannot carry (multi-frame without flow control) will not change
+  // during this connection either: flag it like an unsupported code instead of retrying every poll.
+  if (isUnsupportedResponse(error) || error instanceof AdapterUnsupportedError) {
+    const set = unsupportedBySession.get(session) ?? new Set<string>();
+    set.add(key);
+    unsupportedBySession.set(session, set);
+  }
+  // SPEC 0054 RF4: the error propagates anyway; only the context of what was being read stays here.
+  logWarn('sensor_reader', 'readCode failed', {
+    kind: ref.kind,
+    code: ref.code,
+    ecu: ref.ecu ?? ENGINE_ECU_ADDRESS,
+    mode: ref.kind === 'PID' ? '01' : def?.odxId ? 'UDS-odx' : '22',
+    inCatalog: def !== undefined,
+    ...errorMeta(error)
+  });
+  return error;
+}
+
+/** Bytes arrived: answered/length bookkeeping, ECU answering again, catalog decode. */
+function fetched(session: VgateStack, { key, def }: Checked, data: Buffer): Fetched {
   const answered = answeredBySession.get(session) ?? new Set<string>();
   answered.add(key);
   answeredBySession.set(session, answered);
+  const lengths = lengthsBySession.get(session) ?? new Map<string, number>();
+  lengths.set(key, data.length);
+  lengthsBySession.set(session, lengths);
   setEcuSilent(session, false, key);
   if (!def) {
     return { dto: rawDto(key, data), data };
@@ -419,6 +571,194 @@ async function readCodeUnsampled(ref: CodeRef): Promise<{ dto: SensorReadingResp
     throw new DecodeFailedError(rawDto(key, data).rawHex ?? '', error);
   }
   return { dto: { did: def.odxId ?? key, value: sv.value, unit: sv.unit, withinRange: sv.isWithinRange(), range: sv.range }, data };
+}
+
+/** One code, one request, after its precheck. */
+async function readChecked(session: VgateStack, checked: Checked, counter?: RequestCounter): Promise<Fetched> {
+  const { ref, def } = checked;
+  let data: Buffer;
+  try {
+    data =
+      ref.kind === 'PID'
+        ? await readPidBytes(session, ref.code, counter)
+        : await readDidBytes(session, ref.code, def?.odxId, ref.ecu ?? ENGINE_ECU_ADDRESS, counter);
+  } catch (error) {
+    throw failed(session, checked, error);
+  }
+  return fetched(session, checked, data);
+}
+
+async function readCodeUnsampled(ref: CodeRef): Promise<Fetched> {
+  const session = requireSession();
+  return readChecked(session, precheck(session, ref));
+}
+
+/** SPEC 0070 RF4: one item of a batch read, in input order. */
+export type BatchItem =
+  | { readonly ref: string; readonly value: SensorReadingResponseDTO }
+  | { readonly ref: string; readonly error: unknown };
+
+export interface BatchRead {
+  readonly items: BatchItem[];
+  /** Requests that reached the bus (packed ones count once). */
+  readonly requests: number;
+}
+
+const settle = async (ref: string, run: () => Promise<SensorReadingResponseDTO>): Promise<BatchItem> => {
+  try {
+    return { ref, value: await run() };
+  } catch (error) {
+    return { ref, error };
+  }
+};
+
+/**
+ * SPEC 0070 RF4 — reads `refs` (canonical or legacy) like readCodeByRef each, but packs engine PIDs
+ * (up to 6 per mode 01 request) and engine raw DIDs (up to 3 per 0x22 request) that already answered
+ * singly on this connection, when the link tuning allows it. Every item goes through the same
+ * prechecks, readings sample and read tap as readCode; a packed reply that cannot be trusted falls
+ * back to single reads (and may disable that packing for the connection). One transport op per
+ * bus request. Never throws: failures are items.
+ */
+export async function readCodesByRef(refs: readonly string[], options: { shouldStop?: () => boolean } = {}): Promise<BatchRead> {
+  const counter: RequestCounter = { requests: 0 };
+  const session = useDeviceStore.getState().activeSession;
+  const parsed = refs.map((r) => parseRefString(r) ?? legacyRef(r));
+  // A ref listed twice is read once (a packed request with a PID twice gets it twice back: malformed).
+  const firstIndex = refs.map((r) => refs.indexOf(r));
+  const unique = refs.map((_, i) => i).filter((i) => firstIndex[i] === i);
+  const tuning = session && unique.length >= 2 ? await ensureLinkTuning(session).catch(() => null) : null;
+  const results = new Map<number, BatchItem>();
+  const singles: number[] = [];
+  const pids: number[] = [];
+  const dids: number[] = [];
+  for (const i of unique) {
+    const ref = parsed[i];
+    const packable = session !== null && tuning !== null && ref !== null && isEngine(ref) && learnedLength(session, refKey(ref)) !== undefined;
+    if (packable && ref.kind === 'PID' && tuning.multiPid) pids.push(i);
+    else if (
+      packable &&
+      ref.kind === 'DID' &&
+      tuning.multiDid !== false &&
+      catalogIndex().get(refKey(ref))?.odxId === undefined &&
+      session.handler.sessionState() !== 'none' // a lost session is reopened by the single read's ensureSession
+    )
+      dids.push(i);
+    else singles.push(i);
+  }
+  // Jobs in order of their first ref, so a batch keeps the caller's order as far as packing allows.
+  const jobs: Array<{ first: number; run: () => Promise<void> }> = [];
+  const chunk = (list: number[], size: number): number[][] => {
+    const out: number[][] = [];
+    for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+    return out;
+  };
+  for (const group of chunk(pids, MAX_PIDS_PER_REQUEST)) jobs.push({ first: group[0], run: () => readPack(session as VgateStack, 'PID', group, parsed, refs, results, counter) });
+  for (const group of chunk(dids, MAX_DIDS_PER_REQUEST)) jobs.push({ first: group[0], run: () => readPack(session as VgateStack, 'DID', group, parsed, refs, results, counter) });
+  for (const i of singles) {
+    jobs.push({
+      first: i,
+      run: async () => {
+        results.set(i, await settle(refs[i], () => (parsed[i] ? sampled(parsed[i] as CodeRef, Date.now(), () => readSingle(parsed[i] as CodeRef, counter)) : readCodeByRef(refs[i]))));
+      }
+    });
+  }
+  jobs.sort((a, b) => a.first - b.first);
+  for (const job of jobs) {
+    if (options.shouldStop?.()) break; // the caller went away (screen unmounted, trip stopped)
+    await job.run();
+  }
+  return {
+    items: refs.map((ref, i) => results.get(firstIndex[i]) ?? { ref, error: new BatchStoppedError() }),
+    requests: counter.requests
+  };
+}
+
+/** Item of a batch the caller stopped (`shouldStop`) before it was read. */
+export class BatchStoppedError extends Error {
+  constructor() {
+    super('batch read stopped before this code');
+    this.name = 'BatchStoppedError';
+    Object.setPrototypeOf(this, BatchStoppedError.prototype);
+  }
+}
+
+async function readSingle(ref: CodeRef, counter: RequestCounter): Promise<Fetched> {
+  const session = requireSession();
+  return readChecked(session, precheck(session, ref), counter);
+}
+
+/**
+ * One packed request. Items whose precheck throws fail alone; with fewer than two left it is a single
+ * read. A malformed reply, a reply with only the first code, or an NRC to a packed DID request
+ * disables that packing for the connection; codes missing from the reply are read singly.
+ */
+async function readPack(
+  session: VgateStack,
+  kind: 'PID' | 'DID',
+  group: readonly number[],
+  parsed: ReadonlyArray<CodeRef | null>,
+  refs: readonly string[],
+  results: Map<number, BatchItem>,
+  counter: RequestCounter
+): Promise<void> {
+  const started = Date.now();
+  const checked = new Map<number, Checked>();
+  for (const i of group) {
+    const ref = parsed[i] as CodeRef;
+    try {
+      checked.set(i, precheck(session, ref));
+    } catch (error) {
+      results.set(i, await settle(refs[i], () => sampled(ref, started, () => Promise.reject(error))));
+    }
+  }
+  const single = async (i: number): Promise<void> => {
+    const c = checked.get(i) as Checked;
+    results.set(i, await settle(refs[i], () => sampled(c.ref, Date.now(), () => readChecked(session, c, counter))));
+  };
+  /** After the packed request: checked again, so an ECU that just went silent stops the rest without touching the bus. */
+  const fallback = async (i: number): Promise<void> => {
+    const ref = (checked.get(i) as Checked).ref;
+    results.set(i, await settle(refs[i], () => sampled(ref, Date.now(), () => readChecked(session, precheck(session, ref), counter))));
+  };
+  const live = [...checked.keys()];
+  if (live.length < 2) {
+    for (const i of live) await single(i);
+    return;
+  }
+  const ids = live.map((i) => parseInt((parsed[i] as CodeRef).code, 16));
+  const lengths = new Map<number, number>(live.map((i, n) => [ids[n], learnedLength(session, (checked.get(i) as Checked).key) as number]));
+  const lengthOf = (id: number): number | undefined => lengths.get(id);
+  const lever = kind === 'PID' ? 'multiPid' : 'multiDid';
+  let parts: Map<number, Buffer>;
+  try {
+    const request = kind === 'PID' ? buildMultiPidRequest(ids) : buildMultiDidRequest(ids);
+    const replyLength = kind === 'PID' ? multiPidReplyLength(ids, lengthOf) : multiDidReplyLength(ids, lengthOf);
+    const options = engineOptions(linkTuningOf(session), replyLength, kind === 'PID');
+    const resp = await busOp(() => sendEngine(session, request, options), counter);
+    parts = kind === 'PID' ? parseMultiPidResponse(resp, ids, lengthOf) : parseMultiDidResponse(resp, ids, lengthOf);
+  } catch (error) {
+    if (error instanceof ConnectionError) {
+      for (const i of live) results.set(i, await settle(refs[i], () => sampled((checked.get(i) as Checked).ref, started, () => Promise.reject(error))));
+      return;
+    }
+    // NO DATA may be the ignition going off: the single reads decide (ECU silent logic). Anything else = untrusted packing.
+    if (!isNoData(error)) disablePacking(session, lever, errorMeta(error).error);
+    for (const i of live) await fallback(i);
+    return;
+  }
+  if (parts.size === 1 && parts.has(ids[0])) disablePacking(session, lever, 'only the first code answered');
+  else if (kind === 'DID' && parts.size === ids.length) enablePacking(session, 'multiDid');
+  for (let n = 0; n < live.length; n++) {
+    const i = live[n];
+    const data = parts.get(ids[n]);
+    const c = checked.get(i) as Checked;
+    if (data === undefined) {
+      await fallback(i); // answered singly before: let the single read decide (unsupported now, silent…)
+      continue;
+    }
+    results.set(i, await settle(refs[i], () => sampled(c.ref, started, async () => fetched(session, c, data))));
+  }
 }
 
 /**

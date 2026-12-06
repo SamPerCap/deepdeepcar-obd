@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
-import { readCodeByRef } from '@/services/sensor_reader';
+import { readCodesByRef, type BatchRead } from '@/services/sensor_reader';
 import { planPollCycle } from '@/lib/poll_plan';
 
 export interface LiveReadingsState {
@@ -28,20 +28,26 @@ function nullMap(refs: readonly string[]): LiveReadingsState {
  * the last readings (R3: screen without focus or app in the background).
  * SPEC 0062 RF5: each tick reads refs grouped per unit (one header switch per unit) and a
  * gateway-unit code at most every NON_ENGINE_POLL_MS; a skipped code keeps its last reading.
+ * SPEC 0070 RF5: without an injected `read`, a cycle is ONE `readBatch` (readCodesByRef: engine
+ * PIDs/DIDs packed into multi-code requests when the link allows it); an injected `read` keeps
+ * the per-ref loop.
  */
 export function useLiveReadings(
   refs: readonly string[],
   intervalMs: number = 1000,
-  read: (ref: string) => Promise<SensorReadingResponseDTO> = readCodeByRef,
-  enabled: boolean = true
+  read?: (ref: string) => Promise<SensorReadingResponseDTO>,
+  enabled: boolean = true,
+  readBatch: (refs: readonly string[], options?: { shouldStop?: () => boolean }) => Promise<BatchRead> = readCodesByRef
 ): LiveReadingsState {
   const refsKey = refs.join(',');
   const [readings, setReadings] = useState<LiveReadingsState>(() => nullMap(refs));
   const readRef = useRef(read);
+  const readBatchRef = useRef(readBatch);
 
   useEffect(() => {
     readRef.current = read;
-  }, [read]);
+    readBatchRef.current = readBatch;
+  }, [read, readBatch]);
 
   const lastKeyRef = useRef<string | null>(null);
 
@@ -63,13 +69,30 @@ export function useLiveReadings(
       }
       inFlight = true;
       try {
-        for (const ref of planPollCycle(current, polledAt, Date.now())) {
+        const cycle = planPollCycle(current, polledAt, Date.now());
+        const perRef = readRef.current;
+        if (perRef === undefined) {
+          if (cycle.length === 0) return;
+          const started = Date.now();
+          for (const ref of cycle) polledAt.set(ref, started);
+          // Unmount / blur stops the cycle between requests (§12), like the per-ref loop below.
+          const { items } = await readBatchRef.current(cycle, { shouldStop: () => cancelled });
+          if (!cancelled) {
+            setReadings((prev) => {
+              const next = { ...prev };
+              for (const item of items) next[item.ref] = 'value' in item ? item.value : null;
+              return next;
+            });
+          }
+          return;
+        }
+        for (const ref of cycle) {
           if (cancelled) {
             return;
           }
           polledAt.set(ref, Date.now());
           try {
-            const r = await readRef.current(ref);
+            const r = await perRef(ref);
             if (!cancelled) {
               setReadings((prev) => ({ ...prev, [ref]: r }));
             }

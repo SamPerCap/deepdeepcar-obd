@@ -42,7 +42,18 @@ export interface TripMeta {
   readonly endReason: string | null;
   readonly appVersion: string;
   readonly signals: readonly TripSignal[];
-  readonly scheduler: { targetsMs: TierPeriods; periodsMs: TierPeriods; rps: number | null };
+  /**
+   * `rps` = measured requests/s, `sps` = signals/s (SPEC 0070: a packed request carries several), `link` =
+   * the connection's link tuning (physicalObd, countHint, multiPid, multiDid). `sps`/`link` are absent in
+   * trips recorded before SPEC 0070 (additive, still version 1).
+   */
+  readonly scheduler: {
+    targetsMs: TierPeriods;
+    periodsMs: TierPeriods;
+    rps: number | null;
+    sps?: number | null;
+    link?: Readonly<Record<string, boolean | null>> | null;
+  };
 }
 
 export interface TripSignalStats {

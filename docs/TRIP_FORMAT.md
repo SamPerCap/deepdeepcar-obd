@@ -6,8 +6,9 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 
 - Signals = every `SUPPORTED` code of the persisted discovery: engine mode 01 PIDs (support bitmaps 00/20/40… excluded), engine DIDs, and gateway-unit DIDs (`DID:2203@714`). Identification DIDs `F100-F1FF` (VIN, serials) are never logged.
 - A round-robin scheduler (`lib/trip_scheduler.ts`) reads the most overdue signal relative to its tier's period, in batches that share one CAN header (7DF broadcast / 7E0 / a unit). After a unit batch it goes to another unit that is nearly due before returning to the engine.
+- Several codes per request (SPEC 0070): once per connection the app probes the link (`infrastructure/link_tuning.ts`): mode 01 on the engine's physical address 7E0, the ELM327 response-count digit, multi-PID mode 01 (up to 6 PIDs per request) and, on its first packed request, multi-DID 0x22 on the engine (up to 3). A batch is read with `sensor_reader.ts:readCodesByRef`, which packs the codes that already answered singly on this connection, split by the lengths they answered with. When multi-PID is on, a PID batch is topped up to a multiple of 6 with PIDs due within half their period (at most 12 per batch). Every packed code still goes through the read tap one by one, so samples and events are unchanged.
 - Tiers: `fast` (target 500 ms: load, MAP, rpm, speed, timing, MAF, throttle plate, trims, lambda, pedal; list `FAST_REFS`), `medium` (target 7.5 s: temperatures, voltages, fuel, unit values), `slow` (target 60 s: codes without a catalog entry, bit fields, states, counters, OBD monitoring, airbag counters).
-- Rate: the loop measures its own requests per second of time spent reading (header switches included) over 15 s windows. When the rate moves by more than 20 %, `planTierPeriods` recomputes the periods. The budget is 90 % of the measured rate. Medium and slow keep their targets if fast still gets at least 60 % of the budget. Fast gets the rest, capped at its 2 Hz target. Medium and slow stretch by one common factor when what is left does not cover them.
+- Rate: the loop measures its own **signals** per second of time spent reading (header switches included) over 15 s windows; requests per second are measured alongside (they differ once a request carries several codes, SPEC 0070). When the signal rate moves by more than 20 %, `planTierPeriods` recomputes the periods. The budget is 90 % of the measured signal rate. Medium and slow keep their targets if fast still gets at least 60 % of the budget. Fast gets the rest, capped at its 2 Hz target. Medium and slow stretch by one common factor when what is left does not cover them.
 - Pinned widgets keep polling: they share the transport queue, and their reads are recorded too (one read tap in `sensor_reader.ts:readCode`), counting as the scheduler's read of that signal.
 - One trip id across BLE reconnects. Auto-stop after 2/5/10 min (setting on the card) without any successful reading: ignition off, or a link that never comes back. Stored in SQLite (`trips`, `trip_chunks`) in chunks every 30 s or 1,500 samples. The last 10 trips and at most 40 MB are kept, purged when a trip starts.
 
@@ -22,7 +23,7 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 | `endReason` | `user` (stopped on the card), `idle` (auto-stop: no successful reading for the set period), `error` (loop failure, see logs), `interrupted` (left open by a crash; closed when the next trip started). |
 | `appVersion` | `app.json` `expo.version`. |
 | `context` | The bundle v3 context at export time (`docs/DIAGNOSTICS_BUNDLE.md` § `context`): device model, settings, pins, catalog counts and the **discovery summary** (supported/rejected per unit with NRC). Anonymised the same way. |
-| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s. |
+| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s; `sps` the last measured signals/s (SPEC 0070; equals `rps` without packing); `link` the connection's link tuning `{physicalObd, countHint, multiPid, multiDid}` (`multiDid` null until its first packed request; `link` null before the probe). `sps` and `link` are absent from trips recorded before SPEC 0070 (additive, still version 1). |
 | `signals[]` | Sent once; the index is the signal id everywhere else (below). |
 | `series[]` | Aligned with `signals`: `{ t: [...], v: [...] }` (below). |
 | `events[]` | `[tMs, type, signalIndex \| null, info \| null]`, chronological per chunk (below). |
@@ -59,7 +60,7 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 | `skip` | i | `{r}`: not offered on this connection (`CodeNotSupportedError` after NRC 0x31 / NO DATA, or `AdapterUnsupportedError`); not polled again until the next reconnection. |
 | `ecu_silent` / `ecu_answering` | null | null. The engine stopped/resumed answering (ignition). |
 | `copilot` | null | `{on}`: «Modo copiloto» toggled. |
-| `rate` | null | `{rps, periodsMs}`: the scheduler re-planned. |
+| `rate` | null | `{rps, sps, periodsMs}`: the scheduler re-planned (`sps` since SPEC 0070; the plan follows `sps`). |
 
 ## `stats[i]`
 
@@ -67,28 +68,40 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 
 ## Size (measured)
 
-Headless simulation `src/infrastructure/simulation/simulated_trip.test.ts`: `SIM:vag_gateway` with 33 signals (9 fast, 13 medium, 11 slow), a virtual 100 ms per adapter exchange (AT commands included), 40 minutes, and a 30 s link drop at minute 20. Measured on 2026-12-06:
+Headless simulation `src/infrastructure/simulation/simulated_trip.test.ts`: `SIM:vag_gateway` with 33 signals (9 fast, 13 medium, 11 slow), a virtual 100 ms per adapter exchange (AT commands included) plus 10 ms per extra CAN frame of a reply, 40 minutes, and a 30 s link drop at minute 20. The same trip runs twice: with every SPEC 0070 lever on (the app's path) and over a `legacyClone` adapter (no count digit, no multi-PID/DID: one code per request, the SPEC 0069 behaviour). Measured on 2026-12-06:
 
-| Measure | Value |
-|---|---|
-| File size | **201,735 bytes** (~197 KiB; runs vary by under 0.5 %) |
-| Gzip (Node zlib, for reference) | 14,511 bytes (7 %) |
-| Samples | 10,819 → **18.6 bytes per sample** |
-| Measured rate | 6.3 req/s; periods fast 2.5 s, medium 7.5 s, slow 60 s |
-| Achieved per signal | fast 0.30 Hz, medium 0.12 Hz (every ~8 s), slow 0.019 Hz (about once a minute) |
+| Measure | Single requests (legacy clone) | Packed (SPEC 0070) |
+|---|---|---|
+| Measured rate | 6.34 req/s = 6.34 signals/s | 5.36 req/s, **23.5 signals/s** |
+| Periods | fast 2.6 s, medium 7.5 s, slow 60 s | fast 0.59 s, medium 7.5 s, slow 60 s |
+| Achieved per signal | fast 0.30 Hz, medium 0.12 Hz, slow 0.019 Hz | fast **1.05 Hz**, medium 0.17 Hz, slow 0.029 Hz |
+| Samples | 10,722 | 28,774 |
+| File size | ~201 KB (18.6 bytes per sample) | 577,013 bytes (20.1 bytes per sample) |
+| Gzip (Node zlib, for reference) | 14.5 KB (7 %) | 36.2 KB (6 %) |
 
-Rule of thumb for a real trip: bytes ≈ 18.6 × samples, and samples ≈ achieved reads/s × duration. At 5-10 req/s that is 1-2 MB per hour, well inside the 40 MB retention cap. No gzip: the app has no zlib without adding a native dependency (SPEC 0064 decision). The 7 % ratio above is the case for adding one later if files get large.
+The simulator's adapter answers as fast whatever the count digit, so the packed figure owes nothing to the hint; it is multi-PID/DID packing plus no ATSH switch between PIDs and engine DIDs.
+
+Rule of thumb for a real trip: bytes ≈ 20 × samples, and samples ≈ achieved signals/s × duration. At 10-25 signals/s that is 0.7-1.8 MB per 40 minutes, well inside the 40 MB retention cap. No gzip: the app has no zlib without adding a native dependency (SPEC 0064 decision). The 7 % ratio above is the case for adding one later if files get large.
 
 ## Expected per-tier rates (from `planTierPeriods`)
 
-Per signal, for a car like ours (about 14 fast, 25 medium and 20 slow signals). The Vgate's real rate is unknown: it is AC8 of SPEC 0069, **manual user verification**.
+Per signal, for a car like ours (about 14 fast, 25 medium and 20 slow signals), by **signals per second** (since SPEC 0070 the plan budgets signals, and one request may carry up to 6 PIDs):
 
-| Adapter rate | fast (each) | medium (each) | slow (each) |
+| Signals/s | fast (each) | medium (each) | slow (each) |
 |---|---|---|---|
-| 3 req/s | 0.12 Hz | every 26 s | every 204 s |
-| 5 req/s | 0.19 Hz | every 15 s | every 122 s |
-| 8 req/s | 0.31 Hz | every 9.5 s | every 76 s |
-| 10 req/s | 0.39 Hz | every 7.6 s | every 61 s |
-| 15 req/s | 0.70 Hz | every 7.5 s | every 60 s |
+| 3 | 0.12 Hz | every 26 s | every 204 s |
+| 5 | 0.19 Hz | every 15 s | every 122 s |
+| 8 | 0.31 Hz | every 9.5 s | every 76 s |
+| 10 | 0.39 Hz | every 7.6 s | every 61 s |
+| 15 | 0.70 Hz | every 7.5 s | every 60 s |
+| 20 | 1.0 Hz | every 7.5 s | every 60 s |
+| 30 | 1.7 Hz | every 7.5 s | every 60 s |
 
-1-2 Hz on every fast signal needs about 20-30 req/s with 14 fast signals. A single ELM327 request/response link will not get there; the scheduler degrades all signals in one tier evenly instead of starving any.
+Model for the Ibiza 6F on the Vgate (SPEC 0070; the 13-minute drive of 2026-12-06 measured ~2.8 requests/s, i.e. ~357 ms per request including the idle gaps of a 1 Hz screen poll, so the link's real capacity may be higher). Assumptions: every fast signal is a PID, 60 % of medium/slow signals are PIDs, a packed request of 6 PIDs costs one request plus 10 ms per extra CAN frame, and the count digit and physical addressing save nothing (their gain is unmeasured):
+
+| | Requests/s | Signals/s | fast (each) | medium | slow |
+|---|---|---|---|---|---|
+| One code per request (before SPEC 0070, or a clone that rejects multi-PID) | 2.8 | **2.8** | 0.11 Hz (every ~9 s) | every 27 s | every 218 s |
+| Multi-PID (6 per request) | 2.7 | **~9.1** | 0.35 Hz (every ~2.9 s) | every 8.4 s | every 67 s |
+
+Whatever the count digit and 7E0 addressing save per request multiplies both rows. 1-2 Hz on every fast signal needs 20-30 signals/s; with multi-PID that is about 4-6 requests/s, within reach of an ELM327 if a request takes under ~200 ms. The real numbers are AC8 of SPEC 0070 (**manual user verification**): the trip file's `scheduler.rps`/`sps`/`link` and the `throughput` log rows of the diagnostics bundle (one per minute: requests, signals, busy ms, rps, sps, link tuning).
