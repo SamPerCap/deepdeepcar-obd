@@ -67,6 +67,24 @@ export function groupDtcsByUnit(report: DtcReport): UnitDtcGroup[] {
   }));
 }
 
+/** SPEC 0076 RF2 — groups split for the compact «Averías»: with faults, faultless, not read (order kept). */
+export function splitDtcGroups(groups: readonly UnitDtcGroup[]): { withFaults: UnitDtcGroup[]; faultless: UnitDtcGroup[]; unread: UnitDtcGroup[] } {
+  const withFaults = groups.filter((g) => g.dtcs.length > 0);
+  const faultless = groups.filter((g) => g.dtcs.length === 0 && (g.note ?? NO_FAULTS_TEXT) === NO_FAULTS_TEXT);
+  const unread = groups.filter((g) => g.dtcs.length === 0 && g.note !== undefined && g.note !== NO_FAULTS_TEXT);
+  return { withFaults, faultless, unread };
+}
+
+/** «1 confirmada · 2 pendientes» for a group header. */
+export function faultCountText(group: UnitDtcGroup): string {
+  const stored = group.dtcs.filter((d) => d.status === 'stored').length;
+  const pending = group.dtcs.length - stored;
+  const parts: string[] = [];
+  if (stored > 0) parts.push(`${stored} ${stored === 1 ? 'confirmada' : 'confirmadas'}`);
+  if (pending > 0) parts.push(`${pending} ${pending === 1 ? 'pendiente' : 'pendientes'}`);
+  return parts.join(' · ');
+}
+
 /** Row label of a DTC inside its unit group: the full UDS code when there is one. */
 export function unitDtcLabel(d: ReportedDtc): string {
   const status = d.status === 'stored' ? 'confirmada' : 'pendiente';

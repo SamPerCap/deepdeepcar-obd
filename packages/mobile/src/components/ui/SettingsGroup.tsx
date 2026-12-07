@@ -39,15 +39,17 @@ export function ListRow({ testID, icon, title, subtitle, onPress, divider = fals
  * Collapsible group (advanced, developer): tappable header with icon, title and
  * chevron; the content is only mounted when open.
  */
-export function Collapsible({ testID, toggleTestID, title, icon, subtitle, children }: {
+export function Collapsible({ testID, toggleTestID, title, icon, subtitle, initiallyOpen = false, children }: {
   testID?: string;
+  /** SPEC 0076: start open (e.g. a unit with faults). */
+  initiallyOpen?: boolean;
   toggleTestID?: string;
   title: string;
   icon: IconName;
   subtitle?: string;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   return (
     <View style={styles.group}>
       <PressableScale testID={toggleTestID} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.row}>

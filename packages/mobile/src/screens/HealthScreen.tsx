@@ -8,12 +8,8 @@ import type { CarSegment, HealthScreenProps } from '@/navigation/types';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { useSegment } from '@/hooks/useSegment';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
-import { ecuLabel } from '@/application/services/dtc_service';
-import { decodePidData } from '@/services/sensor_reader';
-import { DTC_DISCLAIMER, SEVERITY_LABEL, VERDICT_LABEL, formatValue, type Traffic } from '@/lib/health_view';
-import { severityBadge, trafficBadge } from '@/lib/status_badge';
-import { DTC_GLOSSARY, dtcNextStep, dtcSummary, sortDtcs } from '@/lib/dtc_advice';
-import { groupDtcsByUnit, monitorRows, unitDtcLabel } from '@/lib/unit_dtc_view';
+import { VERDICT_LABEL, formatValue, type Traffic } from '@/lib/health_view';
+import { trafficBadge } from '@/lib/status_badge';
 import { DRIVING_BLOCKED_MESSAGE } from '@/lib/driving_mode';
 import { useDrivingRestricted } from '@/store/driving_store';
 import { CopilotToggle } from '@/components/CopilotToggle';
@@ -26,127 +22,17 @@ import { useHealthReportStore } from '@/store/health_report_store';
 import { exportHealthReport } from '@/services/report_export';
 import { FEATURES } from '@/config/features';
 import { PRE_ITV_DISCLAIMER } from '@/application/services/pre_itv_service';
-import { checkPreItv, checkUsedCar, loadDrift, readDtcs, saveToReport } from '@/services/health_actions';
+import { checkPreItv, checkUsedCar, loadDrift, saveToReport } from '@/services/health_actions';
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { HEALTH_SAMPLE_COUNT, useHealthCheck } from '@/hooks/useHealthCheck';
 import { useTripMonitor } from '@/hooks/useTripMonitor';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { CarSummary } from '@/components/CarSummary';
 import { CarUnits } from '@/components/CarUnits';
+import { DtcSection } from '@/components/DtcSection';
 
 export { useAsyncAction } from '@/hooks/useAsyncAction';
 export { HEALTH_SAMPLE_COUNT, HEALTH_SAMPLE_INTERVAL_MS } from '@/hooks/useHealthCheck';
-
-function DtcSection({ connected }: { connected: boolean }): React.JSX.Element {
-  const { busy, result, error, trigger } = useAsyncAction('HealthScreen.dtc', readDtcs, saveToReport.dtc);
-  return (
-    <HealthSection
-      testID="health-dtc"
-      title="Averías (DTC)"
-      summary="Códigos guardados y pendientes, con qué hacer"
-      actionLabel="Leer"
-      onAction={trigger}
-      busy={busy}
-      disabled={!connected}
-      disclaimer={DTC_DISCLAIMER}
-    >
-      {error ? <Text style={sectionStyles.error}>{error}</Text> : null}
-      {result && result.dtcs.length === 0 ? (
-        <Text testID="health-dtc-none" style={sectionStyles.body}>
-          No hay averías registradas ni pendientes.
-        </Text>
-      ) : null}
-      {result && result.dtcs.length > 0 ? (
-        <View testID="health-dtc-advice" style={styles.advice}>
-          <Text testID="health-dtc-summary" style={styles.adviceTitle}>
-            {dtcSummary(result.dtcs)}
-          </Text>
-          <Text style={styles.adviceLabel}>Qué hago ahora</Text>
-          <Text testID="health-dtc-next-step" style={sectionStyles.body}>
-            {dtcNextStep(result.dtcs)}
-          </Text>
-        </View>
-      ) : null}
-      {result && result.units !== undefined
-        ? groupDtcsByUnit(result).map((g) => (
-            <View key={g.key} testID={`health-dtc-unit-${g.key}`}>
-              <Text style={sectionStyles.subtitle}>{g.title}</Text>
-              {g.note ? (
-                <Text testID={`health-dtc-unit-${g.key}-note`} style={sectionStyles.muted}>
-                  {g.note}
-                </Text>
-              ) : null}
-              {g.dtcs.map((d) => (
-                <StatusRow
-                  key={`${d.ecu ?? ''}:${d.udsCode ?? d.code}`}
-                  testID={g.key === 'engine' ? `health-dtc-${d.code}` : `health-dtc-${g.key}-${d.code}`}
-                  label={unitDtcLabel(d)}
-                  detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.${d.extendedHex ? ` Datos ampliados: ${d.extendedHex}` : ''}`}
-                  badge={severityBadge(d.severity)}
-                />
-              ))}
-            </View>
-          ))
-        : null}
-      {result && result.units === undefined
-        ? sortDtcs(result.dtcs).map((d) => (
-            <StatusRow
-              key={`${d.ecu ?? ''}:${d.code}`}
-              testID={`health-dtc-${d.code}`}
-              label={`${d.code} · ${d.status === 'stored' ? 'confirmada' : 'pendiente'}${ecuLabel(d.ecu) ? ` · ${ecuLabel(d.ecu)}` : ''}`}
-              detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.`}
-              badge={severityBadge(d.severity)}
-            />
-          ))
-        : null}
-      {result && result.dtcs.length > 0 ? (
-        <View testID="health-dtc-glossary">
-          {Object.values(DTC_GLOSSARY).map((g) => (
-            <Text key={g} style={sectionStyles.muted}>
-              {g}
-            </Text>
-          ))}
-        </View>
-      ) : null}
-      {result?.freezeFrame ? (
-        <>
-          <Text style={sectionStyles.subtitle}>
-            Condiciones al registrar {result.freezeFrame.dtc?.code ?? ''} (freeze frame)
-          </Text>
-          {result.freezeFrame.values.map((v) => {
-            const code = v.pid.toString(16).toUpperCase().padStart(2, '0');
-            const decoded = decodePidData(code, v.data);
-            return (
-              <Text key={v.pid} style={sectionStyles.muted}>
-                {decoded ? `${decoded.name}: ${formatValue(decoded.value, decoded.unit)}` : `PID ${code}: ${v.data.toString('hex')}`}
-              </Text>
-            );
-          })}
-        </>
-      ) : null}
-      {result?.monitors ? (
-        <View testID="health-monitors">
-          <Text style={sectionStyles.subtitle}>Resultados de autodiagnóstico</Text>
-          {result.monitors.length === 0 ? <Text style={sectionStyles.muted}>El motor no tiene resultados guardados.</Text> : null}
-          {monitorRows(result.monitors).map((m) => (
-            <StatusRow
-              key={m.key}
-              testID={`health-monitor-${m.key}`}
-              label={m.label}
-              detail={m.detail}
-              badge={trafficBadge(m.pass ? 'green' : 'red')}
-            />
-          ))}
-        </View>
-      ) : null}
-      {result?.errors.map((e) => (
-        <Text key={e.mode} style={sectionStyles.error}>
-          Modo {e.mode}: {e.error}
-        </Text>
-      ))}
-    </HealthSection>
-  );
-}
 
 /** Checklist with traffic lights (0047-0049). */
 export function CheckList({ prefix, verdict, checks }: {
@@ -392,9 +278,6 @@ const styles = StyleSheet.create({
   group: { marginHorizontal: spacing.lg },
   banner: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   drivingBanner: { color: colors.warn, fontFamily: fonts.body, fontSize: typography.bodyLarge, fontWeight: '600' },
-  advice: { backgroundColor: colors.surface2, borderRadius: radii.sm, padding: spacing.md, marginTop: spacing.md },
-  adviceTitle: { color: colors.fg, fontFamily: fonts.display, fontSize: typography.bodyLarge },
-  adviceLabel: { color: colors.accent, fontFamily: fonts.mono, fontSize: typography.caption, marginTop: spacing.sm },
   step: { borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.md, padding: spacing.lg, marginTop: spacing.md },
   stepCrank: { borderColor: colors.accent, backgroundColor: colors.accentDim },
   stepTitle: { color: colors.fg, fontFamily: fonts.display, fontSize: typography.title },

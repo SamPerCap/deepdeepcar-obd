@@ -1,4 +1,4 @@
-import { groupDtcsByUnit, monitorRows, NO_FAULTS_TEXT, unitDtcLabel } from '@/lib/unit_dtc_view';
+import { faultCountText, groupDtcsByUnit, monitorRows, NO_FAULTS_TEXT, splitDtcGroups, unitDtcLabel } from '@/lib/unit_dtc_view';
 import type { DtcReport, ReportedDtc } from '@/application/services/dtc_service';
 import { monitorName } from '@/core/value_objects/monitor_results';
 
@@ -59,5 +59,28 @@ describe('monitorRows', () => {
     expect(rows[0].label).toBe(`${monitorName(0xa3)} · prueba 0B · fallida`);
     expect(rows[1].detail).toBe('Valor 0,45 V; límites 0,1 a 0,9 V.');
     expect(rows[2].detail).toBe('Valor 300; límites 0 a 500 (sin escala).');
+  });
+});
+
+describe('splitDtcGroups / faultCountText (SPEC 0076)', () => {
+  const groups = [
+    { key: 'engine', title: 'Motor', dtcs: [dtc('P0301'), dtc('P0420', { status: 'pending' }), dtc('P0171', { status: 'pending' })] },
+    { key: '710', title: 'Pasarela', dtcs: [], note: NO_FAULTS_TEXT },
+    { key: '746', title: 'Clima', dtcs: [], note: 'No responde' },
+    { key: '714', title: 'Cuadro', dtcs: [dtc('B1234')] },
+    { key: '715', title: 'ABS', dtcs: [], note: NO_FAULTS_TEXT }
+  ];
+
+  it('splits in order into with faults, faultless and unread', () => {
+    const { withFaults, faultless, unread } = splitDtcGroups(groups);
+    expect(withFaults.map((g) => g.key)).toEqual(['engine', '714']);
+    expect(faultless.map((g) => g.key)).toEqual(['710', '715']);
+    expect(unread.map((g) => g.key)).toEqual(['746']);
+  });
+
+  it('counts confirmed and pending with singular/plural', () => {
+    expect(faultCountText(groups[0])).toBe('1 confirmada · 2 pendientes');
+    expect(faultCountText(groups[3])).toBe('1 confirmada');
+    expect(faultCountText({ key: 'x', title: 'x', dtcs: [dtc('P1', { status: 'pending' })] })).toBe('1 pendiente');
   });
 });

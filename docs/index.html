@@ -4024,6 +4024,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>CarSummary.test.tsx</code>, <code>CarUnits.test.tsx</code>, <code>DiscoveryCard.test.tsx</code>, <code>UnitDetailScreen.test.tsx</code>, <code>discovery_action.test.ts</code>, <code>car_units_view.test.ts</code> + updated Coche, Ajustes and Sensores suites</td>
               <td>Delta of 0072. Coche gets four segments: Resumen (default: compact vehicle card, fault state, «Leer averías», «Chequeo de 2 min», units line), Averías, Salud and Centralitas. Centralitas holds «Detectar sensores» (moved from Ajustes; its progress now survives a segment switch) and one row per unit with its fault word; a row opens the unit detail (identification, its faults from the last read, link to its sensors). The unit cards left the Sensores list header. Coche starts no polling.</td>
             </tr>
+            <tr>
+              <td><strong>0076</strong></td>
+              <td>Averías compaction</td>
+              <td>Implemented 2026-12-07; look on the phone pending manual verification</td>
+              <td>New tests: <code>DtcSection.test.tsx</code> + <code>splitDtcGroups</code>/<code>faultCountText</code> in <code>unit_dtc_view.test.ts</code>; Coche suite updated</td>
+              <td>Delta of 0072. Averías keeps the read button, the summary and «Qué hago ahora» on top. Each unit with faults is a group that folds (open by default); all units without faults fold into one line «Sin averías (N)», and units that could not be read into «Sin leer (N)». The freeze frame and the engine self-test results are folded; the glossary moved into «Más info». The section shows the last read (also Resumen's quick read), so switching segments keeps it.</td>
+            </tr>
           </tbody>
         </table>
 

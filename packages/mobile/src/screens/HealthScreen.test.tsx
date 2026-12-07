@@ -38,6 +38,7 @@ import React from 'react';
 import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 import { HealthScreen } from './HealthScreen';
 import { useDrivingStore } from '@/store/driving_store';
+import { useHealthReportStore } from '@/store/health_report_store';
 import { useCopilotStore } from '@/store/copilot_store';
 
 /** SPEC 0072: the «Salud» segment of «Coche» (SPEC 0075: the default segment is «Resumen»). */
@@ -51,6 +52,7 @@ beforeEach(() => {
   mockStatus = 'connected';
   useDrivingStore.getState().reset();
   useCopilotStore.setState({ enabled: false });
+  useHealthReportStore.getState().reset();
 });
 
 describe('HealthScreen — DTC (SPEC 0046)', () => {
@@ -68,9 +70,11 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
       freezeFrame: { dtc: { code: 'P0301' }, values: [{ pid: 0x0c, data: Buffer.from([0x1a, 0xf8]) }] },
       errors: []
     });
-    const { getByTestId, getByText } = render(<HealthScreen {...AVERIAS} />);
+    const { getByTestId, getByText, queryByText } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-P0301')).toBeTruthy());
+    expect(queryByText(/RPM: 1726 rpm/)).toBeNull(); // SPEC 0076: freeze frame collapsed
+    fireEvent.press(getByTestId('health-dtc-freeze-toggle'));
     expect(getByText(/RPM: 1726 rpm/)).toBeTruthy();
     fireEvent.press(getByTestId('health-dtc-disclaimer-toggle'));
     expect(getByTestId('health-dtc-disclaimer')).toBeTruthy();
@@ -94,7 +98,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
     expect(rows).toEqual(['health-dtc-P0301', 'health-dtc-P0456']);
     expect(getByText('Grave')).toBeTruthy();
     expect(getByTestId('health-dtc-P0301').props.accessibilityLabel).toMatch(/^Grave\. P0301/);
-    expect(getByTestId('health-dtc-glossary')).toBeTruthy();
+    expect(getByTestId('health-dtc-glossary-toggle')).toBeTruthy(); // SPEC 0076: glossary in «Más info»
   });
 
   it('without faults shows the empty message', async () => {
@@ -337,8 +341,11 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
     const { getByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-unit-714')).toBeTruthy());
-    expect(getByTestId('health-dtc-unit-710-note').props.children).toBe('Sin averías');
-    expect(getByTestId('health-dtc-unit-746-note').props.children).toBe('La centralita no ofrece su memoria de averías');
+    fireEvent.press(getByTestId('health-dtc-faultless-toggle'));
+    fireEvent.press(getByTestId('health-dtc-unread-toggle'));
+    expect(getByTestId('health-dtc-unit-710-note').props.children).toBe('Pasarela: Sin averías');
+    expect(getByTestId('health-dtc-unit-746-note').props.children).toBe('Climatización: La centralita no ofrece su memoria de averías');
+    fireEvent.press(getByTestId('health-monitors-toggle'));
     expect(getByTestId('health-dtc-714-B1234').props.accessibilityLabel).toMatch(/B1234-1B · confirmada/);
     expect(getByTestId('health-monitor-163:11').props.accessibilityLabel).toMatch(/Fallos de encendido cilindro 2 · prueba 0B · fallida/);
   });
@@ -347,8 +354,8 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
     const { getByTestId, queryByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
-    await waitFor(() => expect(getByTestId('health-dtc-unit-engine')).toBeTruthy());
-    expect(queryByTestId('health-monitors')).toBeNull();
+    await waitFor(() => expect(getByTestId('health-dtc-faultless-toggle')).toBeTruthy());
+    expect(queryByTestId('health-monitors-toggle')).toBeNull();
   });
 });
 
