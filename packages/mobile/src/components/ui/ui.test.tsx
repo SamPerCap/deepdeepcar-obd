@@ -57,7 +57,14 @@ describe('common components (UI step 7)', () => {
   it('MainNavBar: the active tab has a filled icon; the others, an outline', () => {
     render(<MainNavBar current="Health" onNavigate={jest.fn()} />);
     const iconName = (id: string): unknown => screen.UNSAFE_root.findAll((n: { props: Record<string, unknown> }) => n.props.testID === id && n.props.name !== undefined)[0]?.props.name;
-    expect(iconName('main-nav-Health-icon')).toBe('medkit');
-    expect(iconName('main-nav-History-icon')).toBe('time-outline');
+    expect(iconName('main-nav-Health-icon')).toBe('car');
+    expect(iconName('main-nav-Explorer-icon')).toBe('list-outline');
+  });
+
+  it('SPEC 0072 AC1: four tabs in the order Inicio, Coche, Datos, Ajustes', () => {
+    render(<MainNavBar current="Home" onNavigate={jest.fn()} />);
+    const tabs = screen.getByTestId('main-nav').props.children as ReadonlyArray<{ key: string }>;
+    expect(tabs.map((t) => t.key)).toEqual(['Home', 'Health', 'Explorer', 'Settings']);
+    for (const label of ['Inicio', 'Coche', 'Datos', 'Ajustes']) expect(screen.getByText(label)).toBeTruthy();
   });
 });

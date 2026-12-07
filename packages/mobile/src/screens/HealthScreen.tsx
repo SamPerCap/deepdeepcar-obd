@@ -4,7 +4,9 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { FadeIn } from '@/components/ui/FadeIn';
 import { useDeviceStore } from '@/store/device_store';
 import { HealthSection, StatusRow, sectionStyles } from '@/components/HealthSection';
-import type { HealthScreenProps } from '@/navigation/types';
+import type { CarSegment, HealthScreenProps } from '@/navigation/types';
+import { SegmentedControl } from '@/components/ui/SegmentedControl';
+import { useSegment } from '@/hooks/useSegment';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
 import { ecuLabel } from '@/application/services/dtc_service';
 import { decodePidData } from '@/services/sensor_reader';
@@ -28,7 +30,6 @@ import { checkPreItv, checkUsedCar, loadDrift, readDtcs, saveToReport } from '@/
 import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { HEALTH_SAMPLE_COUNT, useHealthCheck } from '@/hooks/useHealthCheck';
 import { useTripMonitor } from '@/hooks/useTripMonitor';
-import { ExplorerEntry } from '@/components/ExplorerEntry';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
 export { useAsyncAction } from '@/hooks/useAsyncAction';
@@ -326,8 +327,19 @@ function ReportSection(): React.JSX.Element {
  * SPEC 0046+ — Diagnosis tab (UI evolution, step 2): first «Averías» (DTC and freeze
  * frame, their natural place), then «Salud del coche» with the guided check and the rest.
  */
+/** SPEC 0072: segments of «Coche», in order (the first is the default). */
+export const CAR_SEGMENTS: ReadonlyArray<{ key: CarSegment; label: string }> = [
+  { key: 'faults', label: 'Averías' },
+  { key: 'health', label: 'Salud' },
+];
+
+/**
+ * «Coche» tab (SPEC 0072): connection/driving notices and the co-pilot toggle once at the top,
+ * a segmented control, then only the active segment's body (switching unmounts the other).
+ */
 export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Element {
   const navigation = _props?.navigation;
+  const [segment, select] = useSegment(CAR_SEGMENTS, _props?.route?.params?.segment, navigation?.setParams);
   const connectionStatus = useDeviceStore((s) => s.connectionStatus);
   const connected = connectionStatus === 'connected';
   // P1-17: while driving no new reads are launched nor writes made; the trip continues and can be stopped.
@@ -335,7 +347,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
   const canStart = connected && !driving;
 
   return (
-    <ScrollView testID="health-screen" style={styles.screen} contentContainerStyle={styles.content}>
+    <View testID="health-screen" style={[styles.screen, styles.top]}>
       {!connected ? (
         <Text testID="health-disconnected" style={[sectionStyles.body, styles.banner]}>
           Conecta el adaptador para leer el coche.
@@ -347,32 +359,34 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
           {DRIVING_BLOCKED_MESSAGE}
         </Text>
       ) : null}
-      <View style={styles.group}>
-        <SectionHeader testID="diagnosis-group-faults" first icon="warning-outline" title="Averías" subtitle="Testigo y códigos de la centralita" />
-      </View>
-      <DtcSection connected={canStart} />
-      <View style={styles.group}>
-        <SectionHeader testID="diagnosis-group-health" icon="pulse-outline" title="Salud del coche" subtitle="Comprobaciones guiadas" />
-      </View>
-      <HealthCheckSection connected={connected} blocked={driving} />
-      {FEATURES.preItv ? <PreItvSection connected={canStart} /> : null}
-      <UsedCarSection connected={canStart} />
-      <View style={styles.group}>
-        <SectionHeader testID="diagnosis-group-tools" icon="analytics-outline" title="Seguimiento e informes" subtitle="Trayecto, evolución, PDF y datos en bruto" />
-      </View>
-      <TripSection connected={connected} driving={driving} />
-      <DriftSection />
-      <ReportSection />
-      <View style={styles.group}>
-        <ExplorerEntry testID="health-open-explorer" onPress={() => navigation?.navigate('Explorer')} />
-      </View>
-    </ScrollView>
+      <SegmentedControl testID="health-segment" segments={CAR_SEGMENTS} value={segment} onChange={select} />
+      <ScrollView testID={`health-body-${segment}`} style={styles.screen} contentContainerStyle={styles.content}>
+        {segment === 'faults' ? <DtcSection connected={canStart} /> : null}
+        {segment === 'health' ? (
+          <>
+            <View style={styles.group}>
+              <SectionHeader testID="diagnosis-group-health" first icon="pulse-outline" title="Salud del coche" subtitle="Comprobaciones guiadas" />
+            </View>
+            <HealthCheckSection connected={connected} blocked={driving} />
+            {FEATURES.preItv ? <PreItvSection connected={canStart} /> : null}
+            <UsedCarSection connected={canStart} />
+            <View style={styles.group}>
+              <SectionHeader testID="diagnosis-group-tools" icon="analytics-outline" title="Seguimiento e informes" subtitle="Trayecto, evolución y PDF" />
+            </View>
+            <TripSection connected={connected} driving={driving} />
+            <DriftSection />
+            <ReportSection />
+          </>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+  top: { paddingTop: spacing.lg },
+  content: { paddingTop: spacing.sm, paddingBottom: spacing.xxxl },
   group: { marginHorizontal: spacing.lg },
   banner: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   drivingBanner: { color: colors.warn, fontFamily: fonts.body, fontSize: typography.bodyLarge, fontWeight: '600' },

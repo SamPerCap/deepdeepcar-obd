@@ -157,7 +157,7 @@ function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Re
  * codes. Audit P1-16: FlatList, memoized rows and only visible rows are
  * polled. P1-17: while driving, driving view.
  */
-export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps>): React.JSX.Element {
+export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreenProps> & { onOpenSensors?: () => void }): React.JSX.Element {
   const [activeCat, setActiveCat] = useState<string>(ALL_CATEGORY);
   const [query, setQuery] = useState('');
   const [expandedRef, setExpandedRef] = useState<string | null>(null);
@@ -294,7 +294,7 @@ export function TelemetryAdvancedScreen(_props?: Partial<TelemetryAdvancedScreen
               </View>
             ) : null}
             <SectionHeader icon="list-outline" title="Más datos" subtitle="Todo lo que ofrece la centralita" />
-            <ExplorerEntry testID="adv-open-explorer" onPress={() => navigation?.navigate('Explorer')} />
+            <ExplorerEntry testID="adv-open-explorer" onPress={() => _props?.onOpenSensors?.()} />
           </>
         }
       />

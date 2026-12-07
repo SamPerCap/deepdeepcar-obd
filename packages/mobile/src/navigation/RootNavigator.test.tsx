@@ -55,16 +55,23 @@ describe('RootNavigator (SPEC 0027 — Revlink theming, CA5)', () => {
   });
 });
 
-describe('RootNavigator (step 2 — five tabs)', () => {
-  it('registers the five tabs with their title and no back arrow', () => {
+describe('RootNavigator (SPEC 0072 — four tabs)', () => {
+  it('registers the four tabs with their title and no back arrow', () => {
     render(<RootNavigator />);
-    expect(screens.TelemetryAdvanced.options?.title).toBe('En vivo');
-    expect(screens.Health.options?.title).toBe('Diagnóstico');
-    expect(screens.History.options?.title).toBe('Historial');
+    expect(screens.Health.options?.title).toBe('Coche');
+    expect(screens.Explorer.options?.title).toBe('Datos');
     expect(screens.Settings.options?.title).toBe('Ajustes');
-    for (const tab of ['TelemetryAdvanced', 'Health', 'History', 'Settings']) {
+    for (const tab of ['Health', 'Explorer', 'Settings']) {
       expect(screens[tab].options?.headerBackVisible).toBe(false);
+      expect(screens[tab].options?.headerShown).toBe(false);
     }
+  });
+
+  it('the En vivo list and History are no longer routes of their own (they are Datos segments)', () => {
+    render(<RootNavigator />);
+    expect(screens.TelemetryAdvanced).toBeUndefined();
+    expect(screens.History).toBeUndefined();
+    expect(screens.HistoryDetail).toBeDefined();
   });
 
   it('keeps the detail routes of the internal links', () => {
@@ -79,8 +86,10 @@ describe('withTabBar', () => {
     const Tab = withTabBar('Health', () => null) as unknown as React.ComponentType<Record<string, unknown>>;
     render(<Tab navigation={navigation} route={{ name: 'Health', key: 'h' }} />);
     expect(screen.getByTestId('main-nav-Health').props.accessibilityState.selected).toBe(true);
-    fireEvent.press(screen.getByTestId('main-nav-History'));
-    expect(navigation.replace).toHaveBeenCalledWith('History');
+    fireEvent.press(screen.getByTestId('main-nav-Explorer'));
+    expect(navigation.replace).toHaveBeenCalledWith('Explorer');
+    fireEvent.press(screen.getByTestId('main-nav-Settings'));
+    expect(navigation.replace).toHaveBeenCalledWith('Settings');
     fireEvent.press(screen.getByTestId('main-nav-Home'));
     expect(navigation.popToTop).toHaveBeenCalledTimes(1);
     expect(navigation.navigate).not.toHaveBeenCalled();

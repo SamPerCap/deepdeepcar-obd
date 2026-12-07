@@ -262,14 +262,14 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-error').props.children).toMatch(/no devolvió datos/);
     });
 
-    it('U2: check and used-car are one tap away and lead to Health', () => {
+    it('U2 + SPEC 0072 AC6: check and used-car deep-link to Coche → Salud', () => {
       useDeviceStore.setState({ connectionStatus: 'connected' });
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
       fireEvent.press(screen.getByTestId('home-action-health-check'));
       fireEvent.press(screen.getByTestId('home-action-used-car'));
-      expect(navigation.navigate).toHaveBeenNthCalledWith(1, 'Health');
-      expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'Health');
+      expect(navigation.navigate).toHaveBeenNthCalledWith(1, 'Health', { segment: 'health' });
+      expect(navigation.navigate).toHaveBeenNthCalledWith(2, 'Health', { segment: 'health' });
     });
 
     it('step 2: the bottom bar is provided by the navigator, not Home', () => {
@@ -343,13 +343,13 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-sensor-catalog-count').props.children).toBe(1);
     });
 
-    it('the featured button navigates to TelemetryAdvanced', () => {
+    it('SPEC 0072 AC6: the featured button opens Datos → En vivo', () => {
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
 
       fireEvent.press(screen.getByTestId('home-open-telemetry'));
 
-      expect(navigation.navigate).toHaveBeenCalledWith('TelemetryAdvanced');
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { segment: 'live' });
     });
 
     it('CA3: a pinned standard PID renders its widget with a live (mocked) reading', () => {
@@ -462,16 +462,16 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-sensors-total').props.children).toBe(2);
       expect(screen.getByTestId('home-sensors-protected').props.accessibilityLabel).toMatch(/^1 Protegidos/);
       fireEvent.press(screen.getByTestId('home-sensors-protected'));
-      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'protected' });
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'protected', segment: 'sensors' });
       fireEvent.press(screen.getByTestId('home-open-explorer'));
-      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', undefined);
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { segment: 'sensors' });
     });
 
     it('«Ver todos mis favoritos» opens Sensores on the favourites filter', () => {
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
       fireEvent.press(screen.getByTestId('home-quick-see-favorites'));
-      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'favorites' });
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { filter: 'favorites', segment: 'sensors' });
     });
   });
 });

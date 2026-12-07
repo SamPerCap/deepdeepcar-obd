@@ -3996,6 +3996,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>did_sweep_pacing.test.ts</code>, <code>did_sweep_background.test.ts</code>, <code>did_sweep_progress.test.ts</code>, <code>sweep_bus_stats.test.ts</code>, <code>simulated_background_sweep.test.ts</code> + extended sweep service, plan, runner, section, scheduler, throughput and bundle suites</td>
               <td>Delta of the DID sweep (0065), trip logging (0069) and link throughput (0070). The sweep no longer depends on the Settings screen: it starts by itself 10 s after connecting while «Explorar centralitas en segundo plano» is on and work is pending, stops on link loss or ignition off and resumes from the last DID on the next connection. It holds the bus at the lowest priority in short bursts per unit; during a trip it takes at most 20 % of the bus and waits whenever a fast signal lags a whole period. Small units go first and the engine last (order configurable). Settings shows one row per unit (%, answers, state) with details; Home shows one summary line. The bundle v5 adds per-unit % and the settings; the trip file records the sweep's share. Simulated: trip signals/s 23.5 → 22.5 with the sweep running.</td>
             </tr>
+            <tr>
+              <td><strong>0072</strong></td>
+              <td>Navigation shell: four tabs with segments</td>
+              <td>Implemented 2026-12-07; look and feel on the phone pending manual verification</td>
+              <td>New tests: <code>SegmentedControl.test.tsx</code>, <code>segments.test.ts</code>, <code>DataScreen.test.tsx</code> + extended navigator, nav bar, Coche and Home suites</td>
+              <td>First step of the UI reorganization (analysis 2026-12-07). Four tabs: Inicio, Coche, Datos, Ajustes. Coche shows «Averías» or «Salud» through a segmented control; Datos shows «Sensores», «En vivo» (temporary) or «Historial». Only the selected segment is mounted, so its polling stops when another is chosen. A <code>segment</code> route param opens a segment directly: Home's «Chequeo de 2 min» opens Coche → Salud.</td>
+            </tr>
           </tbody>
         </table>
 

@@ -40,6 +40,9 @@ import { HealthScreen } from './HealthScreen';
 import { useDrivingStore } from '@/store/driving_store';
 import { useCopilotStore } from '@/store/copilot_store';
 
+/** SPEC 0072: the «Salud» segment of «Coche» (the default segment is «Averías»). */
+const SALUD = { route: { key: 'h', name: 'Health', params: { segment: 'health' } } } as unknown as React.ComponentProps<typeof HealthScreen>;
+
 beforeEach(() => {
   mockWithTransport.mockReset();
   mockReadUnitDtcs.mockReset().mockResolvedValue([]);
@@ -115,7 +118,7 @@ describe('HealthScreen — segunda mano (SPEC 0048)', () => {
       vin: 'WVWZZZ1KZAM700000',
       checks: [{ id: 'recentClear', label: 'Borrado reciente de averías', traffic: 'red', message: 'Averías borradas hace solo 50 km.' }]
     });
-    const { getByTestId, getByText } = render(<HealthScreen />);
+    const { getByTestId, getByText } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-usedcar-action'));
     await waitFor(() => expect(getByTestId('health-usedcar-recentClear')).toBeTruthy());
     expect(getByText(/WVWZZZ1KZAM700000/)).toBeTruthy();
@@ -129,7 +132,7 @@ describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
     mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
       fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
     );
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-check-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(61_000);
@@ -144,7 +147,7 @@ describe('HealthScreen — chequeo de salud (SPEC 0049)', () => {
     mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
       fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from([0x41, r[1], 0x80, 0x00])] } })
     );
-    const { getByTestId, unmount } = render(<HealthScreen />);
+    const { getByTestId, unmount } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-check-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(5_000);
@@ -176,7 +179,7 @@ describe('HealthScreen — guided check (Audit U5)', () => {
   it('steps ignition -> START NOW -> idle, with countdown and screen on', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-check-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(2_000);
@@ -203,7 +206,7 @@ describe('HealthScreen — guided check (Audit U5)', () => {
   it('Cancel stops sampling and gives no result', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
-    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    const { getByTestId, queryByTestId } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-check-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3_000);
@@ -222,13 +225,13 @@ describe('HealthScreen — guided check (Audit U5)', () => {
   it('if the connection is lost midway, aborts and explains', async () => {
     jest.useFakeTimers();
     mockWithTransport.mockImplementation(ecu);
-    const { getByTestId, queryByTestId, rerender } = render(<HealthScreen />);
+    const { getByTestId, queryByTestId, rerender } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-check-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(3_000);
     });
     mockStatus = 'disconnected';
-    rerender(<HealthScreen />);
+    rerender(<HealthScreen {...SALUD} />);
     await act(async () => {
       await jest.advanceTimersByTimeAsync(70_000);
     });
@@ -240,23 +243,26 @@ describe('HealthScreen — guided check (Audit U5)', () => {
 describe('HealthScreen — driving mode (Audit P1-17)', () => {
   it('while driving warns, blocks new reads and hides the text field', () => {
     act(() => useDrivingStore.getState().updateSpeed(60));
-    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    const { getByTestId, queryByTestId } = render(<HealthScreen {...SALUD} />);
     expect(getByTestId('health-driving')).toBeTruthy();
-    fireEvent.press(getByTestId('health-dtc-action'));
     fireEvent.press(getByTestId('health-check-action'));
+    fireEvent.press(getByTestId('health-segment-faults'));
+    fireEvent.press(getByTestId('health-dtc-action'));
     expect(mockWithTransport).not.toHaveBeenCalled();
+    fireEvent.press(getByTestId('health-segment-health'));
     expect(queryByTestId('health-trip-price')).toBeNull();
   });
 
   it('SPEC 0060: with co-pilot mode on while driving everything is enabled again', () => {
     act(() => useDrivingStore.getState().updateSpeed(60));
-    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    const { getByTestId, queryByTestId } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-copilot'));
     expect(queryByTestId('health-driving')).toBeNull();
     expect(getByTestId('health-trip-price')).toBeTruthy();
-    expect(getByTestId('health-dtc-action').props.accessibilityState).toMatchObject({ disabled: false });
     expect(getByTestId('health-check-action').props.accessibilityState).toMatchObject({ disabled: false });
     expect(getByTestId('health-usedcar-action').props.accessibilityState).toMatchObject({ disabled: false });
+    fireEvent.press(getByTestId('health-segment-faults'));
+    expect(getByTestId('health-dtc-action').props.accessibilityState).toMatchObject({ disabled: false });
   });
 });
 
@@ -274,7 +280,7 @@ describe('HealthScreen — trayecto (SPEC 0051)', () => {
     mockWithTransport.mockImplementation(async (fn: (s: unknown) => Promise<unknown>) =>
       fn({ connector: { sendAll: async (r: Buffer) => [Buffer.from(responses[r.toString('hex')] ?? [0x7f, 0x01, 0x12])] } })
     );
-    const { getByTestId, getByText } = render(<HealthScreen />);
+    const { getByTestId, getByText } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-trip-action'));
     await act(async () => {
       await jest.advanceTimersByTimeAsync(10_000);
@@ -296,7 +302,7 @@ describe('HealthScreen — deriva (SPEC 0052)', () => {
   it('analyzes the saved series without needing a connection', async () => {
     mockStatus = 'disconnected';
     mockLoadSeries.mockResolvedValueOnce({ restVoltage: [12.6, 12.6, 12.61, 12.59, 12.6, 12.6, 11.9] } as never);
-    const { getByTestId, getByText } = render(<HealthScreen />);
+    const { getByTestId, getByText } = render(<HealthScreen {...SALUD} />);
     fireEvent.press(getByTestId('health-drift-action'));
     await waitFor(() => expect(getByTestId('health-drift-restVoltage')).toBeTruthy());
     expect(getByText(/a la baja/)).toBeTruthy();
@@ -310,6 +316,7 @@ describe('HealthScreen — informe (SPEC 0053)', () => {
     const { getByTestId } = render(<HealthScreen />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
+    fireEvent.press(getByTestId('health-segment-health'));
     fireEvent.press(getByTestId('health-report-action'));
     await waitFor(() => expect(mockExportReport).toHaveBeenCalled());
     expect((mockExportReport.mock.calls[0][0] as { dtc: unknown }).dtc).toEqual({ dtcs: [], freezeFrame: null, errors: [], units: [], monitors: null });
@@ -341,5 +348,41 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-unit-engine')).toBeTruthy());
     expect(queryByTestId('health-monitors')).toBeNull();
+  });
+});
+
+describe('HealthScreen — «Coche» segments (SPEC 0072)', () => {
+  it('AC3: without a param only «Averías» is mounted; with segment health only «Salud»', () => {
+    const first = render(<HealthScreen />);
+    expect(first.getByTestId('health-dtc')).toBeTruthy();
+    expect(first.queryByTestId('health-check')).toBeNull();
+    expect(first.getByTestId('health-segment-faults').props.accessibilityState.selected).toBe(true);
+    first.unmount();
+    const second = render(<HealthScreen {...SALUD} />);
+    expect(second.queryByTestId('health-dtc')).toBeNull();
+    expect(second.getByTestId('health-check')).toBeTruthy();
+  });
+
+  it('AC3: pressing a segment writes it to the route params and swaps the body', () => {
+    const setParams = jest.fn();
+    const { getByTestId, queryByTestId } = render(
+      <HealthScreen navigation={{ setParams } as never} route={{ key: 'h', name: 'Health' } as never} />
+    );
+    fireEvent.press(getByTestId('health-segment-health'));
+    expect(setParams).toHaveBeenCalledWith({ segment: 'health' });
+    expect(queryByTestId('health-dtc')).toBeNull();
+    expect(getByTestId('health-check')).toBeTruthy();
+  });
+
+  it('the co-pilot toggle and the driving notice sit once above the segments', () => {
+    act(() => useDrivingStore.getState().updateSpeed(60));
+    const { getAllByTestId } = render(<HealthScreen {...SALUD} />);
+    expect(getAllByTestId('health-driving')).toHaveLength(1);
+    expect(getAllByTestId('health-copilot')).toHaveLength(1);
+  });
+
+  it('no «Ver todos los sensores» entry: Datos is a tab now', () => {
+    const { queryByTestId } = render(<HealthScreen {...SALUD} />);
+    expect(queryByTestId('health-open-explorer')).toBeNull();
   });
 });

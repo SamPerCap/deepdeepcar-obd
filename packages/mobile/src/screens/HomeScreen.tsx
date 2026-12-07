@@ -208,8 +208,8 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
                 disabled={reading}
                 onPress={() => run('quickRead', quickRead)}
               />
-              <ActionButton testID="home-action-health-check" label="Chequeo de 2 min" sub="Batería, carga, termostato y mezcla" onPress={() => navigation?.navigate('Health')} />
-              <ActionButton testID="home-action-used-car" label="Revisar coche de segunda mano" sub="Borrados recientes, monitores y VIN" onPress={() => navigation?.navigate('Health')} />
+              <ActionButton testID="home-action-health-check" label="Chequeo de 2 min" sub="Batería, carga, termostato y mezcla" onPress={() => navigation?.navigate('Health', { segment: 'health' })} />
+              <ActionButton testID="home-action-used-car" label="Revisar coche de segunda mano" sub="Borrados recientes, monitores y VIN" onPress={() => navigation?.navigate('Health', { segment: 'health' })} />
               {reading ? <ActivityIndicator color={colors.accent} /> : null}
             </View>
           ) : (
@@ -278,10 +278,10 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
           isFavorite={isFavorite}
           onToggleFavorite={toggleFavorite}
           onOpenSensor={(ref) => navigation?.navigate('Dashboard', { ref })}
-          onSeeFavorites={() => navigation?.navigate('Explorer', { filter: 'favorites' })}
+          onSeeFavorites={() => navigation?.navigate('Explorer', { filter: 'favorites', segment: 'sensors' })}
         />
         <SectionHeader testID="home-section-sensors" icon="list-outline" title="Sensores" subtitle="Todo lo que ofrece tu coche, con su estado" />
-        <SensorsSummaryCard onOpen={(filter) => navigation?.navigate('Explorer', filter ? { filter } : undefined)} />
+        <SensorsSummaryCard onOpen={(filter) => navigation?.navigate('Explorer', filter ? { filter, segment: 'sensors' } : { segment: 'sensors' })} />
         <SectionHeader testID="home-section-live" icon="speedometer-outline" title="Datos en vivo" subtitle="Tus indicadores fijados y los sensores" />
         <View style={styles.stack}>
         <TelemetryWidgetGrid
@@ -289,7 +289,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
           readings={readings}
           history={history}
           onUnpin={toggle}
-          onAddPress={() => navigation?.navigate('TelemetryAdvanced')}
+          onAddPress={() => navigation?.navigate('Explorer', { segment: 'live' })}
           onOpen={(ref) => navigation?.navigate('Dashboard', { ref })}
         />
 
@@ -305,7 +305,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
               Lista de ejemplo. Descubre los sensores de tu coche desde Ajustes (con el adaptador conectado).
             </Text>
           ) : null}
-          <ActionButton testID="home-open-telemetry" label="Ver telemetría en vivo" primary onPress={() => navigation?.navigate('TelemetryAdvanced')} />
+          <ActionButton testID="home-open-telemetry" label="Ver telemetría en vivo" primary onPress={() => navigation?.navigate('Explorer', { segment: 'live' })} />
         </View>
         </View>
       </ScrollView>

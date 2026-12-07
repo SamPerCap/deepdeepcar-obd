@@ -7,10 +7,10 @@ import { colors, spacing, fonts, typography, iconSize } from '@/theme/tokens';
 import type { IconName } from '@/components/ui/icons';
 
 /**
- * Tabs by intent (UI evolution, step 2). The keys are the existing stack routes, so
- * internal links do not break: 'Health' is the Diagnostics tab.
+ * Tabs by intent (SPEC 0072: four, fixed, rule R1). The keys are the existing stack routes, so
+ * internal links do not break: 'Health' is «Coche», 'Explorer' is «Datos».
  */
-export type MainNavTarget = 'Home' | 'TelemetryAdvanced' | 'Health' | 'History' | 'Settings';
+export type MainNavTarget = 'Home' | 'Health' | 'Explorer' | 'Settings';
 
 /** UI step 7: each tab with a filled icon (active) and an outline icon (inactive). */
 /** Font scale cap on tab labels: 5 in a row do not fit at 130 % (UI audit #7). */
@@ -18,9 +18,8 @@ export const NAV_LABEL_MAX_SCALE = 1.15;
 
 export const MAIN_NAV_ITEMS: ReadonlyArray<{ key: MainNavTarget; label: string; icon: IconName; iconActive: IconName }> = [
   { key: 'Home', label: 'Inicio', icon: 'home-outline', iconActive: 'home' },
-  { key: 'TelemetryAdvanced', label: 'En vivo', icon: 'speedometer-outline', iconActive: 'speedometer' },
-  { key: 'Health', label: 'Diagnóstico', icon: 'medkit-outline', iconActive: 'medkit' },
-  { key: 'History', label: 'Historial', icon: 'time-outline', iconActive: 'time' },
+  { key: 'Health', label: 'Coche', icon: 'car-outline', iconActive: 'car' },
+  { key: 'Explorer', label: 'Datos', icon: 'list-outline', iconActive: 'list' },
   { key: 'Settings', label: 'Ajustes', icon: 'settings-outline', iconActive: 'settings' },
 ];
 
@@ -56,7 +55,7 @@ export interface MainNavBarProps {
   onNavigate: (target: MainNavTarget) => void;
 }
 
-/** Bottom bar of the root tabs: the five main destinations one tap away. */
+/** Bottom bar of the root tabs: the four main destinations one tap away. */
 export function MainNavBar({ current, onNavigate }: MainNavBarProps): React.JSX.Element {
   return (
     <SafeAreaView edges={['bottom']} style={styles.safeArea}>

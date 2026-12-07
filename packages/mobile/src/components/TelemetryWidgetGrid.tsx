@@ -12,7 +12,7 @@ export interface TelemetryWidgetGridProps {
   readings?: Record<string, SensorReadingResponseDTO | null>; // default {}
   history?: Record<string, readonly TimedPoint[]>; // series for vizKind 'line'; default {}
   onUnpin?: (did: string) => void;
-  onAddPress?: () => void; // navigates to TelemetryAdvanced (slots)
+  onAddPress?: () => void; // opens Datos → En vivo (slots, SPEC 0072)
   onOpen?: (did: string) => void; // opens the sensor detail (RF4)
 }
 

@@ -23,7 +23,7 @@ const time = (t: number): string => {
  * UI evolution, step 3 - History tab: a timeline per day (Hoy, Ayer, date)
  * with recordings, checks, fault readings and reports. Each row opens `HistoryDetail`.
  */
-export function HistoryScreen(props?: Partial<HistoryScreenProps>): React.JSX.Element {
+export function HistoryScreen(props?: Pick<Partial<HistoryScreenProps>, 'navigation'>): React.JSX.Element {
   const navigation = props?.navigation;
   const [days, setDays] = useState<HistoryDay[] | null>(null);
   const [error, setError] = useState<string | null>(null);

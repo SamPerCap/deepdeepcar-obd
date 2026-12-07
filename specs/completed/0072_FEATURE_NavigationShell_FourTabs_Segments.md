@@ -1,6 +1,6 @@
 # SPEC 0072 — Navigation shell: four tabs with segments
 
-Status: backlog (pending user review of the proposal) · Estimated effort: M (1 day) · Depends on: 0071 committed (the `sweep-background` session edits `packages/` now; start only when `git log` shows its commit) · Analysis: `docs/research/2026-12-07_ui_architecture.md` (§5, §7) · Followed by: 0073 (one sensor list), 0074 (En vivo tab), 0075 (Coche: Resumen + Centralitas), 0076 (Averías compaction), 0077 (advanced tools + Ajustes cleanup)
+Status: completed 2026-12-07 (AC8 pending manual user verification) · Estimated effort: M (1 day) · Depends on: 0071 committed (the `sweep-background` session edits `packages/` now; start only when `git log` shows its commit) · Analysis: `docs/research/2026-12-07_ui_architecture.md` (§5, §7) · Followed by: 0073 (one sensor list), 0074 (En vivo tab), 0075 (Coche: Resumen + Centralitas), 0076 (Averías compaction), 0077 (advanced tools + Ajustes cleanup)
 
 Validation: /prompt-score 9/10 (clarity 9, specificity 9, context 9, actionability 9, scope 8), 2026-12-07.
 
@@ -58,3 +58,7 @@ The app has five tabs plus a stacked «Sensores» screen, and the recent feature
 - Route names `Home`, `Health`, `Explorer`, `Settings` are kept (map rule: renaming tab routes breaks links); only two routes disappear, and the type-checker lists their callers.
 - Before writing code, grep every caller of `MainNavTarget`, `isMainNavTarget`, `navigate('TelemetryAdvanced'` and `navigate('History'` in `src/` and their tests (CLAUDE.md §35).
 - `lib/nav_log.ts:createRouteChangeDetector` logs route names; segment switches are not logged (setParams keeps the route). Acceptable for this SPEC.
+
+## Closing notes
+
+Implemented as specified; `useSegment` keeps the active segment in local state and mirrors it to `setParams`, so deep links arriving while mounted switch it. AC1-AC7 verified by tests and `check.ps1` (205 suites, 2,793 tests); AC8 (phone look and feel) is manual user verification.

@@ -1,7 +1,7 @@
 /**
- * Root stack (SPEC 0008, D1) with five tabs by intent (UI evolution, step 2):
- * Inicio (Home), En vivo (TelemetryAdvanced), Diagnóstico (Health), Historial (History) and
- * Ajustes (Settings). The tabs are root screens of the same stack with `MainNavBar` below:
+ * Root stack (SPEC 0008, D1) with four tabs (SPEC 0072): Inicio (Home), Coche (Health),
+ * Datos (Explorer: Sensores / En vivo / Historial segments) and Ajustes (Settings).
+ * The tabs are root screens of the same stack with `MainNavBar` below:
  * route names are kept, so `navigate('Health')`, `navigate('Dashboard', { ref })`
  * and other internal links keep working. Dashboard, Devices, Logs and Diagnostic are details
  * stacked on top, with native header and «back».
@@ -13,13 +13,11 @@ import { HomeScreen } from '@/screens/HomeScreen';
 import { DashboardScreen } from '@/screens/DashboardScreen';
 import { DevicesScreen } from '@/screens/DevicesScreen';
 import { DiagnosticProbeScreen } from '@/screens/DiagnosticProbeScreen';
-import { TelemetryAdvancedScreen } from '@/screens/TelemetryAdvancedScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { LogsScreen } from '@/screens/LogsScreen';
 import { HealthScreen } from '@/screens/HealthScreen';
-import { HistoryScreen } from '@/screens/HistoryScreen';
 import { HistoryDetailScreen } from '@/screens/HistoryDetailScreen';
-import { ExplorerScreen } from '@/screens/ExplorerScreen';
+import { DataScreen } from '@/screens/DataScreen';
 import { MainNavBar, mainNavItem, switchTab, type MainNavTarget } from '@/components/MainNavBar';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import type { RootStackParamList } from '@/navigation/types';
@@ -53,9 +51,8 @@ export function withTabBar<K extends MainNavTarget>(
 }
 
 const HomeTab = withTabBar('Home', HomeScreen);
-const LiveTab = withTabBar('TelemetryAdvanced', TelemetryAdvancedScreen);
-const DiagnosisTab = withTabBar('Health', HealthScreen);
-const HistoryTab = withTabBar('History', HistoryScreen);
+const CarTab = withTabBar('Health', HealthScreen);
+const DataTab = withTabBar('Explorer', DataScreen);
 const SettingsTab = withTabBar('Settings', SettingsScreen);
 
 /**
@@ -76,9 +73,8 @@ export function RootNavigator(): React.JSX.Element {
       }}
     >
       <Stack.Screen name="Home" component={HomeTab} options={{ headerShown: false, animation: 'none' }} />
-      <Stack.Screen name="TelemetryAdvanced" component={LiveTab} options={{ ...TAB_OPTIONS, title: 'En vivo' }} />
-      <Stack.Screen name="Health" component={DiagnosisTab} options={{ ...TAB_OPTIONS, title: 'Diagnóstico' }} />
-      <Stack.Screen name="History" component={HistoryTab} options={{ ...TAB_OPTIONS, title: 'Historial' }} />
+      <Stack.Screen name="Health" component={CarTab} options={{ ...TAB_OPTIONS, title: 'Coche' }} />
+      <Stack.Screen name="Explorer" component={DataTab} options={{ ...TAB_OPTIONS, title: 'Datos' }} />
       <Stack.Screen name="Settings" component={SettingsTab} options={{ ...TAB_OPTIONS, title: 'Ajustes' }} />
       <Stack.Screen
         name="Dashboard"
@@ -93,7 +89,6 @@ export function RootNavigator(): React.JSX.Element {
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Registros' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle' }} />
-      <Stack.Screen name="Explorer" component={ExplorerScreen} options={{ title: 'Sensores' }} />
     </Stack.Navigator>
   );
 }
