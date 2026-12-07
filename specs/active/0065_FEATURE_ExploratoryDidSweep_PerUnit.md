@@ -1,6 +1,6 @@
 # SPEC 0065 — Exploratory DID sweep per present unit (read-only, resumable, raw capture)
 
-Status: backlog · Estimated effort: M (2 days) · Depends on: 0061 (units present, per-unit addressing with flow control), 0057 (per-ECU sessions, extended-session retry), 0064 (diagnostics bundle v3) · Research: `docs/research/2026-12-06_max_coverage.md` §0, §6, §7, §8 · Siblings: 0066 (mode 01/09 multi-signal), 0067 (DID + identification catalog additions)
+Status: active · Estimated effort: M (2 days) · Depends on: 0061 (units present, per-unit addressing with flow control), 0057 (per-ECU sessions, extended-session retry), 0064 (diagnostics bundle v3) · Research: `docs/research/2026-12-06_max_coverage.md` §0, §6, §7, §8 · Siblings: 0066 (mode 01/09 multi-signal), 0067 (DID + identification catalog additions)
 
 ## Objective
 
@@ -32,13 +32,13 @@ Find every DID each control unit of this car answers, so unknown values can be r
 
 ## Acceptance criteria
 
-- [ ] AC1 `planSweep` table test: default ranges per unit, chunking at 256, custom range bounds (rejects > 0x1000 and inverted ranges), identifying DIDs excluded, already-done DIDs skipped unless `rescan`.
-- [ ] AC2 Runner with a fake port: positive/NRC 31/33/22/21/NO DATA/timeout classified as RF2; NRC 0x21 back-off + single retry; protected DIDs re-probed once in 10 03; no request outside `22`/`3E`/`10` ever reaches the port (asserted on the call log).
-- [ ] AC3 Cancel mid-chunk stops after the in-flight request; resume continues from `done_until` with no DID sent twice (call log).
-- [ ] AC4 Raw storage: a multi-frame positive answer stored in full in `did_sweep_hits`, merged into `discovered_codes` without downgrading an existing SUPPORTED code.
-- [ ] AC5 Bundle v4: `context.didSweep` present with runs/chunks/hits; doc updated; anonymisation of a VIN-like hit tested.
-- [ ] AC6 Simulator end to end: sweep 7E0 `0000-01FF` + `1100-11FF` and 714 `2200-22FF` finds `00FF`, `1146`, `1150` (after 10 03) and `2203@714`; progress UI shows per-unit counts.
-- [ ] AC7 Driving: start blocked while driving without co-pilot; a running sweep pauses when driving starts.
+- [x] AC1 `planSweep` table test: default ranges per unit, chunking at 256, custom range bounds (rejects > 0x1000 and inverted ranges), identifying DIDs excluded, already-done DIDs skipped unless `rescan`.
+- [x] AC2 Runner with a fake port: positive/NRC 31/33/22/21/NO DATA/timeout classified as RF2; NRC 0x21 back-off + single retry; protected DIDs re-probed once in 10 03; no request outside `22`/`3E`/`10` ever reaches the port (asserted on the call log).
+- [x] AC3 Cancel mid-chunk stops after the in-flight request; resume continues from `done_until` with no DID sent twice (call log).
+- [x] AC4 Raw storage: a multi-frame positive answer stored in full in `did_sweep_hits`, merged into `discovered_codes` without downgrading an existing SUPPORTED code.
+- [x] AC5 Bundle v4: `context.didSweep` present with runs/chunks/hits; doc updated; anonymisation of a VIN-like hit tested.
+- [x] AC6 Simulator end to end: sweep 7E0 `0000-01FF` + `1100-11FF` and 714 `2200-22FF` finds `00FF`, `1146`, `1150` (after 10 03) and `2203@714`; progress UI shows per-unit counts.
+- [x] AC7 Driving: start blocked while driving without co-pilot; a running sweep pauses when driving starts.
 - [ ] AC8 Real car: run the default plan on every present unit, export the bundle; report hits per unit and the measured requests/s — **manual user verification**.
 
 ## Scope reconciliation
@@ -50,3 +50,7 @@ Deterministic (headless): RF1-RF7, AC1-AC7. Requires hardware (deferred to the u
 New `config/did_sweep_ranges.ts`, `application/services/did_sweep_service.ts`, `services/did_sweep_runner.ts` (mutex, persistence), `services/did_sweep_repository.ts`, `components/DidSweepSection.tsx`; `db/migrations.ts` + `db/schema.ts` (three tables), `application/services/code_discovery_service.ts` / `code_merge.ts` (merge hits), `application/services/extended_session_retry.ts` (reuse), `services/bundle_context.ts`, `services/diagnostics_export.ts` (`BUNDLE_VERSION`), `docs/DIAGNOSTICS_BUNDLE.md`, `screens/SettingsScreen.tsx`, `infrastructure/simulation/simulated_ecu_pipe.ts`, `docs/COVERAGE.md` (rows found by the sweep move from «unknown»), tests next to each. Grep callers of `mergeCodes` and `summarizeDiscovery` (§35).
 
 Prompt-score (`/prompt-score`, 2026-12-06): Clarity 9 · Specificity 9 · Context 9 · Actionability 8 · Scope 6 (one feature but three tables, runner, UI and bundle v4; split RF6 UI into its own SPEC if it grows) → **8.2/10 PASS**
+
+## Closing notes (2026-12-07)
+
+Implemented headless + simulator (AC1-AC7 by tests: `did_sweep_plan`, `did_sweep_record`, `did_sweep_service`, `did_sweep_format`, `did_sweep_runner`, `DidSweepSection`, `simulated_did_sweep`); AC8 (real car) pending manual user verification. Deviations: the sweep pauses when the Settings section unmounts (documented in the map decisions), 10 03 is attempted once per unit and run, only positive answers are merged into `discovered_codes`, and discovery and the sweep cannot run together.

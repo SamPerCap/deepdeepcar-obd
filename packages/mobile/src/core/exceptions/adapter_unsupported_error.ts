@@ -6,9 +6,15 @@ import { ProtocolError } from '@/core/exceptions/protocol_error';
  * the unit instead of reading the wrong ECU's data. Not an Elm327Error on purpose: the
  * presence probe must not mistake it for "nobody answered".
  */
+export type AdapterLimitation = 'no_filter' | 'no_flow_control';
+
 export class AdapterUnsupportedError extends ProtocolError {
-  constructor(message: string, cause?: unknown) {
+  /** SPEC 0065: what the adapter lacks. `no_filter` = nothing of that unit is readable; `no_flow_control` = only multi-frame answers fail. */
+  readonly limitation: AdapterLimitation;
+
+  constructor(message: string, cause?: unknown, limitation: AdapterLimitation = 'no_filter') {
     super(message, cause);
+    this.limitation = limitation;
     this.name = 'AdapterUnsupportedError';
     Object.setPrototypeOf(this, AdapterUnsupportedError.prototype);
   }

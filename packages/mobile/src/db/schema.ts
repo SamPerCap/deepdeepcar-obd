@@ -5,7 +5,7 @@
  */
 
 /** Connection schema version = last migration of `db/migrations.ts` (PRAGMA user_version). A test ties it. */
-export const SCHEMA_VERSION = 4; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3); v3 = unit_identifications (SPEC 0061); v4 = trips + trip_chunks (SPEC 0069)
+export const SCHEMA_VERSION = 5; // v1 = baseline (Audit P1-8, 2026-11-29); v2 = history_events (UI step 3); v3 = unit_identifications (SPEC 0061); v4 = trips + trip_chunks (SPEC 0069); v5 = did_sweep_* (SPEC 0065)
 
 /** Name of the on-device SQLite database file. */
 export const DB_NAME = 'coche.db';
@@ -205,5 +205,54 @@ export const CREATE_TRIP_CHUNKS_TABLE_SQL = `
     seq INTEGER NOT NULL,
     payload TEXT NOT NULL,
     PRIMARY KEY (trip_id, seq)
+  );
+`;
+
+/**
+ * SPEC 0065 RF3/RF4 — exploratory DID sweep. Progress per chunk (`done_until` = last DID probed),
+ * every positive answer in full (hex, not truncated) and per-chunk NRC statistics (one row per run segment).
+ */
+export const DID_SWEEP_PROGRESS_TABLE = 'did_sweep_progress';
+export const CREATE_DID_SWEEP_PROGRESS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${DID_SWEEP_PROGRESS_TABLE} (
+    vehicle_id TEXT NOT NULL,
+    ecu TEXT NOT NULL,
+    range_start INTEGER NOT NULL,
+    range_end INTEGER NOT NULL,
+    done_until INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (vehicle_id, ecu, range_start, range_end)
+  );
+`;
+export const DID_SWEEP_HITS_TABLE = 'did_sweep_hits';
+export const CREATE_DID_SWEEP_HITS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${DID_SWEEP_HITS_TABLE} (
+    vehicle_id TEXT NOT NULL,
+    ecu TEXT NOT NULL,
+    did TEXT NOT NULL,
+    bytes_hex TEXT NOT NULL,
+    length INTEGER NOT NULL,
+    session TEXT NOT NULL,
+    first_seen_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL,
+    PRIMARY KEY (vehicle_id, ecu, did)
+  );
+`;
+export const DID_SWEEP_CHUNKS_TABLE = 'did_sweep_chunks';
+export const CREATE_DID_SWEEP_CHUNKS_TABLE_SQL = `
+  CREATE TABLE IF NOT EXISTS ${DID_SWEEP_CHUNKS_TABLE} (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    vehicle_id TEXT NOT NULL,
+    ecu TEXT NOT NULL,
+    range_start INTEGER NOT NULL,
+    range_end INTEGER NOT NULL,
+    n INTEGER NOT NULL,
+    positive INTEGER NOT NULL,
+    nrc_counts_json TEXT NOT NULL,
+    no_response INTEGER NOT NULL,
+    errors INTEGER NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    at INTEGER NOT NULL
   );
 `;

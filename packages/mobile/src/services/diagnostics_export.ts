@@ -20,7 +20,7 @@ import { APP_VERSION } from '@/services/session_pipe_selector';
 
 /** Format documented field by field in docs/DIAGNOSTICS_BUNDLE.md. */
 export const BUNDLE_FORMAT = 'ddc-bundle';
-export const BUNDLE_VERSION = 3;
+export const BUNDLE_VERSION = 4;
 /**
  * SPEC 0064 RF7 — frames carried across all sessions. Measured: a frame
  * serialises to ~60-110 bytes, so 50,000 frames stay under ~5 MB.

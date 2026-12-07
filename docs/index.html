@@ -3982,6 +3982,13 @@ Screen shows the rotating 3D model
               <td>New tests: &lt;code&gt;multi_read_codec.test.ts&lt;/code&gt;, &lt;code&gt;link_tuning.test.ts&lt;/code&gt;, &lt;code&gt;elm327_device_connector.throughput.test.ts&lt;/code&gt;, &lt;code&gt;sensor_reader.batch.test.ts&lt;/code&gt; + extended scheduler, trip logger, live readings and simulated trip suites</td>
               <td>Delta of trip logging (0069) and live reading (0033). Once per connection the app probes what the adapter and engine accept: mode 01 on the engine's own address 7E0 (no header switch next to its DIDs), the ELM327 response-count digit (the adapter returns on the last expected frame instead of waiting), up to 6 PIDs in one mode 01 request and up to 3 engine DIDs in one 0x22 request. Only codes that already answered on their own are packed, split by the lengths they answered with; anything malformed or partial turns that lever off for the connection and the codes are read one by one. The trip scheduler fills packed requests with PIDs due soon and budgets signals per second. Simulated 40 min: 6.3 → 23.5 signals/s; model for the Ibiza at the measured 2.8 requests/s: about 2.8 → 9 signals/s. The trip file and a per-minute &lt;code&gt;throughput&lt;/code&gt; log row show the gain on the next real-car export.</td>
             </tr>
+            <tr>
+              <td><strong>0065</strong></td>
+              <td>Exploratory DID sweep per present unit (read-only, resumable, raw capture)</td>
+              <td>Implemented 2026-12-07 (headless + simulator); the default plan on the real car pending manual verification</td>
+              <td>New tests: <code>did_sweep_plan.test.ts</code>, <code>did_sweep_record.test.ts</code>, <code>did_sweep_service.test.ts</code>, <code>did_sweep_format.test.ts</code>, <code>did_sweep_runner.test.ts</code>, <code>DidSweepSection.test.tsx</code>, <code>simulated_did_sweep.test.ts</code> + extended migrations and bundle suites</td>
+              <td>Delta of discovery (0057/0061/0062) and the bundle (0064). Settings → Opciones avanzadas → «Exploración de centralitas» asks every present unit, one DID at a time with service 0x22 only, across the ranges VAG uses per unit (research note §6) plus identification F180-F1FF and 0400/0600 on every unit; serial, FAZIT and VIN DIDs are never asked. Each request is its own transport operation at the lowest priority with 30 ms between requests; busy answers and timeout runs back off 1 s and retry once; protected answers get one retry after 10 03. Progress is stored per 256-DID chunk: «Cancelar», driving, leaving the screen or a link loss pause it and «Continuar» resumes without repeating a DID. Every positive answer is kept raw in full, merged into «Sensores» as unidentified codes and exported in the diagnostics bundle v4 (<code>context.didSweep</code>, NRC statistics per chunk). Estimate at 0.12 s per request: engine about 28 min, cluster about 3 min.</td>
+            </tr>
           </tbody>
         </table>
 
@@ -4064,7 +4071,7 @@ Screen shows the rotating 3D model
             <tr><th>SPEC</th><th>Title</th><th>Status</th></tr>
           </thead>
           <tbody>
-            <tr><td>0065</td><td>Exploratory DID sweep per present unit (read-only, resumable, raw capture in the bundle)</td><td>backlog</td></tr>
+            <tr><td>0065</td><td>Exploratory DID sweep per present unit (read-only, resumable, raw capture in the bundle)</td><td>implemented 2026-12-07 (car run pending)</td></tr>
             <tr><td>0066</td><td>Mode 01 multi-signal and bit-field PIDs (01, 03, 41, 70, 14/15, 4F) + mode 09 in-use performance</td><td>backlog</td></tr>
             <tr><td>0067</td><td>DID catalog additions captured on a 6F + identification extras</td><td>backlog</td></tr>
           </tbody>

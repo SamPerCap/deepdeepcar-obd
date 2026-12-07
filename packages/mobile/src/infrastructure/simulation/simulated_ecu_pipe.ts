@@ -114,6 +114,17 @@ export const SIM_OBDB_DIDS: Readonly<Record<number, readonly number[]>> = {
   0x14cb: [0x03]
 };
 
+/**
+ * SPEC 0065 RF7 (vag_gateway only): engine DIDs found by the exploratory sweep. 00FF answers 11 bytes
+ * (as on the real car, meaning unknown; synthetic values), 1146 a multi-frame answer, 1150 only in the
+ * extended session (7F 22 22 before 10 03).
+ */
+export const SIM_SWEEP_ENGINE_DIDS: Readonly<Record<number, readonly number[]>> = {
+  0x00ff: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b],
+  0x1146: [0x00, 0x2a, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x04, 0x00, 0x05]
+};
+export const SIM_SWEEP_EXTENDED_ONLY = 0x1150;
+
 type UdsSession = 'default' | 'extended';
 
 /** SPEC 0061: synthetic identification of the simulated cluster 714 (not from any real car). */
@@ -231,6 +242,8 @@ export interface SimulatedEcuOptions {
   readonly legacyClone?: boolean;
   /** SPEC 0070: the engine ignores mode 01 sent to its physical address 7E0 (functional 7DF only). */
   readonly noPhysicalObd?: boolean;
+  /** SPEC 0065 RF7: every n-th `22` request (any ECU) answers 7F 22 21 (busy, repeat request). */
+  readonly busyEvery?: number;
 }
 
 export class SimulatedEcuPipe implements BleBytePipe {
@@ -244,6 +257,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
   private readonly noFlowControl: boolean;
   private readonly legacyClone: boolean;
   private readonly noPhysicalObd: boolean;
+  private readonly busyEvery: number;
+  private didRequests = 0;
   /** SPEC 0061: AT CRA receive filter (null = adapter default) and AT FC flow control. */
   private receiveFilter: string | null = null;
   private fcHeader: string | null = null;
@@ -267,6 +282,7 @@ export class SimulatedEcuPipe implements BleBytePipe {
     this.noFlowControl = options.noFlowControl ?? false;
     this.legacyClone = options.legacyClone ?? false;
     this.noPhysicalObd = options.noPhysicalObd ?? false;
+    this.busyEvery = options.busyEvery ?? 0;
   }
 
   onDisconnected(listener: (error: Error) => void): () => void {
@@ -350,6 +366,10 @@ export class SimulatedEcuPipe implements BleBytePipe {
     if (cmd.startsWith('AT') || !/^[0-9A-F]+$/.test(cmd) || cmd.length % 2 !== 0) return this.engineReply(cmd) as string;
     if (this.scenario.ecuOff) return 'UNABLE TO CONNECT'; // ELM327 with ATSP0 and no ECU answering
     const bytes = cmd.match(/../g)!.map((b) => parseInt(b, 16));
+    if (bytes[0] === 0x22 && this.busyEvery > 0 && ++this.didRequests % this.busyEvery === 0) {
+      const target = this.header === '7DF' || this.header === '7E0' ? ENGINE_ECU : (SIM_UNITS[this.header] ?? TCM_ECU);
+      return this.formatAnswer(target, [0x7f, 0x22, 0x21]);
+    }
     const answers: Array<[string, number[]]> = [];
     const ignoredPhysical = this.noPhysicalObd && this.header === '7E0' && bytes[0] === 0x01;
     if ((this.header === '7DF' || this.header === '7E0') && !ignoredPhysical) {
@@ -505,6 +525,11 @@ export class SimulatedEcuPipe implements BleBytePipe {
     }
     const obdb = SIM_OBDB_DIDS[did];
     if (obdb) return [0x62, did >> 8, did & 0xff, ...obdb];
+    if (this.scenario.vagUnits) {
+      const sweep = SIM_SWEEP_ENGINE_DIDS[did];
+      if (sweep) return [0x62, did >> 8, did & 0xff, ...sweep];
+      if (did === SIM_SWEEP_EXTENDED_ONLY) return this.engineSession === 'extended' ? [0x62, 0x11, 0x50, 0x5a] : [0x7f, 0x22, 0x22];
+    }
     return [0x7f, 0x22, 0x31];
   }
 

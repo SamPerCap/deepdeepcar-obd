@@ -38,7 +38,7 @@ describe('v2 (UI step 3): history_events', () => {
     const v2 = MIGRATIONS.find((x) => x.version === 2)!;
     expect(v2.statements.join('\n')).toMatch(/CREATE TABLE IF NOT EXISTS history_events/);
     expect(v2.statements.join('\n')).toMatch(/CREATE INDEX IF NOT EXISTS idx_history_events_created/);
-    expect(pendingMigrations(1).map((x) => x.version)).toEqual([2, 3, 4]);
+    expect(pendingMigrations(1).map((x) => x.version)).toEqual([2, 3, 4, 5]);
   });
 });
 
@@ -48,7 +48,7 @@ describe('v3 (SPEC 0061): unit_identifications', () => {
     const sql = v3.statements.join('\n');
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS unit_identifications/);
     expect(sql).toMatch(/PRIMARY KEY \(vehicle_id, ecu_address\)/);
-    expect(pendingMigrations(2).map((x) => x.version)).toEqual([3, 4]);
+    expect(pendingMigrations(2).map((x) => x.version)).toEqual([3, 4, 5]);
   });
 });
 
@@ -59,7 +59,20 @@ describe('v4 (SPEC 0069): trips + trip_chunks', () => {
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS trips/);
     expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS trip_chunks/);
     expect(sql).toMatch(/PRIMARY KEY \(trip_id, seq\)/);
-    expect(pendingMigrations(3).map((x) => x.version)).toEqual([4]);
-    expect(SCHEMA_VERSION).toBe(4);
+    expect(pendingMigrations(3).map((x) => x.version)).toEqual([4, 5]);
+  });
+});
+
+describe('v5 (SPEC 0065): exploratory DID sweep tables', () => {
+  it('creates progress, hits and chunk statistics idempotently and is the only step from v4', () => {
+    const v5 = MIGRATIONS.find((x) => x.version === 5)!;
+    const sql = v5.statements.join('\n');
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS did_sweep_progress/);
+    expect(sql).toMatch(/PRIMARY KEY \(vehicle_id, ecu, range_start, range_end\)/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS did_sweep_hits/);
+    expect(sql).toMatch(/PRIMARY KEY \(vehicle_id, ecu, did\)/);
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS did_sweep_chunks/);
+    expect(pendingMigrations(4).map((x) => x.version)).toEqual([5]);
+    expect(SCHEMA_VERSION).toBe(5);
   });
 });

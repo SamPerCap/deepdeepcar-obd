@@ -1,13 +1,13 @@
-# Diagnostics bundle format (`ddc-bundle` v3)
+# Diagnostics bundle format (`ddc-bundle` v4)
 
-The JSON file the app writes from Logs → «Exportar nuevo» / «Exportar todo» (`ddc-bundle-<epochMs>.json`). It is the only view of what the app did on the real car, so this page says what every field means and how to use it. Producer: `packages/mobile/src/services/diagnostics_export.ts:exportDiagnosticsBundle` (SPEC 0064; v1/v2: SPEC 0054).
+The JSON file the app writes from Logs → «Exportar nuevo» / «Exportar todo» (`ddc-bundle-<epochMs>.json`). It is the only view of what the app did on the real car, so this page says what every field means and how to use it. Producer: `packages/mobile/src/services/diagnostics_export.ts:exportDiagnosticsBundle` (SPEC 0064; v1/v2: SPEC 0054; v4: SPEC 0065).
 
 ## Top level
 
 | Field | Meaning |
 |---|---|
 | `format` | Always `"ddc-bundle"`. |
-| `version` | `3`. v2 had a single `trace` instead of `sessions` and no `context`. |
+| `version` | `4`. v4 added `context.didSweep` (SPEC 0065); v3 is otherwise identical. v2 had a single `trace` instead of `sessions` and no `context`. |
 | `exportedAt` | Day only (`YYYY-MM-DD`). |
 | `appVersion` | `app.json` `expo.version`. There is no git sha at runtime. |
 | `scope` | Which slice this file holds (below). |
@@ -38,6 +38,19 @@ Each sub-field is `null` if its source failed (a `diagnostics_export` warning in
 | `pinnedWidgets` | Pinned sensor refs (`PID:0C`, `DID:24FC`, `DID:0030@7E1`) after dropping pins the ECU rejected. |
 | `catalog` | Entry counts of the bundled catalogs: `obdStandard` (SAE J1979), `obdb` (OBDb DIDs), `vag` (curated VAG DIDs). A change means a different catalog build. |
 | `discovery[]` | Persisted discovery result per `(vehicleId, ecu)`: `lastSeenAt` (epoch ms), `counts` (`kind → status → n`), `supported` (`KIND:ID`), `rejected` (`{kind, id, status, nrc}`; `nrc` is a hex byte such as `"31"` request out of range, `"33"` security access denied, `"7F"` service not supported in active session, or `null`). Statuses: `SUPPORTED`, `NOT_SUPPORTED`, `LOCKED`, `ERROR`, etc. (`core/value_objects/discovered_code.ts`). |
+| `didSweep` | Exploratory DID sweep (SPEC 0065, «Exploración de centralitas»), every run of the vehicle so far (below). |
+
+### `context.didSweep`
+
+What the read-only `22 xxxx` sweep found per unit. Use it to see which DIDs each unit answers and with how many bytes, then correlate the raw values with a trip file (`docs/TRIP_FORMAT.md`) and controlled actions to work out their meaning.
+
+| Field | Meaning |
+|---|---|
+| `runs[]` | Progress per chunk (≤ 256 DIDs, aligned to 0x100): `ecu` (request address, `7E0`, `714`…), `start`/`end` (DID range, integers), `doneUntil` (last DID probed; `end` = chunk complete; `start - 1` never stored), `startedAt`/`updatedAt` (epoch ms). A chunk that stopped half way (cancel, driving, link loss) has `doneUntil < end`; «Continuar» resumes from there. |
+| `chunks[]` | One row per chunk segment run: `ecu`, `start`, `end`, `n` (requests answered or classified), `positive`, `nrcCounts` (NRC hex → count; `31` request out of range = DID absent, `33` security access denied, `22` conditions not correct, `7F`/`7E` not in this session, `12`/`13` other rejections), `noResponse` (NO DATA or a single timeout), `errors` (busy `21` twice, three timeouts in a row then a failed retry, no flow control for a multi-frame answer, malformed echo), `durationMs`, `at`. `durationMs / n` is the real time per request. |
+| `hits[]` | Every positive answer, no cap: `ecu`, `did` (4 hex), `hex` (full payload after `62 hi lo`, uppercase, never truncated), `length` (bytes), `session` (`01` default, `03` extended: the DID first answered NRC 22/33/7E/7F and answered after `10 03`). |
+
+The sweep never reads `F18C`, `F17C` or `F190`. A VIN-like ASCII run inside a hit (17+ VIN characters with a digit and a letter outside A-F) is replaced by `X` bytes (`58`) before export.
 
 ## `sessions[]`
 
@@ -76,7 +89,7 @@ One per non-empty recording (a recording = one connection with «Grabar sesiones
 
 ## Anonymisation
 
-VIN (OBD `0902`, UDS `F190`/`F18C` replies in traces; any 17-char VIN-like string in logs/context) → `XXXXXXXXXXXXXXXXX`. MAC addresses → `[mac]`. No adapter name/address, no GPS. Timestamps are epoch ms (needed to line up traces and logs); `exportedAt` is day only.
+VIN (OBD `0902`, UDS `F190`/`F18C` replies in traces; any 17-char VIN-like string in logs/context; VIN-like ASCII inside `didSweep` hits, as `58` bytes) → `XXXXXXXXXXXXXXXXX`. MAC addresses → `[mac]`. No adapter name/address, no GPS. Timestamps are epoch ms (needed to line up traces and logs); `exportedAt` is day only.
 
 ## Size
 

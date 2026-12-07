@@ -44,7 +44,12 @@ const context: BundleContext = {
   settings: { recordingEnabled: true, demoMode: false, copilot: false },
   pinnedWidgets: [`note ${VIN}`],
   catalog: { obdStandard: 1, obdb: 2, vag: 3 },
-  discovery: [{ vehicleId: VIN, ecu: '7E0', lastSeenAt: 1, counts: {}, supported: [], rejected: [] }]
+  discovery: [{ vehicleId: VIN, ecu: '7E0', lastSeenAt: 1, counts: {}, supported: [], rejected: [] }],
+  didSweep: {
+    runs: [{ ecu: '714', start: 0x2200, end: 0x22ff, doneUntil: 0x22ff, startedAt: 1, updatedAt: 2 }],
+    chunks: [{ ecu: '714', start: 0x2200, end: 0x22ff, n: 256, positive: 1, nrcCounts: { '31': 255 }, noResponse: 0, errors: 0, durationMs: 30000, at: 2 }],
+    hits: [{ ecu: '714', did: '2203', hex: '003C8D', length: 3, session: '01' }]
+  }
 };
 
 const logs = [
@@ -72,7 +77,7 @@ describe('buildSessionEntry (SPEC 0064 RF1-RF3)', () => {
 });
 
 describe('buildDiagnosticsBundle (SPEC 0064)', () => {
-  it('v3: chronological anonymised logs, sessions, anonymised context, scope', () => {
+  it('v4: chronological anonymised logs, sessions, anonymised context, scope', () => {
     const session = buildSessionEntry({ recordingId: 4, startedAt: 1000, trace }, true, logs);
     const bundle = buildDiagnosticsBundle({
       logs,
@@ -82,12 +87,13 @@ describe('buildDiagnosticsBundle (SPEC 0064)', () => {
       scope: { mode: 'new', sinceLogId: 0 }
     });
     const text = JSON.stringify(bundle);
-    expect(bundle).toMatchObject({ format: 'ddc-bundle', version: 3, exportedAt: '2026-11-28', appVersion: '0.1.0' });
+    expect(bundle).toMatchObject({ format: 'ddc-bundle', version: 4, exportedAt: '2026-11-28', appVersion: '0.1.0' });
     expect(bundle.logs.map((l) => l.id)).toEqual([1, 2, 3]);
     expect(bundle.scope).toEqual({ mode: 'new', sinceLogId: 0, untilLogId: 3, recordingIds: [4] });
     expect(text).not.toContain(VIN);
     expect(text).not.toContain('AA:BB:CC');
     expect(text).not.toContain('T10:00');
+    expect(bundle.context?.didSweep?.hits).toEqual([{ ecu: '714', did: '2203', hex: '003C8D', length: 3, session: '01' }]);
   });
 
   it('empty export: no logs, no sessions, null context allowed', () => {

@@ -6,6 +6,10 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { useDeviceStore } from '@/store/device_store';
 import { RecordingSettingsSection } from '@/components/RecordingSettingsSection';
 import { VoltageProfileSection } from '@/components/VoltageProfileSection';
+import { DidSweepSection } from '@/components/DidSweepSection';
+import { useDidSweepStore } from '@/store/did_sweep_store';
+
+const SWEEP_BUSY_MESSAGE = 'Hay una exploración de centralitas en marcha: cancélala antes de detectar sensores.';
 import { runDiscovery, LOCAL_VEHICLE_ID } from '@/services/discovery_runner';
 import { loadDiscoveryReport, loadDiscoveryReports } from '@/services/discovery_repository';
 import { otherEcusSummary } from '@/lib/discovered_code_view';
@@ -92,8 +96,15 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
     void refreshOtherEcus();
   }, []);
 
+  const sweepRunning = useDidSweepStore((s) => s.running);
+
   const handleDiscover = async (): Promise<void> => {
     if (!activeSession || running) return;
+    // SPEC 0065: discovery and the DID sweep both rewrite discovered_codes; never run them together.
+    if (sweepRunning) {
+      setError(SWEEP_BUSY_MESSAGE);
+      return;
+    }
     setRunning(true);
     setError(null);
     setProgress(null);
@@ -195,9 +206,10 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
         <SectionHeader icon="radio-button-on-outline" title="Grabación y demo" subtitle="Grabar sesiones y probar sin adaptador" />
         <RecordingSettingsSection />
         <SectionHeader icon="options-outline" title="Más opciones" subtitle="Detalle técnico, plegado" />
-        <Collapsible toggleTestID="settings-advanced-toggle" testID="settings-advanced" icon="construct-outline" title="Opciones avanzadas" subtitle="Sistema de carga, lista de códigos">
+        <Collapsible toggleTestID="settings-advanced-toggle" testID="settings-advanced" icon="construct-outline" title="Opciones avanzadas" subtitle="Sistema de carga, exploración, lista de códigos">
             <Text style={styles.advancedNote}>No hace falta para usar la app.</Text>
             <VoltageProfileSection />
+            <DidSweepSection discoveryRunning={running} />
             {report ? (
               <View testID="settings-results-list" style={styles.results}>
                 <Text style={styles.advancedNote}>Códigos revisados en la centralita de motor (7E0)</Text>

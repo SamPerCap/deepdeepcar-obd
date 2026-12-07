@@ -59,3 +59,9 @@ Origin: translation of the repository to English (branch `claude/quizzical-wesco
 - Readings and recordings stored before 2026-12-03 for the re-decoded PIDs (14-1B, 22-2B, 2D, 2E, 32, 43, 44, 47, 4D/4E, 50, 55/57/58) keep the old (wrong) scale; not migrated (single user).
 - A widget pinned as `PID:20` before the fix no longer resolves: it is hidden but still counts towards the 3-widget limit. Unpinning needs a cleanup of refs that `getDisplayMeta` cannot resolve (code review finding, skipped as unlikely).
 - `docs/PROJECT_METADATA.json` was already stale (August counts) and was not refreshed by SPEC 0056.
+
+### [P3] SPEC 0065 leftovers (exploratory DID sweep)
+Origin: /code-review of SPEC 0065 (2026-12-07), findings skipped on purpose.
+- **Units left in 10 03**: a unit that accepted 10 03 for the protected re-probe keeps its TesterPresent keep-alive until the link drops or the Explorer unmounts (same as SPEC 0057's retry). Fix if the extra 3E traffic shows up in a real trace: dispose the sweep's non-engine handlers after the run.
+- **`did_sweep_chunks` grows**: every run segment (and every «Empezar de cero») appends rows and the bundle exports all of them. Fine for a few runs; prune on rescan if bundles grow.
+- **Discovery vs sweep**: they are mutually exclusive only through the Settings UI (`SettingsScreen` refuses discovery while `useDidSweepStore.running`; the section disables «Explorar» while discovery runs); a future caller of `runDiscovery` elsewhere must keep that rule (both rewrite `discovered_codes`).

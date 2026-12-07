@@ -260,7 +260,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         lastError = error;
         // SPEC 0061 RF3: without flow control a unit's multi-frame answer stops after the first frame.
         if (unit !== null && !this.flowControlOn && error instanceof Elm327Error && /incomplete multi-frame/.test(error.message)) {
-          throw new AdapterUnsupportedError(`ELM327: multi-frame answer from unit ${unit} needs flow control the adapter does not support.`, error);
+          throw new AdapterUnsupportedError(`ELM327: multi-frame answer from unit ${unit} needs flow control the adapter does not support.`, error, 'no_flow_control');
         }
         if (!isRetryable(error)) throw error;
       }

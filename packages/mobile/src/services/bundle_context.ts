@@ -8,6 +8,9 @@ import { loadObdbCatalog, loadStandardCatalog, loadVagCatalog } from '@/infrastr
 import { getDemoMode, getRecordingEnabled } from '@/services/session_recording_repository';
 import { loadPinnedWidgets } from '@/services/widget_repository';
 import { useCopilotStore } from '@/store/copilot_store';
+import { loadSweepExport } from '@/services/did_sweep_repository';
+import { toBundleDidSweep, type BundleDidSweep } from '@/lib/did_sweep_format';
+import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 
 /** SPEC 0064 RF4 — what the app looked like when the bundle was exported. Each field is null if its source failed. */
 export interface BundleContext {
@@ -22,6 +25,8 @@ export interface BundleContext {
   pinnedWidgets: string[] | null;
   catalog: { obdStandard: number; obdb: number; vag: number } | null;
   discovery: DiscoveryEcuSummary[] | null;
+  /** SPEC 0065 RF5: exploratory DID sweep (progress, per-chunk statistics, every positive answer raw). */
+  didSweep: BundleDidSweep | null;
 }
 
 async function safe<T>(field: string, fn: () => T | Promise<T>): Promise<T | null> {
@@ -69,6 +74,7 @@ export async function collectBundleContext(): Promise<BundleContext> {
       obdb: loadObdbCatalog().length,
       vag: loadVagCatalog().length
     })),
-    discovery: await safe('discovery', discoverySummary)
+    discovery: await safe('discovery', discoverySummary),
+    didSweep: await safe('didSweep', async () => toBundleDidSweep(await loadSweepExport(LOCAL_VEHICLE_ID)))
   };
 }
