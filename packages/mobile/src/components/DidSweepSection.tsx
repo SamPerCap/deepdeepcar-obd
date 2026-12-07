@@ -13,6 +13,7 @@ import { setSweepOrder } from '@/services/did_sweep_settings';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { useDidSweepStore, type SweepPauseReason } from '@/store/did_sweep_store';
 import { useDeviceStore } from '@/store/device_store';
+import { useDiscoveryStore } from '@/store/discovery_store';
 import { useDrivingRestricted } from '@/store/driving_store';
 import { rangeSummary, sweepUnitRows, SWEEP_STATE_LABELS, hitCountsByUnit, type SweepUnitRow } from '@/lib/did_sweep_progress';
 import { sweepUnitLabel } from '@/lib/did_sweep_format';
@@ -39,7 +40,8 @@ const PAUSE_TEXT: Readonly<Record<Exclude<SweepPauseReason, null>, string>> = {
  * summary, and the manual controls (pause/resume, explore now, reset a unit, unit first, custom range).
  * The sweep itself runs in the background (`services/did_sweep_background.ts`), not in this screen.
  */
-export function DidSweepSection({ discoveryRunning = false }: { discoveryRunning?: boolean } = {}): React.JSX.Element {
+export function DidSweepSection(): React.JSX.Element {
+  const discoveryRunning = useDiscoveryStore((s) => s.running); // SPEC 0075: discovery runs from Coche
   const connected = useDeviceStore((s) => s.activeSession !== null);
   const driving = useDrivingRestricted();
   const running = useDidSweepStore((s) => s.running);

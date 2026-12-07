@@ -80,6 +80,10 @@ export function vehicleFromVin(vin: string | null): VehicleIdentity {
 
 export type FaultState = 'unread' | 'ok' | 'attention' | 'problem';
 
+/** State in words + icon, not color alone (U6, UI step 5b): Correcto / Revisar / Problema / No disponible. */
+export const FAULT_STATE_WORD: Record<FaultState, string> = { unread: 'No disponible', ok: 'Correcto', attention: 'Revisar', problem: 'Problema' };
+export const FAULT_STATE_ICON: Record<FaultState, string> = { unread: '?', ok: '✓', attention: '!', problem: '✕' };
+
 export interface FaultSummary {
   readonly state: FaultState;
   readonly title: string;

@@ -4017,6 +4017,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>live_pins.test.ts</code>, <code>live_pins_repository.test.ts</code> (migration with real-shaped stored data), <code>live_pins_store.test.ts</code> + rewritten Home suite and extended detail, Sensores and Datos suites</td>
               <td>Delta of 0072. Home becomes «En vivo»: a one-line status (faults, battery, coolant; tap opens Coche → Averías), the trip card and the pinned sensors. Connected only; without a link it shows one connect card. The star and the pin are now one idea, «Fijar en En vivo», with a size: large (widget with chart, up to 3) or small (value tile). Existing favourites became small pins and existing pins large ones; the old stored lists are kept untouched. The poll budget stays at 9 reads per tick. While driving, En vivo shows the large driving values and the trip card; Datos → Sensores keeps its paused list.</td>
             </tr>
+            <tr>
+              <td><strong>0075</strong></td>
+              <td>Coche: Resumen, Centralitas and unit detail</td>
+              <td>Implemented 2026-12-07; look on the phone pending manual verification</td>
+              <td>New tests: <code>CarSummary.test.tsx</code>, <code>CarUnits.test.tsx</code>, <code>DiscoveryCard.test.tsx</code>, <code>UnitDetailScreen.test.tsx</code>, <code>discovery_action.test.ts</code>, <code>car_units_view.test.ts</code> + updated Coche, Ajustes and Sensores suites</td>
+              <td>Delta of 0072. Coche gets four segments: Resumen (default: compact vehicle card, fault state, «Leer averías», «Chequeo de 2 min», units line), Averías, Salud and Centralitas. Centralitas holds «Detectar sensores» (moved from Ajustes; its progress now survives a segment switch) and one row per unit with its fault word; a row opens the unit detail (identification, its faults from the last read, link to its sensors). The unit cards left the Sensores list header. Coche starts no polling.</td>
+            </tr>
           </tbody>
         </table>
 

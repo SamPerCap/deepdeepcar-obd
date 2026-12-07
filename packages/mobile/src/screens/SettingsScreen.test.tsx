@@ -36,19 +36,14 @@ import { SettingsScreen } from './SettingsScreen';
 import { useDeviceStore } from '@/store/device_store';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
-import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
-import { humanizeError } from '@/lib/humanize_error';
-import { useDrivingStore } from '@/store/driving_store';
-import { useCopilotStore } from '@/store/copilot_store';
+import { useDiscoveryStore } from '@/store/discovery_store';
 
 /** U7: the technical list lives in Opciones avanzadas; waits for the summary and opens it. */
 async function openAdvanced(): Promise<void> {
-  await waitFor(() => expect(screen.getByTestId('settings-discovery-summary')).toBeTruthy());
   fireEvent.press(screen.getByTestId('settings-advanced-toggle'));
-  expect(screen.getByTestId('settings-results-list')).toBeTruthy();
+  await waitFor(() => expect(screen.getByTestId('settings-results-list')).toBeTruthy());
 }
 
-const fakeSession = { connector: {}, handler: {} } as unknown as VgateStack;
 
 function makeSupportedDid193(): DiscoveredCode {
   // 4-hex '0193' matches SENSOR_CATALOG's 'IDE00193' (Presión Refrigerante HVAC) via endsWith.
@@ -79,68 +74,6 @@ describe('SettingsScreen (SPEC 0028)', () => {
     expect(screen.getByTestId('settings-screen')).toBeTruthy();
     await waitFor(() => expect(mockLoadDiscoveryReport).toHaveBeenCalledWith('seat-ibiza-6f', '7E0'));
     expect(screen.queryByTestId('settings-results-list')).toBeNull();
-  });
-
-  describe('CA4: no active session', () => {
-    it('disables the discover button and shows the explanatory note; pressing it does not call runDiscovery', () => {
-      render(<SettingsScreen />);
-
-      const button = screen.getByTestId('settings-discover-button');
-      expect(button.props.accessibilityState?.disabled).toBe(true);
-      expect(screen.getByTestId('settings-no-connection-note')).toBeTruthy();
-
-      fireEvent.press(button);
-
-      expect(mockRunDiscovery).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('CA3: discover with an active session', () => {
-    beforeEach(() => {
-      useDeviceStore.setState({ activeSession: fakeSession, connectionStatus: 'connected' });
-    });
-
-    it('invokes runDiscovery with the active session, updates progress live via onProgress, and disables the button while running', async () => {
-      let resolveDiscover: (r: DiscoveryReport) => void = () => {};
-      mockRunDiscovery.mockImplementation((session: VgateStack, onProgress: (p: unknown) => void) => {
-        onProgress({ scanned: 5, total: 10, found: 2 });
-        return new Promise<DiscoveryReport>((resolve) => {
-          resolveDiscover = resolve;
-        });
-      });
-
-      render(<SettingsScreen />);
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState?.disabled).toBe(false);
-
-      fireEvent.press(screen.getByTestId('settings-discover-button'));
-
-      expect(mockRunDiscovery).toHaveBeenCalledWith(fakeSession, expect.any(Function));
-      await waitFor(() => {
-        expect(screen.getByTestId('settings-progress-label').props.children).toBe('Revisados 5 de 10 · 2 encontrados');
-      });
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState?.disabled).toBe(true);
-
-      const report = DiscoveryReport.create('seat-ibiza-6f', '7E0', [makeSupportedDid193()]);
-      resolveDiscover(report);
-
-      await waitFor(() => {
-        expect(screen.getByTestId('settings-discovery-count').props.children).toBe(1);
-        expect(screen.getByTestId('settings-discovery-summary').props.children).toBe('sensor encontrado');
-      });
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState?.disabled).toBe(false);
-    });
-
-    it('shows an error message and re-enables the button when discover() rejects', async () => {
-      mockRunDiscovery.mockRejectedValue(new Error('BLE desconectado'));
-
-      render(<SettingsScreen />);
-      fireEvent.press(screen.getByTestId('settings-discover-button'));
-
-      await waitFor(() => {
-        expect(screen.getByTestId('settings-error').props.children).toBe(humanizeError(new Error('BLE desconectado')));
-      });
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState?.disabled).toBe(false);
-    });
   });
 
   describe('CA5: results list — status chip + sensor name cross-match', () => {
@@ -199,7 +132,6 @@ describe('SettingsScreen (SPEC 0028)', () => {
     it('technical content is hidden until Opciones avanzadas is opened', () => {
       render(<SettingsScreen />);
       expect(screen.queryByTestId('settings-advanced')).toBeNull();
-      expect(screen.getByText('Detectar sensores de mi coche')).toBeTruthy();
       fireEvent.press(screen.getByTestId('settings-advanced-toggle'));
       expect(screen.getByTestId('settings-advanced')).toBeTruthy();
     });
@@ -215,30 +147,13 @@ describe('SettingsScreen (SPEC 0028)', () => {
       expect((navigation as unknown as { navigate: jest.Mock }).navigate.mock.calls).toEqual([['Devices'], ['Logs'], ['Diagnostic']]);
     });
 
-    it('while driving does not allow launching detection', () => {
-      useDeviceStore.setState({ activeSession: fakeSession, connectionStatus: 'connected' });
-      useDrivingStore.getState().updateSpeed(50);
+    it('SPEC 0075: discovery moved to Coche; the co-pilot toggle stays; the report reloads after a run', async () => {
       render(<SettingsScreen />);
-      expect(screen.getByTestId('settings-driving-note')).toBeTruthy();
-      fireEvent.press(screen.getByTestId('settings-discover-button'));
-      expect(mockRunDiscovery).not.toHaveBeenCalled();
-      useDrivingStore.getState().reset();
-    });
-
-    it('SPEC 0060: the co-pilot toggle is always visible and, on, lifts the driving block', () => {
-      useCopilotStore.setState({ enabled: false });
-      useDeviceStore.setState({ activeSession: fakeSession, connectionStatus: 'connected' });
-      render(<SettingsScreen />);
+      expect(screen.queryByText('Detectar sensores de mi coche')).toBeNull();
       expect(screen.getByTestId('settings-copilot')).toBeTruthy();
-      act(() => useDrivingStore.getState().updateSpeed(50));
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState).toMatchObject({ disabled: true });
-      fireEvent.press(screen.getByTestId('settings-copilot'));
-      expect(screen.queryByTestId('settings-driving-note')).toBeNull();
-      expect(screen.getByTestId('settings-discover-button').props.accessibilityState).toMatchObject({ disabled: false });
-      act(() => {
-        useDrivingStore.getState().reset();
-        useCopilotStore.setState({ enabled: false });
-      });
+      await waitFor(() => expect(mockLoadDiscoveryReport).toHaveBeenCalledTimes(1));
+      act(() => useDiscoveryStore.setState((st) => ({ revision: st.revision + 1 })));
+      await waitFor(() => expect(mockLoadDiscoveryReport).toHaveBeenCalledTimes(2));
     });
   });
 });

@@ -31,6 +31,8 @@ import { useAsyncAction } from '@/hooks/useAsyncAction';
 import { HEALTH_SAMPLE_COUNT, useHealthCheck } from '@/hooks/useHealthCheck';
 import { useTripMonitor } from '@/hooks/useTripMonitor';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { CarSummary } from '@/components/CarSummary';
+import { CarUnits } from '@/components/CarUnits';
 
 export { useAsyncAction } from '@/hooks/useAsyncAction';
 export { HEALTH_SAMPLE_COUNT, HEALTH_SAMPLE_INTERVAL_MS } from '@/hooks/useHealthCheck';
@@ -323,14 +325,12 @@ function ReportSection(): React.JSX.Element {
   );
 }
 
-/**
- * SPEC 0046+ — Diagnosis tab (UI evolution, step 2): first «Averías» (DTC and freeze
- * frame, their natural place), then «Salud del coche» with the guided check and the rest.
- */
-/** SPEC 0072: segments of «Coche», in order (the first is the default). */
+/** SPEC 0072/0075: segments of «Coche», in order (the first, Resumen, is the default). */
 export const CAR_SEGMENTS: ReadonlyArray<{ key: CarSegment; label: string }> = [
+  { key: 'summary', label: 'Resumen' },
   { key: 'faults', label: 'Averías' },
   { key: 'health', label: 'Salud' },
+  { key: 'units', label: 'Centralitas' },
 ];
 
 /**
@@ -361,6 +361,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
       ) : null}
       <SegmentedControl testID="health-segment" segments={CAR_SEGMENTS} value={segment} onChange={select} />
       <ScrollView testID={`health-body-${segment}`} style={styles.screen} contentContainerStyle={styles.content}>
+        {segment === 'summary' ? <CarSummary canStart={canStart} onSelect={select} /> : null}
         {segment === 'faults' ? <DtcSection connected={canStart} /> : null}
         {segment === 'health' ? (
           <>
@@ -378,6 +379,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
             <ReportSection />
           </>
         ) : null}
+        {segment === 'units' ? <CarUnits onOpenUnit={(address) => navigation?.navigate('UnitDetail', { address })} /> : null}
       </ScrollView>
     </View>
   );

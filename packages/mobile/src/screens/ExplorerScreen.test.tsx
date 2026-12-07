@@ -89,22 +89,18 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-value-PID:0C')).toContain('812 rpm');
   });
 
-  it('SPEC 0061: no «Centralitas» section without identification cards', async () => {
+  it('SPEC 0075: unit cards moved to Coche → Centralitas (not in the list header)', async () => {
+    mockUnitCards = [{ ecuAddress: '714', readAt: 1, partNumber: 'ZZZ920SIM01' }];
     await renderScreen();
     expect(screen.queryByTestId('explorer-units-toggle')).toBeNull();
   });
 
-  it('SPEC 0061: «Centralitas» lists each unit found with what it said about itself', async () => {
-    mockUnitCards = [
-      { ecuAddress: '714', readAt: 1, partNumber: 'ZZZ920SIM01', systemName: 'KOMB' },
-      { ecuAddress: '710', readAt: 1 }
-    ];
-    await renderScreen();
-    expect(txt('explorer-units-toggle')).toContain('Centralitas · 2');
-    fireEvent.press(screen.getByTestId('explorer-units-toggle'));
-    expect(txt('explorer-unit-714')).toContain('Cuadro de instrumentos');
-    expect(txt('explorer-unit-714-Referencia')).toBe('ZZZ920SIM01');
-    expect(txt('explorer-unit-710')).toContain('no ha dado su identificación');
+  it('SPEC 0075: a `query` route param sets the search text (unit detail link)', async () => {
+    render(<ExplorerScreen route={{ key: 'e', name: 'Explorer', params: { query: 'rpm' } } as never} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId('explorer-search').props.value).toBe('rpm');
   });
 
   it('only polls supported codes', async () => {

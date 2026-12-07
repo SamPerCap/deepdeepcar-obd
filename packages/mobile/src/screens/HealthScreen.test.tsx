@@ -40,7 +40,8 @@ import { HealthScreen } from './HealthScreen';
 import { useDrivingStore } from '@/store/driving_store';
 import { useCopilotStore } from '@/store/copilot_store';
 
-/** SPEC 0072: the «Salud» segment of «Coche» (the default segment is «Averías»). */
+/** SPEC 0072: the «Salud» segment of «Coche» (SPEC 0075: the default segment is «Resumen»). */
+const AVERIAS = { route: { key: 'h', name: 'Health', params: { segment: 'faults' } } } as unknown as React.ComponentProps<typeof HealthScreen>;
 const SALUD = { route: { key: 'h', name: 'Health', params: { segment: 'health' } } } as unknown as React.ComponentProps<typeof HealthScreen>;
 
 beforeEach(() => {
@@ -55,7 +56,7 @@ beforeEach(() => {
 describe('HealthScreen — DTC (SPEC 0046)', () => {
   it('disconnected: notice and disabled button', () => {
     mockStatus = 'disconnected';
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...AVERIAS} />);
     expect(getByTestId('health-disconnected')).toBeTruthy();
     fireEvent.press(getByTestId('health-dtc-action'));
     expect(mockWithTransport).not.toHaveBeenCalled();
@@ -67,7 +68,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
       freezeFrame: { dtc: { code: 'P0301' }, values: [{ pid: 0x0c, data: Buffer.from([0x1a, 0xf8]) }] },
       errors: []
     });
-    const { getByTestId, getByText } = render(<HealthScreen />);
+    const { getByTestId, getByText } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-P0301')).toBeTruthy());
     expect(getByText(/RPM: 1726 rpm/)).toBeTruthy();
@@ -84,7 +85,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
       freezeFrame: null,
       errors: []
     });
-    const { getByTestId, getAllByTestId, getByText } = render(<HealthScreen />);
+    const { getByTestId, getAllByTestId, getByText } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-summary')).toBeTruthy());
     expect(getByTestId('health-dtc-summary').props.children).toBe('1 avería grave · 1 leve');
@@ -98,7 +99,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
 
   it('without faults shows the empty message', async () => {
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
   });
@@ -106,7 +107,7 @@ describe('HealthScreen — DTC (SPEC 0046)', () => {
 
 describe('HealthScreen — pre-ITV (SPEC 0047)', () => {
   it('is not shown while FEATURES.preItv is disabled', () => {
-    const { queryByTestId } = render(<HealthScreen />);
+    const { queryByTestId } = render(<HealthScreen {...AVERIAS} />);
     expect(queryByTestId('health-preitv-action')).toBeNull();
   });
 });
@@ -313,7 +314,7 @@ describe('HealthScreen — deriva (SPEC 0052)', () => {
 describe('HealthScreen — informe (SPEC 0053)', () => {
   it('a section result reaches the exported report', async () => {
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-none')).toBeTruthy());
     fireEvent.press(getByTestId('health-segment-health'));
@@ -333,7 +334,7 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
       { ecu: '746', unitName: 'Climatización', outcome: 'not_offered', dtcs: [], message: 'La centralita no ofrece su memoria de averías' }
     ]);
     mockReadMonitors.mockResolvedValue([{ mid: 0xa3, tid: 0x0b, uasId: 0x24, value: 12, min: 0, max: 10, unit: '', scaled: true, pass: false }]);
-    const { getByTestId } = render(<HealthScreen />);
+    const { getByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-unit-714')).toBeTruthy());
     expect(getByTestId('health-dtc-unit-710-note').props.children).toBe('Sin averías');
@@ -344,7 +345,7 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
 
   it('no self-test section when mode 06 is not offered', async () => {
     mockWithTransport.mockResolvedValue({ dtcs: [], freezeFrame: null, errors: [] });
-    const { getByTestId, queryByTestId } = render(<HealthScreen />);
+    const { getByTestId, queryByTestId } = render(<HealthScreen {...AVERIAS} />);
     fireEvent.press(getByTestId('health-dtc-action'));
     await waitFor(() => expect(getByTestId('health-dtc-unit-engine')).toBeTruthy());
     expect(queryByTestId('health-monitors')).toBeNull();
@@ -352,8 +353,30 @@ describe('HealthScreen — fault memory per unit and self-test results (SPEC 006
 });
 
 describe('HealthScreen — «Coche» segments (SPEC 0072)', () => {
-  it('AC3: without a param only «Averías» is mounted; with segment health only «Salud»', () => {
-    const first = render(<HealthScreen />);
+  it('SPEC 0075 AC1: four segments in order, Resumen by default, unknown param → Resumen', () => {
+    const def = render(<HealthScreen />);
+    expect(['summary', 'faults', 'health', 'units'].map((k) => def.getByTestId(`health-segment-${k}`).props.accessibilityState.selected)).toEqual([true, false, false, false]);
+    expect(def.getByTestId('car-summary')).toBeTruthy();
+    expect(def.queryByTestId('health-dtc')).toBeNull();
+    def.unmount();
+    const unknown = render(<HealthScreen route={{ key: 'h', name: 'Health', params: { segment: 'nope' } } as never} />);
+    expect(unknown.getByTestId('car-summary')).toBeTruthy();
+    unknown.unmount();
+    const units = render(<HealthScreen route={{ key: 'h', name: 'Health', params: { segment: 'units' } } as never} />);
+    expect(units.getByTestId('car-units')).toBeTruthy();
+    expect(units.queryByTestId('car-summary')).toBeNull();
+  });
+
+  it('SPEC 0075: Resumen links select a segment in place', () => {
+    const setParams = jest.fn();
+    const { getByTestId } = render(<HealthScreen navigation={{ setParams } as never} route={{ key: 'h', name: 'Health' } as never} />);
+    fireEvent.press(getByTestId('car-summary-units'));
+    expect(setParams).toHaveBeenLastCalledWith({ segment: 'units' });
+    expect(getByTestId('car-units')).toBeTruthy();
+  });
+
+  it('AC3: with segment faults only «Averías» is mounted; with segment health only «Salud»', () => {
+    const first = render(<HealthScreen {...AVERIAS} />);
     expect(first.getByTestId('health-dtc')).toBeTruthy();
     expect(first.queryByTestId('health-check')).toBeNull();
     expect(first.getByTestId('health-segment-faults').props.accessibilityState.selected).toBe(true);

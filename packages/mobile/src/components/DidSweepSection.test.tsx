@@ -24,6 +24,7 @@ import { useDrivingStore } from '@/store/driving_store';
 import { unitProgress } from '@/lib/did_sweep_progress';
 import type { SweepProgress } from '@/application/services/did_sweep_plan';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
+import { resetDiscoveryStoreForTests, useDiscoveryStore } from '@/store/discovery_store';
 
 const fakeSession = {} as VgateStack;
 /** Text of a <Text> element (children joined). */
@@ -62,6 +63,13 @@ afterEach(() => {
 });
 
 describe('DidSweepSection', () => {
+  it('SPEC 0075: a running discovery (store) blocks starting a sweep', () => {
+    useDiscoveryStore.setState({ running: true });
+    render(<DidSweepSection />);
+    expect(screen.getByText('Espera a que termine la detección de sensores.')).toBeTruthy();
+    resetDiscoveryStoreForTests();
+  });
+
   it('one row per unit in sweep order with %, hits and state', () => {
     render(<DidSweepSection />);
     const cuadro = unitProgress('714', OVERVIEW.progress).pct;

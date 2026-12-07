@@ -16,6 +16,8 @@ export interface VehicleInfoCardProps {
   showWireframe?: boolean;
   /** Live connection status from the device store. */
   connectionStatus: ConnectionStatus;
+  /** SPEC 0075: shorter card (Coche → Resumen keeps its first viewport). */
+  compact?: boolean;
 }
 
 /** Hero link badge labels (ported from topnav.js HERO_BADGE_LABELS). */
@@ -52,9 +54,9 @@ function MetaChip({ label, value, valueTestID }: { label: string; value: string;
  * and meta chips (children order = paint order). Replaces the 140px image
  * box from SPEC 0025. Pure presentation.
  */
-export function VehicleInfoCard({ vehicle, platform, platformLabel = 'Plataforma', showWireframe = true, connectionStatus }: VehicleInfoCardProps): React.JSX.Element {
+export function VehicleInfoCard({ vehicle, platform, platformLabel = 'Plataforma', showWireframe = true, connectionStatus, compact = false }: VehicleInfoCardProps): React.JSX.Element {
   return (
-    <View testID="vehicle-info-card" style={styles.card}>
+    <View testID="vehicle-info-card" style={[styles.card, compact && styles.compact]}>
       {showWireframe ? (
       <View testID="vehicle-wireframe-container" style={styles.wireframeContainer} pointerEvents="none">
         <Image
@@ -86,6 +88,7 @@ export function VehicleInfoCard({ vehicle, platform, platformLabel = 'Plataforma
 }
 
 const styles = StyleSheet.create({
+  compact: { minHeight: 140, padding: spacing.lg },
   card: {
     position: 'relative',
     width: '100%',

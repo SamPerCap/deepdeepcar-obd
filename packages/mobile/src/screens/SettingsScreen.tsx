@@ -1,31 +1,22 @@
-import { logWarn } from '@/lib/logger';
-import { errorMeta } from '@/lib/error_meta';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { useDeviceStore } from '@/store/device_store';
 import { RecordingSettingsSection } from '@/components/RecordingSettingsSection';
 import { VoltageProfileSection } from '@/components/VoltageProfileSection';
 import { DidSweepSection } from '@/components/DidSweepSection';
 
-import { runDiscovery, LOCAL_VEHICLE_ID } from '@/services/discovery_runner';
-import { loadDiscoveryReport, loadDiscoveryReports } from '@/services/discovery_repository';
-import { otherEcusSummary } from '@/lib/discovered_code_view';
-import { ecuName } from '@/core/constants/ecu_names';
+import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+import { loadDiscoveryReport } from '@/services/discovery_repository';
+import { useDiscoveryStore } from '@/store/discovery_store';
 import { copyToClipboard } from '@/services/clipboard';
 import { codeLabel, sensorNameForCode, STATUS_LABELS } from '@/lib/discovered_code_view';
 import { DiscoveredCode, type CodeStatus } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
-import type { DidScanProgress } from '@/core/interfaces/uds_did_scanner';
 import type { SettingsScreenProps } from '@/navigation/types';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
-import { humanizeError } from '@/lib/humanize_error';
-import { DRIVING_BLOCKED_MESSAGE } from '@/lib/driving_mode';
-import { useDrivingRestricted } from '@/store/driving_store';
 import { CopilotToggle } from '@/components/CopilotToggle';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Card } from '@/components/ui/Card';
-import { MoreInfo } from '@/components/ui/MoreInfo';
 import { Collapsible, Group, ListRow } from '@/components/ui/SettingsGroup';
 
 /** Default target ECU of the single-vehicle app (matches the service's DEFAULT_ECU_ADDRESS). */
@@ -68,14 +59,9 @@ function ResultRow({ code }: { code: DiscoveredCode }): React.JSX.Element {
  */
 export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.Element {
   const navigation = props?.navigation;
-  const activeSession = useDeviceStore((s) => s.activeSession);
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<DidScanProgress | null>(null);
   const [report, setReport] = useState<DiscoveryReport | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [otherEcus, setOtherEcus] = useState<string | null>(null);
-  const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
-  const startedRef = useRef(false);
+  // SPEC 0075: discovery runs from Coche → Centralitas; reload the engine report after each run.
+  const revision = useDiscoveryStore((s) => s.revision);
   const isMountedRef = useRef(true);
 
   useEffect(
@@ -86,48 +72,14 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
   );
 
   useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
     void loadDiscoveryReport(LOCAL_VEHICLE_ID, DEFAULT_ECU).then((r) => {
       if (r && isMountedRef.current) setReport(r);
     });
-    void refreshOtherEcus();
-  }, []);
-
-
-  const handleDiscover = async (): Promise<void> => {
-    if (!activeSession || running) return;
-    // SPEC 0065/0071: discovery and the DID sweep never run together; runDiscovery pauses the sweep first.
-    setRunning(true);
-    setError(null);
-    setProgress(null);
-    try {
-      const result = await runDiscovery(activeSession, (p) => {
-        if (isMountedRef.current) setProgress(p);
-      });
-      if (isMountedRef.current) setReport(result);
-      void refreshOtherEcus();
-    } catch (e) {
-      logWarn('settings', 'discovery failed', errorMeta(e));
-      if (isMountedRef.current) setError(humanizeError(e)); // U4/U7: no technical messages on screen
-    } finally {
-      if (isMountedRef.current) setRunning(false);
-    }
-  };
-
-  /** SPEC 0057: the other ECUs' reports are persisted by runDiscovery; summarise them in one line. */
-  async function refreshOtherEcus(): Promise<void> {
-    const text = otherEcusSummary(await loadDiscoveryReports(LOCAL_VEHICLE_ID));
-    if (isMountedRef.current) setOtherEcus(text);
-  }
+  }, [revision]);
 
   const handleCopy = (): void => {
     if (report) void copyToClipboard(JSON.stringify(report.toJSON()));
   };
-
-
-  const discoverDisabled = running || !activeSession || driving;
-  const foundCount = report ? report.codes.filter((c) => c.status === 'SUPPORTED').length : 0;
 
   return (
     <View testID="settings-screen" style={styles.screen}>
@@ -140,69 +92,13 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
         <Card style={styles.cardGap}>
           <CopilotToggle always testID="settings-copilot" />
         </Card>
-        <SectionHeader icon="search-outline" title="Sensores de mi coche" subtitle="Qué datos da tu coche. Una vez por coche, sin Internet." />
-        <Card style={styles.cardGap}>
-        {report ? (
-          <View style={styles.summaryRow} accessible accessibilityLabel={foundCount === 1 ? '1 sensor encontrado' : `${foundCount} sensores encontrados`}>
-            <Text testID="settings-discovery-count" style={styles.summaryValue}>{foundCount}</Text>
-            <Text testID="settings-discovery-summary" style={styles.summary}>
-              {foundCount === 1 ? 'sensor encontrado' : 'sensores encontrados'}
-            </Text>
-          </View>
-        ) : null}
-        {otherEcus ? (
-          <Text testID="settings-other-ecus" style={styles.note}>
-            {otherEcus}
-          </Text>
-        ) : null}
-        <PressableScale
-          testID="settings-discover-button"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: discoverDisabled, busy: running }}
-          disabled={discoverDisabled}
-          onPress={() => {
-            void handleDiscover();
-          }}
-          style={[styles.discoverButton, discoverDisabled ? styles.discoverButtonDisabled : null]}
-        >
-          <Text style={[styles.discoverLabel, discoverDisabled ? styles.labelDisabled : null]}>
-            {running ? 'Detectando sensores…' : 'Detectar sensores de mi coche'}
-          </Text>
-        </PressableScale>
-        <MoreInfo testID="settings-discover-info">
-          Pregunta a tu coche qué datos puede dar (temperatura, batería, revoluciones...). Tarda unos minutos y se hace en el móvil, sin Internet.
-        </MoreInfo>
-        {!activeSession ? (
-          <Text testID="settings-no-connection-note" style={styles.note}>
-            Conecta el adaptador primero.
-          </Text>
-        ) : null}
-        {driving ? (
-          <Text testID="settings-driving-note" style={styles.note}>
-            {DRIVING_BLOCKED_MESSAGE}
-          </Text>
-        ) : null}
-        {running && progress ? (
-          <View testID="settings-progress" style={styles.progress}>
-            <Text testID="settings-progress-label" style={styles.progressLabel}>
-              {/* SPEC 0057: the counter restarts per ECU; name the ECU once past the engine. */}
-              {`${progress.ecuAddress ? `${ecuName(progress.ecuAddress)}: ` : ''}Revisados ${progress.scanned} de ${progress.total} · ${progress.found} encontrados`}
-            </Text>
-          </View>
-        ) : null}
-        {error ? (
-          <Text testID="settings-error" style={styles.error}>
-            {error}
-          </Text>
-        ) : null}
-        </Card>
         <SectionHeader icon="radio-button-on-outline" title="Grabación y demo" subtitle="Grabar sesiones y probar sin adaptador" />
         <RecordingSettingsSection />
         <SectionHeader icon="options-outline" title="Más opciones" subtitle="Detalle técnico, plegado" />
         <Collapsible toggleTestID="settings-advanced-toggle" testID="settings-advanced" icon="construct-outline" title="Opciones avanzadas" subtitle="Sistema de carga, exploración, lista de códigos">
             <Text style={styles.advancedNote}>No hace falta para usar la app.</Text>
             <VoltageProfileSection />
-            <DidSweepSection discoveryRunning={running} />
+            <DidSweepSection />
             {report ? (
               <View testID="settings-results-list" style={styles.results}>
                 <Text style={styles.advancedNote}>Códigos revisados en la centralita de motor (7E0)</Text>
@@ -233,13 +129,6 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: typography.caption,
   },
-  summary: {
-    color: colors.muted,
-    fontSize: typography.body,
-  },
-  labelDisabled: {
-    color: colors.muted,
-  },
   screen: {
     flex: 1,
     backgroundColor: colors.bg,
@@ -254,53 +143,6 @@ const styles = StyleSheet.create({
   },
   cardGapTop: {
     marginTop: spacing.lg,
-  },
-  summaryRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
-  },
-  summaryValue: {
-    color: colors.fg,
-    fontFamily: fonts.mono,
-    fontSize: typography.value,
-  },
-  discoverButton: {
-    backgroundColor: colors.accentDim,
-    borderColor: colors.accentLine,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    alignItems: 'center',
-  },
-  discoverButtonDisabled: {
-    backgroundColor: colors.surface2,
-    borderColor: colors.borderStrong,
-  },
-  discoverLabel: {
-    color: colors.accent,
-    fontFamily: fonts.display,
-    fontSize: typography.body,
-  },
-  note: {
-    color: colors.muted,
-    fontSize: typography.caption,
-  },
-  progress: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radii.sm,
-    padding: spacing.md,
-  },
-  progressLabel: {
-    color: colors.fg,
-    fontFamily: fonts.mono,
-    fontSize: typography.caption,
-  },
-  error: {
-    color: colors.danger,
-    fontSize: typography.body,
   },
   results: {
     gap: spacing.sm,

@@ -24,11 +24,13 @@ export type RootStackParamList = {
    * SPEC 0058: shown as «Sensores»; Home's counters open it with a filter.
    * SPEC 0072: the «Datos» tab; `segment` picks Sensores / Historial (SPEC 0073: one sensor list).
    */
-  Explorer: { filter?: SensorsFilter; segment?: DataSegment } | undefined;
+  Explorer: { filter?: SensorsFilter; segment?: DataSegment; query?: string } | undefined;
+  /** SPEC 0075: one control unit (from Coche → Centralitas); `address` = request id (7E0, 714…). */
+  UnitDetail: { address: string };
 };
 
-/** SPEC 0072: segments of the «Coche» tab (`Health` route). */
-export type CarSegment = 'faults' | 'health';
+/** SPEC 0072/0075: segments of the «Coche» tab (`Health` route): Resumen, Averías, Salud, Centralitas. */
+export type CarSegment = 'summary' | 'faults' | 'health' | 'units';
 
 /** SPEC 0072: segments of the «Datos» tab (`Explorer` route). */
 export type DataSegment = 'sensors' | 'history';
@@ -62,3 +64,6 @@ export type HistoryDetailScreenProps = NativeStackScreenProps<RootStackParamList
 
 /** Typed props for the PID/DID explorer (UI step 4). */
 export type ExplorerScreenProps = NativeStackScreenProps<RootStackParamList, 'Explorer'>;
+
+/** Typed props for the unit detail (SPEC 0075). */
+export type UnitDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'UnitDetail'>;

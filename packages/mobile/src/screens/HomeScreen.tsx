@@ -24,7 +24,7 @@ import { useReadingHistory } from '@/hooks/useReadingHistory';
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
 import { usePollingActive } from '@/hooks/usePollingActive';
 import { identifiedRef, isIdentified } from '@/lib/identify_codes';
-import { faultSummary, healthCardFromReading, HOME_HEALTH_REFS, type FaultState } from '@/lib/home_summary';
+import { faultSummary, healthCardFromReading, FAULT_STATE_ICON, FAULT_STATE_WORD, HOME_HEALTH_REFS, type FaultState } from '@/lib/home_summary';
 import { logError } from '@/lib/logger';
 import { errorMeta } from '@/lib/error_meta';
 import { connectOffline } from '@/services/offline_connect';
@@ -32,9 +32,6 @@ import { DEMO_ADDRESS } from '@/services/session_pipe_selector';
 import { colors, spacing, radii, typography, touch, weights } from '@/theme/tokens';
 import type { HomeScreenProps } from '@/navigation/types';
 
-/** State in words + icon, not color alone (U6, UI step 5b): Correcto / Revisar / Problema / No disponible. */
-export const FAULT_STATE_WORD: Record<FaultState, string> = { unread: 'No disponible', ok: 'Correcto', attention: 'Revisar', problem: 'Problema' };
-const FAULT_STATE_ICON: Record<FaultState, string> = { unread: '?', ok: '✓', attention: '!', problem: '✕' };
 const FAULT_STATE_COLOR: Record<FaultState, string> = { unread: colors.muted, ok: colors.success, attention: colors.warn, problem: colors.danger };
 
 /** Status line values: battery and coolant (the 2 health refs of HOME_POLL_BUDGET). */

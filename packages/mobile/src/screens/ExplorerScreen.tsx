@@ -46,10 +46,6 @@ import {
   type ReadSlot
 } from '@/lib/explorer_view';
 import { colors, radii, spacing, touch, typography, weights } from '@/theme/tokens';
-import { UnitCardsSection } from '@/components/UnitCardsSection';
-import { loadUnitIdentifications } from '@/services/unit_identification_repository';
-import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
-import { unitCards, type UnitCard } from '@/lib/unit_card_view';
 
 const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
@@ -171,7 +167,6 @@ function Chip({ testID, label, active, onPress }: { testID: string; label: strin
  */
 export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.Element {
   const [items, setItems] = useState<ExplorerItem[] | null>(null);
-  const [units, setUnits] = useState<readonly UnitCard[]>([]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SensorsFilter>('all');
   const [viewable, setViewable] = useState<readonly string[]>([]);
@@ -191,10 +186,6 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
     void loadExplorerItems().then((list) => {
       if (mountedRef.current) setItems(list);
     });
-    // SPEC 0061: identification cards of the units found by the last discovery.
-    void loadUnitIdentifications(LOCAL_VEHICLE_ID).then((cards) => {
-      if (mountedRef.current) setUnits(unitCards(cards));
-    });
     return () => {
       mountedRef.current = false;
     };
@@ -205,6 +196,11 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   useEffect(() => {
     if (isSensorsFilter(routeFilter)) setFilter(routeFilter);
   }, [routeFilter]);
+  // SPEC 0075: the unit detail opens this list searched by the unit's name.
+  const routeQuery = props?.route?.params?.query;
+  useEffect(() => {
+    if (typeof routeQuery === 'string') setQuery(routeQuery);
+  }, [routeQuery]);
 
   // SPEC 0057: only the Explorer reads non-engine ECUs; leaving it stops their keep-alive
   // (they reopen on demand). The engine session (stack.handler) is untouched.
@@ -374,7 +370,6 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <>
-            {units.length > 0 ? <UnitCardsSection cards={units} /> : null}
             {/* SPEC 0073 RF4: the extended-session retry lives with the protected codes. */}
             {filter === 'protected' && connected && !driving && counts.protected > 0 ? (
               <PressableScale

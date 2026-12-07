@@ -16,6 +16,8 @@ import { DiagnosticProbeScreen } from '@/screens/DiagnosticProbeScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
 import { LogsScreen } from '@/screens/LogsScreen';
 import { HealthScreen } from '@/screens/HealthScreen';
+import { UnitDetailScreen } from '@/screens/UnitDetailScreen';
+import { ecuName } from '@/core/constants/ecu_names';
 import { HistoryDetailScreen } from '@/screens/HistoryDetailScreen';
 import { DataScreen } from '@/screens/DataScreen';
 import { MainNavBar, mainNavItem, switchTab, type MainNavTarget } from '@/components/MainNavBar';
@@ -89,6 +91,7 @@ export function RootNavigator(): React.JSX.Element {
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Registros' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle' }} />
+      <Stack.Screen name="UnitDetail" component={UnitDetailScreen} options={({ route }) => ({ title: ecuName(route.params?.address ?? '') })} />
     </Stack.Navigator>
   );
 }
