@@ -31,6 +31,11 @@ jest.mock('@react-navigation/native-stack', () => ({
   })
 }));
 
+// SPEC 0077: the global sweep strip is a stub here (its own rules are tested with SweepSummaryLine).
+jest.mock('@/components/SweepSummaryLine', () => {
+  const { Text } = jest.requireActual('react-native');
+  return { SweepSummaryLine: ({ onPress }: { onPress?: () => void }) => <Text testID="sweep-strip-stub" onPress={onPress}>strip</Text> };
+});
 import { RootNavigator, withTabBar } from './RootNavigator';
 
 describe('RootNavigator (SPEC 0027 — Revlink theming, CA5)', () => {
@@ -93,6 +98,17 @@ describe('withTabBar', () => {
     fireEvent.press(screen.getByTestId('main-nav-Home'));
     expect(navigation.popToTop).toHaveBeenCalledTimes(1);
     expect(navigation.navigate).not.toHaveBeenCalled();
+  });
+
+  it('SPEC 0077: the sweep strip sits on every tab and opens Coche → Centralitas «Avanzado»', () => {
+    for (const tab of ['Home', 'Health', 'Explorer', 'Settings'] as const) {
+      const navigation = { popToTop: jest.fn(), navigate: jest.fn(), replace: jest.fn() };
+      const Tab = withTabBar(tab, () => null) as unknown as React.ComponentType<Record<string, unknown>>;
+      const r = render(<Tab navigation={navigation} route={{ name: tab, key: tab }} />);
+      fireEvent.press(screen.getByTestId('sweep-strip-stub'));
+      expect(navigation.navigate).toHaveBeenCalledWith('Health', { segment: 'units', advanced: true });
+      r.unmount();
+    }
   });
 
   it('from Inicio it stacks the tab on top', () => {

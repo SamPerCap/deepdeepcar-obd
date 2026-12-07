@@ -22,6 +22,8 @@ import { HistoryDetailScreen } from '@/screens/HistoryDetailScreen';
 import { DataScreen } from '@/screens/DataScreen';
 import { MainNavBar, mainNavItem, switchTab, type MainNavTarget } from '@/components/MainNavBar';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { SweepSummaryLine } from '@/components/SweepSummaryLine';
+import { EngineCodesScreen } from '@/screens/EngineCodesScreen';
 import type { RootStackParamList } from '@/navigation/types';
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
 import { colors, fonts } from '@/theme/tokens';
@@ -41,6 +43,8 @@ export function withTabBar<K extends MainNavTarget>(
       <View style={styles.tab}>
         {/* UI step 7: large title with icon on each tab; Inicio draws it with brand and status (AppHeader). */}
         {tab === 'Home' ? null : <ScreenHeader testID={`tab-header-${tab}`} title={item.label} icon={item.iconActive} />}
+        {/* SPEC 0077: background sweep progress (0071) on every tab; opens Coche → Centralitas «Avanzado». */}
+        <SweepSummaryLine onPress={() => props.navigation.navigate('Health', { segment: 'units', advanced: true })} />
         <View style={styles.tab}>
           <Screen {...props} />
         </View>
@@ -91,6 +95,7 @@ export function RootNavigator(): React.JSX.Element {
       />
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Registros' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle' }} />
+      <Stack.Screen name="EngineCodes" component={EngineCodesScreen} options={{ title: 'Códigos del motor' }} />
       <Stack.Screen name="UnitDetail" component={UnitDetailScreen} options={({ route }) => ({ title: ecuName(route.params?.address ?? '') })} />
     </Stack.Navigator>
   );

@@ -53,6 +53,8 @@ describe('UnitDetailScreen (SPEC 0075 RF5)', () => {
     expect(navigate).toHaveBeenCalledWith('Explorer', { segment: 'sensors', query: 'Cuadro de instrumentos' });
     fireEvent.press(screen.getByTestId('unit-detail-read-faults'));
     expect(navigate).toHaveBeenLastCalledWith('Health', { segment: 'faults' });
+    fireEvent.press(screen.getByTestId('unit-detail-sweep'));
+    expect(navigate).toHaveBeenLastCalledWith('Health', { segment: 'units', advanced: true }); // SPEC 0077
   });
 
   it('shows the sensor count of that unit', async () => {

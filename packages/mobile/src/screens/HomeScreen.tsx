@@ -9,7 +9,6 @@ import { useConnection } from '@/hooks/useConnection';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
 import { EcuSilentBanner } from '@/components/EcuSilentBanner';
 import { ConnectionStagesCard } from '@/components/ConnectionStagesCard';
-import { SweepSummaryLine } from '@/components/SweepSummaryLine';
 import { AppHeader } from '@/components/AppHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
@@ -199,7 +198,6 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
       {header}
       <EcuSilentBanner />
       <ScrollView testID="home-scroll" contentContainerStyle={styles.scroll}>
-        <SweepSummaryLine />
         {source === 'fallback' ? (
           <Text testID="home-discovery-notice" style={[styles.muted, styles.notice]}>
             Datos de ejemplo: detecta los sensores de tu coche con el adaptador conectado.

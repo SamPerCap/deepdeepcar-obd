@@ -168,6 +168,13 @@ describe('DidSweepSection', () => {
 });
 
 describe('SweepSummaryLine', () => {
+  it('SPEC 0077: pressable when given onPress', () => {
+    const onPress = jest.fn();
+    render(<SweepSummaryLine onPress={onPress} />);
+    fireEvent.press(screen.getByTestId('sweep-strip'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('one line while connected', () => {
     render(<SweepSummaryLine />);
     const cuadro = unitProgress('714', OVERVIEW.progress).pct;

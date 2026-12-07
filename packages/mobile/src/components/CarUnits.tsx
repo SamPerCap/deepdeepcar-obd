@@ -3,6 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { DiscoveryCard } from '@/components/DiscoveryCard';
+import { DidSweepSection } from '@/components/DidSweepSection';
+import { Collapsible } from '@/components/ui/SettingsGroup';
 import { useDiscoveryStore } from '@/store/discovery_store';
 import { useHealthReportStore } from '@/store/health_report_store';
 import { loadUnitIdentifications } from '@/services/unit_identification_repository';
@@ -32,10 +34,11 @@ export function useUnitCards(): readonly UnitCard[] | null {
 
 /**
  * SPEC 0075 RF4 — Coche → Centralitas: discovery on top, then one row per unit found (engine
- * first) with its fault word from the last read; a row opens the unit detail. `children` is
- * the place for the «Avanzado» group (SPEC 0077).
+ * first) with its fault word from the last read; a row opens the unit detail. SPEC 0077: the DID
+ * sweep lives only here, in «Avanzado» (collapsed unless `advancedOpen`). The sweep does not depend
+ * on this screen being mounted (SPEC 0071), so folding or leaving it does not stop a run.
  */
-export function CarUnits({ onOpenUnit, children }: { onOpenUnit: (address: string) => void; children?: React.ReactNode }): React.JSX.Element {
+export function CarUnits({ onOpenUnit, advancedOpen = false }: { onOpenUnit: (address: string) => void; advancedOpen?: boolean }): React.JSX.Element {
   const cards = useUnitCards();
   const dtc = useHealthReportStore((s) => s.dtc);
   return (
@@ -69,7 +72,17 @@ export function CarUnits({ onOpenUnit, children }: { onOpenUnit: (address: strin
           </PressableScale>
         );
       })}
-      {children}
+      <Collapsible
+        key={advancedOpen ? 'advanced-open' : 'advanced'}
+        testID="car-units-advanced"
+        toggleTestID="car-units-advanced-toggle"
+        initiallyOpen={advancedOpen}
+        icon="construct-outline"
+        title="Avanzado: exploración de centralitas"
+        subtitle="Busca datos que no están en el catálogo. Tarda mucho; sigue en segundo plano."
+      >
+        <DidSweepSection />
+      </Collapsible>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 # UI architecture review: tabs, sections and scroll length (2026-12-07)
 
-Status: proposal for user review. No app code changed. First SPEC of the migration: `specs/backlog/0072_FEATURE_NavigationShell_FourTabs_Segments.md`.
+Status: approved and implemented (SPECs 0072-0077, completed 2026-12-07; phone look pending manual user verification). Originally a proposal; the §8 questions were answered: History in Datos, star and pin merged, the sweep in one place, tab names En vivo / Coche / Datos / Ajustes.
 
 Scope read: `CLAUDE.md`, `.claude/PROJECT_MAP.md`, `navigation/RootNavigator.tsx`, `components/MainNavBar.tsx`, every file in `packages/mobile/src/screens/` and the components they mount (paths below are relative to `packages/mobile/src/`). SPEC 0071 (background sweep progress) is being implemented by another session and was not read; where it lands is proposed, not verified.
 

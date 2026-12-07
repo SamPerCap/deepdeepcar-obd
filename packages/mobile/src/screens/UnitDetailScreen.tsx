@@ -98,6 +98,13 @@ export function UnitDetailScreen({ navigation, route }: Partial<UnitDetailScreen
           subtitle="Datos → Sensores"
           onPress={() => navigation?.navigate('Explorer', { segment: 'sensors', query: name })}
         />
+        <ListRow
+          testID="unit-detail-sweep"
+          icon="construct-outline"
+          title="Exploración de DIDs"
+          subtitle="Coche → Centralitas → Avanzado"
+          onPress={() => navigation?.navigate('Health', { segment: 'units', advanced: true })}
+        />
       </Group>
     </ScrollView>
   );

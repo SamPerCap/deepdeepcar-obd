@@ -4031,6 +4031,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>DtcSection.test.tsx</code> + <code>splitDtcGroups</code>/<code>faultCountText</code> in <code>unit_dtc_view.test.ts</code>; Coche suite updated</td>
               <td>Delta of 0072. Averías keeps the read button, the summary and «Qué hago ahora» on top. Each unit with faults is a group that folds (open by default); all units without faults fold into one line «Sin averías (N)», and units that could not be read into «Sin leer (N)». The freeze frame and the engine self-test results are folded; the glossary moved into «Más info». The section shows the last read (also Resumen's quick read), so switching segments keeps it.</td>
             </tr>
+            <tr>
+              <td><strong>0077</strong></td>
+              <td>Advanced tools in one place, Ajustes cleanup</td>
+              <td>Implemented 2026-12-07; look on the phone pending manual verification</td>
+              <td>New tests: <code>EngineCodesScreen.test.tsx</code> + rewritten Ajustes suite and extended navigator, Centralitas, unit detail and sweep strip suites</td>
+              <td>Delta of 0072, last step of the reorganization. The DID sweep lives only in Coche → Centralitas → «Avanzado» (folded); the unit detail links there. The background sweep progress line is now a strip on every tab that opens it. The engine code list and its JSON moved to a scrolling developer screen (Ajustes → Desarrollador). Ajustes has four groups: Conexión, Coche, Grabación y demo, Desarrollador.</td>
+            </tr>
           </tbody>
         </table>
 

@@ -265,7 +265,7 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
             <ReportSection />
           </>
         ) : null}
-        {segment === 'units' ? <CarUnits onOpenUnit={(address) => navigation?.navigate('UnitDetail', { address })} /> : null}
+        {segment === 'units' ? <CarUnits advancedOpen={_props?.route?.params?.advanced === true} onOpenUnit={(address) => navigation?.navigate('UnitDetail', { address })} /> : null}
       </ScrollView>
     </View>
   );

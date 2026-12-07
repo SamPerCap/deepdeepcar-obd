@@ -45,6 +45,18 @@ describe('CarUnits (SPEC 0075 RF4)', () => {
     expect(screen.getByTestId('car-unit-746-faults').props.children).toBe('sin leer');
   });
 
+  it('SPEC 0077: «Avanzado» holds the DID sweep, collapsed unless advancedOpen', async () => {
+    const first = render(<CarUnits onOpenUnit={jest.fn()} />);
+    await flush();
+    expect(screen.queryByTestId('car-units-advanced')).toBeNull();
+    fireEvent.press(screen.getByTestId('car-units-advanced-toggle'));
+    expect(screen.getByTestId('car-units-advanced')).toBeTruthy();
+    first.unmount();
+    render(<CarUnits onOpenUnit={jest.fn()} advancedOpen />);
+    await flush();
+    expect(screen.getByTestId('car-units-advanced')).toBeTruthy();
+  });
+
   it('a row opens the unit detail', async () => {
     const onOpen = jest.fn();
     render(<CarUnits onOpenUnit={onOpen} />);

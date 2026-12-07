@@ -16,7 +16,8 @@ export type RootStackParamList = {
   Settings: undefined;
   Logs: undefined;
   /** SPEC 0072: «Coche» tab; `segment` opens a sub-view directly (deep link). */
-  Health: { segment?: CarSegment } | undefined;
+  /** SPEC 0077: `advanced` opens Centralitas «Avanzado» (the DID sweep). */
+  Health: { segment?: CarSegment; advanced?: boolean } | undefined;
   /** UI step 3: detail of a History entry (recording, check, faults or report). */
   HistoryDetail: { kind: HistoryKind; id: number };
   /**
@@ -27,6 +28,8 @@ export type RootStackParamList = {
   Explorer: { filter?: SensorsFilter; segment?: DataSegment; query?: string } | undefined;
   /** SPEC 0075: one control unit (from Coche → Centralitas); `address` = request id (7E0, 714…). */
   UnitDetail: { address: string };
+  /** SPEC 0077: engine discovery code list + JSON (Ajustes → Desarrollador). */
+  EngineCodes: undefined;
 };
 
 /** SPEC 0072/0075: segments of the «Coche» tab (`Health` route): Resumen, Averías, Salud, Centralitas. */
@@ -67,3 +70,6 @@ export type ExplorerScreenProps = NativeStackScreenProps<RootStackParamList, 'Ex
 
 /** Typed props for the unit detail (SPEC 0075). */
 export type UnitDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'UnitDetail'>;
+
+/** Typed props for the engine code list (SPEC 0077). */
+export type EngineCodesScreenProps = NativeStackScreenProps<RootStackParamList, 'EngineCodes'>;
