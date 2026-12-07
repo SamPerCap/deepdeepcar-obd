@@ -4,10 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { NO_SEARCH_MATCH } from '@/lib/sensor_search';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { FavoriteStar } from '@/components/FavoriteStar';
+import { PinToggle } from '@/components/PinToggle';
 import type { ExplorerScreenProps } from '@/navigation/types';
 import { loadExplorerItems } from '@/services/explorer_catalog';
-import { useFavorites } from '@/hooks/useFavorites';
+import { useLivePins } from '@/hooks/useLivePins';
 import {
   collapseSections,
   countSensors,
@@ -90,7 +90,7 @@ const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen, on
       <PressableScale
         testID={`explorer-row-${item.key}`}
         accessibilityRole="button"
-        accessibilityLabel={`${item.name}, ${item.label}, ${STATE_LABELS[state]}${favorite ? ', favorito' : ''}`}
+        accessibilityLabel={`${item.name}, ${item.label}, ${STATE_LABELS[state]}${favorite ? ', fijado en En vivo' : ''}`}
         onPress={() => onOpen(item.key)}
         style={styles.rowPress}
       >
@@ -107,8 +107,8 @@ const ExplorerRow = memo(function ExplorerRow({ item, slot, favorite, onOpen, on
           {valueText(item, slot)}
         </Text>
       </PressableScale>
-      {/* SPEC 0058: star without opening the detail. */}
-      <FavoriteStar testID={`explorer-star-${item.key}`} favorite={favorite} name={item.name} onToggle={() => onToggleFavorite(item.key)} />
+      {/* SPEC 0074: «Fijar en En vivo» (small) without opening the detail; the size is chosen in the detail. */}
+      <PinToggle testID={`explorer-pin-${item.key}`} pinned={favorite} name={item.name} onToggle={() => onToggleFavorite(item.key)} />
     </View>
   );
 });
@@ -177,7 +177,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   const [viewable, setViewable] = useState<readonly string[]>([]);
   const [grouping, setGrouping] = useState<SensorsGrouping>('ecu');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const { favorites, toggle: toggleFavorite } = useFavorites();
+  const { large, small, toggleSmall: toggleFavorite } = useLivePins();
   const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   const pollingActive = usePollingActive();
@@ -234,7 +234,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
     }
   }, [activeSession, retrying]);
 
-  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+  const favoriteSet = useMemo(() => new Set([...large, ...small]), [large, small]);
   const all = useMemo(() => items ?? [], [items]);
   // What to poll is chosen from the discovery-based list (no slots yet); a code that turned out
   // unsupported is flagged per session and never touches the bus again (sensor_reader).
@@ -398,8 +398,8 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         ListEmptyComponent={
           items === null ? null : (
             <Text testID="explorer-no-results" style={styles.notice}>
-              {filter === 'favorites' && favorites.length === 0
-                ? 'Aún no tienes favoritos. Márcalos con la estrella de cada dato.'
+              {filter === 'favorites' && favoriteSet.size === 0
+                ? 'Aún no has fijado datos en En vivo. Fíjalos con el alfiler de cada dato.'
                 : query.trim() !== ''
                   ? NO_SEARCH_MATCH
                   : `Ningún dato en «${SENSORS_FILTER_LABELS[filter]}».`}

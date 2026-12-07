@@ -33,8 +33,6 @@ jest.mock('@/hooks/useSensorHistory', () => ({
 
 import { DashboardScreen } from './DashboardScreen';
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
-import { useExplorerFavorites } from '@/store/explorer_favorites_store';
-import { fireEvent } from '@testing-library/react-native';
 
 const baseReading: SensorReadingResponseDTO = {
   did: 'IDE00193',
@@ -294,16 +292,6 @@ describe('DashboardScreen (SPEC 0027 — Revlink theming, CA2)', () => {
       expect(screen.getByTestId('reconnect-button')).toHaveStyle({ backgroundColor: colors.accentDim });
     });
     expect(screen.getByText('Reconectar')).toHaveStyle({ color: colors.accent });
-  });
-  it('SPEC 0058: star for canonical refs, none for legacy odxIds', () => {
-    mockRead.mockResolvedValue(baseReading);
-    useExplorerFavorites.setState({ favorites: [], hydrated: true });
-    render(<DashboardScreen sensorRef="PID:0C" />);
-    fireEvent.press(screen.getByTestId('dashboard-star'));
-    expect(useExplorerFavorites.getState().favorites).toEqual(['PID:0C']);
-    screen.unmount();
-    render(<DashboardScreen sensor={getDisplayMeta('IDE00201')!} />);
-    expect(screen.queryByTestId('dashboard-star')).toBeNull();
   });
 });
 

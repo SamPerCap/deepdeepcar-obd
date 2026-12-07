@@ -18,12 +18,10 @@ let mockList = mockItems;
 jest.mock('@/services/explorer_catalog', () => ({ loadExplorerItems: jest.fn(async () => mockList) }));
 let mockUnitCards: unknown[] = [];
 jest.mock('@/services/unit_identification_repository', () => ({ loadUnitIdentifications: jest.fn(async () => mockUnitCards) }));
-jest.mock('@/services/explorer_favorites_repository', () => ({
-  loadExplorerFavorites: jest.fn(async () => []),
-  saveExplorerFavorites: jest.fn(async () => undefined)
+jest.mock('@/services/live_pins_repository', () => ({
+  loadLivePins: jest.fn(async () => ({ large: [], small: [] })),
+  saveLivePins: jest.fn(async () => undefined)
 }));
-const mockTogglePin = jest.fn();
-jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: [], toggle: mockTogglePin, ready: true }) }));
 jest.mock('@/hooks/usePollingActive', () => ({ usePollingActive: () => true }));
 const mockSession = { id: 'session' };
 jest.mock('@/store/device_store', () => ({
@@ -45,7 +43,7 @@ const mockUseReadings = jest.fn((..._a: unknown[]) => mockSlots);
 jest.mock('@/hooks/useExplorerReadings', () => ({ useExplorerReadings: (...a: unknown[]) => mockUseReadings(...a) }));
 
 import { ExplorerScreen } from './ExplorerScreen';
-import { useExplorerFavorites } from '@/store/explorer_favorites_store';
+import { useLivePinsStore } from '@/store/live_pins_store';
 import { useDrivingStore } from '@/store/driving_store';
 import { useCopilotStore } from '@/store/copilot_store';
 
@@ -77,8 +75,7 @@ describe('ExplorerScreen', () => {
   beforeEach(() => {
     mockList = mockItems;
     mockUnitCards = [];
-    mockTogglePin.mockClear();
-    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+    useLivePinsStore.setState({ large: [], small: [], hydrated: true });
   });
 
   it('shows counters, text states and current value', async () => {
@@ -130,7 +127,7 @@ describe('ExplorerScreen', () => {
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
     expect(screen.getByTestId('explorer-row-DID:0093')).toBeTruthy();
     fireEvent.press(screen.getByTestId('explorer-filter-favorites'));
-    expect(txt('explorer-no-results')).toMatch(/Aún no tienes favoritos/);
+    expect(txt('explorer-no-results')).toMatch(/Aún no has fijado datos/);
   });
 
   it('SPEC 0068: searches by control unit and says «Ningún sensor coincide»', async () => {
@@ -189,10 +186,10 @@ describe('ExplorerScreen', () => {
     mockUseReadings.mockImplementation(() => mockSlots);
   });
 
-  it('SPEC 0058: star on the row toggles the favourite without opening the detail', async () => {
+  it('SPEC 0074: the row pin toggles a small pin without opening the detail', async () => {
     await renderScreen();
     await act(async () => {
-      fireEvent.press(screen.getByTestId('explorer-star-DID:0093'));
+      fireEvent.press(screen.getByTestId('explorer-pin-DID:0093'));
       await Promise.resolve();
     });
     expect(screen.queryByTestId('explorer-detail')).toBeNull();
@@ -297,7 +294,7 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
 describe('ExplorerScreen — driving and co-pilot mode (SPEC 0060)', () => {
   beforeEach(() => {
     mockList = protectedItems;
-    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+    useLivePinsStore.setState({ large: [], small: [], hydrated: true });
     useCopilotStore.setState({ enabled: false });
     act(() => useDrivingStore.getState().updateSpeed(60));
   });
@@ -341,7 +338,7 @@ describe('ExplorerScreen — pedal and throttle (SPEC 0059 AC6)', () => {
 
   beforeEach(() => {
     mockList = pedalItems;
-    useExplorerFavorites.setState({ favorites: [], hydrated: true });
+    useLivePinsStore.setState({ large: [], small: [], hydrated: true });
   });
 
   it('the throttle plate shows its new name and no «Pisado» line', async () => {

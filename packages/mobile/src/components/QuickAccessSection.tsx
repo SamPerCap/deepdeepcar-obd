@@ -2,7 +2,7 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { FavoriteStar } from '@/components/FavoriteStar';
+import { PinToggle } from '@/components/PinToggle';
 import { getDisplayMeta, readingTraffic } from '@/lib/sensor_display_catalog';
 import { trafficBadge, statusA11yLabel } from '@/lib/status_badge';
 import { readingText } from '@/lib/sensor_value_format';
@@ -18,23 +18,23 @@ export interface QuickAccessSectionProps {
   tiles: readonly string[];
   readings: Readonly<Record<string, SensorReadingResponseDTO | null | undefined>>;
   connected: boolean;
-  isFavorite: (ref: string) => boolean;
-  onToggleFavorite: (ref: string) => void;
+  isPinned: (ref: string) => boolean;
+  onTogglePin: (ref: string) => void;
   onOpenSensor: (ref: string) => void;
-  onSeeFavorites: () => void;
+  onSeeAll: () => void;
 }
 
-function Tile({ sensorRef, reading, connected, favorite, onOpen, onToggleFavorite }: {
+function Tile({ sensorRef, reading, connected, pinned, onOpen, onTogglePin }: {
   sensorRef: string;
   connected: boolean;
   reading: SensorReadingResponseDTO | null | undefined;
-  favorite: boolean;
+  pinned: boolean;
   onOpen: () => void;
-  onToggleFavorite: () => void;
+  onTogglePin: () => void;
 }): React.JSX.Element | null {
   const meta = getDisplayMeta(sensorRef);
   if (!meta) return null;
-  // Disconnected: the last reading is stale, so no value and �No disponible� (never a stale �Correcto�).
+  // Disconnected: the last reading is stale, so no value and «No disponible» (never a stale «Correcto»).
   const value = connected && reading && Number.isFinite(reading.value) ? reading.value : null;
   // SPEC 0068: gear, fuel type, bit fields and odometers read as words or grouped numbers.
   const text = value === null ? '—' : readingText(meta, value);
@@ -58,18 +58,18 @@ function Tile({ sensorRef, reading, connected, favorite, onOpen, onToggleFavorit
           {`${badge.icon} ${badge.word}`}
         </Text>
       </PressableScale>
-      <FavoriteStar testID={`home-quick-star-${sensorRef}`} favorite={favorite} name={meta.name} onToggle={onToggleFavorite} />
+      <PinToggle testID={`home-quick-pin-${sensorRef}`} pinned={pinned} name={meta.name} onToggle={onTogglePin} />
     </View>
   );
 }
 
 /**
- * SPEC 0058: Home quick access. Chips switch between the favourites and the presets
+ * SPEC 0058/0074: small pins on En vivo. Chips switch between the small pins («Fijados») and the presets
  * (non-destructive); tiles show live values with the state in word + icon.
  */
 export function QuickAccessSection(props: QuickAccessSectionProps): React.JSX.Element {
-  const { selection, onSelect, presets, tiles, readings, connected, isFavorite, onToggleFavorite, onOpenSensor, onSeeFavorites } = props;
-  const chips: ReadonlyArray<{ id: QuickSelection; label: string }> = [{ id: 'favorites', label: '★ Favoritos' }, ...presets.map((p) => ({ id: p.id, label: p.label }))];
+  const { selection, onSelect, presets, tiles, readings, connected, isPinned, onTogglePin, onOpenSensor, onSeeAll } = props;
+  const chips: ReadonlyArray<{ id: QuickSelection; label: string }> = [{ id: 'favorites', label: 'Fijados' }, ...presets.map((p) => ({ id: p.id, label: p.label }))];
   return (
     <View testID="home-quick-access" style={styles.wrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -92,7 +92,7 @@ export function QuickAccessSection(props: QuickAccessSectionProps): React.JSX.El
       {tiles.length === 0 ? (
         <Text testID="home-quick-empty" style={styles.muted}>
           {selection === 'favorites'
-            ? 'Aún no tienes favoritos con valor en vivo. Márcalos con la estrella en Sensores, En vivo o en el detalle de un dato.'
+            ? 'Aún no has fijado datos pequeños. Fíjalos con el alfiler en Datos → Sensores o en el detalle de un dato.'
             : 'Tu coche no ofrece ninguno de estos datos.'}
         </Text>
       ) : (
@@ -103,9 +103,9 @@ export function QuickAccessSection(props: QuickAccessSectionProps): React.JSX.El
               sensorRef={ref}
               reading={readings[ref]}
               connected={connected}
-              favorite={isFavorite(ref)}
+              pinned={isPinned(ref)}
               onOpen={() => onOpenSensor(ref)}
-              onToggleFavorite={() => onToggleFavorite(ref)}
+              onTogglePin={() => onTogglePin(ref)}
             />
           ))}
         </View>
@@ -116,8 +116,8 @@ export function QuickAccessSection(props: QuickAccessSectionProps): React.JSX.El
         </Text>
       ) : null}
       {selection === 'favorites' ? (
-        <PressableScale testID="home-quick-see-favorites" accessibilityRole="button" onPress={onSeeFavorites} style={styles.link}>
-          <Text style={styles.linkText}>Ver todos mis favoritos</Text>
+        <PressableScale testID="home-quick-see-favorites" accessibilityRole="button" onPress={onSeeAll} style={styles.link}>
+          <Text style={styles.linkText}>Ver todos los fijados</Text>
         </PressableScale>
       ) : null}
     </View>

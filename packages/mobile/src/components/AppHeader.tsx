@@ -44,15 +44,15 @@ function ConnectionPill({ status }: { status: ConnectionStatus }): React.JSX.Ele
 
 /**
  * Home header (UI step 7): the same `ScreenHeader` as the other tabs
- * (icon + large «Inicio»), with the brand as a small line above and, on the
+ * (icon + large «En vivo», SPEC 0074), with the brand as a small line above and, on the
  * right, the connection state (+ «DEMO»).
  */
 export function AppHeader({ connectionStatus, demo = false }: AppHeaderProps): React.JSX.Element {
   return (
     <ScreenHeader
       testID="app-header"
-      title="Inicio"
-      icon="home"
+      title="En vivo"
+      icon="speedometer"
       eyebrow="DeepDeepCar"
       eyebrowTestID="app-header-brand"
       right={

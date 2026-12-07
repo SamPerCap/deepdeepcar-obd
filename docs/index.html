@@ -4010,6 +4010,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>SensorDetailInfo.test.tsx</code>, <code>DrivingPanel.test.tsx</code>, <code>driving_refs.test.ts</code> + extended Sensores, Datos, Dashboard and sensors view suites; the En vivo list suite was removed with the screen</td>
               <td>Delta of 0072. Datos keeps one sensor list, «Sensores», grouped by unit with groups that fold. Its header is one search field and one chip row, and the counters are chips («Disponibles 42»). «Reintentar en sesión extendida» shows only under «Protegidos». Tapping a sensor opens the same detail screen as the Home widgets. That screen now also shows the normal value, the state and its reason, pedal travel, the fuel cross-check, «Añadir a telemetría» and the technical fields. While driving, Sensores shows the large driving values instead of the list.</td>
             </tr>
+            <tr>
+              <td><strong>0074</strong></td>
+              <td>En vivo tab and «Fijar en En vivo»</td>
+              <td>Implemented 2026-12-07; look on the phone pending manual verification</td>
+              <td>New tests: <code>live_pins.test.ts</code>, <code>live_pins_repository.test.ts</code> (migration with real-shaped stored data), <code>live_pins_store.test.ts</code> + rewritten Home suite and extended detail, Sensores and Datos suites</td>
+              <td>Delta of 0072. Home becomes «En vivo»: a one-line status (faults, battery, coolant; tap opens Coche → Averías), the trip card and the pinned sensors. Connected only; without a link it shows one connect card. The star and the pin are now one idea, «Fijar en En vivo», with a size: large (widget with chart, up to 3) or small (value tile). Existing favourites became small pins and existing pins large ones; the old stored lists are kept untouched. The poll budget stays at 9 reads per tick. While driving, En vivo shows the large driving values and the trip card; Datos → Sensores keeps its paused list.</td>
+            </tr>
           </tbody>
         </table>
 

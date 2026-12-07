@@ -58,7 +58,7 @@ jest.mock('expo-sqlite', () => ({
   })
 }));
 
-import { loadPinnedWidgets, savePinnedWidgets } from './widget_repository';
+import { loadPinnedWidgets } from './widget_repository';
 import { DEFAULT_PINNED } from '@/lib/sensor_display_catalog';
 
 beforeEach(() => {
@@ -148,43 +148,5 @@ describe('loadPinnedWidgets — pins the ECU rejected', () => {
     queueResult({ rows: { _array: codes, length: codes.length } }); // identified catalog
 
     await expect(loadPinnedWidgets()).resolves.toEqual(['PID:0C', 'PID:05', 'PID:04']);
-  });
-});
-
-describe('savePinnedWidgets', () => {
-  it('deletes then inserts one row per DID with its position', async () => {
-    await savePinnedWidgets(['IDE00201', 'IDE00193']);
-
-    const deleteCall = mockExecCalls.find((c) => c.sql.includes('DELETE FROM pinned_widgets'));
-    expect(deleteCall).toBeDefined();
-    const insertCalls = mockExecCalls.filter((c) => c.sql.includes('INSERT INTO pinned_widgets'));
-    expect(insertCalls).toHaveLength(2);
-    expect(insertCalls[0].params).toEqual(['IDE00201', 0]);
-    expect(insertCalls[1].params).toEqual(['IDE00193', 1]);
-  });
-
-  it('sets the "configured" flag in app_meta on save (so an empty list survives)', async () => {
-    await savePinnedWidgets(['DID:0093']);
-
-    const metaCall = mockExecCalls.find((c) => c.sql.includes('INSERT OR REPLACE INTO app_meta'));
-    expect(metaCall).toBeDefined();
-    expect(metaCall?.params).toEqual(['pins_configured', '1']);
-  });
-
-  it('saving an empty list deletes the rows and sets the flag (zero pin inserts)', async () => {
-    await savePinnedWidgets([]);
-
-    expect(mockExecCalls.find((c) => c.sql.includes('DELETE FROM pinned_widgets'))).toBeDefined();
-    expect(mockExecCalls.filter((c) => c.sql.includes('INSERT INTO pinned_widgets'))).toHaveLength(0);
-    expect(mockExecCalls.find((c) => c.sql.includes('INSERT OR REPLACE INTO app_meta'))?.params).toEqual([
-      'pins_configured',
-      '1'
-    ]);
-  });
-
-  it('never rejects on a SQL failure (swallows internally, logs)', async () => {
-    mockFailNext = true;
-
-    await expect(savePinnedWidgets(['IDE00193'])).resolves.toBeUndefined();
   });
 });

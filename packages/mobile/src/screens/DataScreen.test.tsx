@@ -49,15 +49,12 @@ describe('DataScreen (SPEC 0072, AC4/AC5)', () => {
     expect(screen.queryByTestId('explorer-screen')).toBeNull();
   });
 
-  it('SPEC 0073 AC2: while driving Sensores shows the driving view; co-pilot brings the list back', () => {
+  it('SPEC 0074 AC5: while driving Sensores keeps the (paused) list; the driving view is in En vivo', () => {
     act(() => useDrivingStore.getState().updateSpeed(60));
     try {
-      const view = render(<DataScreen route={route()} />);
-      expect(screen.getByTestId('driving-panel')).toBeTruthy();
-      expect(screen.queryByTestId('explorer-screen')).toBeNull();
-      act(() => useCopilotStore.setState({ enabled: true }));
-      view.rerender(<DataScreen route={route()} />);
+      render(<DataScreen route={route()} />);
       expect(screen.getByTestId('explorer-screen')).toBeTruthy();
+      expect(screen.queryByTestId('driving-panel')).toBeNull();
     } finally {
       act(() => {
         useDrivingStore.getState().reset();

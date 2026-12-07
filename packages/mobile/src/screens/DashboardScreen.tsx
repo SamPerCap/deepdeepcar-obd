@@ -16,9 +16,6 @@ import { SensorValueView, isTextualViz } from '@/components/SensorValueView';
 import type { DashboardScreenProps } from '@/navigation/types';
 import { colors, spacing, radii, typography } from '@/theme/tokens';
 import { usePollingActive } from '@/hooks/usePollingActive';
-import { useFavorites } from '@/hooks/useFavorites';
-import { FavoriteStar } from '@/components/FavoriteStar';
-import { parseSensorKey } from '@/core/value_objects/sensor_definition';
 import { SensorDetailInfo } from '@/components/SensorDetailInfo';
 import { fuelCompanion } from '@/lib/fuel_crosscheck';
 import type { ReadSlot } from '@/lib/explorer_view';
@@ -182,19 +179,12 @@ export function DashboardScreen(props: Props): React.JSX.Element {
 
   const pollingActive = usePollingActive(); // R3
   useAutoRefresh(refresh, 500, pollingActive);
-  const { isFavorite, toggle: toggleFavorite } = useFavorites();
 
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={styles.container}>
       <Text testID="dashboard-title" style={styles.title}>
         {meta?.name ?? ref}
       </Text>
-      {/* SPEC 0058: star from the detail too (canonical refs only: legacy odxIds are not stored). */}
-      {parseSensorKey(ref) ? (
-        <View style={styles.star}>
-          <FavoriteStar testID="dashboard-star" favorite={isFavorite(ref)} name={meta?.name ?? ref} onToggle={() => toggleFavorite(ref)} showLabel />
-        </View>
-      ) : null}
       {meta === undefined ? (
         <RawView reading={reading} refLabel={ref} />
       ) : meta.vizKind === 'boolean' ? (
@@ -219,9 +209,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     alignItems: 'center'
-  },
-  star: {
-    marginBottom: spacing.lg
   },
   textView: {
     alignSelf: 'stretch',

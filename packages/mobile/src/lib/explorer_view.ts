@@ -84,7 +84,7 @@ export const FILTER_LABELS: Record<ExplorerFilter, string> = {
   oem: 'Fabricante (VAG)',
   unknown: 'Desconocidos',
   protected: 'Protegidos',
-  favorites: 'Favoritos'
+  favorites: 'Fijados'
 };
 
 export const ORIGIN_LABELS: Record<ExplorerOrigin, string> = {

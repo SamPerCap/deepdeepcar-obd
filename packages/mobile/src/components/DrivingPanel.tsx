@@ -6,7 +6,7 @@ import { identifiedRef, isIdentified } from '@/lib/identify_codes';
 import { readingText } from '@/lib/sensor_value_format';
 import { drivingRefs } from '@/lib/driving_refs';
 import { useIdentifiedCatalog } from '@/hooks/useIdentifiedCatalog';
-import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
+import { useLivePins } from '@/hooks/useLivePins';
 import { useLiveReadings } from '@/hooks/useLiveReadings';
 import { usePollingActive } from '@/hooks/usePollingActive';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
@@ -52,7 +52,7 @@ export function DrivingView({ refs, readings }: { refs: readonly string[]; readi
  */
 export function DrivingPanel(): React.JSX.Element {
   const { sensors } = useIdentifiedCatalog();
-  const { pinned } = usePinnedWidgets();
+  const { large: pinned } = useLivePins(); // SPEC 0074: large pins first
   const identified = useMemo(() => sensors.filter(isIdentified).map(identifiedRef), [sensors]);
   const refs = useMemo(() => drivingRefs(pinned, identified, DRIVING_VALUES), [pinned, identified]);
   const pollingActive = usePollingActive();

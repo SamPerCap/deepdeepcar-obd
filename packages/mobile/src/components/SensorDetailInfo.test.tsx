@@ -15,15 +15,27 @@ let mockList = buildExplorerItems(
   catalogIndex()
 );
 jest.mock('@/services/explorer_catalog', () => ({ loadExplorerItems: jest.fn(async () => mockList) }));
-const mockToggle = jest.fn();
-let mockPinned: string[] = [];
-jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: mockPinned, toggle: mockToggle, ready: true }) }));
+const mockPin = jest.fn(() => true);
+const mockUnpin = jest.fn();
+let mockLarge: string[] = [];
+let mockSmall: string[] = [];
+jest.mock('@/hooks/useLivePins', () => ({
+  useLivePins: () => ({
+    large: mockLarge,
+    small: mockSmall,
+    sizeOf: (r: string) => (mockLarge.includes(r) ? 'large' : mockSmall.includes(r) ? 'small' : undefined),
+    pin: mockPin,
+    unpin: mockUnpin,
+    toggleSmall: jest.fn()
+  })
+}));
 jest.mock('@/services/pedal_calibration_repository', () => ({
   loadPedalCalibrations: jest.fn(async () => ({ 'PID:49': { minSeen: 14.1, maxSeen: 72.9 } })),
   savePedalCalibrations: jest.fn(async () => undefined),
 }));
 
-import { SensorDetailInfo, pinAction } from './SensorDetailInfo';
+import { SensorDetailInfo } from './SensorDetailInfo';
+import { pinChoices } from './LivePinControl';
 
 type Node = string | { children?: Node[] };
 const flatten = (n: Node): string => (typeof n === 'string' ? n : (n.children ?? []).map(flatten).join(''));
@@ -38,8 +50,10 @@ async function renderInfo(props: React.ComponentProps<typeof SensorDetailInfo>):
 }
 
 beforeEach(() => {
-  mockToggle.mockClear();
-  mockPinned = [];
+  mockPin.mockClear();
+  mockUnpin.mockClear();
+  mockLarge = [];
+  mockSmall = [];
 });
 
 describe('SensorDetailInfo (SPEC 0073, AC5)', () => {
@@ -49,15 +63,18 @@ describe('SensorDetailInfo (SPEC 0073, AC5)', () => {
     expect(txt('detail-rate')).toContain('cada 1,0 s');
     expect(txt('detail-normal')).toContain('Por debajo de 6000 rpm. Revisar desde 6000 rpm; problema desde 7000 rpm.');
     expect(txt('detail-state')).toContain('Estado:');
-    expect(txt('detail-pin')).toBe('Añadir a telemetría');
-    fireEvent.press(screen.getByTestId('detail-pin'));
-    expect(mockToggle).toHaveBeenCalledWith('PID:0C');
+    expect(screen.getByTestId('detail-pin-none').props.accessibilityState).toMatchObject({ selected: true });
+    fireEvent.press(screen.getByTestId('detail-pin-large'));
+    expect(mockPin).toHaveBeenCalledWith('PID:0C', 'large');
+    fireEvent.press(screen.getByTestId('detail-pin-small'));
+    expect(mockPin).toHaveBeenCalledWith('PID:0C', 'small');
   });
 
   it('explains why a code is protected and does not offer the pin', async () => {
     await renderInfo({ sensorRef: 'DID:0020', slot: undefined });
     expect(txt('detail-reason')).toMatch(/acceso de seguridad/);
-    expect(screen.getByTestId('detail-pin').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('detail-pin-large').props.accessibilityState).toMatchObject({ disabled: true });
+    expect(screen.getByTestId('detail-pin-small').props.accessibilityState).toMatchObject({ disabled: false });
   });
 
   it('pedal travel line with the stored calibration', async () => {
@@ -76,9 +93,18 @@ describe('SensorDetailInfo (SPEC 0073, AC5)', () => {
     expect(txt('detail-formula')).not.toBe('');
   });
 
-  it('pinAction labels', () => {
-    expect(pinAction(false, 'available')).toEqual({ label: 'Sin fórmula: no se puede añadir', disabled: true });
-    expect(pinAction(true, 'pinned')).toEqual({ label: 'Quitar de telemetría', disabled: false });
-    expect(pinAction(true, 'limit')).toEqual({ label: 'Telemetría llena (máx. 3)', disabled: true });
+  it('a large-pinned sensor shows «Grande» selected and «No» unpins it', async () => {
+    mockLarge = ['PID:0C', 'PID:05', 'PID:0D'];
+    await renderInfo({ sensorRef: 'PID:0C', slot: ok('PID:0C', 812, 'rpm') });
+    expect(screen.getByTestId('detail-pin-large').props.accessibilityState).toMatchObject({ selected: true, disabled: false });
+    fireEvent.press(screen.getByTestId('detail-pin-none'));
+    expect(mockUnpin).toHaveBeenCalledWith('PID:0C');
+  });
+
+  it('pinChoices: «Grande» disabled when 3 are large (unless this one), small needs a key (SPEC 0074)', () => {
+    expect(pinChoices('none', 3, true, true)[2]).toEqual({ key: 'large', label: 'Grande (máx. 3)', disabled: true });
+    expect(pinChoices('large', 3, true, true)[2]).toEqual({ key: 'large', label: 'Grande', disabled: false });
+    expect(pinChoices('small', 1, true, false).map((c) => c.disabled)).toEqual([false, false, true]);
+    expect(pinChoices('none', 0, false, false).map((c) => c.disabled)).toEqual([false, true, true]);
   });
 });

@@ -20,13 +20,3 @@ export async function loadExplorerFavorites(): Promise<string[]> {
     return [];
   }
 }
-
-/** Write-through; a failure is logged and the UI continues with the in-memory state. */
-export async function saveExplorerFavorites(keys: readonly string[]): Promise<void> {
-  try {
-    await initConnectionTables();
-    await execAsync(`INSERT OR REPLACE INTO ${APP_META_TABLE} (key, value) VALUES (?, ?)`, [FAVORITES_KEY, JSON.stringify(keys)]);
-  } catch (error) {
-    logWarn('explorer_favorites', 'save failed', { error: String(error) });
-  }
-}

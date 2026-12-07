@@ -17,7 +17,7 @@ export type MainNavTarget = 'Home' | 'Health' | 'Explorer' | 'Settings';
 export const NAV_LABEL_MAX_SCALE = 1.15;
 
 export const MAIN_NAV_ITEMS: ReadonlyArray<{ key: MainNavTarget; label: string; icon: IconName; iconActive: IconName }> = [
-  { key: 'Home', label: 'Inicio', icon: 'home-outline', iconActive: 'home' },
+  { key: 'Home', label: 'En vivo', icon: 'speedometer-outline', iconActive: 'speedometer' },
   { key: 'Health', label: 'Coche', icon: 'car-outline', iconActive: 'car' },
   { key: 'Explorer', label: 'Datos', icon: 'list-outline', iconActive: 'list' },
   { key: 'Settings', label: 'Ajustes', icon: 'settings-outline', iconActive: 'settings' },

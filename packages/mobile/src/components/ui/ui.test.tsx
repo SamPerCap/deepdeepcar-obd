@@ -61,10 +61,10 @@ describe('common components (UI step 7)', () => {
     expect(iconName('main-nav-Explorer-icon')).toBe('list-outline');
   });
 
-  it('SPEC 0072 AC1: four tabs in the order Inicio, Coche, Datos, Ajustes', () => {
+  it('SPEC 0072 AC1: four tabs in the order En vivo, Coche, Datos, Ajustes', () => {
     render(<MainNavBar current="Home" onNavigate={jest.fn()} />);
     const tabs = screen.getByTestId('main-nav').props.children as ReadonlyArray<{ key: string }>;
     expect(tabs.map((t) => t.key)).toEqual(['Home', 'Health', 'Explorer', 'Settings']);
-    for (const label of ['Inicio', 'Coche', 'Datos', 'Ajustes']) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ['En vivo', 'Coche', 'Datos', 'Ajustes']) expect(screen.getByText(label)).toBeTruthy();
   });
 });

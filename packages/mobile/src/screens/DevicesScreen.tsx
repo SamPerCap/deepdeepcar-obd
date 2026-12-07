@@ -213,7 +213,7 @@ export function DevicesScreen(): React.JSX.Element {
         setDialog({
           variant: 'success',
           title: 'Conexión correcta',
-          message: `Conectado a ${label}. Vuelve a Inicio y pulsa «Leer averías» o abre «En vivo».`
+          message: `Conectado a ${label}. Abre «En vivo» para ver tus datos fijados o «Coche» para leer averías.`
         });
       } catch (error) {
         setActiveSession(null);

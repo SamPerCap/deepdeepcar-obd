@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { PressableScale } from '@/components/ui/PressableScale';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { loadExplorerItems } from '@/services/explorer_catalog';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
-import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
+import { LivePinControl } from '@/components/LivePinControl';
 import { usePedalTravel } from '@/hooks/usePedalTravel';
 import { normalRangeText } from '@/lib/sensor_meaning';
-import { pinButtonState } from '@/lib/sensor_display_catalog';
+import { parseSensorKey } from '@/core/value_objects/sensor_definition';
 import { fuelCompanion, fuelCrossCheckText, ENGINE_FUEL_REF } from '@/lib/fuel_crosscheck';
 import {
   deriveState,
@@ -20,19 +19,11 @@ import {
   type ExplorerItem,
   type ReadSlot,
 } from '@/lib/explorer_view';
-import { colors, radii, spacing, touch, typography } from '@/theme/tokens';
+import { colors, radii, spacing, typography } from '@/theme/tokens';
 
 /** Decoded value of a slot, null when there is none (failed, raw bytes or not read yet). */
 export function slotValue(slot: ReadSlot | undefined): number | null {
   return slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null;
-}
-
-/** Pin button label and whether it is disabled (same rules as the pre-0073 detail sheet). */
-export function pinAction(canPin: boolean, state: ReturnType<typeof pinButtonState>): { label: string; disabled: boolean } {
-  if (!canPin) return { label: 'Sin fórmula: no se puede añadir', disabled: true };
-  if (state === 'pinned') return { label: 'Quitar de telemetría', disabled: false };
-  if (state === 'limit') return { label: 'Telemetría llena (máx. 3)', disabled: true };
-  return { label: 'Añadir a telemetría', disabled: false };
 }
 
 function Field({ label, value, testID }: { label: string; value: string; testID?: string }): React.JSX.Element {
@@ -60,7 +51,6 @@ export interface SensorDetailInfoProps {
  */
 export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetailInfoProps): React.JSX.Element {
   const [item, setItem] = useState<ExplorerItem | undefined>(undefined);
-  const { pinned, toggle } = usePinnedWidgets();
 
   useEffect(() => {
     let alive = true;
@@ -82,8 +72,9 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
   const fuelText = fuelCompanion(sensorRef)
     ? fuelCrossCheckText(slotValue(engineIsThis ? slot : companionSlot), slotValue(engineIsThis ? companionSlot : slot))
     : null;
-  const canPin = definition !== undefined && (item === undefined || item.support === 'SUPPORTED');
-  const pin = pinAction(canPin, pinButtonState(sensorRef, pinned));
+  // SPEC 0074: large needs a formula and a supported code; small only a canonical key.
+  const canPinLarge = definition !== undefined && (item === undefined || item.support === 'SUPPORTED');
+  const canPinSmall = parseSensorKey(sensorRef) !== null;
 
   return (
     <View testID="sensor-detail-info" style={styles.wrap}>
@@ -110,16 +101,7 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
           ) : null}
         </View>
       ) : null}
-      <PressableScale
-        testID="detail-pin"
-        accessibilityRole="button"
-        accessibilityState={{ disabled: pin.disabled }}
-        disabled={pin.disabled}
-        onPress={() => toggle(sensorRef)}
-        style={[styles.action, !pin.disabled && styles.actionPrimary, pin.disabled && styles.actionDisabled]}
-      >
-        <Text style={styles.actionText}>{pin.label}</Text>
-      </PressableScale>
+      <LivePinControl sensorRef={sensorRef} canPinSmall={canPinSmall} canPinLarge={canPinLarge} />
       <SectionHeader icon="code-slash-outline" title="Detalle técnico" />
       <View style={styles.fields}>
         <Field label="Código" value={item ? `${item.label}${definition?.odxId ? ` (${definition.odxId})` : ''}` : sensorRef} />
@@ -143,8 +125,4 @@ const styles = StyleSheet.create({
   field: { gap: 2 },
   fieldLabel: { color: colors.muted, fontSize: typography.caption },
   fieldValue: { color: colors.fg, fontSize: typography.body },
-  action: { minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: spacing.md },
-  actionPrimary: { borderColor: colors.accent, backgroundColor: colors.accentDim },
-  actionDisabled: { opacity: 0.5 },
-  actionText: { color: colors.fg, fontSize: typography.body, fontWeight: '600' },
 });

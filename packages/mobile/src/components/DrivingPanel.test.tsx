@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react-native';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 
 let mockPinned: string[] = [];
-jest.mock('@/hooks/usePinnedWidgets', () => ({ usePinnedWidgets: () => ({ pinned: mockPinned, toggle: jest.fn(), ready: true }) }));
+jest.mock('@/hooks/useLivePins', () => ({ useLivePins: () => ({ large: mockPinned, small: [] }) }));
 let mockReadings: Record<string, unknown> = {};
 const mockUseLiveReadings = jest.fn((..._a: unknown[]) => mockReadings);
 jest.mock('@/hooks/useLiveReadings', () => ({ useLiveReadings: (...a: unknown[]) => mockUseLiveReadings(...a) }));
