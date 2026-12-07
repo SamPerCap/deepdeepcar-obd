@@ -32,6 +32,13 @@ export interface DidSweepPorts {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
   now(): number;
   log?(message: string, meta: Record<string, unknown>): void;
+  /**
+   * SPEC 0071 RF4: pause between DIDs (and after each chunk) decided by the bus pacer; replaces the
+   * fixed `delayMs` sleep. Absent = SPEC 0065 behaviour.
+   */
+  pace?(signal?: AbortSignal): Promise<void>;
+  /** SPEC 0071 RF4: give the transport mutex back before a write, a back-off or a 10 03 (no-op when not held). */
+  release?(): void;
 }
 
 export interface SweepProgressEvent {
@@ -52,6 +59,10 @@ export interface DidSweepOptions {
   readonly backoffMs: number;
   readonly signal?: AbortSignal;
   readonly onProgress?: (event: SweepProgressEvent) => void;
+  /** SPEC 0071 RF2: NO_RESPONSE answers in a row that end the run as `silent` (absent = never). */
+  readonly silentRun?: number;
+  /** SPEC 0071 RF2: units known to stay quiet while the bus answers: their NO_RESPONSE are recorded, never `silent`. */
+  readonly silentExempt?: ReadonlySet<string>;
 }
 
 export interface DidSweepResult {
@@ -60,6 +71,13 @@ export interface DidSweepResult {
   readonly hits: number;
   /** Units skipped because the adapter cannot address them (no receive filter). */
   readonly skippedUnits: readonly string[];
+  /** SPEC 0071 RF2: ended by a run of NO_RESPONSE (ignition off); those answers were not recorded. */
+  readonly silent?: boolean;
+  /** SPEC 0071 RF2: the unit that went silent. */
+  readonly silentEcu?: string;
+  /** SPEC 0071 RF2: DIDs that got any answer but NO_RESPONSE in this run (the bus was alive). */
+  /** Units that gave at least one answer (positive or negative) in this run. */
+  readonly answeredUnits?: string[];
 }
 
 const NRC_OUT_OF_RANGE = 0x31;
@@ -71,6 +89,8 @@ const TIMEOUTS_BEFORE_BACKOFF = 3;
 class UnitUnreachable extends Error {}
 /** Aborted during a back-off: the DID is left unprobed (not recorded), so a resume asks it again. */
 class SweepStopped extends Error {}
+/** SPEC 0071 RF2: a run of NO_RESPONSE (ignition off): the run ends, the trailing no-responses are dropped. */
+class SweepSilent extends Error {}
 
 /** Outcome of one bus exchange, before any retry. */
 type Attempt = { kind: 'result'; result: SweepDidResult } | { kind: 'busy' } | { kind: 'timeout' };
@@ -79,6 +99,12 @@ class SweepRun {
   private requests = 0;
   private totalHits = 0;
   private consecutiveTimeouts = 0;
+  private consecutiveSilent = 0;
+  private silent = false;
+  private silentEcu: string | null = null;
+  private readonly answeredUnits = new Set<string>();
+  private reprobing = false;
+  private lastEcu: string | null = null;
   /** Per unit: result of this run's single 10 03 attempt (absent = not tried). */
   private readonly extendedAccepted = new Map<string, boolean>();
   private readonly skipped = new Set<string>();
@@ -101,15 +127,29 @@ class SweepRun {
   }
 
   async run(plan: readonly SweepChunk[]): Promise<DidSweepResult> {
-    for (const chunk of plan) {
-      if (this.aborted) break;
-      if (this.skipped.has(chunk.ecu)) continue;
-      await this.runChunk(chunk);
+    try {
+      for (const chunk of plan) {
+        if (this.aborted || this.silent) break;
+        if (this.skipped.has(chunk.ecu)) continue;
+        await this.runChunk(chunk);
+      }
+    } finally {
+      this.ports.release?.();
     }
-    return { cancelled: this.aborted, requests: this.requests, hits: this.totalHits, skippedUnits: [...this.skipped] };
+    const result = { cancelled: this.aborted, requests: this.requests, hits: this.totalHits, skippedUnits: [...this.skipped], answeredUnits: [...this.answeredUnits] };
+    return this.silent ? { ...result, silent: true, silentEcu: this.silentEcu ?? undefined } : result;
+  }
+
+  /** Pause between two DIDs: the pacer when wired (SPEC 0071), else the fixed delay. */
+  private gap(): Promise<void> {
+    return this.ports.pace ? this.ports.pace(this.opts.signal) : this.ports.sleep(this.opts.delayMs, this.opts.signal);
   }
 
   private async runChunk(chunk: SweepChunk): Promise<void> {
+    if (chunk.ecu !== this.lastEcu) {
+      this.consecutiveSilent = 0; // a silent run belongs to one unit
+      this.lastEcu = chunk.ecu;
+    }
     const started = this.ports.now();
     const results: SweepDidResult[] = [];
     try {
@@ -118,10 +158,11 @@ class SweepRun {
         this.emit(chunk.ecu, didHex(did));
         results.push(await this.probe(chunk.ecu, did));
         this.unit(chunk.ecu).done++;
-        if (i < chunk.ids.length - 1 && !this.aborted) await this.ports.sleep(this.opts.delayMs, this.opts.signal);
+        if (i < chunk.ids.length - 1 && !this.aborted) await this.gap();
       }
       if (!this.aborted) await this.reprobeProtected(chunk.ecu, results);
     } catch (error) {
+      this.ports.release?.();
       if (error instanceof UnitUnreachable) {
         this.skipped.add(chunk.ecu);
         this.ports.log?.('unit skipped: the adapter cannot address it', { ecu: chunk.ecu });
@@ -131,10 +172,27 @@ class SweepRun {
         await this.persist(chunk, results, started);
         return;
       }
+      if (error instanceof SweepSilent) {
+        this.silent = true;
+        this.silentEcu = chunk.ecu;
+        let dropped = 0;
+        // Only the silent run's own answers (the main loop's tail), never results a re-probe left in place.
+        const limit = this.reprobing ? 0 : Math.max(0, (this.opts.silentRun ?? 1) - 1);
+        while (dropped < limit && results.length > 0 && results[results.length - 1].status === 'NO_RESPONSE') {
+          results.pop();
+          dropped++;
+        }
+        this.unit(chunk.ecu).done = Math.max(0, this.unit(chunk.ecu).done - dropped);
+        this.ports.log?.('sweep stopped: no answers in a row (ignition off?)', { ecu: chunk.ecu, run: this.opts.silentRun });
+        await this.persist(chunk, results, started);
+        return;
+      }
       await this.persist(chunk, results, started); // link loss: keep what was probed, resumable
       throw error;
     }
+    this.ports.release?.();
     await this.persist(chunk, results, started);
+    if (this.ports.pace && !this.aborted) await this.ports.pace(this.opts.signal);
   }
 
   private async persist(chunk: SweepChunk, results: readonly SweepDidResult[], started: number): Promise<void> {
@@ -162,13 +220,19 @@ class SweepRun {
   private async reprobeProtected(ecu: string, results: SweepDidResult[]): Promise<void> {
     const protectedIdx = results.map((r, i) => (isProtectedResult(r) ? i : -1)).filter((i) => i >= 0);
     if (protectedIdx.length === 0 || this.ports.sessionOf(ecu) === '03') return;
+    this.ports.release?.(); // the 10 03 is an `interactive` op: holding the burst lease would deadlock
     if (!this.extendedAccepted.has(ecu)) this.extendedAccepted.set(ecu, await this.ports.openExtendedSession(ecu));
     if (!this.extendedAccepted.get(ecu)) return;
-    for (const i of protectedIdx) {
-      if (this.aborted) return;
-      await this.ports.sleep(this.opts.delayMs, this.opts.signal);
-      if (this.aborted) return;
-      results[i] = await this.probe(ecu, results[i].did);
+    this.reprobing = true;
+    try {
+      for (const i of protectedIdx) {
+        if (this.aborted) return;
+        await this.gap();
+        if (this.aborted) return;
+        results[i] = await this.probe(ecu, results[i].did);
+      }
+    } finally {
+      this.reprobing = false;
     }
   }
 
@@ -176,16 +240,31 @@ class SweepRun {
   private async probe(ecu: string, did: number): Promise<SweepDidResult> {
     const session = this.ports.sessionOf(ecu);
     const first = await this.attempt(ecu, did, session);
-    if (first.kind === 'result') return first.result;
+    if (first.kind === 'result') return this.watchSilence(ecu, first.result);
     if (first.kind === 'timeout' && this.consecutiveTimeouts < TIMEOUTS_BEFORE_BACKOFF) {
-      return { did, status: 'NO_RESPONSE', session };
+      return this.watchSilence(ecu, { did, status: 'NO_RESPONSE', session });
     }
     this.consecutiveTimeouts = 0;
+    this.ports.release?.();
     await this.ports.sleep(this.opts.backoffMs, this.opts.signal);
     if (this.aborted) throw new SweepStopped();
     const second = await this.attempt(ecu, did, session);
     if (second.kind === 'result') return second.result;
     return { did, status: 'ERROR', session, error: second.kind };
+  }
+
+  /** SPEC 0071 RF2: counts NO_RESPONSE in a row; the `silentRun`-th ends the run. */
+  private watchSilence(ecu: string, result: SweepDidResult): SweepDidResult {
+    if (result.status !== 'NO_RESPONSE') {
+      this.consecutiveSilent = 0;
+      this.answeredUnits.add(ecu);
+      return result;
+    }
+    if (this.opts.silentExempt?.has(ecu)) return result;
+    this.consecutiveSilent++;
+    const limit = this.opts.silentRun;
+    if (limit !== undefined && this.consecutiveSilent >= limit) throw new SweepSilent();
+    return result;
   }
 
   private async attempt(ecu: string, did: number, session: SweepSession): Promise<Attempt> {

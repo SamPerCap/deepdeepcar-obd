@@ -248,3 +248,23 @@ describe('ThroughputMeter signals vs requests (SPEC 0070)', () => {
   });
 });
 
+
+describe('SPEC 0071 maxLag', () => {
+  it('worst lateness of a tier in periods; never-read and skipped signals ignored', () => {
+    const s = new TripScheduler([
+      { ref: 'PID:0C', tier: 'fast' },
+      { ref: 'PID:0D', tier: 'fast' },
+      { ref: 'PID:05', tier: 'medium' }
+    ]);
+    s.setPeriods({ fast: 1000, medium: 7500, slow: 60_000 });
+    expect(s.maxLag(5000)).toBe(0); // nothing read yet
+    s.markRead('PID:0C', 0); // due 1000
+    s.markRead('PID:0D', 2000); // due 3000
+    s.markRead('PID:05', 0); // due 7500
+    expect(s.maxLag(2500)).toBe(1.5);
+    expect(s.maxLag(500)).toBe(0);
+    s.skip('PID:0C');
+    expect(s.maxLag(4000)).toBe(1);
+    expect(s.maxLag(30_000, 'medium')).toBe(3);
+  });
+});

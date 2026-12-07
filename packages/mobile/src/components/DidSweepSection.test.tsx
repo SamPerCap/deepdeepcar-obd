@@ -1,164 +1,184 @@
-/** SPEC 0065 RF6 / AC6 / AC7 — «Exploración de centralitas»: units, estimates, progress, driving pause. */
+/** SPEC 0065 RF6 / SPEC 0071 AC7 — «Exploración de centralitas» and the Home summary line. */
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logDecision: jest.fn() }));
-jest.mock('expo-keep-awake', () => ({ activateKeepAwakeAsync: jest.fn(async () => undefined), deactivateKeepAwake: jest.fn() }));
-jest.mock('@/services/health_actions', () => ({ presentUnits: jest.fn(async () => ['7E0', '714']) }));
-const mockProgress = jest.fn(async (): Promise<unknown[]> => []);
-jest.mock('@/services/did_sweep_repository', () => ({ loadSweepProgress: () => mockProgress() }));
-const mockStart = jest.fn(async () => null);
-const mockCancel = jest.fn();
-jest.mock('@/services/did_sweep_runner', () => {
-  const actual = jest.requireActual('@/config/did_sweep_ranges');
-  return {
-    startDidSweep: (...args: unknown[]) => mockStart(...(args as [])),
-    cancelDidSweep: (...args: unknown[]) => mockCancel(...(args as [])),
-    sweepRanges: (units: string[]) => Object.fromEntries(units.map((u) => [u, actual.defaultRangesFor(u)]))
-  };
-});
+const mockPause = jest.fn();
+const mockResume = jest.fn(async () => undefined);
+const mockSetEnabled = jest.fn(async () => undefined);
+jest.mock('@/services/did_sweep_background', () => ({
+  pauseBackgroundSweep: () => mockPause(),
+  resumeBackgroundSweep: (...args: unknown[]) => mockResume(...(args as [])),
+  setBackgroundSweepEnabled: (...args: unknown[]) => mockSetEnabled(...(args as [])),
+  refreshSweepOverview: jest.fn(async () => undefined)
+}));
+const mockReset = jest.fn(async () => undefined);
+jest.mock('@/services/did_sweep_repository', () => ({ resetSweepUnit: (...args: unknown[]) => mockReset(...(args as [])) }));
+const mockSetOrder = jest.fn(async () => undefined);
+jest.mock('@/services/did_sweep_settings', () => ({ setSweepOrder: (...args: unknown[]) => mockSetOrder(...(args as [])) }));
 
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { DidSweepSection } from '@/components/DidSweepSection';
-import { useDidSweepStore } from '@/store/did_sweep_store';
+import { DidSweepSection, MAX_LISTED_HITS } from '@/components/DidSweepSection';
+import { SweepSummaryLine } from '@/components/SweepSummaryLine';
+import { useDidSweepStore, type SweepOverview } from '@/store/did_sweep_store';
 import { useDeviceStore } from '@/store/device_store';
 import { useDrivingStore } from '@/store/driving_store';
-import { useCopilotStore } from '@/store/copilot_store';
+import { unitProgress } from '@/lib/did_sweep_progress';
+import type { SweepProgress } from '@/application/services/did_sweep_plan';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 
 const fakeSession = {} as VgateStack;
+/** Text of a <Text> element (children joined). */
+const textOf = (el: { props: { children?: unknown } }): string => {
+  const c = el.props.children;
+  return Array.isArray(c) ? c.join('') : String(c);
+};
+const row = (ecu: string, start: number, doneUntil: number): SweepProgress => ({ ecu, start, end: start | 0xff, doneUntil, startedAt: 1, updatedAt: 2 });
+const hit = (did: number) => ({ ecu: '714', did: did.toString(16).toUpperCase().padStart(4, '0'), hex: '0102030405060708090A', session: '01' as const });
+
+const OVERVIEW: SweepOverview = {
+  present: ['7E0', '714'],
+  progress: [row('714', 0x1000, 0x10ff), row('714', 0x2000, 0x207f), row('7E0', 0x1000, 0x10ff)],
+  hits: Array.from({ length: MAX_LISTED_HITS + 2 }, (_, i) => hit(0x1000 + i)),
+  order: ['714'],
+  enabled: true
+};
+
+function setOverview(o: SweepOverview = OVERVIEW, extra: Partial<ReturnType<typeof useDidSweepStore.getState>> = {}): void {
+  act(() => useDidSweepStore.setState({ overview: o, running: false, runningEcu: null, units: {}, pauseReason: null, message: null, ...extra }));
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockProgress.mockResolvedValue([]);
   act(() => {
     useDeviceStore.setState({ activeSession: fakeSession });
-    useDidSweepStore.setState({ running: false, units: {}, summaries: [], message: null });
     useDrivingStore.getState().reset();
   });
+  setOverview();
 });
 afterEach(() => {
   act(() => {
     useDeviceStore.setState({ activeSession: null });
     useDrivingStore.getState().reset();
-    useCopilotStore.setState({ enabled: false });
   });
 });
 
 describe('DidSweepSection', () => {
-  it('lists present units with planned requests and an estimate; «Explorar» starts the selected units', async () => {
+  it('one row per unit in sweep order with %, hits and state', () => {
     render(<DidSweepSection />);
-    expect(await screen.findByTestId('did-sweep-unit-714')).toBeTruthy();
-    expect(screen.getByText(/1662 códigos por revisar · ≈ 3 min \(estimado\)/)).toBeTruthy();
-    fireEvent.press(screen.getByTestId('did-sweep-check-7E0'));
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).toHaveBeenCalledWith(['714'], { rescan: false, custom: [] });
+    const cuadro = unitProgress('714', OVERVIEW.progress).pct;
+    const motor = unitProgress('7E0', OVERVIEW.progress).pct;
+    expect(textOf(screen.getByTestId('did-sweep-row-text-714'))).toBe(`${cuadro} % · ${MAX_LISTED_HITS + 2} resp. · En curso`);
+    expect(textOf(screen.getByTestId('did-sweep-row-text-7E0'))).toBe(`${motor} % · 0 resp. · En curso`);
+    expect(screen.queryByTestId('did-sweep-detail-714')).toBeNull();
   });
 
-  it('with stored progress offers «Continuar» and «Empezar de cero»', async () => {
-    mockProgress.mockResolvedValue([{ ecu: '714', start: 0x1000, end: 0x10ff, doneUntil: 0x10ff, startedAt: 1, updatedAt: 2 }]);
+  it('expanding a unit shows at most 12 hits, the per-range summary and its controls', () => {
     render(<DidSweepSection />);
-    expect(await screen.findByText('Continuar')).toBeTruthy();
-    expect(screen.getByText(/1406 códigos por revisar/)).toBeTruthy();
-    fireEvent.press(screen.getByTestId('did-sweep-rescan'));
-    expect(mockStart).toHaveBeenCalledWith(['7E0', '714'], { rescan: true, custom: [] });
+    fireEvent.press(screen.getByTestId('did-sweep-row-714'));
+    expect(screen.getByText('0x1000: 0102030405060708…')).toBeTruthy();
+    expect(screen.getByText('y 2 más')).toBeTruthy();
+    expect(screen.getByText('0x1000-0x10FF: 100 %, 14 respuestas')).toBeTruthy();
+    expect(screen.getByText('0x2000-0x20FF: 50 %')).toBeTruthy();
+    expect(textOf(screen.getByTestId('did-sweep-ranges-714'))).toBe('0 rangos completos sin respuestas · 5 sin empezar');
+    fireEvent.press(screen.getByTestId('did-sweep-first-714'));
+    fireEvent.press(screen.getByTestId('did-sweep-reset-714'));
+    expect(mockSetOrder).toHaveBeenCalledWith(['714']);
+    expect(mockReset).toHaveBeenCalledWith('seat-ibiza-6f', '714');
   });
 
-  it('a custom range is validated and passed to the sweep', async () => {
+  it('«Reiniciar» resumes the background sweep so the reset unit is picked up again', async () => {
     render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-ecu'), '714');
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-start'), '3000');
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-end'), '4000');
-    fireEvent.press(screen.getByTestId('did-sweep-range-add'));
-    expect(screen.getByText('Como máximo 4096 códigos por rango.')).toBeTruthy();
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-end'), '30FF');
-    fireEvent.press(screen.getByTestId('did-sweep-range-add'));
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).toHaveBeenCalledWith(['7E0', '714'], { rescan: false, custom: [{ ecu: '714', start: 0x3000, end: 0x30ff }] });
-  });
-
-  it('shows per-unit progress, the current DID and chunk summaries while running', async () => {
-    render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    act(() =>
-      useDidSweepStore.setState({
-        running: true,
-        units: { '714': { done: 300, total: 1662, hits: 2, currentDid: '2203' } },
-        summaries: ['Cuadro · 0x2200-0x22FF: 1 respuesta, 255 no compatibles, 0 protegidos']
-      })
-    );
-    expect(screen.getByTestId('did-sweep-progress-text-714').props.children).toBe('300/1662 · 2 respuestas · 0x2203');
-    expect(screen.getByTestId('did-sweep-summary-0')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('did-sweep-cancel'));
-    expect(mockCancel).toHaveBeenCalledWith('user');
-  });
-
-  it('AC7: cannot start while driving; a running sweep pauses when driving starts; co-pilot mode lifts it', async () => {
-    render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    act(() => useDrivingStore.getState().updateSpeed(60));
-    expect(screen.getByTestId('did-sweep-driving')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('did-sweep-range-start')).toBeNull();
-
-    act(() => useDrivingStore.getState().reset());
-    act(() => useDidSweepStore.setState({ running: true }));
-    expect(mockCancel).not.toHaveBeenCalledWith('driving');
-    act(() => useDrivingStore.getState().updateSpeed(60));
-    expect(mockCancel).toHaveBeenCalledWith('driving');
-
-    mockCancel.mockClear();
-    act(() => {
-      useDrivingStore.getState().reset();
-      useCopilotStore.setState({ enabled: true });
+    fireEvent.press(screen.getByTestId('did-sweep-row-714'));
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('did-sweep-reset-714'));
     });
-    act(() => useDrivingStore.getState().updateSpeed(60));
-    expect(mockCancel).not.toHaveBeenCalledWith('driving');
+    expect(mockReset).toHaveBeenCalledWith('seat-ibiza-6f', '714');
+    expect(mockResume).toHaveBeenCalledWith();
   });
 
-  it('pauses the sweep when the screen unmounts', async () => {
-    const { unmount } = render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    unmount();
-    expect(mockCancel).toHaveBeenCalledWith('unmount');
-  });
-
-  it('a custom range must name a detected unit and selects it', async () => {
+  it('«Primero» on the engine puts it at the front of the stored order', () => {
     render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    fireEvent.press(screen.getByTestId('did-sweep-check-714'));
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-ecu'), '799');
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-start'), '3000');
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-end'), '30FF');
+    fireEvent.press(screen.getByTestId('did-sweep-row-7E0'));
+    fireEvent.press(screen.getByTestId('did-sweep-first-7E0'));
+    expect(mockSetOrder).toHaveBeenCalledWith(['7E0', '714']);
+  });
+
+  it('running: status with the unit and DID, «Pausar»; paused by the user: «Reanudar»', () => {
+    setOverview(OVERVIEW, { running: true, runningEcu: '714', units: { '714': { done: 3, total: 10, hits: 0, currentDid: '2081' } } });
+    const { unmount } = render(<DidSweepSection />);
+    expect(textOf(screen.getByTestId('did-sweep-status'))).toBe('Explorando Cuadro de instrumentos (714) · 0x2081');
+    fireEvent.press(screen.getByTestId('did-sweep-pause'));
+    expect(mockPause).toHaveBeenCalled();
+    unmount();
+    setOverview(OVERVIEW, { pauseReason: 'user' });
+    render(<DidSweepSection />);
+    expect(textOf(screen.getByTestId('did-sweep-status'))).toMatch(/En pausa hasta que pulses «Reanudar»/);
+    fireEvent.press(screen.getByTestId('did-sweep-start'));
+    expect(screen.getByText('Reanudar')).toBeTruthy();
+    expect(mockResume).toHaveBeenCalledWith();
+  });
+
+  it('the background switch saves the setting', () => {
+    render(<DidSweepSection />);
+    fireEvent(screen.getByTestId('did-sweep-background'), 'valueChange', false);
+    expect(mockSetEnabled).toHaveBeenCalledWith(false);
+  });
+
+  it('a custom range starts at once; an invalid one shows the Spanish reason', () => {
+    render(<DidSweepSection />);
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-ecu'), '7E0');
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-start'), '0000');
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-end'), '01FF');
+    fireEvent.press(screen.getByTestId('did-sweep-range-add'));
+    expect(mockResume).toHaveBeenCalledWith([{ ecu: '7E0', start: 0, end: 0x1ff }]);
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-ecu'), '746');
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-start'), '0000');
+    fireEvent.changeText(screen.getByTestId('did-sweep-range-end'), '00FF');
     fireEvent.press(screen.getByTestId('did-sweep-range-add'));
     expect(screen.getByText('Esa centralita no está entre las detectadas.')).toBeTruthy();
-    fireEvent.changeText(screen.getByTestId('did-sweep-range-ecu'), '714');
-    fireEvent.press(screen.getByTestId('did-sweep-range-add'));
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).toHaveBeenCalledWith(['7E0', '714'], { rescan: false, custom: [{ ecu: '714', start: 0x3000, end: 0x30ff }] });
   });
 
-  it('cannot start while discovery runs or when the stored progress cannot be read', async () => {
-    const { rerender } = render(<DidSweepSection discoveryRunning />);
-    await screen.findByTestId('did-sweep-unit-714');
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).not.toHaveBeenCalled();
-    mockProgress.mockRejectedValue(new Error('sql'));
-    rerender(<DidSweepSection />);
-    act(() => useDidSweepStore.setState({ running: true }));
-    act(() => useDidSweepStore.setState({ running: false }));
-    expect(await screen.findByTestId('did-sweep-load-error')).toBeTruthy();
-    expect(screen.getByTestId('did-sweep-unit-714')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).not.toHaveBeenCalled();
-  });
-
-  it('without a connection the start button is disabled', async () => {
-    act(() => useDeviceStore.setState({ activeSession: null }));
+  it('driving: no text fields (P1-17); disconnected: explore disabled', () => {
+    act(() => useDrivingStore.setState({ driving: true }));
+    const { unmount } = render(<DidSweepSection />);
+    expect(screen.queryByTestId('did-sweep-range-ecu')).toBeNull();
+    unmount();
+    act(() => {
+      useDrivingStore.getState().reset();
+      useDeviceStore.setState({ activeSession: null });
+    });
     render(<DidSweepSection />);
-    await screen.findByTestId('did-sweep-unit-714');
-    fireEvent.press(screen.getByTestId('did-sweep-start'));
-    expect(mockStart).not.toHaveBeenCalled();
-    expect(screen.getByText('Conecta el adaptador para explorar.')).toBeTruthy();
+    expect(screen.getByTestId('did-sweep-start').props.accessibilityState).toMatchObject({ disabled: true });
+  });
+
+  it('a unit not found by the last discovery is «No presente», without controls', () => {
+    setOverview({ ...OVERVIEW, progress: [...OVERVIEW.progress, row('715', 0x2300, 0x23ff)] });
+    render(<DidSweepSection />);
+    expect(textOf(screen.getByTestId('did-sweep-row-text-715'))).toMatch(/No presente/);
+    fireEvent.press(screen.getByTestId('did-sweep-row-715'));
+    expect(screen.queryByTestId('did-sweep-first-715')).toBeNull();
+  });
+});
+
+describe('SweepSummaryLine', () => {
+  it('one line while connected', () => {
+    render(<SweepSummaryLine />);
+    const cuadro = unitProgress('714', OVERVIEW.progress).pct;
+    const motor = unitProgress('7E0', OVERVIEW.progress).pct;
+    expect(textOf(screen.getByTestId('home-sweep-summary'))).toBe(`Exploración: Cuadro ${cuadro} % · Motor ${motor} %`);
+  });
+
+  it('nothing when disconnected, before the overview loads, or when every unit is complete and idle', () => {
+    act(() => useDeviceStore.setState({ activeSession: null }));
+    const { unmount } = render(<SweepSummaryLine />);
+    expect(screen.queryByTestId('home-sweep-summary')).toBeNull();
+    unmount();
+    act(() => useDeviceStore.setState({ activeSession: fakeSession, }));
+    act(() => useDidSweepStore.setState({ overview: null }));
+    const second = render(<SweepSummaryLine />);
+    expect(screen.queryByTestId('home-sweep-summary')).toBeNull();
+    second.unmount();
+    setOverview({ ...OVERVIEW, present: ['712'], progress: [row('712', 0x1800, 0x18ff), { ...row('712', 0xf180, 0xf1ff), end: 0xf1ff }, row('712', 0x0400, 0x04ff), row('712', 0x0600, 0x06ff)] });
+    render(<SweepSummaryLine />);
+    expect(screen.queryByTestId('home-sweep-summary')).toBeNull();
   });
 });

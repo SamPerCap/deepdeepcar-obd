@@ -92,8 +92,9 @@ export const KEEP_ALIVE_RUNNER: TransportRunner = (op) => enqueueTransportOp(op,
  * discovery scanners against this same mutex — the scanners do not know
  * the queue (DRY decision §0.6); discovery_runner wraps what it injects into them.
  */
-export type TransportPriority = 'alert' | 'interactive' | 'live';
-const PRIORITY_RANK: Readonly<Record<TransportPriority, number>> = { alert: 0, interactive: 1, live: 2 };
+export type TransportPriority = 'alert' | 'interactive' | 'live' | 'background';
+/** SPEC 0071: `background` (the DID sweep) only gets the bus when nothing else is queued. */
+const PRIORITY_RANK: Readonly<Record<TransportPriority, number>> = { alert: 0, interactive: 1, live: 2, background: 3 };
 
 interface PendingOp {
   readonly rank: number;
@@ -110,6 +111,17 @@ interface PendingOp {
 const pendingOps: PendingOp[] = [];
 let opRunning = false;
 let opSeq = 0;
+/** SPEC 0071 RF4: when an operation other than `background` last ended (0 = never). */
+let lastForegroundOpAt = 0;
+
+/** SPEC 0071 RF4: another feature (poller, screen, trip) used the bus within `windowMs`. */
+export function foregroundBusWithin(windowMs: number, now: number = Date.now()): boolean {
+  return pendingForeground() || (lastForegroundOpAt > 0 && now - lastForegroundOpAt < windowMs);
+}
+
+function pendingForeground(): boolean {
+  return pendingOps.some((p) => p.rank < PRIORITY_RANK.background);
+}
 
 function pumpTransportQueue(): void {
   if (opRunning) return;
@@ -133,6 +145,7 @@ export function enqueueTransportOp<T>(op: () => Promise<T>, priority: TransportP
           result = Promise.reject(error);
         }
         result.then(resolve, reject).then(() => {
+          if (entry.rank < PRIORITY_RANK.background) lastForegroundOpAt = Date.now();
           opRunning = false;
           pumpTransportQueue();
         });

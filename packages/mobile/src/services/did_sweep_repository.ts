@@ -190,3 +190,15 @@ export async function loadSweepExport(vehicleId: string): Promise<SweepExport> {
   );
   return { runs: runs.map(toRunRow), chunks: chunks.map(toChunkRow), hits: hits.map(toHitRow) };
 }
+
+/**
+ * SPEC 0071 RF6: «Reiniciar» a unit — its progress and chunk statistics are deleted, so the next run
+ * sweeps it again; its hits stay (they are discovered data, refreshed on the next answer).
+ */
+export async function resetSweepUnit(vehicleId: string, ecu: string): Promise<void> {
+  await initConnectionTables();
+  await execBatchAsync([
+    { sql: `DELETE FROM ${DID_SWEEP_PROGRESS_TABLE} WHERE vehicle_id = ? AND ecu = ?`, params: [vehicleId, ecu.toUpperCase()] },
+    { sql: `DELETE FROM ${DID_SWEEP_CHUNKS_TABLE} WHERE vehicle_id = ? AND ecu = ?`, params: [vehicleId, ecu.toUpperCase()] }
+  ]);
+}

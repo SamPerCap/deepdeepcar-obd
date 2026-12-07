@@ -223,4 +223,67 @@ describe('SPEC 0065 AC3 cancel and resume', () => {
     expect(last).toMatchObject({ ecu: '714', done: 4, total: 4, hits: 1, currentDid: null });
     expect(last.chunk?.stats.positive).toBe(1);
   });
+
+  describe('SPEC 0071', () => {
+    const noData = (): Error => new Elm327Error('NO DATA');
+
+    it('RF2: a run of NO_RESPONSE ends the sweep as silent without recording those answers', async () => {
+      const answers: Record<number, Answer> = { 0x1100: pos(0x1100, 1) };
+      for (let d = 0x1103; d <= 0x11ff; d++) answers[d] = noData;
+      const bus = new FakeBus({ '7E0': answers });
+      const res = await runDidSweep(bus.ports(), plan1('7E0', 0x1100, 0x11ff), { ...OPTS, silentRun: 8 });
+      expect(res).toMatchObject({ silent: true, cancelled: false, hits: 1 });
+      expect(bus.calls).toHaveLength(3 + 8); // stops at the 8th NO DATA in a row
+      expect(bus.records).toHaveLength(1);
+      expect(bus.records[0]).toMatchObject({ doneUntil: 0x1102 });
+      expect(bus.records[0].stats.noResponse).toBe(0);
+      // the resume asks the silent DIDs again
+      expect(planSweep(['7E0'], { '7E0': [{ start: 0x1100, end: 0x11ff }] }, bus.progress())[0].ids[0]).toBe(0x1103);
+    });
+
+    it('RF2: fewer NO_RESPONSE than the limit are recorded and the run goes on', async () => {
+      const bus = new FakeBus({ '7E0': { 0x1101: noData, 0x1102: noData, 0x1103: pos(0x1103, 2) } });
+      const res = await runDidSweep(bus.ports(), plan1('7E0', 0x1100, 0x1105), { ...OPTS, silentRun: 3 });
+      expect(res.silent).toBeUndefined();
+      expect(bus.records[0].stats.noResponse).toBe(2);
+    });
+
+    it('RF4: pace replaces the fixed delay and runs after each chunk; the lease is released before writes, back-offs and 10 03', async () => {
+      const bus = new FakeBus({ '7E0': { 0x1101: nrc(0x22), 0x1102: [nrc(0x21), pos(0x1102, 1)] } });
+      const log: string[] = [];
+      const ports = bus.ports();
+      const save = ports.saveChunk;
+      const sleep = ports.sleep;
+      const open = ports.openExtendedSession;
+      const req = ports.request;
+      ports.request = (ecu, data) => {
+        log.push(`req ${data[2].toString(16)}`);
+        return req(ecu, data);
+      };
+      ports.saveChunk = (r) => {
+        log.push('save');
+        return save(r);
+      };
+      ports.sleep = (ms, signal) => {
+        log.push(`sleep ${ms}`);
+        return sleep(ms, signal);
+      };
+      ports.openExtendedSession = (ecu) => {
+        log.push('1003');
+        return open(ecu);
+      };
+      ports.pace = async () => void log.push('pace');
+      ports.release = () => void log.push('release');
+      await runDidSweep(ports, plan1('7E0', 0x1100, 0x1103), OPTS);
+      expect(log).toEqual([
+        'req 0', 'pace',
+        'req 1', 'pace',
+        'req 2', 'release', 'sleep 1000', 'req 2', 'pace',
+        'req 3',
+        'release', '1003', 'pace', 'req 1',
+        'release', 'save', 'pace',
+        'release'
+      ]);
+    });
+  });
 });

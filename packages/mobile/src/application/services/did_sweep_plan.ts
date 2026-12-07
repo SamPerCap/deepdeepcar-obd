@@ -1,4 +1,5 @@
 import {
+  DEFAULT_SWEEP_ORDER,
   EXCLUDED_SWEEP_DIDS,
   MAX_CUSTOM_RANGE_DIDS,
   SWEEP_CHUNK_DIDS,
@@ -158,3 +159,28 @@ export function formatSweepEstimate(seconds: number): string {
 
 /** 4-hex uppercase form of a DID ('00FF'). */
 export const didHex = (did: number): string => did.toString(16).toUpperCase().padStart(4, '0');
+
+/**
+ * SPEC 0071 RF5 — background order: the configured order first (default: small units, so they finish
+ * in early trips), then the remaining units by fewest pending DIDs, the engine last unless the order
+ * names it. Names not present are ignored; duplicates dropped.
+ */
+export function orderSweepUnits(
+  units: readonly string[],
+  remaining: Readonly<Record<string, number>>,
+  order: readonly string[] = DEFAULT_SWEEP_ORDER
+): string[] {
+  const present = [...new Set(units.map((u) => u.toUpperCase()))];
+  const first = [...new Set(order.map((u) => u.toUpperCase()))].filter((u) => present.includes(u));
+  const engine = '7E0';
+  const rest = present
+    .filter((u) => !first.includes(u))
+    .sort((a, b) => Number(a === engine) - Number(b === engine) || (remaining[a] ?? 0) - (remaining[b] ?? 0) || a.localeCompare(b));
+  return [...first, ...rest];
+}
+
+/** SPEC 0071 RF5: `ecu` moved to the front of `order` (the advanced screen's «Primero»). */
+export function moveUnitFirst(order: readonly string[], ecu: string): string[] {
+  const key = ecu.toUpperCase();
+  return [key, ...order.map((u) => u.toUpperCase()).filter((u) => u !== key)];
+}

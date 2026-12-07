@@ -14,6 +14,7 @@ import { sqliteTripStore, type TripStore } from '@/services/trip_repository';
 import { useCopilotStore } from '@/store/copilot_store';
 import { useDeviceStore } from '@/store/device_store';
 import { useTripStore } from '@/store/trip_store';
+import { sweepBusStats } from '@/services/sweep_bus_stats';
 
 /**
  * SPEC 0069 — app wiring of the trip logger: one logger per process, signals from the persisted
@@ -139,12 +140,21 @@ async function startLogger(): Promise<number> {
     appVersion: APP_VERSION,
     idleStopMs: idleStopMin * 60_000,
     subscribe: subscribeTripEvents,
+    sweepStats: sweepBusStats,
     onStatus: (status) => store.setStatus(status)
   });
   logger = current;
   const id = await current.start(signals);
   void current.finished.then(() => useTripStore.getState().setStatus(current.status()));
   return id;
+}
+
+/**
+ * SPEC 0071 RF4: bus context of the background DID sweep from the running trip (fast period and its
+ * worst lateness); null when no trip is logging.
+ */
+export function activeTripFastLag(): { periodMs: number; lag: number } | null {
+  return logger?.isActive() ? logger.fastLag() : null;
 }
 
 /** RF1: stops the running trip (no-op without one); resolves once it is written. */

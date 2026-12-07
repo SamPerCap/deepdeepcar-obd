@@ -1,3 +1,4 @@
+import { holdBackgroundSweep } from '@/services/did_sweep_background';
 import { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { CodeDiscoveryService } from '@/application/services/code_discovery_service';
 import { ObdPidScanner } from '@/infrastructure/obd_pid_scanner';
@@ -62,6 +63,16 @@ export async function runDiscovery(
   session: VgateStack,
   onProgress: (p: DidScanProgress) => void
 ): Promise<DiscoveryReport> {
+  // SPEC 0071 RF3: discovery and the DID sweep both rewrite discovered_codes; the sweep waits.
+  const release = await holdBackgroundSweep('discovery');
+  try {
+    return await discover(session, onProgress);
+  } finally {
+    release();
+  }
+}
+
+async function discover(session: VgateStack, onProgress: (p: DidScanProgress) => void): Promise<DiscoveryReport> {
   const queued = withQueuedTransport(session.connector, 'send');
   const didScanner = new UdsDidScanner(queued);
   const service = new CodeDiscoveryService(new ObdPidScanner(queued), didScanner, discoveryRepository, engineCatalogDids(), unitCatalogDids());

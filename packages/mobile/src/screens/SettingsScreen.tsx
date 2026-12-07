@@ -7,9 +7,7 @@ import { useDeviceStore } from '@/store/device_store';
 import { RecordingSettingsSection } from '@/components/RecordingSettingsSection';
 import { VoltageProfileSection } from '@/components/VoltageProfileSection';
 import { DidSweepSection } from '@/components/DidSweepSection';
-import { useDidSweepStore } from '@/store/did_sweep_store';
 
-const SWEEP_BUSY_MESSAGE = 'Hay una exploración de centralitas en marcha: cancélala antes de detectar sensores.';
 import { runDiscovery, LOCAL_VEHICLE_ID } from '@/services/discovery_runner';
 import { loadDiscoveryReport, loadDiscoveryReports } from '@/services/discovery_repository';
 import { otherEcusSummary } from '@/lib/discovered_code_view';
@@ -96,15 +94,10 @@ export function SettingsScreen(props?: Partial<SettingsScreenProps>): React.JSX.
     void refreshOtherEcus();
   }, []);
 
-  const sweepRunning = useDidSweepStore((s) => s.running);
 
   const handleDiscover = async (): Promise<void> => {
     if (!activeSession || running) return;
-    // SPEC 0065: discovery and the DID sweep both rewrite discovered_codes; never run them together.
-    if (sweepRunning) {
-      setError(SWEEP_BUSY_MESSAGE);
-      return;
-    }
+    // SPEC 0065/0071: discovery and the DID sweep never run together; runDiscovery pauses the sweep first.
     setRunning(true);
     setError(null);
     setProgress(null);

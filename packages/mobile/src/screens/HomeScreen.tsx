@@ -10,6 +10,7 @@ import { EcuSilentBanner } from '@/components/EcuSilentBanner';
 import { VehicleInfoCard } from '@/components/VehicleInfoCard';
 import { HealthCard } from '@/components/HealthCard';
 import { ConnectionStagesCard } from '@/components/ConnectionStagesCard';
+import { SweepSummaryLine } from '@/components/SweepSummaryLine';
 import { AppHeader } from '@/components/AppHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
@@ -262,6 +263,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
           connectionStatus={connectionStatus}
         />
         <TripLogCard />
+        <SweepSummaryLine />
 
         {connected ? statusSection : actionsSection}
         {connected ? actionsSection : statusSection}

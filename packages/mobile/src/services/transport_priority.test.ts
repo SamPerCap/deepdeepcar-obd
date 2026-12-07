@@ -3,7 +3,7 @@ jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logW
 jest.mock('@/store/device_store', () => ({ useDeviceStore: { getState: () => ({ activeSession: null }) } }));
 
 import fc from 'fast-check';
-import { enqueueTransportOp, cancelPendingTransportOps, type TransportPriority } from './sensor_reader';
+import { enqueueTransportOp, cancelPendingTransportOps, foregroundBusWithin, type TransportPriority } from './sensor_reader';
 
 function gate(): { promise: Promise<void>; open: () => void } {
   let open = (): void => undefined;
@@ -54,9 +54,9 @@ describe('enqueueTransportOp with priority (P1-4)', () => {
   });
 
   it('property: the execution order of what is queued after a blocking operation is (priority, arrival)', async () => {
-    const rank: Record<TransportPriority, number> = { alert: 0, interactive: 1, live: 2 };
+    const rank: Record<TransportPriority, number> = { alert: 0, interactive: 1, live: 2, background: 3 };
     await fc.assert(
-      fc.asyncProperty(fc.array(fc.constantFrom<TransportPriority>('alert', 'interactive', 'live'), { maxLength: 12 }), async (prios) => {
+      fc.asyncProperty(fc.array(fc.constantFrom<TransportPriority>('alert', 'interactive', 'live', 'background'), { maxLength: 12 }), async (prios) => {
         const order: number[] = [];
         const g = gate();
         const head = enqueueTransportOp(() => g.promise);
@@ -67,6 +67,20 @@ describe('enqueueTransportOp with priority (P1-4)', () => {
         expect(order).toEqual(expected);
       })
     );
+  });
+
+  it('SPEC 0071: foregroundBusWithin sees queued or recent non-background ops, never the sweep itself', async () => {
+    const g = gate();
+    const bg = enqueueTransportOp(() => g.promise, 'background');
+    await Promise.resolve();
+    const before = foregroundBusWithin(1000, Date.now() + 10_000);
+    const live = enqueueTransportOp(async () => 'x', 'live');
+    expect(foregroundBusWithin(1000, Date.now() + 10_000)).toBe(true); // queued behind the sweep
+    g.open();
+    await Promise.all([bg, live]);
+    expect(before).toBe(false);
+    expect(foregroundBusWithin(1000)).toBe(true); // just ended
+    expect(foregroundBusWithin(1000, Date.now() + 5000)).toBe(false);
   });
 
   it('cancelPendingTransportOps rejects what is pending (orphans after a drop) but not the operation in flight', async () => {

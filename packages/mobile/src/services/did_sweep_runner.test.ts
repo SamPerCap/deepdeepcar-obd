@@ -50,7 +50,7 @@ describe('startDidSweep', () => {
     useDeviceStore.setState({ activeSession: null });
     expect(await startDidSweep(['714'])).toBeNull();
     expect(useDidSweepStore.getState().running).toBe(false);
-    expect(useDidSweepStore.getState().message).toMatch(/Continuar/);
+    expect(useDidSweepStore.getState().message).toMatch(/Seguirá donde se quedó/);
     expect(isDidSweepRunning()).toBe(false);
   });
 

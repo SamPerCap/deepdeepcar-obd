@@ -11,6 +11,27 @@ import { useCopilotStore } from '@/store/copilot_store';
 import { loadSweepExport } from '@/services/did_sweep_repository';
 import { toBundleDidSweep, type BundleDidSweep } from '@/lib/did_sweep_format';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+import { hitCountsByUnit, sweepUnitRows } from '@/lib/did_sweep_progress';
+import { getSweepBackgroundEnabled, getSweepOrder } from '@/services/did_sweep_settings';
+import { loadUnitIdentifications } from '@/services/unit_identification_repository';
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
+import { SWEEP_PACING } from '@/config/did_sweep_ranges';
+
+/** SPEC 0065 RF5 + SPEC 0071 RF7: every hit and `doneUntil` per chunk, plus per-unit % and the background settings. */
+async function didSweepContext(): Promise<BundleDidSweep> {
+  const [data, cards, order, enabled] = await Promise.all([loadSweepExport(LOCAL_VEHICLE_ID), loadUnitIdentifications(LOCAL_VEHICLE_ID), getSweepOrder(), getSweepBackgroundEnabled()]);
+  const present = [ENGINE_ECU_ADDRESS, ...cards.map((c) => c.ecuAddress.toUpperCase()).filter((e) => e !== ENGINE_ECU_ADDRESS)];
+  const units = sweepUnitRows({ present, progress: data.runs, hitCounts: hitCountsByUnit(data.hits), order }).map((r) => ({
+    ecu: r.ecu,
+    name: r.name,
+    planned: r.planned,
+    done: r.done,
+    pct: r.pct,
+    hits: r.hits,
+    state: r.state
+  }));
+  return toBundleDidSweep(data, { units, background: { enabled, order, share: SWEEP_PACING.tripShare } });
+}
 
 /** SPEC 0064 RF4 — what the app looked like when the bundle was exported. Each field is null if its source failed. */
 export interface BundleContext {
@@ -75,6 +96,6 @@ export async function collectBundleContext(): Promise<BundleContext> {
       vag: loadVagCatalog().length
     })),
     discovery: await safe('discovery', discoverySummary),
-    didSweep: await safe('didSweep', async () => toBundleDidSweep(await loadSweepExport(LOCAL_VEHICLE_ID)))
+    didSweep: await safe('didSweep', didSweepContext)
   };
 }

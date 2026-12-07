@@ -3,6 +3,7 @@ import { logInfo, logWarn } from '@/lib/logger';
 import {
   FailRunTracker,
   rawValue,
+  type TripSweepStats,
   type TripChunk,
   type TripEvent,
   type TripMeta,
@@ -39,6 +40,11 @@ export interface TripLoggerDeps {
   store: TripStore;
   appVersion: string;
   idleStopMs: number;
+  /**
+   * SPEC 0071 RF7: cumulative counters of the background DID sweep (requests, bus time held, share
+   * cap); the trip records what happened since its start. Absent / null = no sweep.
+   */
+  sweepStats?(): { requests: number; busyMs: number; share: number } | null;
   /** Outside events (copilot toggles, ECU silent); returns the unsubscribe. */
   subscribe?(emit: (type: string, info: Record<string, unknown> | null) => void): () => void;
   /** Progress for the UI, at most once per STATUS_EVERY_MS and on start/stop. */
@@ -115,6 +121,8 @@ export class TripLogger {
   private running = false;
   private started = false;
   private cleanups: (() => void)[] = [];
+  /** SPEC 0071: sweep counters when the trip started. */
+  private sweepBase: { requests: number; busyMs: number } | null = null;
   private flushChain: Promise<void> = Promise.resolve();
   /** Resolves on stop: a read or sleep in flight is not waited for (a hung read never blocks the stop). */
   private stopSignal: Promise<void> = Promise.resolve();
@@ -154,6 +162,8 @@ export class TripLogger {
     this.scheduler = new TripScheduler(signals.map((s) => ({ ref: s.ref, tier: s.tier })));
     this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
     this.startedAt = this.deps.now();
+    const base = this.readSweepStats();
+    this.sweepBase = base ? { requests: base.requests, busyMs: base.busyMs } : null;
     this.tripId = await this.deps.store.createTrip(this.meta(null, null));
     this.running = true;
     this.stopRequested = false;
@@ -194,9 +204,52 @@ export class TripLogger {
         periodsMs: roundPeriods(this.scheduler.currentPeriods()),
         rps: round2(this.meter.rps()),
         sps: round2(this.meter.sps()),
-        link: this.linkInfo()
+        link: this.linkInfo(),
+        sweep: this.sweepInfo()
       }
     };
+  }
+
+  /** SPEC 0071: bus time the background sweep has held so far (0 without one). */
+  private sweepBusy(): number {
+    return this.readSweepStats()?.busyMs ?? 0;
+  }
+
+  /**
+   * SPEC 0071 RF4: time of the trip's own read since `started`, without the sweep bursts it waited
+   * for (they are not link latency; counting them would stretch the periods and leave the bus idle).
+   * Never below a quarter of the elapsed time (a burst that began before the read is over-counted).
+   */
+  private ownTime(started: number, sweep0: number): number {
+    const elapsed = this.deps.now() - started;
+    return Math.max(elapsed - (this.sweepBusy() - sweep0), elapsed / 4);
+  }
+
+  private readSweepStats(): { requests: number; busyMs: number; share: number } | null {
+    try {
+      return this.deps.sweepStats?.() ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** SPEC 0071 RF7: the sweep's requests and bus time since this trip started (null when it sent none). */
+  private sweepInfo(): TripSweepStats | null {
+    const now = this.readSweepStats();
+    if (now === null) return null;
+    const requests = now.requests - (this.sweepBase?.requests ?? 0);
+    const busyMs = now.busyMs - (this.sweepBase?.busyMs ?? 0);
+    if (requests <= 0) return null;
+    return { share: now.share, requests, busyMs: Math.round(busyMs), rps: busyMs > 0 ? round2((requests * 1000) / busyMs) : null };
+  }
+
+  /**
+   * SPEC 0071 RF4: the fast tier's current period and its worst lateness (in periods), for the
+   * background sweep's starvation guard. Null when not logging.
+   */
+  fastLag(): { periodMs: number; lag: number } | null {
+    if (!this.running || this.stopRequested) return null;
+    return { periodMs: this.scheduler.currentPeriods().fast, lag: this.scheduler.maxLag(this.deps.now(), 'fast') };
   }
 
   private linkInfo(): Readonly<Record<string, boolean | null>> | null {
@@ -301,16 +354,17 @@ export class TripLogger {
       for (const ref of batch) {
         if (this.stopRequested) return;
         const started = this.deps.now();
+        const sweep0 = this.sweepBusy();
         this.scheduler.markRead(ref, started);
         try {
           const read = this.deps.read(ref).then(() => true);
           read.catch(() => undefined); // if stop wins the race, a later rejection is not «unhandled»
           const answered = await Promise.race([read, this.stopSignal.then(() => false)]);
           if (!answered) return;
-          this.meter.record(this.deps.now() - started);
+          this.meter.record(this.ownTime(started, sweep0));
         } catch (error) {
           const name = errorName(error);
-          if (!OFF_BUS.has(name)) this.meter.record(this.deps.now() - started); // NRC, NO DATA, timeout: the bus answered
+          if (!OFF_BUS.has(name)) this.meter.record(this.ownTime(started, sweep0)); // NRC, NO DATA, timeout: the bus answered
           if (name === 'NoActiveSessionError' || name === 'ConnectionError' || name === 'EcuSilentError') {
             await this.pause(BACKOFF_MS);
             break;
@@ -335,6 +389,7 @@ export class TripLogger {
   private async readBatch(batch: readonly string[]): Promise<'stopped' | 'done'> {
     const readBatch = this.deps.readBatch as NonNullable<TripLoggerDeps['readBatch']>;
     const started = this.deps.now();
+    const sweep0 = this.sweepBusy();
     for (const ref of batch) this.scheduler.markRead(ref, started);
     let result: BatchRead;
     try {
@@ -350,7 +405,7 @@ export class TripLogger {
     }
     const errors = result.items.flatMap((item) => ('error' in item ? [errorName(item.error)] : []));
     const onBus = result.items.length - errors.filter((name) => OFF_BUS.has(name)).length;
-    if (result.requests > 0) this.meter.record(this.deps.now() - started, onBus, result.requests);
+    if (result.requests > 0) this.meter.record(this.ownTime(started, sweep0), onBus, result.requests);
     if (errors.some((name) => name === 'NoActiveSessionError' || name === 'ConnectionError' || name === 'EcuSilentError')) {
       await this.pause(BACKOFF_MS);
     }

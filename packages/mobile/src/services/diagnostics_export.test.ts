@@ -87,7 +87,7 @@ describe('buildDiagnosticsBundle (SPEC 0064)', () => {
       scope: { mode: 'new', sinceLogId: 0 }
     });
     const text = JSON.stringify(bundle);
-    expect(bundle).toMatchObject({ format: 'ddc-bundle', version: 4, exportedAt: '2026-11-28', appVersion: '0.1.0' });
+    expect(bundle).toMatchObject({ format: 'ddc-bundle', version: 5, exportedAt: '2026-11-28', appVersion: '0.1.0' });
     expect(bundle.logs.map((l) => l.id)).toEqual([1, 2, 3]);
     expect(bundle.scope).toEqual({ mode: 'new', sinceLogId: 0, untilLogId: 3, recordingIds: [4] });
     expect(text).not.toContain(VIN);

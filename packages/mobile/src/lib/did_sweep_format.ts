@@ -36,18 +36,43 @@ export interface BundleSweepHit {
   readonly session: '01' | '03';
 }
 
+/** SPEC 0071 RF7: discovered vs pending of one unit's default plan. */
+export interface BundleSweepUnit {
+  readonly ecu: string;
+  readonly name: string;
+  readonly planned: number;
+  readonly done: number;
+  readonly pct: number;
+  readonly hits: number;
+  /** done / running / pending / absent. */
+  readonly state: string;
+}
+
+/** SPEC 0071 RF7: background settings at export time. */
+export interface BundleSweepBackground {
+  readonly enabled: boolean;
+  readonly order: readonly string[];
+  /** Most of the bus time the sweep holds while a trip logs. */
+  readonly share: number;
+}
+
 export interface BundleDidSweep {
   readonly runs: SweepExport['runs'];
   readonly chunks: SweepChunkRow[];
   readonly hits: BundleSweepHit[];
+  /** SPEC 0071 (bundle v5). */
+  readonly units?: readonly BundleSweepUnit[];
+  readonly background?: BundleSweepBackground;
 }
 
-/** RF5: `context.didSweep` (every hit, no cap), VIN-like payloads masked. */
-export function toBundleDidSweep(data: SweepExport): BundleDidSweep {
+/** RF5: `context.didSweep` (every hit, no cap), VIN-like payloads masked; SPEC 0071 adds per-unit progress and settings. */
+export function toBundleDidSweep(data: SweepExport, extra: { units?: readonly BundleSweepUnit[]; background?: BundleSweepBackground } = {}): BundleDidSweep {
   return {
     runs: data.runs,
     chunks: data.chunks,
-    hits: data.hits.map((h: SweepHitRow) => ({ ecu: h.ecu, did: h.did, hex: bytesToHex(maskVinBytes(hexToBytes(h.hex))), length: h.length, session: h.session }))
+    hits: data.hits.map((h: SweepHitRow) => ({ ecu: h.ecu, did: h.did, hex: bytesToHex(maskVinBytes(hexToBytes(h.hex))), length: h.length, session: h.session })),
+    ...(extra.units ? { units: extra.units } : {}),
+    ...(extra.background ? { background: extra.background } : {})
   };
 }
 

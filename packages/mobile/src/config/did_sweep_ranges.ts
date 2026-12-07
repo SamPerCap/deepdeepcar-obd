@@ -54,3 +54,49 @@ export const SWEEP_BACKOFF_MS = 1000;
 export function defaultRangesFor(ecu: string): DidRange[] {
   return [...(DEFAULT_SWEEP_RANGES[ecu.toUpperCase()] ?? []), ...COMMON_SWEEP_RANGES];
 }
+
+/**
+ * SPEC 0071 RF5 — background order: small units first so they finish in early trips; units not
+ * listed follow by fewest pending DIDs; the engine (~14k DIDs) goes last unless an order names it.
+ */
+export const DEFAULT_SWEEP_ORDER: readonly string[] = ['714', '710', '746', '713', '712', '715'];
+
+/** SPEC 0071 RF1: wait after a session appears before the background sweep starts (connect flow, quick read, link tuning). */
+export const SWEEP_START_DELAY_MS = 10_000;
+
+/** SPEC 0071 RF2: this many NO_RESPONSE in a row = ignition off / unit asleep: the run ends without recording them. */
+export const SWEEP_SILENT_RUN = 8;
+
+/** SPEC 0071 RF2: retry after a silent run, on the same connection. */
+export const SWEEP_SILENT_RETRY_MS = 60_000;
+
+/** SPEC 0071 RF4: bus sharing of the background sweep. */
+export interface SweepPacingConfig {
+  /** Most of the bus time the sweep holds while a trip is logging. */
+  readonly tripShare: number;
+  /** Longest burst while idle / while a trip logs. */
+  readonly burstMaxMs: number;
+  /** Under a trip a burst also lasts at most this fraction of the fast-tier period. */
+  readonly tripPeriodShare: number;
+  /** Longest burst while another feature polls (Home, En vivo): it waits at most this long. */
+  readonly liveBurstMaxMs: number;
+  /** Most DIDs in one burst. */
+  readonly maxBurst: number;
+  /** Pause between bursts when no trip is logging. */
+  readonly gapMs: number;
+  /** Pause while a fast trip signal is late by a period or more (starvation guard). */
+  readonly guardPauseMs: number;
+}
+
+export const SWEEP_PACING: SweepPacingConfig = {
+  tripShare: 0.2,
+  burstMaxMs: 1500,
+  tripPeriodShare: 0.75,
+  liveBurstMaxMs: 500,
+  maxBurst: 16,
+  gapMs: SWEEP_DELAY_MS,
+  guardPauseMs: 2000
+};
+
+/** SPEC 0071 RF4: another transport op within this window = the bus is in `live` use. */
+export const SWEEP_LIVE_WINDOW_MS = 3000;

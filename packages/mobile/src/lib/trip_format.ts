@@ -53,7 +53,18 @@ export interface TripMeta {
     rps: number | null;
     sps?: number | null;
     link?: Readonly<Record<string, boolean | null>> | null;
+    /** SPEC 0071 RF7: the background DID sweep during this trip (null when it never ran; absent before 0071). */
+    sweep?: TripSweepStats | null;
   };
+}
+
+/** SPEC 0071 RF7: sweep requests during the trip, the time they held the bus and the share cap. */
+export interface TripSweepStats {
+  share: number;
+  requests: number;
+  busyMs: number;
+  /** Sweep requests per second of bus time it held. */
+  rps: number | null;
 }
 
 export interface TripSignalStats {

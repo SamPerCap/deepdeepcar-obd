@@ -4,6 +4,8 @@ import {
   formatSweepEstimate,
   InvalidSweepRangeError,
   mergeRanges,
+  moveUnitFirst,
+  orderSweepUnits,
   parseCustomRange,
   planSweep,
   plannedRequests,
@@ -148,5 +150,24 @@ describe('SPEC 0065 RF6 estimate', () => {
     expect(formatSweepEstimate(estimateSweepSeconds(expectedCount('714')))).toBe('≈ 3 min'); // 1,662 requests
     expect(formatSweepEstimate(3600)).toBe('≈ 1 h');
     expect(formatSweepEstimate(5400)).toBe('≈ 1 h 30 min');
+  });
+});
+
+describe('SPEC 0071 AC2 orderSweepUnits', () => {
+  const units = ['7E0', '70B', '710', '712', '713', '714', '715', '746', '767'];
+  const remaining = { '7E0': 13950, '70B': 896, '710': 2174, '712': 896, '713': 1662, '714': 1662, '715': 896, '746': 2174, '767': 1152 };
+
+  it('default order first, then the rest by fewest pending, the engine last', () => {
+    expect(orderSweepUnits(units, remaining)).toEqual(['714', '710', '746', '713', '712', '715', '70B', '767', '7E0']);
+  });
+
+  it('a configured order wins, the engine included; unknown and absent names are ignored', () => {
+    expect(orderSweepUnits(units, remaining, ['7e0', '999', '746', '7E0'])).toEqual(['7E0', '746', '70B', '712', '715', '767', '713', '714', '710']);
+    expect(orderSweepUnits(['7E0', '714'], remaining, [])).toEqual(['714', '7E0']);
+  });
+
+  it('moveUnitFirst puts a unit at the front without duplicates', () => {
+    expect(moveUnitFirst(['714', '710', '746'], '746')).toEqual(['746', '714', '710']);
+    expect(moveUnitFirst(['714'], '7e0')).toEqual(['7E0', '714']);
   });
 });

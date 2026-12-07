@@ -128,6 +128,19 @@ export class TripScheduler {
     if (e) e.due = t + this.periods[e.tier];
   }
 
+  /**
+   * SPEC 0071 RF4: worst lateness of a `tier` signal at `now`, in periods ((now − due) / period; 0 when
+   * none is late). The background DID sweep backs off while a fast signal is a whole period late.
+   */
+  maxLag(now: number, tier: TripTier = 'fast'): number {
+    let worst = 0;
+    for (const e of this.entries.values()) {
+      if (e.skipped || e.tier !== tier || e.due === 0) continue;
+      worst = Math.max(worst, (now - e.due) / this.periods[tier]);
+    }
+    return worst;
+  }
+
   /** The ref is not offered on this connection: never scheduled again in this trip. */
   skip(ref: string): void {
     const e = this.entries.get(ref);

@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer } from '@react-navigation/native';
@@ -14,6 +14,7 @@ import { createRouteChangeDetector, type NavStateLike } from '@/lib/nav_log';
 import { logInfo } from '@/lib/logger';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
 import { useTripActive } from '@/store/trip_store';
+import { installBackgroundSweep } from '@/services/did_sweep_background';
 
 // Keep the splash visible while custom fonts load (SPEC 0025 RF2).
 void SplashScreen.preventAutoHideAsync();
@@ -36,6 +37,12 @@ function logNavigation(state: NavStateLike | undefined): void {
  * NavigationContainer which hosts the root stack.
  */
 /** SPEC 0069: keeps the screen (and the JS thread) on while a trip is being logged, on any screen. */
+/** SPEC 0071 RF1: the background DID sweep follows the connection for the app's whole life. */
+function BackgroundSweep(): null {
+  useEffect(() => installBackgroundSweep(), []);
+  return null;
+}
+
 function TripKeepAwake(): null {
   useKeepAwakeWhile(useTripActive(), 'trip-log');
   return null;
@@ -67,6 +74,7 @@ export default function App(): React.JSX.Element | null {
           {/* SPEC 0050: live alerts while connected, on any screen. */}
           <AlertMonitor />
           <TripKeepAwake />
+          <BackgroundSweep />
           {/* Audit P1-18: the alert is also visible inside the app, with or without notification permission. */}
           <InAppAlertBanner />
         </NavigationContainer>

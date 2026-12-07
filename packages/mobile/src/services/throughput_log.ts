@@ -12,6 +12,8 @@ interface WindowState {
   requests: number;
   signals: number;
   busyMs: number;
+  sweepRequests: number;
+  sweepBusyMs: number;
 }
 
 let state: WindowState | null = null;
@@ -24,7 +26,7 @@ export function setThroughputLinkDescriber(fn: () => unknown): void {
 
 function roll(now: number): WindowState {
   if (state !== null && now - state.start >= THROUGHPUT_WINDOW_MS) flushThroughput(now);
-  if (state === null) state = { start: now, requests: 0, signals: 0, busyMs: 0 };
+  if (state === null) state = { start: now, requests: 0, signals: 0, busyMs: 0, sweepRequests: 0, sweepBusyMs: 0 };
   return state;
 }
 
@@ -35,6 +37,17 @@ export function recordBusRequest(busyMs: number, now: number = Date.now()): void
     s.busyMs += Math.max(0, busyMs);
   } catch {
     /* observability never breaks a read */
+  }
+}
+
+/** SPEC 0071 RF7: one burst of the background DID sweep (its requests and the time it held the bus). */
+export function recordSweepBurst(requests: number, busyMs: number, now: number = Date.now()): void {
+  try {
+    const s = roll(now);
+    s.sweepRequests += requests;
+    s.sweepBusyMs += Math.max(0, busyMs);
+  } catch {
+    /* never throws */
   }
 }
 
@@ -53,7 +66,7 @@ export function flushThroughput(now: number = Date.now()): void {
   try {
     const s = state;
     state = null;
-    if (s === null || s.requests === 0) return;
+    if (s === null || (s.requests === 0 && s.sweepRequests === 0)) return;
     logInfo('throughput', 'link throughput window', {
       windowMs: now - s.start,
       requests: s.requests,
@@ -61,6 +74,8 @@ export function flushThroughput(now: number = Date.now()): void {
       busyMs: s.busyMs,
       rps: per(s.requests, s.busyMs),
       sps: per(s.signals, s.busyMs),
+      sweepRequests: s.sweepRequests,
+      sweepBusyMs: s.sweepBusyMs,
       link: describeLink()
     });
   } catch {

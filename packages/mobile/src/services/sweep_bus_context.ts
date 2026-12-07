@@ -1,0 +1,15 @@
+import type { BusContext } from '@/application/services/did_sweep_pacing';
+import { SWEEP_LIVE_WINDOW_MS } from '@/config/did_sweep_ranges';
+import { foregroundBusWithin } from '@/services/sensor_reader';
+import { activeTripFastLag } from '@/services/trip_service';
+
+/**
+ * SPEC 0071 RF4 — what else is using the bus right now: a logging trip (greedy: the sweep keeps its
+ * share and watches the fast tier), another feature in the last few seconds (live poller, screens),
+ * or nobody.
+ */
+export function sweepBusContext(): BusContext {
+  const trip = activeTripFastLag();
+  if (trip) return { use: 'trip', fastPeriodMs: trip.periodMs, fastLag: trip.lag };
+  return { use: foregroundBusWithin(SWEEP_LIVE_WINDOW_MS) ? 'live' : 'idle', fastPeriodMs: null, fastLag: 0 };
+}

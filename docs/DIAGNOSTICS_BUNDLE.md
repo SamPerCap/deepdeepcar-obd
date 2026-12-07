@@ -1,13 +1,13 @@
-# Diagnostics bundle format (`ddc-bundle` v4)
+# Diagnostics bundle format (`ddc-bundle` v5)
 
-The JSON file the app writes from Logs → «Exportar nuevo» / «Exportar todo» (`ddc-bundle-<epochMs>.json`). It is the only view of what the app did on the real car, so this page says what every field means and how to use it. Producer: `packages/mobile/src/services/diagnostics_export.ts:exportDiagnosticsBundle` (SPEC 0064; v1/v2: SPEC 0054; v4: SPEC 0065).
+The JSON file the app writes from Logs → «Exportar nuevo» / «Exportar todo» (`ddc-bundle-<epochMs>.json`). It is the only view of what the app did on the real car, so this page says what every field means and how to use it. Producer: `packages/mobile/src/services/diagnostics_export.ts:exportDiagnosticsBundle` (SPEC 0064; v1/v2: SPEC 0054; v4: SPEC 0065; v5: SPEC 0071).
 
 ## Top level
 
 | Field | Meaning |
 |---|---|
 | `format` | Always `"ddc-bundle"`. |
-| `version` | `4`. v4 added `context.didSweep` (SPEC 0065); v3 is otherwise identical. v2 had a single `trace` instead of `sessions` and no `context`. |
+| `version` | `5`. v5 added `context.didSweep.units` and `.background` (SPEC 0071); v4 added `context.didSweep` (SPEC 0065); v3 is otherwise identical. v2 had a single `trace` instead of `sessions` and no `context`. |
 | `exportedAt` | Day only (`YYYY-MM-DD`). |
 | `appVersion` | `app.json` `expo.version`. There is no git sha at runtime. |
 | `scope` | Which slice this file holds (below). |
@@ -46,8 +46,10 @@ What the read-only `22 xxxx` sweep found per unit. Use it to see which DIDs each
 
 | Field | Meaning |
 |---|---|
-| `runs[]` | Progress per chunk (≤ 256 DIDs, aligned to 0x100): `ecu` (request address, `7E0`, `714`…), `start`/`end` (DID range, integers), `doneUntil` (last DID probed; `end` = chunk complete; `start - 1` never stored), `startedAt`/`updatedAt` (epoch ms). A chunk that stopped half way (cancel, driving, link loss) has `doneUntil < end`; «Continuar» resumes from there. |
+| `runs[]` | Progress per chunk (≤ 256 DIDs, aligned to 0x100): `ecu` (request address, `7E0`, `714`…), `start`/`end` (DID range, integers), `doneUntil` (last DID probed; `end` = chunk complete; `start - 1` never stored), `startedAt`/`updatedAt` (epoch ms). A chunk that stopped half way (pause, ignition off, link loss) has `doneUntil < end`; the background sweep resumes from there on the next connection (SPEC 0071). |
 | `chunks[]` | One row per chunk segment run: `ecu`, `start`, `end`, `n` (requests answered or classified), `positive`, `nrcCounts` (NRC hex → count; `31` request out of range = DID absent, `33` security access denied, `22` conditions not correct, `7F`/`7E` not in this session, `12`/`13` other rejections), `noResponse` (NO DATA or a single timeout), `errors` (busy `21` twice, three timeouts in a row then a failed retry, no flow control for a multi-frame answer, malformed echo), `durationMs`, `at`. `durationMs / n` is the real time per request. |
+| `units[]` | SPEC 0071. One row per unit known to the sweep (present in the last discovery or with progress): `ecu`, `name` (Spanish unit name), `planned` (DIDs in its default ranges plus custom ones), `done`, `pct` (floor; 100 only when nothing is pending), `hits`, `state` (`done` / `running` / `pending` / `absent` = not found by the last discovery). |
+| `background` | SPEC 0071. Settings at export time: `enabled` («Explorar centralitas en segundo plano»), `order` (stored unit order; empty = default: small units first, the engine last), `share` (most of the bus time the sweep takes while a trip logs, `0.2`). |
 | `hits[]` | Every positive answer, no cap: `ecu`, `did` (4 hex), `hex` (full payload after `62 hi lo`, uppercase, never truncated), `length` (bytes), `session` (`01` default, `03` extended: the DID first answered NRC 22/33/7E/7F and answered after `10 03`). |
 
 The sweep never reads `F18C`, `F17C` or `F190`. A VIN-like ASCII run inside a hit (17+ VIN characters with a digit and a letter outside A-F) is replaced by `X` bytes (`58`) before export.

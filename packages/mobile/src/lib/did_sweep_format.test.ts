@@ -38,6 +38,22 @@ describe('SPEC 0065 AC5 VIN-like hits are masked in the bundle', () => {
   });
 });
 
+describe('SPEC 0071 RF7 bundle units and background', () => {
+  const data = { runs: [{ ecu: '714', start: 0x1000, end: 0x10ff, doneUntil: 0x107f, startedAt: 1, updatedAt: 2 }], chunks: [], hits: [] };
+
+  it('adds per-unit progress and the background settings, keeping runs[].doneUntil', () => {
+    const units = [{ ecu: '714', name: 'Cuadro de instrumentos (714)', planned: 1662, done: 128, pct: 7, hits: 0, state: 'running' }];
+    const background = { enabled: true, order: ['714'], share: 0.2 };
+    const block = toBundleDidSweep(data, { units, background });
+    expect(block).toMatchObject({ runs: [{ doneUntil: 0x107f }], units, background });
+    expect(anonymizeValue(block)).toEqual(block);
+  });
+
+  it('without them the SPEC 0065 shape is unchanged', () => {
+    expect(Object.keys(toBundleDidSweep(data)).sort()).toEqual(['chunks', 'hits', 'runs']);
+  });
+});
+
 describe('SPEC 0065 RF6 texts', () => {
   it('chunk summary in Spanish', () => {
     expect(chunkSummaryText(0x1100, 0x11ff, { positive: 12, nrcCounts: { '31': 240, '22': 3, '33': 1 }, noResponse: 0, errors: 0 })).toBe(
