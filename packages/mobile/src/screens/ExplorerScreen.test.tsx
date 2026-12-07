@@ -141,27 +141,32 @@ describe('ExplorerScreen', () => {
     expect(txt('explorer-no-results')).toBe('Ningún sensor coincide');
   });
 
-  it('detail sheet: formula, rate, add to telemetry and favorite', async () => {
-    await renderScreen();
+  it('SPEC 0073 AC4: a row opens the one detail screen; no modal sheet', async () => {
+    const navigate = jest.fn();
+    render(<ExplorerScreen navigation={{ navigate } as never} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
     fireEvent.press(screen.getByTestId('explorer-row-PID:0C'));
-    expect(txt('explorer-detail-formula')).toContain('(A·256+B) × 1 / 4 + 0 → rpm');
-    expect(txt('explorer-detail-rate')).toContain('cada 1,0 s');
-    // SPEC 0056: plain-language meaning and the normal range generated from the thresholds.
-    expect(screen.getByText(/Vueltas por minuto del cigüeñal/)).toBeTruthy();
-    expect(txt('explorer-detail-normal')).toContain('Valor normal');
-    expect(txt('explorer-detail-normal')).toContain('Por debajo de 6000 rpm. Revisar desde 6000 rpm; problema desde 7000 rpm.');
-    fireEvent.press(screen.getByTestId('explorer-detail-pin'));
-    expect(mockTogglePin).toHaveBeenCalledWith('PID:0C');
-    fireEvent.press(screen.getByTestId('explorer-detail-favorite'));
-    fireEvent.press(screen.getByTestId('explorer-detail-close'));
-    fireEvent.press(screen.getByTestId('explorer-filter-favorites'));
+    expect(navigate).toHaveBeenCalledWith('Dashboard', { ref: 'PID:0C' });
+    expect(screen.queryByTestId('explorer-detail')).toBeNull();
+  });
+
+  it('SPEC 0073 AC3: a group header collapses its rows; a search shows them again', async () => {
+    await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-section-ecu:7E0'));
+    expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
+    expect(txt('explorer-section-ecu:7E0')).toContain('3');
+    fireEvent.changeText(screen.getByTestId('explorer-search'), 'rpm');
     expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
-    expect(screen.queryByTestId('explorer-row-DID:0093')).toBeNull();
+    fireEvent.changeText(screen.getByTestId('explorer-search'), '');
+    fireEvent.press(screen.getByTestId('explorer-section-ecu:7E0'));
+    expect(screen.getByTestId('explorer-row-PID:0C')).toBeTruthy();
   });
 
   it('SPEC 0058: counters are filters; tapping the active one shows everything again', async () => {
     await renderScreen();
-    expect(txt('explorer-count-discovered')).toMatch(/3 datos descubiertos/);
+    expect(txt('explorer-filter-all')).toMatch(/Todos 3/);
     fireEvent.press(screen.getByTestId('explorer-counter-not_compatible'));
     expect(screen.getByTestId('explorer-row-PID:5E')).toBeTruthy();
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
@@ -234,8 +239,9 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
   });
 
-  it('SPEC 0058: grouping by ECU puts the engine first and the gearbox apart', async () => {
+  it('SPEC 0058/0073: grouping by ECU (default) puts the engine first and the gearbox apart', async () => {
     await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-group-category'));
     expect(screen.getByTestId('explorer-section-category:Motor')).toBeTruthy();
     fireEvent.press(screen.getByTestId('explorer-group-ecu'));
     expect(txt('explorer-section-ecu:7E0')).toMatch(/Motor · 5/);
@@ -250,15 +256,17 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
     expect(screen.queryByTestId('explorer-row-PID:0C')).toBeNull();
   });
 
-  it('the detail card explains why it is protected', async () => {
+  it('SPEC 0073 RF4: the retry button only shows under «Protegidos»', async () => {
     await renderScreen();
-    fireEvent.press(screen.getByTestId('explorer-row-DID:0020'));
-    expect(txt('explorer-detail-reason')).toMatch(/acceso de seguridad/);
+    expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
+    expect(screen.getByTestId('explorer-retry-extended')).toBeTruthy();
   });
 
   it('retry in extended session: runs over the active session, shows the summary and reloads', async () => {
     mockRunRetry.mockResolvedValue([{ ecuAddress: '7E0', sessionRejected: false, retried: 2, promoted: ['0010'], stillProtected: 1 }]);
     await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     await act(async () => {
       fireEvent.press(screen.getByTestId('explorer-retry-extended'));
       await Promise.resolve();
@@ -270,6 +278,7 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
   it('a rejected extended session is reported', async () => {
     mockRunRetry.mockResolvedValue([{ ecuAddress: '7E0', sessionRejected: true, retried: 0, promoted: [], stillProtected: 2 }]);
     await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     await act(async () => {
       fireEvent.press(screen.getByTestId('explorer-retry-extended'));
       await Promise.resolve();
@@ -280,6 +289,7 @@ describe('ExplorerScreen — protected sensors and other ECUs (SPEC 0057)', () =
   it('no retry button without protected items', async () => {
     mockList = mockItems;
     await renderScreen();
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
   });
 });
@@ -297,6 +307,7 @@ describe('ExplorerScreen — driving and co-pilot mode (SPEC 0060)', () => {
     await renderScreen();
     expect(screen.getByTestId('explorer-driving')).toBeTruthy();
     expect(screen.queryByTestId('explorer-search')).toBeNull();
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     expect(screen.queryByTestId('explorer-retry-extended')).toBeNull();
     expect(mockUseReadings.mock.calls.at(-1)?.[1]).toBe(false);
     expect(screen.getByTestId('explorer-copilot')).toBeTruthy();
@@ -305,6 +316,7 @@ describe('ExplorerScreen — driving and co-pilot mode (SPEC 0060)', () => {
   it('turning co-pilot mode on lifts every restriction', async () => {
     await renderScreen();
     fireEvent.press(screen.getByTestId('explorer-copilot'));
+    fireEvent.press(screen.getByTestId('explorer-counter-protected'));
     expect(screen.queryByTestId('explorer-driving')).toBeNull();
     expect(screen.getByTestId('explorer-search')).toBeTruthy();
     expect(screen.getByTestId('explorer-retry-extended')).toBeTruthy();
@@ -332,20 +344,9 @@ describe('ExplorerScreen — pedal and throttle (SPEC 0059 AC6)', () => {
     useExplorerFavorites.setState({ favorites: [], hydrated: true });
   });
 
-  it('the pedal detail card shows «Pisado: N %» with the stored calibration', async () => {
-    await renderScreen();
-    fireEvent.press(screen.getByTestId('explorer-row-PID:49'));
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(screen.getAllByText('Posición del pedal del acelerador').length).toBeGreaterThan(0);
-    expect(txt('explorer-detail-pedal')).toBe('Pisado: 50 %');
-  });
-
   it('the throttle plate shows its new name and no «Pisado» line', async () => {
     await renderScreen();
     expect(screen.getByText('Apertura de la mariposa')).toBeTruthy();
-    fireEvent.press(screen.getByTestId('explorer-row-PID:11'));
-    expect(screen.queryByTestId('explorer-detail-pedal')).toBeNull();
+    expect(screen.getByText('Posición del pedal del acelerador')).toBeTruthy();
   });
 });

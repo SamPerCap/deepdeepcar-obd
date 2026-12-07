@@ -4003,6 +4003,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>SegmentedControl.test.tsx</code>, <code>segments.test.ts</code>, <code>DataScreen.test.tsx</code> + extended navigator, nav bar, Coche and Home suites</td>
               <td>First step of the UI reorganization (analysis 2026-12-07). Four tabs: Inicio, Coche, Datos, Ajustes. Coche shows «Averías» or «Salud» through a segmented control; Datos shows «Sensores», «En vivo» (temporary) or «Historial». Only the selected segment is mounted, so its polling stops when another is chosen. A <code>segment</code> route param opens a segment directly: Home's «Chequeo de 2 min» opens Coche → Salud.</td>
             </tr>
+            <tr>
+              <td><strong>0073</strong></td>
+              <td>One sensor list, one sensor detail</td>
+              <td>Implemented 2026-12-07; look on the phone pending manual verification</td>
+              <td>New tests: <code>SensorDetailInfo.test.tsx</code>, <code>DrivingPanel.test.tsx</code>, <code>driving_refs.test.ts</code> + extended Sensores, Datos, Dashboard and sensors view suites; the En vivo list suite was removed with the screen</td>
+              <td>Delta of 0072. Datos keeps one sensor list, «Sensores», grouped by unit with groups that fold. Its header is one search field and one chip row, and the counters are chips («Disponibles 42»). «Reintentar en sesión extendida» shows only under «Protegidos». Tapping a sensor opens the same detail screen as the Home widgets. That screen now also shows the normal value, the state and its reason, pedal travel, the fuel cross-check, «Añadir a telemetría» and the technical fields. While driving, Sensores shows the large driving values instead of the list.</td>
+            </tr>
           </tbody>
         </table>
 

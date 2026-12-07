@@ -19,6 +19,9 @@ import { usePollingActive } from '@/hooks/usePollingActive';
 import { useFavorites } from '@/hooks/useFavorites';
 import { FavoriteStar } from '@/components/FavoriteStar';
 import { parseSensorKey } from '@/core/value_objects/sensor_definition';
+import { SensorDetailInfo } from '@/components/SensorDetailInfo';
+import { fuelCompanion } from '@/lib/fuel_crosscheck';
+import type { ReadSlot } from '@/lib/explorer_view';
 
 /**
  * Props: either full navigation props (from the stack) or a bare override for
@@ -137,6 +140,10 @@ export function DashboardScreen(props: Props): React.JSX.Element {
   const [reading, setReading] = useState<SensorReadingResponseDTO | null>(null);
   const [history, setHistory] = useState<number[]>([]);
   const [connected, setConnected] = useState(true);
+  // SPEC 0073: slots for the detail block (update rate, state) and the fuel companion.
+  const [slot, setSlot] = useState<ReadSlot>(undefined);
+  const [companionSlot, setCompanionSlot] = useState<ReadSlot>(undefined);
+  const companion = fuelCompanion(ref);
 
   const { initialHistory, persist } = useSensorHistory();
 
@@ -153,14 +160,25 @@ export function DashboardScreen(props: Props): React.JSX.Element {
   const refresh = useCallback(async (): Promise<void> => {
     try {
       const r = await readCodeByRef(ref);
+      const at = Date.now();
       setReading(r);
+      setSlot((prev) => ({ ok: true, dto: r, at, prevAt: prev?.ok ? prev.at : undefined }));
       setHistory((prev) => pushReading(prev, r.value));
       persist(r); // fire-and-forget persistence, resilient (CA1/CA4)
       setConnected(true);
     } catch {
       setConnected(false);
     }
-  }, [persist, ref]);
+    // SPEC 0062 RF6 / 0073: the fuel detail compares engine and cluster litres, so both are read.
+    if (companion) {
+      try {
+        const c = await readCodeByRef(companion);
+        setCompanionSlot({ ok: true, dto: c, at: Date.now() });
+      } catch {
+        setCompanionSlot(undefined);
+      }
+    }
+  }, [persist, ref, companion]);
 
   const pollingActive = usePollingActive(); // R3
   useAutoRefresh(refresh, 500, pollingActive);
@@ -189,6 +207,7 @@ export function DashboardScreen(props: Props): React.JSX.Element {
         <LinearView reading={reading} history={history} sensor={meta} />
       )}
       {!connected && <ReconnectButton onPress={refresh} />}
+      <SensorDetailInfo sensorRef={ref} slot={slot} companionSlot={companionSlot} />
     </ScrollView>
   );
 }

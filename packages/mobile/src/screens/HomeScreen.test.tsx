@@ -343,13 +343,13 @@ describe('HomeScreen (SPEC 0025)', () => {
       expect(screen.getByTestId('home-sensor-catalog-count').props.children).toBe(1);
     });
 
-    it('SPEC 0072 AC6: the featured button opens Datos → En vivo', () => {
+    it('SPEC 0073: the featured button opens Datos → Sensores (one sensor list)', () => {
       const navigation = makeNavigation();
       render(<HomeScreen navigation={navigation} />);
 
       fireEvent.press(screen.getByTestId('home-open-telemetry'));
 
-      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { segment: 'live' });
+      expect(navigation.navigate).toHaveBeenCalledWith('Explorer', { segment: 'sensors' });
     });
 
     it('CA3: a pinned standard PID renders its widget with a live (mocked) reading', () => {

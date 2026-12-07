@@ -10,13 +10,10 @@ jest.mock('@/screens/ExplorerScreen', () => {
     },
   };
 });
-jest.mock('@/screens/TelemetryAdvancedScreen', () => {
+jest.mock('@/components/DrivingPanel', () => {
   const R = jest.requireActual('react');
   const { Text } = jest.requireActual('react-native');
-  return {
-    TelemetryAdvancedScreen: (p: { onOpenSensors?: () => void }) =>
-      R.createElement(Text, { testID: 'telemetry-advanced-screen', onPress: p.onOpenSensors }, 'live'),
-  };
+  return { DrivingPanel: () => R.createElement(Text, { testID: 'driving-panel' }, 'driving') };
 });
 jest.mock('@/screens/HistoryScreen', () => {
   const R = jest.requireActual('react');
@@ -26,31 +23,47 @@ jest.mock('@/screens/HistoryScreen', () => {
 
 import React from 'react';
 import { render, fireEvent, screen } from '@testing-library/react-native';
+import { act } from '@testing-library/react-native';
 import { DataScreen, DATA_SEGMENTS } from './DataScreen';
+import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 
 const route = (params?: Record<string, unknown>) => ({ key: 'e', name: 'Explorer', params }) as never;
 
 beforeEach(() => mockExplorerUnmount.mockReset());
 
 describe('DataScreen (SPEC 0072, AC4/AC5)', () => {
-  it('segments in order Sensores, En vivo, Historial', () => {
-    expect(DATA_SEGMENTS.map((s) => s.label)).toEqual(['Sensores', 'En vivo', 'Historial']);
+  it('SPEC 0073: segments in order Sensores, Historial (one sensor list)', () => {
+    expect(DATA_SEGMENTS.map((s) => s.label)).toEqual(['Sensores', 'Historial']);
   });
 
   it('defaults to Sensores and passes the filter param down', () => {
     render(<DataScreen route={route({ filter: 'protected' })} />);
     expect(screen.getByTestId('explorer-screen').props.children).toBe('filter:protected');
-    expect(screen.queryByTestId('telemetry-advanced-screen')).toBeNull();
+    expect(screen.queryByTestId('driving-panel')).toBeNull();
   });
 
-  it('segment live renders only the En vivo list; history only History', () => {
-    const live = render(<DataScreen route={route({ segment: 'live' })} />);
-    expect(live.getByTestId('telemetry-advanced-screen')).toBeTruthy();
-    expect(live.queryByTestId('explorer-screen')).toBeNull();
-    live.unmount();
+  it('segment history renders only History', () => {
     render(<DataScreen route={route({ segment: 'history' })} />);
     expect(screen.getByTestId('history-screen')).toBeTruthy();
     expect(screen.queryByTestId('explorer-screen')).toBeNull();
+  });
+
+  it('SPEC 0073 AC2: while driving Sensores shows the driving view; co-pilot brings the list back', () => {
+    act(() => useDrivingStore.getState().updateSpeed(60));
+    try {
+      const view = render(<DataScreen route={route()} />);
+      expect(screen.getByTestId('driving-panel')).toBeTruthy();
+      expect(screen.queryByTestId('explorer-screen')).toBeNull();
+      act(() => useCopilotStore.setState({ enabled: true }));
+      view.rerender(<DataScreen route={route()} />);
+      expect(screen.getByTestId('explorer-screen')).toBeTruthy();
+    } finally {
+      act(() => {
+        useDrivingStore.getState().reset();
+        useCopilotStore.setState({ enabled: false });
+      });
+    }
   });
 
   it('AC5: switching from Sensores to Historial unmounts Sensores and writes the param', () => {
@@ -66,13 +79,8 @@ describe('DataScreen (SPEC 0072, AC4/AC5)', () => {
 
   it('a deep link arriving while mounted switches the segment', () => {
     const view = render(<DataScreen route={route()} />);
-    view.rerender(<DataScreen route={route({ segment: 'live' })} />);
-    expect(screen.getByTestId('telemetry-advanced-screen')).toBeTruthy();
+    view.rerender(<DataScreen route={route({ segment: 'history' })} />);
+    expect(screen.getByTestId('history-screen')).toBeTruthy();
   });
 
-  it('the En vivo list «Ver todos los sensores» link switches to Sensores', () => {
-    render(<DataScreen route={route({ segment: 'live' })} />);
-    fireEvent.press(screen.getByTestId('telemetry-advanced-screen'));
-    expect(screen.getByTestId('explorer-screen')).toBeTruthy();
-  });
 });

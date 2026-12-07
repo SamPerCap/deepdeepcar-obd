@@ -289,7 +289,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
           readings={readings}
           history={history}
           onUnpin={toggle}
-          onAddPress={() => navigation?.navigate('Explorer', { segment: 'live' })}
+          onAddPress={() => navigation?.navigate('Explorer', { segment: 'sensors' })}
           onOpen={(ref) => navigation?.navigate('Dashboard', { ref })}
         />
 
@@ -305,7 +305,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
               Lista de ejemplo. Descubre los sensores de tu coche desde Ajustes (con el adaptador conectado).
             </Text>
           ) : null}
-          <ActionButton testID="home-open-telemetry" label="Ver telemetría en vivo" primary onPress={() => navigation?.navigate('Explorer', { segment: 'live' })} />
+          <ActionButton testID="home-open-telemetry" label="Ver telemetría en vivo" primary onPress={() => navigation?.navigate('Explorer', { segment: 'sensors' })} />
         </View>
         </View>
       </ScrollView>

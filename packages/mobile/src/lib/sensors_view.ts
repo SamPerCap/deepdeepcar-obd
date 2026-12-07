@@ -139,3 +139,19 @@ export function groupSensors(items: readonly ExplorerItem[], grouping: SensorsGr
     return { key: `${grouping}:${k}`, title: s.title, data: s.data };
   });
 }
+
+/**
+ * SPEC 0073 — collapsible groups: a collapsed section keeps its header (title + `total`) and
+ * loses its rows; while a search is typed nothing is collapsed (matches must be visible).
+ */
+export function collapseSections(
+  sections: readonly SensorSection[],
+  collapsed: ReadonlySet<string>,
+  query: string
+): Array<SensorSection & { readonly total: number; readonly collapsed: boolean }> {
+  const searching = query.trim() !== '';
+  return sections.map((s) => {
+    const isCollapsed = !searching && collapsed.has(s.key);
+    return { ...s, data: isCollapsed ? [] : s.data, total: s.data.length, collapsed: isCollapsed };
+  });
+}

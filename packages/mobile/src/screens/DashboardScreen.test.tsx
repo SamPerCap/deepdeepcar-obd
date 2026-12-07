@@ -306,3 +306,27 @@ describe('DashboardScreen (SPEC 0027 — Revlink theming, CA2)', () => {
     expect(screen.queryByTestId('dashboard-star')).toBeNull();
   });
 });
+
+describe('DashboardScreen — one detail (SPEC 0073)', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('shows the detail block and reads the fuel companion in the same tick', async () => {
+    mockRead.mockResolvedValue({ did: 'DID:14B4', value: 21.4, unit: 'L', withinRange: true, range: [0, 100] });
+    render(<DashboardScreen sensorRef="DID:14B4" />);
+    expect(screen.getByTestId('sensor-detail-info')).toBeTruthy();
+    jest.advanceTimersByTime(600);
+    await waitFor(() => expect(mockRead).toHaveBeenCalledWith('DID:2206@714'));
+  });
+
+  it('a sensor without a fuel companion reads only itself', async () => {
+    mockRead.mockResolvedValue(baseReading);
+    render(<DashboardScreen sensorRef="PID:0C" />);
+    jest.advanceTimersByTime(600);
+    await waitFor(() => expect(mockRead).toHaveBeenCalled());
+    expect(mockRead.mock.calls.every((c) => c[0] === 'PID:0C')).toBe(true);
+  });
+});

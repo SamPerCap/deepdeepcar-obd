@@ -2,6 +2,7 @@ import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import type { SensorDefinition } from '@/core/value_objects/sensor_definition';
 import type { ExplorerItem, ReadSlot } from '@/lib/explorer_view';
 import {
+  collapseSections,
   countSensors,
   filterSensors,
   groupSensors,
@@ -151,5 +152,21 @@ describe('isSensorsFilter / labels', () => {
   it('labels are Spanish words', () => {
     expect(SENSORS_FILTER_LABELS.available).toBe('Disponibles');
     expect(SENSORS_FILTER_LABELS.unidentified).toBe('Sin identificar');
+  });
+});
+
+describe('collapseSections (SPEC 0073)', () => {
+  it('a collapsed section keeps its header and total but no rows', () => {
+    const sections = groupSensors(ALL, 'ecu');
+    const out = collapseSections(sections, new Set([sections[0].key]), '');
+    expect(out[0]).toMatchObject({ collapsed: true, total: sections[0].data.length, data: [] });
+    expect(out[1].data).toEqual(sections[1].data);
+    expect(out[1].collapsed).toBe(false);
+  });
+
+  it('a search ignores the collapse so matches stay visible', () => {
+    const sections = groupSensors(ALL, 'ecu');
+    const out = collapseSections(sections, new Set(sections.map((s) => s.key)), 'rpm');
+    expect(out.every((s) => !s.collapsed && s.data.length === s.total)).toBe(true);
   });
 });

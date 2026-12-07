@@ -1,7 +1,7 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Modal, ScrollView, SectionList, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
+import { ScrollView, SectionList, StyleSheet, Text, TextInput, View, type ViewToken } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { PressableScale } from '@/components/ui/PressableScale';
-import { SensorValueView } from '@/components/SensorValueView';
 import { NO_SEARCH_MATCH } from '@/lib/sensor_search';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { FavoriteStar } from '@/components/FavoriteStar';
@@ -9,6 +9,7 @@ import type { ExplorerScreenProps } from '@/navigation/types';
 import { loadExplorerItems } from '@/services/explorer_catalog';
 import { useFavorites } from '@/hooks/useFavorites';
 import {
+  collapseSections,
   countSensors,
   filterSensors,
   groupSensors,
@@ -24,14 +25,11 @@ import {
   type SensorsFilter,
   type SensorsGrouping
 } from '@/lib/sensors_view';
-import { usePinnedWidgets } from '@/hooks/usePinnedWidgets';
 import { useExplorerReadings } from '@/hooks/useExplorerReadings';
 import { usePollingActive } from '@/hooks/usePollingActive';
 import { useDrivingRestricted } from '@/store/driving_store';
 import { CopilotToggle } from '@/components/CopilotToggle';
 import { useDeviceStore } from '@/store/device_store';
-import { pinButtonState } from '@/lib/sensor_display_catalog';
-import { normalRangeText } from '@/lib/sensor_meaning';
 import { runExtendedRetry } from '@/services/extended_retry_runner';
 import { disposeEcuSessions } from '@/services/ecu_sessions';
 import { retrySummaryText } from '@/lib/extended_retry_view';
@@ -40,25 +38,18 @@ import { logWarn } from '@/lib/logger';
 import { errorMeta } from '@/lib/error_meta';
 import {
   deriveState,
-  formulaText,
-  updateRateText,
   valueText,
   ORIGIN_LABELS,
-  STATE_HELP,
   STATE_LABELS,
-  supportExplanation,
   type ExplorerItem,
   type ExplorerState,
   type ReadSlot
 } from '@/lib/explorer_view';
-import { colors, radii, spacing, touch, typography, weights, fonts } from '@/theme/tokens';
-import { SectionHeader } from '@/components/ui/SectionHeader';
-import { usePedalTravel } from '@/hooks/usePedalTravel';
+import { colors, radii, spacing, touch, typography, weights } from '@/theme/tokens';
 import { UnitCardsSection } from '@/components/UnitCardsSection';
 import { loadUnitIdentifications } from '@/services/unit_identification_repository';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { unitCards, type UnitCard } from '@/lib/unit_card_view';
-import { fuelCompanion, fuelCrossCheckText, ENGINE_FUEL_REF } from '@/lib/fuel_crosscheck';
 
 const GROUPINGS: readonly SensorsGrouping[] = ['category', 'ecu'];
 const INITIAL_ROWS = 12;
@@ -137,23 +128,22 @@ const COUNTER_TEST_ID: Record<CounterFilter, string> = {
   unidentified: 'explorer-count-unidentified'
 };
 
-/** SPEC 0058: each counter is also the filter for what it counts (tap again to show all). */
-function Counter({ filter, value, active, onPress }: { filter: CounterFilter; value: number; active: boolean; onPress: () => void }): React.JSX.Element {
-  const label = SENSORS_FILTER_LABELS[filter];
+/** SPEC 0058/0073: each counter is a chip that filters what it counts (tap again to show all). */
+function CounterChip({ testID, valueTestID, label, value, active, onPress }: { testID: string; valueTestID: string; label: string; value: number; active: boolean; onPress: () => void }): React.JSX.Element {
   return (
     <PressableScale
-      testID={`explorer-counter-${filter}`}
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       accessibilityLabel={`${value} ${label}. ${active ? 'Filtro activo: toca para ver todos' : 'Toca para filtrar'}`}
       onPress={onPress}
-      style={[styles.counter, active && styles.counterActive]}
+      style={[styles.chip, active && styles.chipActive]}
     >
-      <Text testID={COUNTER_TEST_ID[filter]} style={[styles.counterValue, active && styles.counterValueActive]}>
-        {value}
-      </Text>
-      <Text style={styles.counterLabel} numberOfLines={2}>
-        {active ? `✓ ${label}` : label}
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+        {active ? `✓ ${label} ` : `${label} `}
+        <Text testID={valueTestID} style={styles.chipCount}>
+          {value}
+        </Text>
       </Text>
     </PressableScale>
   );
@@ -173,133 +163,6 @@ function Chip({ testID, label, active, onPress }: { testID: string; label: strin
   );
 }
 
-function Field({ label, value, testID }: { label: string; value: string; testID?: string }): React.JSX.Element {
-  return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
-      <Text testID={testID} style={styles.fieldValue}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-interface DetailProps {
-  item: ExplorerItem;
-  slot: ReadSlot;
-  /** SPEC 0062 RF6: reading of the other fuel source (14B4 / 2206@714), when this item is one of them. */
-  companionSlot?: ReadSlot;
-  favorite: boolean;
-  pinned: readonly string[];
-  onTogglePin: (key: string) => void;
-  onToggleFavorite: (key: string) => void;
-  onClose: () => void;
-}
-
-/** Decoded value of a slot, null when there is none (failed, raw bytes or not read yet). */
-function slotValue(slot: ReadSlot | undefined): number | null {
-  return slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null;
-}
-
-function ExplorerDetail({ item, slot, companionSlot, favorite, pinned, onTogglePin, onToggleFavorite, onClose }: DetailProps): React.JSX.Element {
-  const state = deriveState(item, slot);
-  const reason = supportExplanation(item);
-  const normal = item.definition ? normalRangeText(item.definition) : undefined;
-  const pinState = pinButtonState(item.key, pinned);
-  const canPin = item.definition !== undefined && item.support === 'SUPPORTED';
-  const pinLabel = !canPin
-    ? 'Sin fórmula: no se puede añadir'
-    : pinState === 'pinned'
-      ? 'Quitar de telemetría'
-      : pinState === 'limit'
-        ? 'Telemetría llena (máx. 3)'
-        : 'Añadir a telemetría';
-  const pinDisabled = !canPin || pinState === 'limit';
-  // SPEC 0059 RF3: «Pisado: N %» under the pedal value (PID 49 / 4A).
-  const pedalText = usePedalTravel(item.key, slotValue(slot));
-  const engineIsThis = item.key === ENGINE_FUEL_REF;
-  const fuelText = fuelCompanion(item.key)
-    ? fuelCrossCheckText(slotValue(engineIsThis ? slot : companionSlot), slotValue(engineIsThis ? companionSlot : slot))
-    : null;
-  return (
-    <Modal testID="explorer-detail" visible transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={styles.sheet}>
-          <ScrollView contentContainerStyle={styles.sheetBody}>
-            <Text accessibilityRole="header" style={styles.sheetTitle}>{item.name}</Text>
-            <Text style={styles.sheetDesc}>{item.description}</Text>
-            {normal !== undefined ? (
-              <View style={styles.field} testID="explorer-detail-normal">
-                <Text style={styles.fieldLabel}>Valor normal</Text>
-                <Text style={styles.fieldValue}>{normal}</Text>
-              </View>
-            ) : null}
-            {/* UI step 7: one main value, large; the state beside it and the technical details grouped below. */}
-            <View style={styles.hero}>
-              <Text style={styles.fieldLabel}>Valor actual</Text>
-              <Text testID="explorer-detail-value" style={styles.heroValue}>
-                {valueText(item, slot)}
-              </Text>
-              {pedalText !== null ? (
-                <Text testID="explorer-detail-pedal" style={styles.sheetHelp}>
-                  {pedalText}
-                </Text>
-              ) : null}
-              {fuelText !== null ? (
-                <Text testID="explorer-detail-fuel" style={styles.sheetHelp}>
-                  {fuelText}
-                </Text>
-              ) : null}
-              {item.definition?.vizKind === 'bits' && slotValue(slot) !== null ? (
-                <SensorValueView testID="explorer-detail" spec={item.definition} value={slotValue(slot)} />
-              ) : null}
-              <StateBadge state={state} testID="explorer-detail-state" />
-              <Text style={styles.sheetHelp}>{STATE_HELP[state]}</Text>
-              {reason ? (
-                <Text testID="explorer-detail-reason" style={styles.sheetHelp}>
-                  {reason}
-                </Text>
-              ) : null}
-            </View>
-            <SectionHeader icon="code-slash-outline" title="Detalle técnico" />
-            <View style={styles.fields}>
-            <Field label="Código" value={`${item.label}${item.definition?.odxId ? ` (${item.definition.odxId})` : ''}`} />
-            <Field label="Centralita de origen" value={`${item.ecuName} (${item.ecuAddress})`} />
-            <Field label="Catálogo" value={ORIGIN_LABELS[item.origin]} />
-            <Field label="Fórmula" value={formulaText(item.definition)} testID="explorer-detail-formula" />
-            <Field label="Unidad" value={item.definition?.unit || '—'} />
-            <Field label="Frecuencia de actualización" value={updateRateText(slot)} testID="explorer-detail-rate" />
-            </View>
-            <View style={styles.sheetActions}>
-              <PressableScale
-                testID="explorer-detail-pin"
-                accessibilityRole="button"
-                accessibilityState={{ disabled: pinDisabled }}
-                disabled={pinDisabled}
-                onPress={() => onTogglePin(item.key)}
-                style={[styles.action, styles.actionPrimary, pinDisabled && styles.actionDisabled]}
-              >
-                <Text style={styles.actionText}>{pinLabel}</Text>
-              </PressableScale>
-              <PressableScale
-                testID="explorer-detail-favorite"
-                accessibilityRole="button"
-                onPress={() => onToggleFavorite(item.key)}
-                style={styles.action}
-              >
-                <Text style={styles.actionText}>{favorite ? '★ Quitar de favoritos' : '☆ Marcar favorito'}</Text>
-              </PressableScale>
-              <PressableScale testID="explorer-detail-close" accessibilityRole="button" onPress={onClose} style={styles.action}>
-                <Text style={styles.actionText}>Cerrar</Text>
-              </PressableScale>
-            </View>
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
 /**
  * UI step 4 — PID/DID Explorer (product). Virtualized list of everything
  * discovery found, with search, counters, filters and detail sheet.
@@ -311,11 +174,10 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   const [units, setUnits] = useState<readonly UnitCard[]>([]);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<SensorsFilter>('all');
-  const [openKey, setOpenKey] = useState<string | null>(null);
   const [viewable, setViewable] = useState<readonly string[]>([]);
-  const [grouping, setGrouping] = useState<SensorsGrouping>('category');
+  const [grouping, setGrouping] = useState<SensorsGrouping>('ecu');
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
   const { favorites, toggle: toggleFavorite } = useFavorites();
-  const { pinned, toggle: togglePin } = usePinnedWidgets();
   const driving = useDrivingRestricted(); // SPEC 0060: lifted by co-pilot mode
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   const pollingActive = usePollingActive();
@@ -386,20 +248,25 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
   const polled = useMemo(() => {
     const readable = new Set(candidates.filter((i) => i.support === 'SUPPORTED').map((i) => i.key));
     const seen = viewable.filter((k) => readable.has(k));
-    const base = seen.length > 0 ? seen : [...readable].slice(0, INITIAL_ROWS);
-    const withOpen = openKey && readable.has(openKey) && !base.includes(openKey) ? [openKey, ...base] : base;
-    // SPEC 0062 RF6: the fuel detail card compares engine and cluster litres, so both are read.
-    // Checked against every item, not the filtered list: a search must not hide the comparison.
-    const companion = openKey ? fuelCompanion(openKey) : null;
-    const companionReadable = companion !== null && all.some((i) => i.key === companion && i.support === 'SUPPORTED');
-    return companion && companionReadable && !withOpen.includes(companion) ? [...withOpen, companion] : withOpen;
-  }, [all, candidates, viewable, openKey]);
+    return seen.length > 0 ? seen : [...readable].slice(0, INITIAL_ROWS);
+  }, [candidates, viewable]);
 
   const slots = useExplorerReadings(polled, pollingActive && connected && !driving);
   const counts = useMemo(() => countSensors(all, slots), [all, slots]);
   // Same buckets as the counters, with the live readings (SPEC 0058).
   const visible = useMemo(() => filterSensors(candidates, slots, { query: '', filter, favorites: favoriteSet }), [candidates, slots, filter, favoriteSet]);
-  const sections = useMemo(() => groupSensors(visible, grouping), [visible, grouping]);
+  // SPEC 0073 RF5: per-group collapse (ignored while searching).
+  const sections = useMemo(() => collapseSections(groupSensors(visible, grouping), collapsed, query), [visible, grouping, collapsed, query]);
+  const toggleSection = useCallback(
+    (key: string) =>
+      setCollapsed((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      }),
+    []
+  );
 
   const onViewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     // SectionList also reports section headers: keep only rows.
@@ -408,25 +275,35 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 
   const toggleCounter = useCallback((f: CounterFilter) => setFilter((current) => (current === f ? 'all' : f)), []);
 
+  const navigation = props?.navigation;
+  // SPEC 0073 RF6: one detail screen for every entry point.
+  const openSensor = useCallback((key: string) => navigation?.navigate('Dashboard', { ref: key }), [navigation]);
+
   const renderItem = useCallback(
     ({ item }: { item: ExplorerItem }) => (
-      <ExplorerRow item={item} slot={slots[item.key]} favorite={favoriteSet.has(item.key)} onOpen={setOpenKey} onToggleFavorite={toggleFavorite} />
+      <ExplorerRow item={item} slot={slots[item.key]} favorite={favoriteSet.has(item.key)} onOpen={openSensor} onToggleFavorite={toggleFavorite} />
     ),
-    [slots, favoriteSet, toggleFavorite]
+    [slots, favoriteSet, toggleFavorite, openSensor]
   );
 
   const renderSectionHeader = useCallback(
-    ({ section }: { section: SensorSection }) => (
-      <Text testID={`explorer-section-${section.key}`} accessibilityRole="header" style={styles.sectionTitle}>
-        {section.title} · {section.data.length}
-      </Text>
+    ({ section }: { section: SensorSection & { total: number; collapsed: boolean } }) => (
+      <PressableScale
+        testID={`explorer-section-${section.key}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !section.collapsed }}
+        accessibilityLabel={`${section.title}, ${section.total}. ${section.collapsed ? 'Toca para desplegar' : 'Toca para plegar'}`}
+        onPress={() => toggleSection(section.key)}
+        style={styles.sectionHeader}
+      >
+        <Ionicons name={section.collapsed ? 'chevron-forward' : 'chevron-down'} size={20} color={colors.muted} />
+        <Text style={styles.sectionTitle}>
+          {section.title} · {section.total}
+        </Text>
+      </PressableScale>
     ),
-    []
+    [toggleSection]
   );
-
-  const openItem = openKey ? all.find((i) => i.key === openKey) : undefined;
-  const openCompanion = openKey ? fuelCompanion(openKey) : null;
-  const navigation = props?.navigation;
 
   if (items !== null && items.length === 0) {
     return (
@@ -444,32 +321,7 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
 
   return (
     <View testID="explorer-screen" style={styles.screen}>
-      <Text testID="explorer-count-discovered" style={styles.total}>
-        {counts.total} datos descubiertos en tu coche
-      </Text>
-      <View style={styles.counters}>
-        {COUNTER_FILTERS.map((f) => (
-          <Counter key={f} filter={f} value={COUNTER_VALUE[f](counts)} active={filter === f} onPress={() => toggleCounter(f)} />
-        ))}
-      </View>
       <CopilotToggle testID="explorer-copilot" />
-      {connected && !driving && counts.protected > 0 ? (
-        <PressableScale
-          testID="explorer-retry-extended"
-          accessibilityRole="button"
-          accessibilityState={{ disabled: retrying, busy: retrying }}
-          disabled={retrying}
-          onPress={() => void handleRetry()}
-          style={[styles.retry, retrying && styles.actionDisabled]}
-        >
-          <Text style={styles.actionText}>{retrying ? 'Reintentando…' : 'Reintentar en sesión extendida'}</Text>
-        </PressableScale>
-      ) : null}
-      {retryMessage ? (
-        <Text testID="explorer-retry-result" style={styles.notice}>
-          {retryMessage}
-        </Text>
-      ) : null}
       {driving ? (
         <Text testID="explorer-driving" style={styles.notice}>
           En marcha: las lecturas y la búsqueda se pausan. Detén el coche para usarlas.
@@ -491,8 +343,14 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
           Sin conexión: se muestra lo descubierto, sin valores en vivo.
         </Text>
       ) : null}
+      {/* SPEC 0073 RF3 (R4): one chip row; the counters are chips with their count. */}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filtersBar}>
-        {CHIP_FILTERS.map((f) => (
+        <CounterChip testID="explorer-filter-all" valueTestID="explorer-count-discovered" label={SENSORS_FILTER_LABELS.all} value={counts.total} active={filter === 'all'} onPress={() => setFilter('all')} />
+        <Chip testID="explorer-filter-favorites" label={SENSORS_FILTER_LABELS.favorites} active={filter === 'favorites'} onPress={() => setFilter('favorites')} />
+        {COUNTER_FILTERS.map((f) => (
+          <CounterChip key={f} testID={`explorer-counter-${f}`} valueTestID={COUNTER_TEST_ID[f]} label={SENSORS_FILTER_LABELS[f]} value={COUNTER_VALUE[f](counts)} active={filter === f} onPress={() => toggleCounter(f)} />
+        ))}
+        {CHIP_FILTERS.filter((f) => f !== 'all' && f !== 'favorites').map((f) => (
           <Chip key={f} testID={`explorer-filter-${f}`} label={SENSORS_FILTER_LABELS[f]} active={f === filter} onPress={() => setFilter(f)} />
         ))}
         <View style={styles.chipDivider} />
@@ -514,7 +372,29 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={VIEWABILITY}
         contentContainerStyle={styles.list}
-        ListHeaderComponent={units.length > 0 ? <UnitCardsSection cards={units} /> : null}
+        ListHeaderComponent={
+          <>
+            {units.length > 0 ? <UnitCardsSection cards={units} /> : null}
+            {/* SPEC 0073 RF4: the extended-session retry lives with the protected codes. */}
+            {filter === 'protected' && connected && !driving && counts.protected > 0 ? (
+              <PressableScale
+                testID="explorer-retry-extended"
+                accessibilityRole="button"
+                accessibilityState={{ disabled: retrying, busy: retrying }}
+                disabled={retrying}
+                onPress={() => void handleRetry()}
+                style={[styles.retry, retrying && styles.actionDisabled]}
+              >
+                <Text style={styles.actionText}>{retrying ? 'Reintentando…' : 'Reintentar en sesión extendida'}</Text>
+              </PressableScale>
+            ) : null}
+            {filter === 'protected' && retryMessage ? (
+              <Text testID="explorer-retry-result" style={styles.notice}>
+                {retryMessage}
+              </Text>
+            ) : null}
+          </>
+        }
         ListEmptyComponent={
           items === null ? null : (
             <Text testID="explorer-no-results" style={styles.notice}>
@@ -527,33 +407,16 @@ export function ExplorerScreen(props?: Partial<ExplorerScreenProps>): React.JSX.
           )
         }
       />
-      {openItem ? (
-        <ExplorerDetail
-          item={openItem}
-          slot={slots[openItem.key]}
-          companionSlot={openCompanion ? slots[openCompanion] : undefined}
-          favorite={favoriteSet.has(openItem.key)}
-          pinned={pinned}
-          onTogglePin={togglePin}
-          onToggleFavorite={toggleFavorite}
-          onClose={() => setOpenKey(null)}
-        />
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  counters: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  total: { color: colors.muted, fontSize: typography.caption, marginHorizontal: spacing.lg, marginTop: spacing.md },
-  counter: { flex: 1, minHeight: touch.minTarget, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: radii.sm, padding: spacing.sm, alignItems: 'center' },
-  counterActive: { borderColor: colors.accent, backgroundColor: colors.accentDim },
-  counterValue: { color: colors.fg, fontSize: typography.title, fontWeight: '700' },
-  counterValueActive: { color: colors.accent },
-  counterLabel: { color: colors.muted, fontSize: typography.caption, textAlign: 'center' },
+  chipCount: { fontWeight: '700' },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: touch.minTarget, marginTop: spacing.sm },
   chipDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginHorizontal: spacing.xs },
-  sectionTitle: { color: colors.fg, fontSize: typography.cardTitle, fontWeight: weights.cardTitle, marginTop: spacing.md },
+  sectionTitle: { color: colors.fg, fontSize: typography.cardTitle, fontWeight: weights.cardTitle },
   rowPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   search: {
     marginHorizontal: spacing.lg,
@@ -582,22 +445,7 @@ const styles = StyleSheet.create({
   rowValue: { color: colors.fg, fontSize: typography.bodyLarge, fontWeight: '700', maxWidth: '40%' },
   badge: { alignSelf: 'flex-start', borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
   badgeText: { fontSize: typography.caption, fontWeight: '700' },
-  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  sheet: { maxHeight: '90%', backgroundColor: colors.surface, borderTopLeftRadius: radii.md, borderTopRightRadius: radii.md, borderColor: colors.borderStrong, borderWidth: 1 },
-  sheetBody: { padding: spacing.xl, gap: spacing.lg },
-  sheetTitle: { color: colors.fg, fontSize: typography.sectionTitle, fontWeight: weights.sectionTitle },
-  hero: { backgroundColor: colors.surface2, borderRadius: radii.md, padding: spacing.xl, gap: spacing.sm },
-  heroValue: { color: colors.fg, fontFamily: fonts.mono, fontSize: typography.value },
-  fields: { gap: spacing.md },
-  sheetDesc: { color: colors.fg, fontSize: typography.body },
-  sheetHelp: { color: colors.muted, fontSize: typography.caption },
-  field: { gap: 2 },
-  fieldLabel: { color: colors.muted, fontSize: typography.caption },
-  fieldValue: { color: colors.fg, fontSize: typography.body },
-  sheetActions: { gap: spacing.sm, marginTop: spacing.sm },
-  action: { minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: spacing.md },
   retry: { marginHorizontal: spacing.lg, marginTop: spacing.md, minHeight: touch.minTarget, justifyContent: 'center', alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentDim, paddingHorizontal: spacing.md },
-  actionPrimary: { borderColor: colors.accent, backgroundColor: colors.accentDim },
   actionDisabled: { opacity: 0.5 },
   actionText: { color: colors.fg, fontSize: typography.body, fontWeight: '600' }
 

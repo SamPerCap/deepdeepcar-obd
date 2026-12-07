@@ -22,7 +22,7 @@ export type RootStackParamList = {
   /**
    * UI step 4: PID/DID Explorer (product; DiagnosticProbe remains under Developer).
    * SPEC 0058: shown as «Sensores»; Home's counters open it with a filter.
-   * SPEC 0072: the «Datos» tab; `segment` picks Sensores / En vivo / Historial.
+   * SPEC 0072: the «Datos» tab; `segment` picks Sensores / Historial (SPEC 0073: one sensor list).
    */
   Explorer: { filter?: SensorsFilter; segment?: DataSegment } | undefined;
 };
@@ -31,7 +31,7 @@ export type RootStackParamList = {
 export type CarSegment = 'faults' | 'health';
 
 /** SPEC 0072: segments of the «Datos» tab (`Explorer` route). */
-export type DataSegment = 'sensors' | 'live' | 'history';
+export type DataSegment = 'sensors' | 'history';
 
 /** Typed props for the Home screen (navigation + route). */
 export type HomeScreenProps = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -56,9 +56,6 @@ export type HealthScreenProps = NativeStackScreenProps<RootStackParamList, 'Heal
 
 /** Typed props of the History body (SPEC 0072: a segment of the «Datos» tab). */
 export type HistoryScreenProps = NativeStackScreenProps<RootStackParamList, 'Explorer'>;
-
-/** Typed props of the En vivo list body (SPEC 0072: temporary segment of «Datos»). */
-export type TelemetryAdvancedScreenProps = NativeStackScreenProps<RootStackParamList, 'Explorer'>;
 
 /** Typed props for the History detail screen (UI step 3). */
 export type HistoryDetailScreenProps = NativeStackScreenProps<RootStackParamList, 'HistoryDetail'>;
