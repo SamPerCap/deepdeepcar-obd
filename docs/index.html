@@ -4038,6 +4038,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>EngineCodesScreen.test.tsx</code> + rewritten Ajustes suite and extended navigator, Centralitas, unit detail and sweep strip suites</td>
               <td>Delta of 0072, last step of the reorganization. The DID sweep lives only in Coche → Centralitas → «Avanzado» (folded); the unit detail links there. The background sweep progress line is now a strip on every tab that opens it. The engine code list and its JSON moved to a scrolling developer screen (Ajustes → Desarrollador). Ajustes has four groups: Conexión, Coche, Grabación y demo, Desarrollador.</td>
             </tr>
+            <tr>
+              <td><strong>0078</strong></td>
+              <td>Background trip mode (Android foreground service)</td>
+              <td>Implemented 2026-12-08 (headless); release build and a real commute with the screen off pending manual verification</td>
+              <td>New tests: <code>trip_foreground.test.ts</code>, <code>trip_notification.test.ts</code>, <code>background_actions_runner.test.ts</code> + extended trip service, startup and manifest plugin suites</td>
+              <td>Delta of trip logging (0069). A trip used to stop recording as soon as the phone was locked or another app came to the front: React Native stops every JS timer when the app is paused, so the logger's waits froze and Android later killed the idle app (car bundle 2026-12-08: two 30-minute trips left about 80 s of data). While a trip runs, a foreground service with a persistent notification («DeepDeepCar · viaje en curso», minutes, readings and readings/s, refreshed every 15 s) keeps the timers and the process alive. It stops by itself when the trip ends for any reason. Every foreground/background change is logged and written into the trip file.</td>
+            </tr>
           </tbody>
         </table>
 

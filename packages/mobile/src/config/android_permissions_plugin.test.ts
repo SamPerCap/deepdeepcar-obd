@@ -59,4 +59,30 @@ describe('with_android_permissions', () => {
     expect(perms['android.permission.BLUETOOTH_SCAN']['tools:replace']).toBeUndefined();
     expect(perms['android.permission.BLUETOOTH']['tools:replace']).toBe('android:maxSdkVersion');
   });
+
+  it('SPEC 0078: declares the foreground service permissions and types the trip service as connectedDevice', () => {
+    const perms = byName(plugin.applyPermissions(manifestWith([])));
+    expect(perms['android.permission.FOREGROUND_SERVICE']).toBeDefined();
+    expect(perms['android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE']).toBeDefined();
+    expect(perms['android.permission.WAKE_LOCK']).toBeDefined();
+    const out = plugin.applyPermissions(manifestWith([]));
+    expect(out.manifest.application[0].service).toEqual([
+      {
+        $: {
+          'android:name': 'com.asterinet.react.bgactions.RNBackgroundActionsTask',
+          'android:foregroundServiceType': 'connectedDevice',
+          'android:exported': 'false'
+        }
+      }
+    ]);
+  });
+
+  it('SPEC 0078: keeps other services and does not duplicate the trip service when applied twice', () => {
+    const manifest = manifestWith([]) as ReturnType<typeof manifestWith> & { manifest: { application?: unknown[] } };
+    manifest.manifest.application = [{ $: { 'android:name': '.MainApplication' }, service: [{ $: { 'android:name': 'other.Service' } }] }];
+    const out = plugin.applyPermissions(plugin.applyPermissions(manifest));
+    const names = out.manifest.application[0].service.map((s: Perm) => s.$['android:name']);
+    expect(names).toEqual(['other.Service', plugin.TRIP_SERVICE]);
+    expect(out.manifest.application[0].$['android:name']).toBe('.MainApplication');
+  });
 });

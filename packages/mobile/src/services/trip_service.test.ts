@@ -28,6 +28,8 @@ jest.mock('@/db/database', () => ({
   initConnectionTables: jest.fn(async () => undefined)
 }));
 
+import BackgroundService from 'react-native-background-actions';
+import { AppState } from 'react-native';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { useDeviceStore } from '@/store/device_store';
@@ -92,6 +94,74 @@ describe('trip_service (SPEC 0069)', () => {
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
     await stopTrip();
     expect((await mockStore.listTrips()).filter((t) => !before.has(t.id))).toHaveLength(1); // startTrip may also purge old ones
+  });
+
+  it('SPEC 0078 AC4: a refused start never starts the foreground service', async () => {
+    const service = BackgroundService as unknown as { start: jest.Mock };
+    service.start.mockClear();
+    await expect(startTrip()).rejects.toThrow(TRIP_NEEDS_CONNECTION);
+    useDeviceStore.setState({ activeSession: {} as never });
+    await expect(startTrip()).rejects.toThrow(TRIP_NEEDS_DISCOVERY);
+    expect(service.start).not.toHaveBeenCalled();
+  });
+
+  it('SPEC 0078 AC4: startTrip starts the foreground service for the trip and stopTrip stops it', async () => {
+    const service = BackgroundService as unknown as { start: jest.Mock; stop: jest.Mock; isRunning: jest.Mock };
+    service.start.mockClear();
+    service.stop.mockClear();
+    let running = false;
+    service.start.mockImplementation(async () => {
+      running = true;
+    });
+    service.stop.mockImplementation(async () => {
+      running = false;
+    });
+    service.isRunning.mockImplementation(() => running);
+    try {
+      mockReports.push(DiscoveryReport.create('v', '7E0', [supported('PID', '0C')]));
+      useDeviceStore.setState({ activeSession: {} as never });
+      await startTrip();
+      expect(service.start).toHaveBeenCalledTimes(1);
+      expect(running).toBe(true);
+      await stopTrip();
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(service.stop).toHaveBeenCalledTimes(1);
+      expect(running).toBe(false);
+    } finally {
+      service.start.mockImplementation(async () => undefined);
+      service.stop.mockImplementation(async () => undefined);
+      service.isRunning.mockImplementation(() => false);
+    }
+  });
+
+  it('SPEC 0078 AC5: the trip file records fgs_start and every app foreground/background transition', async () => {
+    const listeners: ((s: string) => void)[] = [];
+    const remove = jest.fn();
+    const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation(((_e: string, cb: (s: string) => void) => {
+      listeners.push(cb);
+      return { remove };
+    }) as never);
+    try {
+      mockReports.push(DiscoveryReport.create('v', '7E0', [supported('PID', '0C')]));
+      useDeviceStore.setState({ activeSession: {} as never });
+      const id = await startTrip();
+      expect(listeners).toHaveLength(1);
+      listeners[0]('background');
+      listeners[0]('active');
+      await stopTrip();
+      expect(remove).toHaveBeenCalledTimes(1);
+      const trip = await mockStore.loadTrip(id);
+      const events = trip!.chunks.flatMap((c) => c.e).map((e) => [e[1], e[3]]);
+      expect(events).toEqual(
+        expect.arrayContaining([
+          ['fgs_start', null],
+          ['app_state', { state: 'background' }],
+          ['app_state', { state: 'active' }]
+        ])
+      );
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('purgeTrips never throws', async () => {

@@ -5,6 +5,11 @@
 // - Android <= 11 (API <= 30): BLUETOOTH/BLUETOOTH_ADMIN + ACCESS_FINE_LOCATION,
 //   which is what the OS requires to scan BLE there (maxSdkVersion=30).
 // - POST_NOTIFICATIONS (Android 13+) for the alerts in alert_notifier.ts.
+// - SPEC 0078 background trip: FOREGROUND_SERVICE (+ FOREGROUND_SERVICE_CONNECTED_DEVICE, required
+//   with targetSdk 34 for the `connectedDevice` type, declared ahead of SPEC 0055) for the
+//   react-native-background-actions service, and WAKE_LOCK for the partial wake lock RN's
+//   HeadlessJsTaskService takes while the trip's task runs. The service element gets
+//   foregroundServiceType="connectedDevice" (the BLE adapter) and is not exported.
 // Matches services/ble_permissions.ts:requiredBlePermissions.
 // - REMOVED: what Expo or the libraries inject during the merge and we do not use (FCM
 //   push and expo-notifications badges: there are only immediate local notifications;
@@ -25,8 +30,14 @@ const PERMISSIONS = [
   ['android.permission.ACCESS_COARSE_LOCATION', {}],
   ['android.permission.BLUETOOTH_SCAN', {}],
   ['android.permission.BLUETOOTH_CONNECT', {}],
-  ['android.permission.POST_NOTIFICATIONS', {}]
+  ['android.permission.POST_NOTIFICATIONS', {}],
+  ['android.permission.FOREGROUND_SERVICE', {}],
+  ['android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE', {}],
+  ['android.permission.WAKE_LOCK', {}]
 ];
+
+/** SPEC 0078: the library's foreground service, typed for the BLE adapter. */
+const TRIP_SERVICE = 'com.asterinet.react.bgactions.RNBackgroundActionsTask';
 
 const REMOVED = [
   'android.permission.SYSTEM_ALERT_WINDOW',
@@ -81,7 +92,22 @@ function applyPermissions(manifest) {
   const sdk23 = new Set(REMOVED_SDK23);
   const keptSdk23 = (root['uses-permission-sdk-23'] || []).filter((p) => !sdk23.has(p.$['android:name']));
   root['uses-permission-sdk-23'] = [...keptSdk23, ...REMOVED_SDK23.map(removal)];
+  applyTripService(root);
   return manifest;
+}
+
+function applyTripService(root) {
+  root.application = root.application && root.application.length > 0 ? root.application : [{ $: {} }];
+  const app = root.application[0];
+  const services = (app.service || []).filter((s) => s.$['android:name'] !== TRIP_SERVICE);
+  services.push({
+    $: {
+      'android:name': TRIP_SERVICE,
+      'android:foregroundServiceType': 'connectedDevice',
+      'android:exported': 'false'
+    }
+  });
+  app.service = services;
 }
 
 module.exports = function withAndroidPermissions(config) {
@@ -93,3 +119,4 @@ module.exports = function withAndroidPermissions(config) {
 module.exports.applyPermissions = applyPermissions;
 module.exports.PERMISSIONS = PERMISSIONS;
 module.exports.REMOVED = REMOVED;
+module.exports.TRIP_SERVICE = TRIP_SERVICE;

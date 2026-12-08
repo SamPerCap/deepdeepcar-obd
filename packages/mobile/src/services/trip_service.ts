@@ -1,3 +1,4 @@
+import { AppState, type AppStateStatus } from 'react-native';
 import { execAsync, initConnectionTables } from '@/db/database';
 import { APP_META_TABLE } from '@/db/schema';
 import { errorMeta } from '@/lib/error_meta';
@@ -15,6 +16,8 @@ import { useCopilotStore } from '@/store/copilot_store';
 import { useDeviceStore } from '@/store/device_store';
 import { useTripStore } from '@/store/trip_store';
 import { sweepBusStats } from '@/services/sweep_bus_stats';
+import { startTripForeground, type TripForegroundHandle } from '@/services/trip_foreground';
+import { backgroundActionsRunner } from '@/infrastructure/foreground/background_actions_runner';
 
 /**
  * SPEC 0069 — app wiring of the trip logger: one logger per process, signals from the persisted
@@ -86,18 +89,38 @@ export async function purgeTrips(store: TripStore = sqliteTripStore, now: number
   }
 }
 
-/** Copilot toggles and ECU-silent changes become trip events. */
-function subscribeTripEvents(emit: (type: string, info: Record<string, unknown> | null) => void): () => void {
+type TripEmit = (type: string, info: Record<string, unknown> | null) => void;
+
+/** The running logger's event sink, captured by subscribeTripEvents (SPEC 0078: foreground service events). */
+let tripEmit: TripEmit | null = null;
+
+/**
+ * Copilot toggles, ECU-silent changes and (SPEC 0078 RF5) app foreground/background transitions
+ * become trip events.
+ */
+function subscribeTripEvents(emit: TripEmit): () => void {
+  tripEmit = emit;
   const offCopilot = useCopilotStore.subscribe((s, prev) => {
     if (s.enabled !== prev.enabled) emit('copilot', { on: s.enabled });
   });
   const offSilent = useDeviceStore.subscribe((s, prev) => {
     if (s.ecuSilent !== prev.ecuSilent) emit(s.ecuSilent ? 'ecu_silent' : 'ecu_answering', null);
   });
+  const appState = AppState.addEventListener('change', (state: AppStateStatus) => emit('app_state', { state }));
   return () => {
     offCopilot();
     offSilent();
+    appState.remove();
+    if (tripEmit === emit) tripEmit = null;
   };
+}
+
+/** SPEC 0078: calls back whenever the BLE session appears or disappears. */
+function subscribeSession(onChange: (hasSession: boolean) => void): () => void {
+  return useDeviceStore.subscribe((s, prev) => {
+    const has = s.activeSession !== null;
+    if (has !== (prev.activeSession !== null)) onChange(has);
+  });
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
@@ -123,6 +146,7 @@ async function startLogger(): Promise<number> {
   await purgeTrips();
   const idleStopMin = await getTripIdleStopMin();
   const store = useTripStore.getState();
+  let foreground: TripForegroundHandle | null = null;
   const current = new TripLogger({
     now: Date.now,
     sleep,
@@ -141,11 +165,26 @@ async function startLogger(): Promise<number> {
     idleStopMs: idleStopMin * 60_000,
     subscribe: subscribeTripEvents,
     sweepStats: sweepBusStats,
-    onStatus: (status) => store.setStatus(status)
+    onStatus: (status) => {
+      store.setStatus(status);
+      foreground?.onStatus(status);
+    }
   });
   logger = current;
   const id = await current.start(signals);
   void current.finished.then(() => useTripStore.getState().setStatus(current.status()));
+  // SPEC 0078: keep logging with the app in the background / screen off. Started here, from the
+  // user's tap with the app in the foreground (Android 12+ forbids starting it from the background).
+  // Not awaited: a native start that never answers must not leave the start button busy; it never throws.
+  void startTripForeground(current.finished, {
+    runner: backgroundActionsRunner,
+    now: Date.now,
+    hasSession: () => useDeviceStore.getState().activeSession !== null,
+    subscribeSession,
+    emit: (type, info) => tripEmit?.(type, info)
+  }).then((handle) => {
+    foreground = handle;
+  });
   return id;
 }
 

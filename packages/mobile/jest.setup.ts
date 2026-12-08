@@ -14,3 +14,19 @@ const emptyResults = (_name: string, queries: unknown[]): Promise<unknown[]> =>
   Promise.resolve(queries.map(() => [null, undefined, 0, [], []]));
 native.exec = jest.fn(emptyResults);
 native.execRawQuery = jest.fn(emptyResults);
+
+/**
+ * SPEC 0078: react-native-background-actions needs its native module (the foreground service).
+ * Inert mock for every suite; `infrastructure/foreground/background_actions_runner.test.ts` drives it.
+ */
+jest.mock('react-native-background-actions', () => ({
+  __esModule: true,
+  default: {
+    start: jest.fn(async () => undefined),
+    stop: jest.fn(async () => undefined),
+    updateNotification: jest.fn(async () => undefined),
+    isRunning: jest.fn(() => false),
+    on: jest.fn(),
+    off: jest.fn()
+  }
+}));
