@@ -15,10 +15,14 @@ function Fail([string]$msg) { Write-Host "ERROR  $msg" -ForegroundColor Red; exi
 # Runs a native command and aborts if its exit code is not 0 (PowerShell does not do it on its own).
 function Run([string]$exe, [string[]]$argList, [string]$cwd = $Root) {
   Push-Location $cwd
+  # Native stderr (javac notes, gradle warnings) becomes error records when the output is
+  # redirected in Windows PowerShell 5.1; with 'Stop' that aborts the build. Only the exit code decides.
+  $prev = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
   try {
     & $exe @argList
     if ($LASTEXITCODE -ne 0) { Fail "$exe $($argList -join ' ') -> exit code $LASTEXITCODE" }
-  } finally { Pop-Location }
+  } finally { $ErrorActionPreference = $prev; Pop-Location }
 }
 
 # Gradle 8.0.1 (RN 0.72) does not support JDK 21: forces JDK 17 if installed.
