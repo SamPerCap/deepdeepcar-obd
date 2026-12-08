@@ -85,4 +85,16 @@ describe('with_android_permissions', () => {
     expect(names).toEqual(['other.Service', plugin.TRIP_SERVICE]);
     expect(out.manifest.application[0].$['android:name']).toBe('.MainApplication');
   });
+
+  it('raises compileSdk to 34 for react-native-background-actions, replacing any previous value', () => {
+    const out = plugin.applyCompileSdk([
+      { type: 'comment', value: 'x' },
+      { type: 'property', key: 'android.compileSdkVersion', value: '33' },
+      { type: 'property', key: 'hermesEnabled', value: 'true' }
+    ]);
+    const sdk = out.filter((p: { key?: string }) => p.key === 'android.compileSdkVersion');
+    expect(sdk).toEqual([{ type: 'property', key: 'android.compileSdkVersion', value: '34' }]);
+    expect(out.some((p: { key?: string }) => p.key === 'hermesEnabled')).toBe(true);
+    expect(out.some((p: { key?: string }) => p.key === 'android.targetSdkVersion')).toBe(false);
+  });
 });

@@ -16,7 +16,12 @@
 //   external storage; overlay). Removed with tools:node="remove".
 // - react-native-ble-plx 2.x declares <uses-permission-sdk-23> for fine and coarse
 //   location WITHOUT maxSdkVersion: it would override the API <= 30 scoping; it is removed too.
-const { withAndroidManifest } = require('expo/config-plugins');
+// - SPEC 0078 build fix: react-native-background-actions 4.0.1 references API 34 symbols
+//   (Build.VERSION_CODES.UPSIDE_DOWN_CAKE, PendingIntent.FLAG_ALLOW_UNSAFE_IMPLICIT_INTENT), so
+//   javac needs compileSdk 34. Only compileSdk is raised; targetSdk stays at the Expo 49 default.
+const { withAndroidManifest, withGradleProperties } = require('expo/config-plugins');
+
+const COMPILE_SDK = '34';
 
 const LEGACY_MAX_SDK = '30';
 
@@ -110,13 +115,26 @@ function applyTripService(root) {
   app.service = services;
 }
 
+/** Sets android.compileSdkVersion in gradle.properties (read by android/build.gradle). */
+function applyCompileSdk(props) {
+  const key = 'android.compileSdkVersion';
+  const kept = props.filter((p) => !(p.type === 'property' && p.key === key));
+  return [...kept, { type: 'property', key, value: COMPILE_SDK }];
+}
+
 module.exports = function withAndroidPermissions(config) {
-  return withAndroidManifest(config, (cfg) => {
+  const withManifest = withAndroidManifest(config, (cfg) => {
     cfg.modResults = applyPermissions(cfg.modResults);
+    return cfg;
+  });
+  return withGradleProperties(withManifest, (cfg) => {
+    cfg.modResults = applyCompileSdk(cfg.modResults);
     return cfg;
   });
 };
 module.exports.applyPermissions = applyPermissions;
+module.exports.applyCompileSdk = applyCompileSdk;
+module.exports.COMPILE_SDK = COMPILE_SDK;
 module.exports.PERMISSIONS = PERMISSIONS;
 module.exports.REMOVED = REMOVED;
 module.exports.TRIP_SERVICE = TRIP_SERVICE;
