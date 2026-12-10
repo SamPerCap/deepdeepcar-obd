@@ -35,7 +35,7 @@ jest.mock('@/store/device_store', () => ({
   }
 }));
 
-import { readCode, readCodeByRef, parseRefString, refKey, NoActiveSessionError } from './sensor_reader';
+import { readCode, readCodeByRef, parseRefString, refKey, NoActiveSessionError, decodePidData } from './sensor_reader';
 import { disposeEcuSessions } from './ecu_sessions';
 import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 
@@ -209,6 +209,35 @@ describe('readCode — CA3 (malformadas)', () => {
   it('code with invalid format rejects ProtocolError without touching the transport', async () => {
     await expect(readCode({ kind: 'PID', code: 'ZZ' })).rejects.toBeInstanceOf(ProtocolError);
     expect(mockSend).not.toHaveBeenCalled();
+  });
+});
+
+describe('per-vehicle corrections (SPEC 0079 AC3)', () => {
+  const pct = (raw: number): number => (raw * 100) / 255;
+  // The catalog translator rounds to one decimal before the correction (66.7, 21.6): oracles at 0.1.
+
+  it('PID 2F on the Ibiza is scaled ×1.5 and capped at 100, keeping the original', async () => {
+    mockSend.mockResolvedValue(Buffer.from([0x41, 0x2f, 170]));
+    const full = await readCodeByRef('PID:2F');
+    expect(full.value).toBe(Math.min(100, pct(170) * 1.5));
+    expect(full.originalValue).toBeCloseTo(pct(170), 1);
+    expect(full.withinRange).toBe(true);
+
+    mockSend.mockResolvedValue(Buffer.from([0x41, 0x2f, 55]));
+    const low = await readCodeByRef('PID:2F');
+    expect(Math.abs(low.value - pct(55) * 1.5)).toBeLessThan(0.1);
+    expect(low.originalValue).toBeCloseTo(pct(55), 1);
+  });
+
+  it('a code without correction carries no originalValue', async () => {
+    mockSend.mockResolvedValue(Buffer.from([0x41, 0x0c, 0x1a, 0xf8]));
+    const r = await readCodeByRef('PID:0C');
+    expect(r).not.toHaveProperty('originalValue');
+  });
+
+  it('decodePidData applies it too (freeze frame)', () => {
+    expect(decodePidData('2F', Buffer.from([170]))?.value).toBe(Math.min(100, pct(170) * 1.5));
+    expect(decodePidData('0D', Buffer.from([0x78]))?.value).toBe(0x78);
   });
 });
 

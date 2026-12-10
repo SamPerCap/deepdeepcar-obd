@@ -4045,6 +4045,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>trip_foreground.test.ts</code>, <code>trip_notification.test.ts</code>, <code>background_actions_runner.test.ts</code> + extended trip service, startup and manifest plugin suites</td>
               <td>Delta of trip logging (0069). A trip used to stop recording as soon as the phone was locked or another app came to the front: React Native stops every JS timer when the app is paused, so the logger's waits froze and Android later killed the idle app (car bundle 2026-12-08: two 30-minute trips left about 80 s of data). While a trip runs, a foreground service with a persistent notification («DeepDeepCar · viaje en curso», minutes, readings and readings/s, refreshed every 15 s) keeps the timers and the process alive. It stops by itself when the trip ends for any reason. Every foreground/background change is logged and written into the trip file.</td>
             </tr>
+            <tr>
+              <td><strong>0079</strong></td>
+              <td>Fuel level in litres and per-vehicle sensor corrections</td>
+              <td>Implemented 2026-12-10 (headless); the look on the phone pending manual verification</td>
+              <td>New tests: <code>sensor_correction.test.ts</code>, <code>sensor_corrections.test.ts</code> + extended reader, fuel cross-check, quick access and sensor detail suites</td>
+              <td>Delta of the fuel cross-check (0062). The Ibiza's engine ECU reports the tank percent against about 60 L, so a full 40 L tank read 66.7 %. Where the app picks the fuel level («Consumo» preset) it now shows the litres the ECU also sends. Cars that send a value on the wrong scale get a small reviewed correction per vehicle, applied once when the reading is decoded; the sensor detail shows the correction, its reason and the value the car really sent. First entry: Ibiza PID 2F × 1.5, capped at 100 %.</td>
+            </tr>
           </tbody>
         </table>
 

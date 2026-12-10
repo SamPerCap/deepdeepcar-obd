@@ -93,6 +93,22 @@ describe('SensorDetailInfo (SPEC 0073, AC5)', () => {
     expect(txt('detail-formula')).not.toBe('');
   });
 
+  it('PID 2F: correction, the original value and the litres (SPEC 0079 AC4)', async () => {
+    mockList = [];
+    const slot = { ok: true as const, dto: { did: 'PID:2F', value: 100, originalValue: 66.7, unit: '%', withinRange: true, range: [0, 100] as [number, number] }, at: 2000 };
+    await renderInfo({ sensorRef: 'PID:2F', slot, companionSlot: ok('DID:14B4', 40, 'L') });
+    expect(txt('detail-correction')).toContain('× 1,5 · máx. 100');
+    expect(txt('detail-correction')).toContain('60 L');
+    expect(txt('detail-original')).toBe('Valor original del coche: 67 %'); // catalog decimals (0) for PID 2F
+    expect(txt('detail-fuel')).toBe('En litros: 40,0 L');
+  });
+
+  it('a sensor without correction shows neither block (SPEC 0079 AC4)', async () => {
+    await renderInfo({ sensorRef: 'PID:0C', slot: ok('PID:0C', 812, 'rpm') });
+    expect(screen.queryByTestId('detail-correction')).toBeNull();
+    expect(screen.queryByTestId('detail-original')).toBeNull();
+  });
+
   it('a large-pinned sensor shows «Grande» selected and «No» unpins it', async () => {
     mockLarge = ['PID:0C', 'PID:05', 'PID:0D'];
     await renderInfo({ sensorRef: 'PID:0C', slot: ok('PID:0C', 812, 'rpm') });

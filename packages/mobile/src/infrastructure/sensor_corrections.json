@@ -1,0 +1,13 @@
+{
+  "corrections": [
+    {
+      "vehicleId": "seat-ibiza-6f",
+      "ref": "PID:2F",
+      "mul": 1.5,
+      "add": 0,
+      "max": 100,
+      "reason": "La centralita calcula el porcentaje sobre unos 60 L; el depósito del Ibiza 6F es de 40 L.",
+      "evidence": "Engine ECU, PID 2F vs DID 14B4 (litres): 21.6 % vs 13 L in bundle 2026-12-08, 66.7 % (raw 170) vs 40.00 L right after a full refill in trip ddc-trip-2 2026-12-09. Constant ratio of 60 L; 40 / 60 = 1 / 1.5."
+    }
+  ]
+}

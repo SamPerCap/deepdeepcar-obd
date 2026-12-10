@@ -1,6 +1,6 @@
 # SPEC 0078 — Background trip mode (Android foreground service)
 
-Status: active 2026-12-08 (implemented; AC8 and AC9 pending: release APK build and real-commute verification) · Estimated effort: M (about 1 day) · Depends on: 0069 (trip logger), 0071 (background DID sweep, transport priorities), 0064 (bundle v3)
+Status: active 2026-12-08 (implemented; AC9 pending: real-commute verification with the screen off) · Estimated effort: M (about 1 day) · Depends on: 0069 (trip logger), 0071 (background DID sweep, transport priorities), 0064 (bundle v3)
 Validation: /prompt-score 8/10 (clarity 9, specificity 9, context 9, actionability 8, scope 7), 2026-12-08.
 
 ## Objective
@@ -51,7 +51,7 @@ The user records whole commutes to analyse consumption and refuelling later. Tod
 5. [x] **AC5** `app_startup`: one `app_state` log per transition with `{ from, to }`, and the existing flush on non-active is kept. The trip file gets `app_state` events.
 6. [x] **AC6** Plugin test (`config/android_permissions_plugin.test.ts`): the three new permissions are present, and the service element has `foregroundServiceType="connectedDevice"`. Existing permission and removal assertions still pass.
 7. [x] **AC7** `.\scripts\check.ps1` green (80 % coverage). `/code-review` of the IO wiring (§12): the service is stopped on every trip-end path, there are no leftover listeners or timers, and `finished` cannot reject into the library.
-8. [ ] **AC8** `.\scripts\build-apk.ps1 -Prebuild` produces a release APK. The merged manifest (`packages/mobile/android/app/build/intermediates/merged_manifests/...`) contains the service with `connectedDevice` and the three permissions.
+8. [x] **AC8** `.\scripts\build-apk.ps1 -Prebuild` produces a release APK. The merged manifest (`packages/mobile/android/app/build/intermediates/merged_manifests/...`) contains the service with `connectedDevice` and the three permissions.
 9. [ ] **AC9 — manual user verification** on a real commute with a trip started:
    - (a) screen locked for 10 min or more, and (b) another app (navigation) in front for 10 min or more. In both cases the trip file and recording have no gap over 5 s in fast-tier samples, and the bundle shows `app_state` rows around those intervals.
    - The notification is visible during the trip and disappears after «Detener» and after idle auto-stop.
@@ -72,7 +72,7 @@ Deterministic and implemented headless: RF1-RF7, AC1-AC8. Hardware and runtime: 
 Implemented 2026-12-08 as specified, with three deviations recorded above: the service start is not awaited, `fgs_stop` is a log row only, and no `tools:replace` is needed.
 
 - AC1-AC7 are verified by tests. Their steps were run one by one because the agent session could not launch `check.ps1`: `npm run type-check` and `npm run lint` passed, and the full mobile Jest run gave 219 suites and 2,861 tests green, with coverage of 91.62 % statements, 86.6 % branches and 93.39 % lines.
-- AC8 was not run: the agent session was not allowed to launch `build-apk.ps1`. It needs `.\scriptsuild-apk.ps1 -Prebuild` plus the merged-manifest check.
+- AC8 done 2026-12-08: the release APK `DeepDeepCar-0.1.0-3701c84-release.apk` built after two fixes (`3701c84`: compileSdk 34, which background-actions 4.0.1 needs; `90cb916`: the build scripts no longer abort on native stderr). `aapt dump xmltree` on the APK shows the service with `foregroundServiceType` connectedDevice (0x10) and the three permissions. Trip `ddc-trip-2` (2026-12-09) kept sampling at the same rate during 57 s in the background (no fast-tier gap over 7 s).
 - AC9 is manual user verification on a commute.
 - `/code-review` of the IO wiring was done by hand:
   - The logger's `finish` runs its cleanups on every end path, which releases the `AppState` listener and `tripEmit`.

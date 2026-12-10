@@ -5,7 +5,7 @@
     "version": "0.4.1",
     "status": "Phase 2 — Standalone Android app. 41/42 SPECs completed (Phases 1-4 of the OBD-II Catalog completed 2026-08-17: 70 SAE J1979 PIDs, 95% coverage), 1 active (0017 discovery: RF-HW2 multiframe + RF-HW3 semantic mapping pending), empty backlog. User hardware session 2026-07-30: connection/reconnection/discovery/live reading confirmed (closed 0024, 0036 AC5, 0037 AC5, 0038 AC4). Final catalog: 70 standard OBD-II PIDs (Phases 1-4 completed 2026-08-17), 3 VAG HVAC DIDs.",
     "initialized": "2026-07-02",
-    "updated": "2026-08-17",
+    "updated": "2026-12-10",
     "phase_1_optimization": "COMPLETED"
   },
   "specs": {
@@ -557,13 +557,13 @@
     "mobile": {
       "tests_unit": 252,
       "tests_integration": 240,
-      "tests_total": 1206,
-      "jest_suites": 108,
-      "coverage_percent": 88.28,
+      "tests_total": 2882,
+      "jest_suites": 221,
+      "coverage_percent": 91.65,
       "status": "passing",
-      "note_latest": "Audit block F (2026-11-29): mobile = 1206 tests / 108 suites, real jest --coverage: 88.28% stmts, 83.59% branches, 86.01% funcs, 89.88% lines (80% threshold passes). tests_unit/tests_integration not re-partitioned. PREVIOUS: SPEC 0043 (2026-08-17): mobile = 599 tests / 61 suites / 92.37% stmts. 0043 adds 16 tests (16 auxiliary SAE J1979 PIDs: fuel specialist, advanced control, cycles, vapor/distance, OEM commands). PREVIOUS — SPEC 0039 (2026-07-30): mobile = 583 tests / 60 suites / 92.37% stmts. 0039 adds 26 tests (Gauge geometry: 20 tip position + 6 angle/clamp). PREVIOUS — SPEC 0037 (2026-07-29): mobile = 557 tests / 60 suites / 92.33% stmts. 0037 adds 14 tests (isStatusEcho unit, pipe drain(), AC1/AC2/AC3/RF3 of the connector). PREVIOUS — SPEC 0036 (2026-07-29): mobile = 543 tests / 60 suites / 92.23% stmts. 0036 adds 9 tests (new uds_did_scanner.test.ts). PREVIOUS — SPEC 0035 (2026-07-29): mobile re-measured = 534 tests / 59 suites / 92.23% stmts (83.3% branch, 93.94% lines); 0035 added 5 tests. WARNING drift (§36): the figure 476/55 (SPEC 0034) was stale — the real pre-0035 baseline was already 529/59; the ~53 intermediate tests come from the commits of the real hardware session (bugfixes that originated backlog 0036-0038), not from 0035. tests_unit/tests_integration below not re-partitioned (they still reflect the 0034 breakdown).",
+      "note_latest": "SPEC 0079 (2026-12-10): mobile = 2882 tests / 221 suites, real jest --coverage: 91.65% stmts, 86.65% branches. Backend not re-run, so code.total_tests and code.jest_suites are not recomputed.",
       "note": "SPEC 0028 adds 31 new tests (total mobile: 310, 43 suites). SPEC 0029 adds 43 new tests in 4 new suites + 7 modified (logger, log_repository, log_view, LogsScreen, connection_session, useConnection, ble_scanner, database, AppHeader, HomeScreen, DevicesScreen), mobile total: 47 suites, 90.6% coverage. SPEC 0031 adds 9 new tests in VehicleInfoCard.test.tsx (15 bloques it, 19 ejecuciones) for hero wireframe parity (absolute background layer with opacity/transform/cover/pointerEvents-none), mobile total: 47 suites, 362 tests, 90.6% coverage. SPEC 0032 adds 52 new tests in 4 new suites (sensor_catalog_loader, identify_codes, standard_pid_decode, odx_formula_strategies), mobile total: 51 suites, 414 tests, 90.95% coverage. SPEC 0033 adds 33 new tests in 3 new suites (raw_read_codec, read_code, useLiveReadings.refs) + modified discovery_runner.test.ts for mutex serialization, mobile total: 54 suites, 447 tests, 91.56% coverage. SPEC 0034 adds 29 new tests in 2 new suites (identified_catalog, useIdentifiedCatalog) + 5 modified suites (sensor_display_catalog, widget_repository, HomeScreen, TelemetryAdvancedScreen, identify_codes), mobile total: 55 suites, 476 tests, 91.91% coverage (verified 2026-07-22).",
-      "coverage_branches_percent": 83.59
+      "coverage_branches_percent": 86.65
     },
     "total_tests": 1921,
     "total_tests_note": "1921 = 431 node backend + 284 jsdom web (measured 2026-07-22; on 2026-11-29 the backend package gives 718 passing and 19 jsdom suites not starting) + 1206 mobile (measured 2026-11-29, block F). jest_suites = 62 backend + 108 mobile = 170.",

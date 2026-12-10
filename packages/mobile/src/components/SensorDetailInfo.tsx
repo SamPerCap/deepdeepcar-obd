@@ -7,7 +7,9 @@ import { LivePinControl } from '@/components/LivePinControl';
 import { usePedalTravel } from '@/hooks/usePedalTravel';
 import { normalRangeText } from '@/lib/sensor_meaning';
 import { parseSensorKey } from '@/core/value_objects/sensor_definition';
-import { fuelCompanion, fuelCrossCheckText, ENGINE_FUEL_REF } from '@/lib/fuel_crosscheck';
+import { fuelCompanion, fuelCrossCheckText, fuelLitresText, ENGINE_FUEL_REF, FUEL_PERCENT_REF } from '@/lib/fuel_crosscheck';
+import { correctionFor } from '@/infrastructure/sensor_corrections';
+import { correctionFormulaText } from '@/core/value_objects/sensor_correction';
 import {
   deriveState,
   formulaText,
@@ -24,6 +26,11 @@ import { colors, radii, spacing, typography } from '@/theme/tokens';
 /** Decoded value of a slot, null when there is none (failed, raw bytes or not read yet). */
 export function slotValue(slot: ReadSlot | undefined): number | null {
   return slot?.ok && slot.dto.rawHex === undefined ? slot.dto.value : null;
+}
+
+/** Spanish decimal comma, `decimals` places. */
+function formatNumber(value: number, decimals: number): string {
+  return value.toFixed(decimals).replace('.', ',');
 }
 
 function Field({ label, value, testID }: { label: string; value: string; testID?: string }): React.JSX.Element {
@@ -69,9 +76,18 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
   // SPEC 0059 RF3: «Pisado: N %» under the pedal value (PID 49 / 4A).
   const pedalText = usePedalTravel(sensorRef, slotValue(slot));
   const engineIsThis = sensorRef === ENGINE_FUEL_REF;
-  const fuelText = fuelCompanion(sensorRef)
-    ? fuelCrossCheckText(slotValue(engineIsThis ? slot : companionSlot), slotValue(engineIsThis ? companionSlot : slot))
-    : null;
+  // SPEC 0079: the percent PID shows the engine litres; the litres pair keeps the 0062 cross-check.
+  const fuelText =
+    sensorRef === FUEL_PERCENT_REF
+      ? fuelLitresText(slotValue(companionSlot))
+      : fuelCompanion(sensorRef)
+        ? fuelCrossCheckText(slotValue(engineIsThis ? slot : companionSlot), slotValue(engineIsThis ? companionSlot : slot))
+        : null;
+  // SPEC 0079 RF5: a per-vehicle correction is always visible, with the value the car really sent.
+  const correction = correctionFor(sensorRef);
+  const originalValue = slot?.ok ? slot.dto.originalValue : undefined;
+  const originalText =
+    originalValue !== undefined ? `Valor original del coche: ${formatNumber(originalValue, definition?.decimals ?? 1)}${slot?.ok && slot.dto.unit ? ` ${slot.dto.unit}` : ''}` : null;
   // SPEC 0074: large needs a formula and a supported code; small only a canonical key.
   const canPinLarge = definition !== undefined && (item === undefined || item.support === 'SUPPORTED');
   const canPinSmall = parseSensorKey(sensorRef) !== null;
@@ -89,6 +105,16 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
         <Text testID="detail-fuel" style={styles.help}>
           {fuelText}
         </Text>
+      ) : null}
+      {correction ? (
+        <View testID="detail-correction">
+          <Field label="Corrección" value={`${correctionFormulaText(correction)} — ${correction.reason}`} />
+          {originalText !== null ? (
+            <Text testID="detail-original" style={styles.help}>
+              {originalText}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
       {state ? (
         <View testID="detail-state" style={styles.state}>

@@ -50,6 +50,11 @@ export interface SensorReadingResponseDTO {
    * (in them value = payload length in bytes, unit = '', range = [0, 0]).
    */
   rawHex?: string;
+  /**
+   * SPEC 0079: decoded value before a per-vehicle correction. Present ONLY on corrected readings
+   * (`value` is then the corrected one), so the original the car sent is never lost.
+   */
+  originalValue?: number;
 }
 
 export interface HealthStatusDTO {

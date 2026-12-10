@@ -1,4 +1,5 @@
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
+import { preferFuelLitres } from '@/lib/fuel_crosscheck';
 
 /**
  * SPEC 0058 — quick access on Home: favourites and one-tap presets.
@@ -43,7 +44,8 @@ export const HOME_POLL_BUDGET = 9;
 /** Codes of the preset that the car offers, in preset order, capped. */
 export function presetRefs(preset: QuickPreset, carRefs: Iterable<string>): string[] {
   const car = new Set(carRefs);
-  return preset.refs.filter((r) => car.has(r)).slice(0, MAX_QUICK_TILES);
+  // SPEC 0079: the tank level in litres (DID 14B4) when the car offers it.
+  return preferFuelLitres(preset.refs, car).filter((r) => car.has(r)).slice(0, MAX_QUICK_TILES);
 }
 
 /** Presets with at least one code on this car. */

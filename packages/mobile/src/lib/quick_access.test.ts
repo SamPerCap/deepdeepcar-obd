@@ -22,6 +22,12 @@ describe('presets', () => {
     expect(presetRefs(preset('temperatures'), car)).toEqual(['PID:05', 'PID:0F', 'PID:46']);
   });
 
+  it('«Consumo» shows the tank in litres when the car offers DID 14B4 (SPEC 0079 AC5)', () => {
+    const ibiza = ['PID:0D', 'PID:04', 'PID:2F', 'DID:14B4'];
+    expect(presetRefs(preset('consumption'), ibiza)).toEqual(['PID:0D', 'PID:04', 'DID:14B4']);
+    expect(presetRefs(preset('consumption'), ['PID:0D', 'PID:04', 'PID:2F'])).toEqual(['PID:0D', 'PID:04', 'PID:2F']);
+  });
+
   it('are capped at MAX_QUICK_TILES', () => {
     const car = QUICK_PRESETS.flatMap((p) => p.refs);
     for (const p of QUICK_PRESETS) expect(presetRefs(p, car).length).toBeLessThanOrEqual(MAX_QUICK_TILES);

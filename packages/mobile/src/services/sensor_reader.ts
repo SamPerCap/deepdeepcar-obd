@@ -11,6 +11,8 @@ import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { ODXTranslator } from '@/infrastructure/odx_translator';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
+import { correctionFor } from '@/infrastructure/sensor_corrections';
+import { applyCorrection } from '@/core/value_objects/sensor_correction';
 import { catalogIndex, loadVagCatalog, toOdxFormula } from '@/infrastructure/sensor_catalog_loader';
 import { ENGINE_ECU_ADDRESS, isGatewayUnit } from '@/core/constants/ecu_names';
 import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
@@ -583,7 +585,19 @@ function fetched(session: VgateStack, { key, def }: Checked, data: Buffer): Fetc
   } catch (error) {
     throw new DecodeFailedError(rawDto(key, data).rawHex ?? '', error);
   }
-  return { dto: { did: def.odxId ?? key, value: sv.value, unit: sv.unit, withinRange: sv.isWithinRange(), range: sv.range }, data };
+  return { dto: correctedDto(key, { did: def.odxId ?? key, value: sv.value, unit: sv.unit, withinRange: sv.isWithinRange(), range: sv.range }), data };
+}
+
+/**
+ * SPEC 0079: the single application point of per-vehicle corrections (right after the catalog
+ * decode, so live, detail, traffic light, alerts and history see the same value). The original
+ * stays in `originalValue`; `withinRange` is recomputed for the corrected value.
+ */
+function correctedDto(key: string, dto: SensorReadingResponseDTO): SensorReadingResponseDTO {
+  const correction = correctionFor(key);
+  if (!correction) return dto;
+  const value = applyCorrection(dto.value, correction);
+  return { ...dto, value, originalValue: dto.value, withinRange: value >= dto.range[0] && value <= dto.range[1] };
 }
 
 /** One code, one request, after its precheck. */
@@ -784,7 +798,8 @@ export function decodePidData(code: string, data: Buffer): { name: string; value
   if (!def) return null;
   try {
     const sv = getCatalogTranslator().parse(key, data);
-    return { name: def.name, value: sv.value, unit: sv.unit };
+    const correction = correctionFor(key);
+    return { name: def.name, value: correction ? applyCorrection(sv.value, correction) : sv.value, unit: sv.unit };
   } catch {
     return null;
   }
