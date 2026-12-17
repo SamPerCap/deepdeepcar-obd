@@ -4052,6 +4052,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>sensor_correction.test.ts</code>, <code>sensor_corrections.test.ts</code> + extended reader, fuel cross-check, quick access and sensor detail suites</td>
               <td>Delta of the fuel cross-check (0062). The Ibiza's engine ECU reports the tank percent against about 60 L, so a full 40 L tank read 66.7 %. Where the app picks the fuel level («Consumo» preset) it now shows the litres the ECU also sends. Cars that send a value on the wrong scale get a small reviewed correction per vehicle, applied once when the reading is decoded; the sensor detail shows the correction, its reason and the value the car really sent. First entry: Ibiza PID 2F × 1.5, capped at 100 %.</td>
             </tr>
+            <tr>
+              <td><strong>0080</strong></td>
+              <td>Long trips survive the diagnostics export</td>
+              <td>Implemented 2026-12-17 (headless); a long drive and an «Exportar todo» pending manual verification</td>
+              <td>Extended export, cursor, log repository, trace summary, recording repository and startup suites; the summary checked on the real 44.5-minute trace</td>
+              <td>Delta of the diagnostics bundle (0064, 0071), now v6. The 2026-12-16 drive was missing from «Exportar todo»: its recording was longer than the frame budget and was left out whole, and the log kept only its last 23 minutes. The newest recording now always travels (its first frames if it is very long) within a budget of 100,000 frames, the per-request log rows have their own cap and are left out when the whole trace already travels, trip files go in the bundle, and the command statistics count every request (the DID sweep under one bucket). Buffered frames are written when the app leaves the foreground. Trip consumption from the fuel-rate signal follows in SPEC 0081.</td>
+            </tr>
           </tbody>
         </table>
 

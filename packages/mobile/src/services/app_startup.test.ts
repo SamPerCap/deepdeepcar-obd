@@ -1,5 +1,7 @@
 const mockPurgeOld = jest.fn(async () => undefined);
 const mockFlushLogs = jest.fn(async () => undefined);
+const mockFlushTrace = jest.fn(async () => undefined);
+jest.mock('@/services/session_recording_repository', () => ({ flushActiveTraceSink: () => mockFlushTrace() }));
 jest.mock('@/services/log_repository', () => ({
   purgeOld: () => mockPurgeOld(),
   flushLogs: () => mockFlushLogs()
@@ -18,6 +20,7 @@ import { runStartupHousekeeping, resetStartupHousekeepingForTests } from './app_
 beforeEach(() => {
   mockPurgeOld.mockClear();
   mockFlushLogs.mockClear();
+  mockFlushTrace.mockClear();
   mockLogInfo.mockClear();
   listeners.length = 0;
   resetStartupHousekeepingForTests();
@@ -40,8 +43,10 @@ describe('runStartupHousekeeping (R2)', () => {
     runStartupHousekeeping();
     listeners[0]('active');
     expect(mockFlushLogs).not.toHaveBeenCalled();
+    expect(mockFlushTrace).not.toHaveBeenCalled();
     listeners[0]('background');
     expect(mockFlushLogs).toHaveBeenCalledTimes(1);
+    expect(mockFlushTrace).toHaveBeenCalledTimes(1); // SPEC 0080 RF5
   });
 });
 

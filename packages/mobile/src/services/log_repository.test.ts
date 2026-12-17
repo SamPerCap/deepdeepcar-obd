@@ -60,7 +60,10 @@ import {
   resetLogQueueForTests,
   LOG_BATCH_SIZE,
   LOG_FLUSH_MS,
-  LOG_PURGE_EVERY
+  LOG_PURGE_EVERY,
+  LOG_IO_MAX_ROWS,
+  LOG_IO_TAG,
+  LOG_MAX_ROWS
 } from './log_repository';
 import { initConnectionTables } from '@/db/database';
 
@@ -175,17 +178,26 @@ describe('getRecentLogs', () => {
 });
 
 describe('purgeOld (CA3, worked example §11)', () => {
-  it('issues exactly 2 DELETEs with the exact cutoff and row-cap oracles', async () => {
+  it('age first, then separate caps for IO rows and the rest (SPEC 0080 RF2)', async () => {
     await purgeOld(1_000_000_000_000);
 
     const deletes = mockExecCalls.filter((c) => c.sql.includes('DELETE FROM app_logs'));
-    expect(deletes).toHaveLength(2);
+    expect(deletes).toHaveLength(3);
 
     expect(deletes[0].sql).toContain('WHERE timestamp < ?');
     expect(deletes[0].params).toEqual([999_740_800_000]);
 
-    expect(deletes[1].sql).toContain('id NOT IN (SELECT id FROM app_logs ORDER BY id DESC LIMIT ?)');
-    expect(deletes[1].params).toEqual([20000]);
+    expect(deletes[1].sql).toContain('WHERE tag = ? AND id NOT IN (SELECT id FROM app_logs WHERE tag = ? ORDER BY id DESC LIMIT ?)');
+    expect(deletes[1].params).toEqual([LOG_IO_TAG, LOG_IO_TAG, LOG_IO_MAX_ROWS]);
+
+    expect(deletes[2].sql).toContain('WHERE tag <> ? AND id NOT IN (SELECT id FROM app_logs WHERE tag <> ? ORDER BY id DESC LIMIT ?)');
+    expect(deletes[2].params).toEqual([LOG_IO_TAG, LOG_IO_TAG, LOG_MAX_ROWS]);
+  });
+
+  it('caps sized for a long drive: IO rows hold 45 min at the 14.7 req/s of recording 42', () => {
+    expect(LOG_IO_TAG).toBe('elm327_io');
+    expect(LOG_MAX_ROWS).toBe(20000);
+    expect(LOG_IO_MAX_ROWS / 14.7 / 60).toBeGreaterThan(45);
   });
 
   it('never throws on a SQL failure (housekeeping, resilient)', async () => {
@@ -252,6 +264,6 @@ describe('enqueueLog / flushLogs (R1 batching, R2 periodic purge)', () => {
     expect(deletesBefore).toBe(0); // 20 batches of 24 = 480 < 500
     for (let i = 0; i < 20; i++) enqueueLog(entry(i));
     await flushLogs();
-    expect(mockExecCalls.filter((c) => c.sql.includes('DELETE FROM app_logs'))).toHaveLength(2);
+    expect(mockExecCalls.filter((c) => c.sql.includes('DELETE FROM app_logs'))).toHaveLength(3);
   });
 });

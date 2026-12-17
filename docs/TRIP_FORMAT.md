@@ -29,6 +29,8 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 | `events[]` | `[tMs, type, signalIndex \| null, info \| null]`, chronological per chunk (below). |
 | `stats[]` | Aligned with `signals`: `{ n, fail, hz, failBy }`. |
 
+Since SPEC 0080, «Exportar nuevo/todo» also carries these files in the diagnostics bundle (`trips[]`, v6), with `context: null` there: the bundle's own `context` applies.
+
 ## `signals[i]`
 
 | Field | Meaning |

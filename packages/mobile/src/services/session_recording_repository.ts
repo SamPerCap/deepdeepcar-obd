@@ -64,7 +64,9 @@ export class SqliteTraceSink implements TraceSink {
   private buffer: TraceFrame[] = [];
   private chain: Promise<void> = Promise.resolve();
 
-  constructor(private readonly sessionId: number) {}
+  constructor(private readonly sessionId: number) {
+    active.sink = this; // SPEC 0080 RF5: the one `flushActiveTraceSink` writes out
+  }
 
   append(frame: TraceFrame): Promise<void> | void {
     this.buffer.push(frame);
@@ -79,6 +81,18 @@ export class SqliteTraceSink implements TraceSink {
     this.chain = this.chain.catch(() => undefined); // a failure does not poison later flushes
     return result;
   }
+}
+
+/** SPEC 0080 RF5: the sink of the latest recording (one connection at a time). */
+const active: { sink: SqliteTraceSink | null } = { sink: null };
+
+/**
+ * SPEC 0080 RF5: writes the frames still buffered (up to FRAME_FLUSH_BATCH - 1) of the current
+ * recording. Called when the app leaves the foreground, so a process death afterwards loses none.
+ * Never throws.
+ */
+export async function flushActiveTraceSink(): Promise<void> {
+  await active.sink?.flush().catch(() => undefined);
 }
 
 export async function listRecordings(): Promise<RecordingSummary[]> {

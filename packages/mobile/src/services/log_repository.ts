@@ -19,7 +19,15 @@ export interface StoredLogEntry extends LogEntry {
 
 /** Retention (RF2): 3 days old AND hard cap of LOG_MAX_ROWS rows (whichever is reached first). */
 export const LOG_RETENTION_MS = 3 * 24 * 60 * 60 * 1000; // 259_200_000
-export const LOG_MAX_ROWS = 20000; // SPEC 0054 RF9: one row per ELM327 request
+export const LOG_MAX_ROWS = 20000; // SPEC 0054 RF9; since SPEC 0080 RF2: every tag except elm327_io
+/** SPEC 0080 RF2: the per-request IO rows. */
+export const LOG_IO_TAG = 'elm327_io';
+/**
+ * SPEC 0080 RF2: IO rows get their own cap, sized for a long drive. Recording 42 (2026-12-16) ran at
+ * 14-15 req/s, so 20,000 rows held 23 minutes; 40,000 hold about 45 minutes at that rate. The
+ * bundle leaves out the IO rows of a session whose whole trace travels (diagnostics_export).
+ */
+export const LOG_IO_MAX_ROWS = 40000;
 
 interface LogRow {
   id: number;
@@ -142,9 +150,14 @@ export async function purgeOld(now: number = Date.now()): Promise<void> {
   try {
     await initConnectionTables();
     await execAsync(`DELETE FROM ${APP_LOGS_TABLE} WHERE timestamp < ?`, [now - LOG_RETENTION_MS]);
+    // SPEC 0080 RF2: two caps, so a long drive's IO rows never push out the other logs.
     await execAsync(
-      `DELETE FROM ${APP_LOGS_TABLE} WHERE id NOT IN (SELECT id FROM ${APP_LOGS_TABLE} ORDER BY id DESC LIMIT ?)`,
-      [LOG_MAX_ROWS]
+      `DELETE FROM ${APP_LOGS_TABLE} WHERE tag = ? AND id NOT IN (SELECT id FROM ${APP_LOGS_TABLE} WHERE tag = ? ORDER BY id DESC LIMIT ?)`,
+      [LOG_IO_TAG, LOG_IO_TAG, LOG_IO_MAX_ROWS]
+    );
+    await execAsync(
+      `DELETE FROM ${APP_LOGS_TABLE} WHERE tag <> ? AND id NOT IN (SELECT id FROM ${APP_LOGS_TABLE} WHERE tag <> ? ORDER BY id DESC LIMIT ?)`,
+      [LOG_IO_TAG, LOG_IO_TAG, LOG_MAX_ROWS]
     );
   } catch {
     /* housekeeping, nunca lanza */

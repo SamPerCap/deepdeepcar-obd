@@ -7,9 +7,11 @@ const CURSOR_KEY = 'diagnostics_export_cursor';
 export interface ExportCursor {
   lastLogId: number;
   lastRecordingId: number;
+  /** SPEC 0080 RF3: highest trip carried (absent in cursors saved before v6 = 0). */
+  lastTripId?: number;
 }
 
-export const EMPTY_EXPORT_CURSOR: ExportCursor = { lastLogId: 0, lastRecordingId: 0 };
+export const EMPTY_EXPORT_CURSOR: ExportCursor = { lastLogId: 0, lastRecordingId: 0, lastTripId: 0 };
 
 /** Resilient: a missing or corrupt value reads as "nothing exported yet". */
 export async function getExportCursor(): Promise<ExportCursor> {
@@ -21,7 +23,8 @@ export async function getExportCursor(): Promise<ExportCursor> {
     const parsed = JSON.parse(raw) as Partial<ExportCursor>;
     return {
       lastLogId: Number.isFinite(parsed.lastLogId) ? Number(parsed.lastLogId) : 0,
-      lastRecordingId: Number.isFinite(parsed.lastRecordingId) ? Number(parsed.lastRecordingId) : 0
+      lastRecordingId: Number.isFinite(parsed.lastRecordingId) ? Number(parsed.lastRecordingId) : 0,
+      lastTripId: Number.isFinite(parsed.lastTripId) ? Number(parsed.lastTripId) : 0
     };
   } catch {
     return EMPTY_EXPORT_CURSOR;

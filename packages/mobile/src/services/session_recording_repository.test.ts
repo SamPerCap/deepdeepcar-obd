@@ -34,7 +34,13 @@ jest.mock('@/db/database', () => ({
   initConnectionTables: jest.fn(async () => undefined)
 }));
 
-import { FRAME_FLUSH_BATCH, MAX_RECORDING_SESSIONS, SqliteTraceSink, purgeOldRecordings } from './session_recording_repository';
+import {
+  FRAME_FLUSH_BATCH,
+  MAX_RECORDING_SESSIONS,
+  SqliteTraceSink,
+  flushActiveTraceSink,
+  purgeOldRecordings
+} from './session_recording_repository';
 
 beforeEach(() => {
   sessions.length = 0;
@@ -88,5 +94,18 @@ describe('SqliteTraceSink', () => {
     sink.append({ seq: 1, tMs: 1, dir: 'rx', hex: '' });
     await expect(sink.flush()).resolves.toBeUndefined();
     expect(frames.map((f) => f.seq)).toEqual([1]);
+  });
+
+  it('SPEC 0080 RF5: flushActiveTraceSink writes the partial batch of the latest sink and never throws', async () => {
+    const older = new SqliteTraceSink(1);
+    older.append({ seq: 0, tMs: 0, dir: 'tx', hex: '' });
+    const latest = new SqliteTraceSink(2);
+    for (let seq = 0; seq < FRAME_FLUSH_BATCH - 1; seq++) latest.append({ seq, tMs: seq, dir: 'tx', hex: '' });
+    await flushActiveTraceSink();
+    expect(frames).toHaveLength(FRAME_FLUSH_BATCH - 1);
+    expect(frames.every((f) => f.session_id === 2)).toBe(true);
+    latest.append({ seq: 99, tMs: 99, dir: 'rx', hex: '' });
+    mockExec.mockRejectedValueOnce(new Error('busy'));
+    await expect(flushActiveTraceSink()).resolves.toBeUndefined();
   });
 });

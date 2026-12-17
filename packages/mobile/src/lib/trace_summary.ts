@@ -1,7 +1,29 @@
 import { type SessionTrace } from '@/core/value_objects/session_trace';
 
-/** Distinct commands kept per summary; the rest only count in `droppedCommands`. */
+/**
+ * Distinct command keys per summary. SPEC 0080 RF4: past the cap a request counts under its
+ * service bucket (`22*`, `01*`, `AT*`), so every request is counted somewhere.
+ */
 export const MAX_SUMMARY_COMMANDS = 200;
+
+/** Code length (hex digits) of the first code per service; packed extra codes and the count hint are dropped. */
+const CODE_DIGITS: Record<string, number> = { '01': 2, '02': 2, '09': 2, '22': 4 };
+
+/**
+ * Pure (SPEC 0080 RF4): statistics key of a tx without spaces/CR. Mode 01/09 and UDS 0x22
+ * keep service + first code (`010C1` and `010C0D11` → `010C`; `22102A102B` → `22102A`), the
+ * rest stay as sent (`ATSH7E0`, `3E00`, `1003`).
+ */
+export function commandKey(cmd: string): string {
+  const digits = CODE_DIGITS[cmd.slice(0, 2)];
+  if (digits === undefined || !/^[0-9A-F]+$/.test(cmd)) return cmd;
+  return cmd.length >= 2 + digits ? cmd.slice(0, 2 + digits) : cmd;
+}
+
+/** Bucket for a key past the cap: `AT*` or `<service>*`. */
+function overflowKey(key: string): string {
+  return key.startsWith('AT') ? 'AT*' : `${key.slice(0, 2)}*`;
+}
 
 /** ELM327 error replies (no ECU data). */
 const ELM_ERRORS = ['CAN ERROR', 'BUS INIT', 'BUS ERROR', 'UNABLE TO CONNECT', 'STOPPED', 'BUFFER FULL', 'FB ERROR', 'DATA ERROR', 'RX ERROR'];
@@ -93,7 +115,7 @@ export function summarizeTrace(trace: SessionTrace): TraceSummary {
     adapter: {}
   };
   const latencies = new Map<string, number[]>();
-  let pending: { cmd: string; tMs: number; stats: CommandStats | null } | null = null;
+  let pending: { cmd: string; key: string; tMs: number; stats: CommandStats | null } | null = null;
   const settleTimeout = (): void => {
     if (pending?.stats) pending.stats.timeout++;
     pending = null;
@@ -103,25 +125,27 @@ export function summarizeTrace(trace: SessionTrace): TraceSummary {
       settleTimeout();
       const cmd = ascii(frame.hex).toUpperCase().replace(/\s/g, '');
       s.requests++;
-      let stats: CommandStats | null = s.commands[cmd] ?? null;
-      if (!stats && Object.keys(s.commands).length < MAX_SUMMARY_COMMANDS) {
-        stats = emptyStats();
-        s.commands[cmd] = stats;
+      let key = commandKey(cmd);
+      if (!s.commands[key] && Object.keys(s.commands).length >= MAX_SUMMARY_COMMANDS) key = overflowKey(key);
+      let stats: CommandStats | null = s.commands[key] ?? null;
+      if (!stats && (key.endsWith('*') || Object.keys(s.commands).length < MAX_SUMMARY_COMMANDS)) {
+        stats = emptyStats(); // buckets are at most 257 (`AT*` + one per service byte)
+        s.commands[key] = stats;
       } else if (!stats) s.droppedCommands++;
       if (stats) stats.n++;
-      pending = { cmd, tMs: frame.tMs, stats };
+      pending = { cmd, key, tMs: frame.tMs, stats };
     } else if (frame.dir === 'rx') {
       if (!pending) continue;
       const rx = ascii(frame.hex);
-      const { cmd, stats } = pending;
+      const { cmd, key, stats } = pending;
       if (stats) {
         const outcome = classify(cmd, rx);
         if (outcome.kind === 'nrc' || outcome.kind === 'error') {
           stats[outcome.kind][outcome.key] = (stats[outcome.kind][outcome.key] ?? 0) + 1;
         } else stats[outcome.kind]++;
-        const list = latencies.get(cmd) ?? [];
+        const list = latencies.get(key) ?? [];
         list.push(frame.tMs - pending.tMs);
-        latencies.set(cmd, list);
+        latencies.set(key, list);
       }
       if (cmd.startsWith('AT')) captureAdapter(s.adapter, cmd, rx);
       pending = null;
@@ -132,10 +156,10 @@ export function summarizeTrace(trace: SessionTrace): TraceSummary {
       else s.drains++;
     }
   }
-  for (const [cmd, list] of latencies) {
+  for (const [key, list] of latencies) {
     const sorted = [...list].sort((a, b) => a - b);
-    s.commands[cmd].latMsP50 = sorted[Math.floor((sorted.length - 1) / 2)];
-    s.commands[cmd].latMsMax = sorted[sorted.length - 1];
+    s.commands[key].latMsP50 = sorted[Math.floor((sorted.length - 1) / 2)];
+    s.commands[key].latMsMax = sorted[sorted.length - 1];
   }
   return s;
 }

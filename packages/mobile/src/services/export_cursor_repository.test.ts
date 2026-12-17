@@ -67,7 +67,15 @@ describe('export cursor', () => {
     expect(write?.params).toEqual(['diagnostics_export_cursor', '{"lastLogId":6059,"lastRecordingId":5}']);
 
     queueResult({ rows: { _array: [{ value: write?.params[1] }], length: 1 } });
-    await expect(getExportCursor()).resolves.toEqual({ lastLogId: 6059, lastRecordingId: 5 });
+    // SPEC 0080 RF3: a cursor saved before v6 has no lastTripId and reads it as 0.
+    await expect(getExportCursor()).resolves.toEqual({ lastLogId: 6059, lastRecordingId: 5, lastTripId: 0 });
+  });
+
+  it('round-trips lastTripId (SPEC 0080 RF3)', async () => {
+    await setExportCursor({ lastLogId: 1, lastRecordingId: 2, lastTripId: 7 });
+    const write = mockExecCalls.find((c) => c.sql.includes('INSERT OR REPLACE INTO app_meta'));
+    queueResult({ rows: { _array: [{ value: write?.params[1] }], length: 1 } });
+    await expect(getExportCursor()).resolves.toEqual({ lastLogId: 1, lastRecordingId: 2, lastTripId: 7 });
   });
 
   it('treats a corrupt value as the empty cursor', async () => {
