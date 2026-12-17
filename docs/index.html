@@ -4059,6 +4059,13 @@ Screen shows the rotating 3D model
               <td>Extended export, cursor, log repository, trace summary, recording repository and startup suites; the summary checked on the real 44.5-minute trace</td>
               <td>Delta of the diagnostics bundle (0064, 0071), now v6. The 2026-12-16 drive was missing from «Exportar todo»: its recording was longer than the frame budget and was left out whole, and the log kept only its last 23 minutes. The newest recording now always travels (its first frames if it is very long) within a budget of 100,000 frames, the per-request log rows have their own cap and are left out when the whole trace already travels, trip files go in the bundle, and the command statistics count every request (the DID sweep under one bucket). Buffered frames are written when the app leaves the foreground. Trip consumption from the fuel-rate signal follows in SPEC 0081.</td>
             </tr>
+            <tr>
+              <td><strong>0081</strong></td>
+              <td>Trip consumption from the fuel-rate signal</td>
+              <td>Implemented 2026-12-17 (headless); the card on a real drive pending manual verification</td>
+              <td>New tests: <code>trip_consumption.test.ts</code> + extended trip logger, scheduler and trip card suites; checked on the real 2026-12-16 series</td>
+              <td>Delta of trip logging (0069). The trip card now shows the distance, the litres used and the L/100 km of the trip in progress («45,5 km · 2,21 L · 4,9 L/100 km»). Litres come only from the fuel rate the engine ECU measures (on the Ibiza, DID 113F), which is now read as often as speed and rpm; nothing is estimated. Without that signal the card shows the distance only.</td>
+            </tr>
           </tbody>
         </table>
 

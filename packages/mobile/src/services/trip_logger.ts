@@ -10,6 +10,7 @@ import {
   type TripSample,
   type TripSignal
 } from '@/lib/trip_format';
+import { SPEED_REF, TripConsumption, linearValue, pickFuelRateRef } from '@/lib/trip_consumption';
 import { TIER_TARGET_MS, ThroughputMeter, TripScheduler, planTierPeriods, type TierPeriods } from '@/lib/trip_scheduler';
 import type { BatchRead, ReadTap, ReadTapOutcome } from '@/services/sensor_reader';
 import type { TripStore } from '@/services/trip_repository';
@@ -63,6 +64,10 @@ export interface TripStatus {
   readonly sps?: number | null;
   readonly reconnects: number;
   readonly endReason: string | null;
+  /** SPEC 0081: km integrated from PID 0D since the start (absent before the first trip). */
+  readonly distanceKm?: number;
+  /** SPEC 0081: litres integrated from the fuel-rate signal; null when the car offers none. */
+  readonly fuelLitres?: number | null;
 }
 
 /** A chunk is written every 30 s or every 1,500 samples, whichever first (RF4). */
@@ -103,6 +108,9 @@ export class TripLogger {
   private signals: TripSignal[] = [];
   private index = new Map<string, number>();
   private skippedRefs = new Set<string>();
+  /** SPEC 0081: speed and fuel-rate integrals, fed from the read tap. */
+  private consumption = new TripConsumption(null);
+  private fuelRef: string | null = null;
   private scheduler = new TripScheduler([]);
   private readonly meter = new ThroughputMeter();
   private readonly fails = new FailRunTracker();
@@ -147,7 +155,8 @@ export class TripLogger {
       rps: this.meter.rps(),
       sps: this.meter.sps(),
       reconnects: this.reconnects,
-      endReason: this.endReason
+      endReason: this.endReason,
+      ...this.consumption.snapshot()
     };
   }
 
@@ -159,6 +168,8 @@ export class TripLogger {
     this.signals = [...signals];
     this.index = new Map(signals.map((s, i) => [s.ref, i]));
     this.skippedRefs = new Set();
+    this.fuelRef = pickFuelRateRef(signals.map((s) => s.ref));
+    this.consumption = new TripConsumption(this.fuelRef);
     this.scheduler = new TripScheduler(signals.map((s) => ({ ref: s.ref, tier: s.tier })));
     this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
     this.startedAt = this.deps.now();
@@ -277,6 +288,10 @@ export class TripLogger {
     if (outcome.ok) {
       this.samples.push([sig, now - this.startedAt, rawValue(outcome.raw)]);
       this.totalSamples++;
+      if (key === SPEED_REF || key === this.fuelRef) {
+        const value = linearValue(this.signals[sig].decode, outcome.raw);
+        if (value !== null) this.consumption.add(key, now, value);
+      }
       this.fails.success(sig);
       this.lastOkAt = now;
       return;

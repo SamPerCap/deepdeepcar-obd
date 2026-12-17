@@ -36,6 +36,9 @@ describe('tierFor (RF2)', () => {
   it('puts the explicit fast list in fast', () => {
     for (const ref of ['PID:0C', 'PID:0D', 'PID:49', 'PID:44', 'PID:06']) expect(tierFor(ref, { vizKind: 'gauge', category: 'Motor' })).toBe('fast');
     expect(FAST_REFS.has('PID:0C')).toBe(true);
+    // SPEC 0081: fuel rate, whatever its catalog entry says.
+    expect(tierFor('DID:113F', { vizKind: 'line', category: 'Combustible' })).toBe('fast');
+    expect(tierFor('PID:5E', undefined)).toBe('fast');
   });
   it('puts uncatalogued codes, value/state/bits and OBD monitoring in slow', () => {
     expect(tierFor('DID:0042', undefined)).toBe('slow');

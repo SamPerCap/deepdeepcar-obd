@@ -223,4 +223,37 @@ describe('TripLogger (SPEC 0069)', () => {
     expect(file.scheduler.sps).toBeGreaterThan(file.scheduler.rps as number);
     expect(logger.status().sps).toBeGreaterThan(logger.status().rps as number);
   });
+
+  it('SPEC 0081: integrates km from PID 0D and litres from DID 113F into the status', async () => {
+    const h = harness();
+    const linear = (bytes: number, div: number) => ({ type: 'BYTES_LINEAR', bytes, mul: 1, div, offset: 0 });
+    const signals: TripSignal[] = [
+      { ...signal('PID:0D', 'fast'), decode: linear(1, 1) },
+      { ...signal('DID:113F', 'fast'), decode: linear(2, 100), bytes: 2 },
+      { ...signal('PID:5E', 'fast'), decode: linear(2, 20), bytes: 2 }
+    ];
+    const logger = new TripLogger(h.deps);
+    await logger.start(signals);
+    // Synchronous block: the loop cannot interleave its own reads.
+    for (let i = 0; i < 10; i++) {
+      h.advance(1000);
+      for (const tap of h.taps) {
+        tap('PID:0D', { ok: true, raw: [72], latencyMs: 0 });
+        tap('DID:113F', { ok: true, raw: [0x01, 0xf4], latencyMs: 0 }); // 5 L/h
+        tap('PID:5E', { ok: true, raw: [0xff, 0xff], latencyMs: 0 }); // ignored: 113F is preferred
+      }
+    }
+    const status = logger.status();
+    expect(status.distanceKm).toBeCloseTo((72 * 9) / 3600, 9);
+    expect(status.fuelLitres).toBeCloseTo((5 * 9) / 3600, 9);
+    await logger.stop();
+  });
+
+  it('SPEC 0081: without a fuel-rate signal fuelLitres is null', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    await logger.start(SIGNALS);
+    expect(logger.status()).toMatchObject({ distanceKm: 0, fuelLitres: null });
+    await logger.stop();
+  });
 });

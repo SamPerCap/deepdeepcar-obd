@@ -1,7 +1,7 @@
 # SPEC 0080 — Long trips survive the export
 
 Status: active 2026-12-17 · Estimated effort: M (1 day) · Depends on: 0064 (bundle v3), 0069 (trip logging), 0071 (bundle v5), 0078 (background trips), 0054 (structured logs)
-Validation: /prompt-score 8/10 (clarity 9, specificity 9, context 9, actionability 8, scope 6), 2026-12-17. Split 2026-12-17 (user decision: fix the export first, then implement): fuel rate and trip consumption moved to SPEC 0081.
+Validation: /prompt-score 8/10 (clarity 9, specificity 9, context 9, actionability 8, scope 6), 2026-12-17. Split 2026-12-17 (user decision: fix the export first, then implement): fuel rate and trip consumption moved to SPEC 0081 (implemented the same day).
 
 ## Objective
 

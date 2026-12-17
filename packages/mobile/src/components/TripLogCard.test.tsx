@@ -38,6 +38,26 @@ describe('tripStatusText (SPEC 0069)', () => {
   });
 });
 
+describe('TripLogCard consumption (SPEC 0081)', () => {
+  it('shows km, litres and L/100 km under the status', () => {
+    useTripStore.setState({ status: { ...STATUS, distanceKm: 45.51, fuelLitres: 2.32 }, lastTripId: 3 });
+    render(<TripLogCard />);
+    expect(screen.getByTestId('trip-log-consumption').props.children).toBe(
+      `45,5 km · 2,32 L · ${((2.32 / 45.51) * 100).toFixed(1).replace('.', ',')} L/100 km`
+    );
+  });
+
+  it('distance only without a fuel-rate signal; nothing before the first sample of a status', () => {
+    useTripStore.setState({ status: { ...STATUS, distanceKm: 3.2, fuelLitres: null }, lastTripId: 3 });
+    const { unmount } = render(<TripLogCard />);
+    expect(screen.getByTestId('trip-log-consumption').props.children).toBe('3,2 km');
+    unmount();
+    useTripStore.setState({ status: STATUS, lastTripId: 3 });
+    render(<TripLogCard />);
+    expect(screen.queryByTestId('trip-log-consumption')).toBeNull();
+  });
+});
+
 describe('TripLogCard (SPEC 0069 AC6)', () => {
   it('cannot start without a connection and says why', () => {
     const onStart = jest.fn(async () => 1);

@@ -16,10 +16,13 @@ const TIER_RANK: Readonly<Record<TripTier, number>> = { fast: 0, medium: 1, slow
 /**
  * Signals that change within a second while driving: load, MAP, rpm, speed, timing, MAF, throttle
  * plate, trims, lambda (commanded 44, wideband 24/34) and pedal. Everything else is medium or slow.
+ * SPEC 0081: fuel rate (PID 5E, VAG DID 113F) too, since trip consumption integrates it; at the
+ * medium tier it was read every ~13.6 s and a third of the samples fell in overrun fuel cut.
  */
 export const FAST_REFS: ReadonlySet<string> = new Set([
   'PID:04', 'PID:06', 'PID:07', 'PID:0B', 'PID:0C', 'PID:0D', 'PID:0E', 'PID:10', 'PID:11',
-  'PID:24', 'PID:34', 'PID:44', 'PID:45', 'PID:47', 'PID:49', 'PID:4A', 'PID:4C'
+  'PID:24', 'PID:34', 'PID:44', 'PID:45', 'PID:47', 'PID:49', 'PID:4A', 'PID:4C', 'PID:5E',
+  'DID:113F'
 ]);
 
 const SLOW_VIZ = new Set(['value', 'state', 'bits']);

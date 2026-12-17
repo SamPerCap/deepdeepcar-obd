@@ -6,6 +6,7 @@ import { errorMeta } from '@/lib/error_meta';
 import { humanizeError } from '@/lib/humanize_error';
 import { logError } from '@/lib/logger';
 import type { TripStatus } from '@/services/trip_logger';
+import { consumptionText } from '@/lib/trip_consumption';
 import { IDLE_STOP_OPTIONS_MIN, TripStartError, hydrateTripStore, setTripIdleStopMin, startTrip, stopTrip } from '@/services/trip_service';
 import { exportTrip } from '@/services/trip_export';
 import { useDeviceStore } from '@/store/device_store';
@@ -90,6 +91,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
 
   const canStart = connected && !busy;
   const statusText = tripStatusText(status, now);
+  const consumption = status?.tripId != null ? consumptionText(status) : null; // SPEC 0081
   return (
     <View testID="trip-log-card" style={[cardStyle.card, styles.card]}>
       <Text style={styles.title}>Registro de viaje</Text>
@@ -113,6 +115,11 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
       {statusText ? (
         <Text testID="trip-log-status" style={styles.status}>
           {statusText}
+        </Text>
+      ) : null}
+      {consumption ? (
+        <Text testID="trip-log-consumption" style={styles.consumption}>
+          {consumption}
         </Text>
       ) : null}
       {error ? (
@@ -152,6 +159,7 @@ const styles = StyleSheet.create({
   title: { color: colors.fg, fontFamily: fonts.body, fontSize: typography.cardTitle, fontWeight: '700' },
   muted: { color: colors.muted, fontFamily: fonts.body, fontSize: typography.caption },
   status: { color: colors.fg, fontFamily: fonts.mono, fontSize: typography.caption },
+  consumption: { color: colors.fg, fontFamily: fonts.mono, fontSize: typography.body },
   error: { color: colors.danger, fontFamily: fonts.body, fontSize: typography.caption },
   button: {
     minHeight: BIG_TARGET,
