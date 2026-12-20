@@ -23,7 +23,7 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 | `endReason` | `user` (stopped on the card), `idle` (auto-stop: no successful reading for the set period), `error` (loop failure, see logs), `interrupted` (left open by a crash; closed when the next trip started). |
 | `appVersion` | `app.json` `expo.version`. |
 | `context` | The bundle v3 context at export time (`docs/DIAGNOSTICS_BUNDLE.md` § `context`): device model, settings, pins, catalog counts and the **discovery summary** (supported/rejected per unit with NRC). Anonymised the same way. |
-| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s; `sps` the last measured signals/s (SPEC 0070; equals `rps` without packing); `link` the connection's link tuning `{physicalObd, countHint, multiPid, multiDid}` (`multiDid` null until its first packed request; `link` null before the probe). `sps` and `link` are absent from trips recorded before SPEC 0070 (additive, still version 1). `sweep` (SPEC 0071, additive): what the background DID sweep took from the bus during the trip, `{share, requests, busyMs, rps}` (`share` = sweep bus time / trip duration); null when it sent nothing. |
+| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s; `sps` the last measured signals/s (SPEC 0070; equals `rps` without packing); `link` the connection's link tuning `{physicalObd, countHint, multiPid, multiDid}` (`multiDid` null until its first packed request; `link` null before the probe). `sps` and `link` are absent from trips recorded before SPEC 0070 (additive, still version 1). `sweep` (SPEC 0071, additive): what the background DID sweep took from the bus during the trip, `{share, requests, busyMs, rps}` (`share` = sweep bus time / trip duration); null when it sent nothing. `critical` (SPEC 0082, additive): `{refs, periodMs}`, the signals read ahead of every other (speed `PID:0D` and the fuel-rate ref) and their last period; null when the trip has none. Their `signals[].tier` stays `fast`. |
 | `signals[]` | Sent once; the index is the signal id everywhere else (below). |
 | `series[]` | Aligned with `signals`: `{ t: [...], v: [...] }` (below). |
 | `events[]` | `[tMs, type, signalIndex \| null, info \| null]`, chronological per chunk (below). |
@@ -86,6 +86,8 @@ The simulator's adapter answers as fast whatever the count digit, so the packed 
 Rule of thumb for a real trip: bytes ≈ 20 × samples, and samples ≈ achieved signals/s × duration. At 10-25 signals/s that is 0.7-1.8 MB per 40 minutes, well inside the 40 MB retention cap. No gzip: the app has no zlib without adding a native dependency (SPEC 0064 decision). The 7 % ratio above is the case for adding one later if files get large.
 
 ## Expected per-tier rates (from `planTierPeriods`)
+
+Since SPEC 0082 the critical signals (speed and fuel rate) are planned first: a 2 s target, from at most half the budget; the tiers below share what is left. At 1.3 signals/s (the trips of 2026-12-20) that is about one critical read each every 3.4 s, the other fast signals every ~37 s and slow ones about once an hour. Medium and slow signals are first read spread over one target period of their tier, from the trip start. The tables below predate SPEC 0082 and leave the critical share out.
 
 Per signal, for a car like ours (about 14 fast, 25 medium and 20 slow signals), by **signals per second** (since SPEC 0070 the plan budgets signals, and one request may carry up to 6 PIDs):
 

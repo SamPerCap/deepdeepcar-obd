@@ -1,4 +1,5 @@
 import {
+  CRITICAL_TARGET_MS,
   FAST_REFS,
   TIER_TARGET_MS,
   TripScheduler,
@@ -59,7 +60,7 @@ describe('planTierPeriods (RF3)', () => {
 
   it('gives fast its 2 Hz target and medium/slow their targets when the adapter is fast enough', () => {
     const p = planTierPeriods({ fast: 4, medium: 10, slow: 10 }, 20);
-    expect(p).toEqual(TIER_TARGET_MS);
+    expect(p).toEqual({ ...TIER_TARGET_MS, critical: CRITICAL_TARGET_MS });
   });
 
   it.each([3, 6, 10])('never spends more than 90 %% of %d req/s and keeps fast at >= 60 %% of the budget', (rps) => {
@@ -269,5 +270,131 @@ describe('SPEC 0071 maxLag', () => {
     s.skip('PID:0C');
     expect(s.maxLag(4000)).toBe(1);
     expect(s.maxLag(30_000, 'medium')).toBe(3);
+  });
+});
+
+describe('SPEC 0082 start-up and critical signals', () => {
+  const hex = (n: number): string => n.toString(16).toUpperCase().padStart(4, '0');
+  /** Same shape as ddc-trip-11: 2 critical, 13 fast, 39 medium, 455 slow (60 of them on unit headers). */
+  function tripLikeSignals(): SchedulerSignal[] {
+    const fast = ['PID:04', 'PID:06', 'PID:07', 'PID:0B', 'PID:0C', 'PID:0E', 'PID:10', 'PID:11', 'PID:24', 'PID:44', 'PID:45', 'PID:47', 'PID:49'];
+    const medium = [
+      ...Array.from({ length: 30 }, (_, i) => `DID:${hex(0x1100 + i)}`),
+      ...Array.from({ length: 9 }, (_, i) => `DID:${hex(0x2200 + i)}@714`)
+    ];
+    const slow = [
+      ...Array.from({ length: 395 }, (_, i) => `DID:${hex(0x1200 + i)}`),
+      ...Array.from({ length: 30 }, (_, i) => `DID:${hex(0x0400 + i)}@714`),
+      ...Array.from({ length: 30 }, (_, i) => `DID:${hex(0x0400 + i)}@710`)
+    ];
+    return [
+      sig('PID:0D', 'fast'),
+      sig('DID:113F', 'fast'),
+      ...fast.map((r) => sig(r, 'fast')),
+      ...medium.map((r) => sig(r, 'medium')),
+      ...slow.map((r) => sig(r, 'slow'))
+    ];
+  }
+
+  /** Reads one signal per 1000/sps ms, re-plans every 10 s; returns the read times (relative) per ref. */
+  function run(startAt: number, sps: number, durationMs: number): Map<string, number[]> {
+    const s = new TripScheduler(tripLikeSignals(), { startAt, critical: ['PID:0D', 'DID:113F'] });
+    s.setPeriods(planTierPeriods(s.tierCounts(), sps));
+    const reads = new Map<string, number[]>();
+    const perRead = Math.round(1000 / sps);
+    let now = startAt;
+    let lastPlan = startAt;
+    while (now - startAt < durationMs) {
+      if (now - lastPlan >= 10_000) {
+        lastPlan = now;
+        s.setPeriods(planTierPeriods(s.tierCounts(), sps));
+      }
+      const { batch, waitMs } = s.next(now);
+      if (batch.length === 0) {
+        now += Math.max(1, waitMs);
+        continue;
+      }
+      for (const ref of batch) {
+        s.markRead(ref, now);
+        const list = reads.get(ref) ?? [];
+        list.push(now - startAt);
+        reads.set(ref, list);
+        now += perRead;
+      }
+    }
+    return reads;
+  }
+
+  const maxGap = (times: readonly number[] | undefined, untilMs: number): number => {
+    const t = [0, ...(times ?? []), untilMs];
+    let worst = 0;
+    for (let i = 1; i < t.length; i++) worst = Math.max(worst, t[i] - t[i - 1]);
+    return worst;
+  };
+
+  it.each([1.3, 2.0])('AC1: at %d signals/s speed and fuel rate never wait more than 10 s, from the first second', (sps) => {
+    const reads = run(1_797_760_651_000, sps, 600_000);
+    expect(maxGap(reads.get('PID:0D'), 600_000)).toBeLessThanOrEqual(10_000);
+    expect(maxGap(reads.get('DID:113F'), 600_000)).toBeLessThanOrEqual(10_000);
+    expect(reads.get('PID:0D')?.[0]).toBeLessThan(2000);
+  });
+
+  it('AC1: every slow signal is read within two slow periods (1.3 signals/s)', () => {
+    const counts = new TripScheduler(tripLikeSignals(), { critical: ['PID:0D', 'DID:113F'] }).tierCounts();
+    const slowPeriod = planTierPeriods(counts, 1.3).slow;
+    const reads = run(1_797_760_651_000, 1.3, 2 * slowPeriod);
+    const slow = tripLikeSignals().filter((x) => x.tier === 'slow');
+    for (const x of slow) expect(reads.get(x.ref)?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it('AC2: the read pattern does not depend on the clock origin', () => {
+    const a = run(1_797_760_651_000, 1.3, 300_000);
+    const b = run(0, 1.3, 300_000);
+    expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
+  });
+
+  it('staggers the first read of medium and slow over one period of their tier', () => {
+    const s = new TripScheduler([sig('PID:0C', 'fast'), sig('PID:05', 'medium'), sig('PID:2F', 'medium'), sig('PID:1F', 'slow'), sig('PID:1C', 'slow')], {
+      startAt: 5000
+    });
+    expect(s.next(5000).batch).toEqual(['PID:0C', 'PID:05', 'PID:1F']); // the first of each tier is due at the start
+    s.markRead('PID:0C', 5000);
+    s.markRead('PID:05', 5000);
+    s.markRead('PID:1F', 5000);
+    expect(s.next(5000 + 3749).batch).not.toContain('PID:2F');
+    expect(s.next(5000 + 3750).batch).toContain('PID:2F'); // half the medium target
+    expect(s.next(5000 + 30_000).batch).toContain('PID:1C'); // half the slow target
+  });
+
+  it('plans a reserved share for critical signals, out of the fast budget', () => {
+    const p = planTierPeriods({ fast: 15, medium: 39, slow: 455, critical: 2 }, 1.3);
+    expect(p.critical).toBeCloseTo(2000 / (0.5 * 1.3 * 0.9), 6); // 2 signals in half the budget
+    const restBudget = 1.3 * 0.9 * 0.5;
+    expect(13 / (p.fast / 1000)).toBeCloseTo(0.6 * restBudget, 6); // fast keeps its 60 % of what is left
+    const fastAdapter = planTierPeriods({ fast: 4, medium: 0, slow: 0, critical: 2 }, 20);
+    expect(fastAdapter.critical).toBe(CRITICAL_TARGET_MS);
+    expect(planTierPeriods({ fast: 4, medium: 0, slow: 0 }, 20).critical).toBe(CRITICAL_TARGET_MS);
+  });
+
+  it('a due critical signal beats never-read signals and unit chaining', () => {
+    const s = new TripScheduler([sig('PID:0D', 'fast'), sig('DID:2203@714', 'medium'), sig('DID:2A0A@710', 'medium')], {
+      startAt: 0,
+      critical: ['PID:0D']
+    });
+    s.setPeriods({ fast: 1000, medium: 7500, slow: 60_000, critical: 2000 });
+    expect(s.next(0).batch).toEqual(['PID:0D']);
+    s.markRead('PID:0D', 0);
+    expect(s.next(1).batch).toEqual(['DID:2203@714']); // nothing critical due: the unit goes
+    s.markRead('DID:2203@714', 1);
+    expect(s.next(2000).batch).toEqual(['PID:0D']); // 710 is nearly due, but 0D is due now
+  });
+
+  it('maxLag measures a critical signal against its own period and still ignores never-read ones', () => {
+    const s = new TripScheduler([sig('PID:0D', 'fast'), sig('PID:0C', 'fast')], { startAt: 0, critical: ['PID:0D'] });
+    s.setPeriods({ fast: 10_000, medium: 7500, slow: 60_000, critical: 2000 });
+    expect(s.maxLag(50_000)).toBe(0);
+    s.markRead('PID:0D', 0); // due 2000
+    expect(s.maxLag(6000)).toBe(2);
+    expect(s.criticalPeriod()).toBe(2000);
   });
 });

@@ -4066,6 +4066,13 @@ Screen shows the rotating 3D model
               <td>New tests: <code>trip_consumption.test.ts</code> + extended trip logger, scheduler and trip card suites; checked on the real 2026-12-16 series</td>
               <td>Delta of trip logging (0069). The trip card now shows the distance, the litres used and the L/100 km of the trip in progress («45,5 km · 2,21 L · 4,9 L/100 km»). Litres come only from the fuel rate the engine ECU measures (on the Ibiza, DID 113F), which is now read as often as speed and rpm; nothing is estimated. Without that signal the card shows the distance only.</td>
             </tr>
+            <tr>
+              <td><strong>0082</strong></td>
+              <td>Trip scheduler: no start-up starvation, critical signals first</td>
+              <td>Implemented 2026-12-20 (headless); a real drive pending manual verification</td>
+              <td>Scheduler simulation of a trip-shaped signal set on an epoch clock, extended trip logger, consumption and trip card suites; checked against the real signals of the 2026-12-20 trip</td>
+              <td>Delta of trip logging (0069) and trip consumption (0081). In the trips of 2026-12-20 speed and fuel rate went about five minutes unread after the start, and then came round only every 10-20 s, so the card counted about half the distance. Codes never read now wait their turn from the trip start, and speed and fuel rate are read first, every few seconds. When less than 90 % of the trip could be measured, the card says so («· 52 % del viaje»).</td>
+            </tr>
           </tbody>
         </table>
 

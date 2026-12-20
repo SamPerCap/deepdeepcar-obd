@@ -55,6 +55,8 @@ export interface TripMeta {
     link?: Readonly<Record<string, boolean | null>> | null;
     /** SPEC 0071 RF7: the background DID sweep during this trip (null when it never ran; absent before 0071). */
     sweep?: TripSweepStats | null;
+    /** SPEC 0082: refs read first on their own period (speed, fuel rate); null without any; absent before 0082. */
+    critical?: { readonly refs: readonly string[]; readonly periodMs: number } | null;
   };
 }
 

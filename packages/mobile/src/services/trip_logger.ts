@@ -68,7 +68,12 @@ export interface TripStatus {
   readonly distanceKm?: number;
   /** SPEC 0081: litres integrated from the fuel-rate signal; null when the car offers none. */
   readonly fuelLitres?: number | null;
+  /** SPEC 0082: share of the trip time the distance integral covers; null in the first minute. */
+  readonly coverage?: number | null;
 }
+
+/** SPEC 0082: the coverage is reported from this trip age on (before, one gap dominates it). */
+export const COVERAGE_MIN_ELAPSED_MS = 60_000;
 
 /** A chunk is written every 30 s or every 1,500 samples, whichever first (RF4). */
 export const FLUSH_EVERY_MS = 30_000;
@@ -105,12 +110,15 @@ const roundPeriods = (p: TierPeriods): TierPeriods => ({ fast: Math.round(p.fast
 export class TripLogger {
   private tripId: number | null = null;
   private startedAt = 0;
+  /** SPEC 0082: set when the trip finishes, so the final status keeps its coverage. */
+  private endedAt: number | null = null;
   private signals: TripSignal[] = [];
   private index = new Map<string, number>();
   private skippedRefs = new Set<string>();
   /** SPEC 0081: speed and fuel-rate integrals, fed from the read tap. */
   private consumption = new TripConsumption(null);
   private fuelRef: string | null = null;
+  private criticalRefs: string[] = [];
   private scheduler = new TripScheduler([]);
   private readonly meter = new ThroughputMeter();
   private readonly fails = new FailRunTracker();
@@ -156,8 +164,15 @@ export class TripLogger {
       sps: this.meter.sps(),
       reconnects: this.reconnects,
       endReason: this.endReason,
-      ...this.consumption.snapshot()
+      ...this.consumptionStatus()
     };
+  }
+
+  private consumptionStatus(): Pick<TripStatus, 'distanceKm' | 'fuelLitres' | 'coverage'> {
+    const { distanceKm, fuelLitres, coveredMs } = this.consumption.snapshot();
+    const elapsed = (this.endedAt ?? this.deps.now()) - this.startedAt;
+    const coverage = this.tripId === null || elapsed < COVERAGE_MIN_ELAPSED_MS ? null : Math.min(1, coveredMs / elapsed);
+    return { distanceKm, fuelLitres, coverage };
   }
 
   /** Creates the trip and starts the loop. One instance per trip. @throws without signals or when already started. */
@@ -170,9 +185,15 @@ export class TripLogger {
     this.skippedRefs = new Set();
     this.fuelRef = pickFuelRateRef(signals.map((s) => s.ref));
     this.consumption = new TripConsumption(this.fuelRef);
-    this.scheduler = new TripScheduler(signals.map((s) => ({ ref: s.ref, tier: s.tier })));
-    this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
     this.startedAt = this.deps.now();
+    // SPEC 0082: first due times count from the trip start; speed and fuel rate are read first.
+    const critical = [SPEED_REF, this.fuelRef].filter((ref): ref is string => ref !== null && this.index.has(ref));
+    this.scheduler = new TripScheduler(
+      signals.map((s) => ({ ref: s.ref, tier: s.tier })),
+      { startAt: this.startedAt, critical }
+    );
+    this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
+    this.criticalRefs = critical;
     const base = this.readSweepStats();
     this.sweepBase = base ? { requests: base.requests, busyMs: base.busyMs } : null;
     this.tripId = await this.deps.store.createTrip(this.meta(null, null));
@@ -216,7 +237,8 @@ export class TripLogger {
         rps: round2(this.meter.rps()),
         sps: round2(this.meter.sps()),
         link: this.linkInfo(),
-        sweep: this.sweepInfo()
+        sweep: this.sweepInfo(),
+        critical: this.criticalRefs.length > 0 ? { refs: this.criticalRefs, periodMs: this.scheduler.criticalPeriod() } : null
       }
     };
   }
@@ -443,7 +465,7 @@ export class TripLogger {
     this.plannedRps = rps;
     if (!changed(next, this.scheduler.currentPeriods())) return;
     this.scheduler.setPeriods(next);
-    this.event('rate', null, { rps: round2(this.meter.rps()), sps: round2(rps), periodsMs: roundPeriods(next) });
+    this.event('rate', null, { rps: round2(this.meter.rps()), sps: round2(rps), periodsMs: roundPeriods(next), ...(this.criticalRefs.length > 0 ? { criticalMs: Math.round(next.critical) } : {}) });
   }
 
   /** Swaps the buffers and writes them as one chunk; writes are serialised, a failure keeps the data. */
@@ -473,6 +495,7 @@ export class TripLogger {
   private async finish(): Promise<void> {
     for (const cleanup of this.cleanups.splice(0)) cleanup();
     const endedAt = this.deps.now();
+    this.endedAt = endedAt;
     this.endReason = this.endReason ?? 'user';
     this.event('stop', null, { reason: this.endReason });
     await this.flush();

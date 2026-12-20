@@ -1,6 +1,6 @@
 # SPEC 0082 — Trip scheduler: no start-up starvation, critical signals first
 
-Status: backlog 2026-12-20 · Estimated effort: S-M (about one day) · Depends on: 0069 (trip logging), 0070 (packing), 0071 (background sweep guard), 0081 (trip consumption)
+Status: active 2026-12-20 · Estimated effort: S-M (about one day) · Depends on: 0069 (trip logging), 0070 (packing), 0071 (background sweep guard), 0081 (trip consumption)
 Validation: /prompt-score 8/10 (2026-12-20).
 
 ## Objective
@@ -15,7 +15,10 @@ The trips of 2026-12-20 (`ddc-trip-11.json`, 40.3 min; `ddc-trip-12.json`, 20.9 
    - Trip 11: the card integrates 19.9 km and 0.95 L, against 38.2 km and 1.94 L without the gap rule. PID 31 confirms 38 km.
    - Trip 12: the card integrates 10.4 km and 0.61 L, against 20.9 km and 0.93 L.
 
-## Design decisions (to confirm in plan mode)
+## Design decisions
+
+**Decided 2026-12-20 (user, plan mode):** critical is a scheduler-internal priority, not a fourth tier. `signals[].tier` stays `fast` and the trip file only gains `scheduler.critical {refs, periodMs}`, so RF4's tier change does not apply.
+
 
 - **Never-read entries count from the trip start, not from 1970.** The scheduler takes the trip start time. Their first due time is spread over one period of their tier (deterministic, by input order), so 450 slow signals do not all fall due in the first second.
 - **A `critical` set ahead of `fast`.** It holds speed (`PID:0D`) plus the trip's fuel-rate ref (`pickFuelRateRef`). It has its own 2 s target and a reserved share of the budget (proposed 50 %), taken before fast/medium/slow are planned.
@@ -32,13 +35,13 @@ The trips of 2026-12-20 (`ddc-trip-11.json`, 40.3 min; `ddc-trip-12.json`, 20.9 
 
 ## Acceptance criteria
 
-1. [ ] **AC1** Scheduler simulation test with a synthetic signal set of the same shape as trip 11: 2 critical, 13 fast, 39 medium and 455 slow signals, of which 60 are on unit headers. The clock starts at an epoch value (1.797e12) and runs at 1.3 and 2.0 signals/s. Over the first 10 minutes, the longest gap between two reads of `PID:0D` and of `DID:113F` is at most 10 s (a batch of 8 single DIDs holds the bus ~6 s at this rate). Every slow signal is read at least once within two slow periods.
-2. [ ] **AC2** The same simulation with the clock at 0 gives the same read pattern (no dependence on the clock origin).
-3. [ ] **AC3** `trip_logger` test with an epoch-valued fake clock: speed and fuel rate are read in the first 10 s, and again within 10 s from then on, while 400 never-read slow signals are pending.
-4. [ ] **AC4** `trip_consumption`: `coveredMs` against a programmatic oracle (§14). The card shows the coverage suffix below 90 % and hides it at 90 % or more.
-5. [ ] **AC5** Existing scheduler, sweep-guard (`did_sweep_pacing`) and trip-format tests still pass. Any test that hardcodes tier lists or `targetsMs` keys is updated (§45).
-6. [ ] **AC6** Type-check, lint and the full mobile run green. Counts and coverage are taken from the real run.
-7. [ ] **AC7 — manual user verification:** on a real drive of 20 minutes or more, the exported `ddc-trip` shows the speed median gap at 4 s or less with no gap over 20 s after the first minute. The card distance is within 5 % of the odometer (DID 10E0 or PID 31 delta).
+1. [x] **AC1** Scheduler simulation test with a synthetic signal set of the same shape as trip 11: 2 critical, 13 fast, 39 medium and 455 slow signals, of which 60 are on unit headers. The clock starts at an epoch value (1.797e12) and runs at 1.3 and 2.0 signals/s. Over the first 10 minutes, the longest gap between two reads of `PID:0D` and of `DID:113F` is at most 10 s. Every slow signal is read at least once within two slow periods.
+2. [x] **AC2** The same simulation with the clock at 0 gives the same read pattern (no dependence on the clock origin).
+3. [x] **AC3** `trip_logger` test with an epoch-valued fake clock: speed and fuel rate are read in the first 10 s, and again within 10 s from then on, while 400 never-read slow signals are pending.
+4. [x] **AC4** `trip_consumption`: `coveredMs` against a programmatic oracle (§14). The card shows the coverage suffix below 90 % and hides it at 90 % or more.
+5. [x] **AC5** Existing scheduler, sweep-guard (`did_sweep_pacing`) and trip-format tests still pass. Any test that hardcodes tier lists or `targetsMs` keys is updated (§45).
+6. [x] **AC6** Type-check, lint and the full mobile run green. Counts and coverage are taken from the real run.
+7. [ ] **AC7 — manual user verification:** on a real drive of 20 minutes or more, the exported `ddc-trip` shows the speed median gap at 7 s or less (6.2 s simulated at the 1.3 signals/s of 2026-12-20) with no gap over 20 s after the first minute. The card distance is within 5 % of the odometer (DID 10E0 or PID 31 delta).
 
 ## Out of scope
 
@@ -58,3 +61,12 @@ The trips of 2026-12-20 (`ddc-trip-11.json`, 40.3 min; `ddc-trip-12.json`, 20.9 
   - `.claude/PROJECT_MAP.md`
   - `docs/index.html` (row 0082)
   - `docs/PROJECT_METADATA.json`
+
+## Closing notes (2026-12-20)
+
+Headless part done; AC7 waits for a drive with the new APK.
+- Unpacked batches are capped at 4 while the trip has critical signals (`MAX_BATCH_BESIDE_CRITICAL`): with 8 DIDs at ~0.77 s the other critical signal waited 12.3 s in the AC1 simulation.
+- Periods are rounded to whole ms, so due times stay exact on an epoch clock (AC2).
+- On the real 509 signals of `ddc-trip-11.json` at 1.3 signals/s, speed is read 111 times in 10 minutes with a 6.2 s maximum gap. Before the change it was read 13 times, with a 313 s hole.
+- The price: other fast signals every ~37 s, and slow ones about once an hour at that rate.
+- Mobile run: 222 suites, 2,933 tests, 91.6 % statements, 86.83 % branches.

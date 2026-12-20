@@ -14,11 +14,15 @@ export const FUEL_RATE_REFS: readonly string[] = ['DID:113F', 'PID:5E'];
 export const MAX_GAP_MS = 20_000;
 /** L/100 km is shown only past this distance (below it the ratio is noise). */
 export const MIN_KM_FOR_RATIO = 1;
+/** SPEC 0082: below this share of the trip integrated, the card says how much it covers. */
+export const MIN_COVERAGE = 0.9;
 
 export interface TripConsumptionSnapshot {
   readonly distanceKm: number;
   /** null when the trip has no fuel-rate signal. */
   readonly fuelLitres: number | null;
+  /** SPEC 0082: ms between speed samples that were integrated (gaps up to MAX_GAP_MS). */
+  readonly coveredMs: number;
 }
 
 /** Pure: value of a catalog BYTES_LINEAR decode over big-endian raw bytes; null for anything else. */
@@ -43,11 +47,16 @@ class TrapezoidIntegral {
   private last: { t: number; v: number } | null = null;
   /** Sum of value × hours. */
   total = 0;
+  /** Bridged time, ms. */
+  coveredMs = 0;
 
   add(tMs: number, value: number): void {
     if (!Number.isFinite(value)) return;
     const prev = this.last;
-    if (prev && tMs > prev.t && tMs - prev.t <= MAX_GAP_MS) this.total += ((prev.v + value) / 2) * ((tMs - prev.t) / 3_600_000);
+    if (prev && tMs > prev.t && tMs - prev.t <= MAX_GAP_MS) {
+      this.total += ((prev.v + value) / 2) * ((tMs - prev.t) / 3_600_000);
+      this.coveredMs += tMs - prev.t;
+    }
     if (!prev || tMs >= prev.t) this.last = { t: tMs, v: value };
   }
 }
@@ -68,14 +77,17 @@ export class TripConsumption {
   }
 
   snapshot(): TripConsumptionSnapshot {
-    return { distanceKm: this.speed.total, fuelLitres: this.fuel ? this.fuel.total : null };
+    return { distanceKm: this.speed.total, fuelLitres: this.fuel ? this.fuel.total : null, coveredMs: this.speed.coveredMs };
   }
 }
 
 const decimal = (n: number, digits: number): string => n.toFixed(digits).replace('.', ',');
 
-/** Pure: «12,4 km · 0,61 L · 4,9 L/100 km»; litres only with a fuel signal, the ratio only past 1 km. */
-export function consumptionText(snapshot: Partial<TripConsumptionSnapshot> | null | undefined): string | null {
+/**
+ * Pure: «12,4 km · 0,61 L · 4,9 L/100 km»; litres only with a fuel signal, the ratio only past 1 km.
+ * SPEC 0082: with a `coverage` (integrated share of the trip) under MIN_COVERAGE, « · 52 % del viaje».
+ */
+export function consumptionText(snapshot: Partial<TripConsumptionSnapshot> | null | undefined, coverage?: number | null): string | null {
   if (!snapshot || typeof snapshot.distanceKm !== 'number') return null;
   const { distanceKm, fuelLitres } = snapshot;
   const parts = [`${decimal(distanceKm, 1)} km`];
@@ -83,5 +95,6 @@ export function consumptionText(snapshot: Partial<TripConsumptionSnapshot> | nul
     parts.push(`${decimal(fuelLitres, 2)} L`);
     if (distanceKm >= MIN_KM_FOR_RATIO) parts.push(`${decimal((fuelLitres / distanceKm) * 100, 1)} L/100 km`);
   }
+  if (typeof coverage === 'number' && coverage < MIN_COVERAGE) parts.push(`${Math.round(coverage * 100)} % del viaje`);
   return parts.join(' · ');
 }

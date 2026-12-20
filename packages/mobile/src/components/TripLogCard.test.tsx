@@ -56,6 +56,12 @@ describe('TripLogCard consumption (SPEC 0081)', () => {
     render(<TripLogCard />);
     expect(screen.queryByTestId('trip-log-consumption')).toBeNull();
   });
+
+  it('SPEC 0082: says how much of the trip was integrated when it is under 90 %', () => {
+    useTripStore.setState({ status: { ...STATUS, distanceKm: 19.9, fuelLitres: null, coverage: 0.52 }, lastTripId: 3 });
+    render(<TripLogCard />);
+    expect(screen.getByTestId('trip-log-consumption').props.children).toBe('19,9 km · 52 % del viaje');
+  });
 });
 
 describe('TripLogCard (SPEC 0069 AC6)', () => {

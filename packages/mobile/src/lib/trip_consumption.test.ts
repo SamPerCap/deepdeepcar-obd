@@ -1,5 +1,6 @@
 import {
   MAX_GAP_MS,
+  MIN_COVERAGE,
   TripConsumption,
   consumptionText,
   linearValue,
@@ -76,7 +77,7 @@ describe('TripConsumption', () => {
   });
 
   it('without a fuel-rate signal fuelLitres is null', () => {
-    expect(new TripConsumption(null).snapshot()).toEqual({ distanceKm: 0, fuelLitres: null });
+    expect(new TripConsumption(null).snapshot()).toEqual({ distanceKm: 0, fuelLitres: null, coveredMs: 0 });
   });
 });
 
@@ -90,5 +91,29 @@ describe('consumptionText', () => {
     expect(consumptionText({ distanceKm: 12.4, fuelLitres: null })).toBe('12,4 km');
     expect(consumptionText(null)).toBeNull();
     expect(consumptionText({})).toBeNull();
+  });
+});
+
+describe('SPEC 0082 coverage', () => {
+  /** Oracle (§14): ms between consecutive samples that the trapezoid bridges. */
+  const coveredOracle = (times: readonly number[]): number =>
+    times.slice(1).reduce((sum, t, i) => (t - times[i] > 0 && t - times[i] <= MAX_GAP_MS ? sum + (t - times[i]) : sum), 0);
+
+  it('coveredMs sums the bridged speed gaps only', () => {
+    const times = [0, 1_500, 4_000, 4_000 + MAX_GAP_MS + 5, 40_000, 41_000, 41_000 + MAX_GAP_MS, 90_000];
+    const c = new TripConsumption('DID:113F');
+    for (const t of times) c.add('PID:0D', t, 50);
+    c.add('DID:113F', 0, 4);
+    c.add('DID:113F', 200_000, 4); // fuel does not count
+    expect(c.snapshot().coveredMs).toBe(coveredOracle(times));
+  });
+
+  it('appends the integrated share below 90 % and hides it from 90 %', () => {
+    const snap = { distanceKm: 19.9, fuelLitres: 0.95 };
+    const base = consumptionText(snap);
+    expect(consumptionText(snap, 0.523)).toBe(`${base} · 52 % del viaje`);
+    expect(consumptionText(snap, MIN_COVERAGE)).toBe(base);
+    expect(consumptionText(snap, null)).toBe(base);
+    expect(consumptionText({ distanceKm: 0.2, fuelLitres: null }, 0.1)).toBe('0,2 km · 10 % del viaje');
   });
 });

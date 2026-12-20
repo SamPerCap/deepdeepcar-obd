@@ -91,7 +91,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
 
   const canStart = connected && !busy;
   const statusText = tripStatusText(status, now);
-  const consumption = status?.tripId != null ? consumptionText(status) : null; // SPEC 0081
+  const consumption = status?.tripId != null ? consumptionText(status, status.coverage) : null; // SPEC 0081, coverage SPEC 0082
   return (
     <View testID="trip-log-card" style={[cardStyle.card, styles.card]}>
       <Text style={styles.title}>Registro de viaje</Text>

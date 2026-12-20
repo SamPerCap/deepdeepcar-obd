@@ -19,12 +19,13 @@ class NamedError extends Error {
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 /** Virtual clock + fake bus. `read` advances the clock by the latency and calls the taps like readCode does. */
-function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string> } = {}) {
-  let clock = 1_000_000;
+function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string>; clockStart?: number; latencyMs?: number } = {}) {
+  let clock = opts.clockStart ?? 1_000_000;
   let session = true;
   let silent = false;
   const taps = new Set<ReadTap>();
   const reads: string[] = [];
+  const readLog: [string, number][] = [];
   const store = createMemoryTripStore();
   const emit = (key: string, ok: boolean, latencyMs: number, reason = ''): void => {
     for (const tap of taps) tap(key, ok ? { ok: true, raw: [0x12], latencyMs } : { ok: false, reason, latencyMs, error: new NamedError(reason) });
@@ -39,8 +40,9 @@ function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string> 
       await tick(); // a real read always yields to the event loop
       if (!session) throw new NamedError('NoActiveSessionError');
       reads.push(ref);
+      readLog.push([ref, clock]);
       const fail = opts.failRefs?.[ref] ?? (silent ? 'EcuSilentError' : undefined);
-      const latency = fail === 'EcuSilentError' || fail === 'CodeNotSupportedError' ? 0 : 100;
+      const latency = fail === 'EcuSilentError' || fail === 'CodeNotSupportedError' ? 0 : (opts.latencyMs ?? 100);
       clock += latency;
       emit(ref, fail === undefined, latency, fail);
       if (fail) throw new NamedError(fail);
@@ -58,6 +60,7 @@ function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string> 
     deps,
     store,
     reads,
+    readLog,
     taps,
     widgetRead: (ref: string) => {
       clock += 100;
@@ -255,5 +258,38 @@ describe('TripLogger (SPEC 0069)', () => {
     await logger.start(SIGNALS);
     expect(logger.status()).toMatchObject({ distanceKm: 0, fuelLitres: null });
     await logger.stop();
+  });
+
+  it('SPEC 0082 AC3: with an epoch clock and 400 never-read slow signals, speed and fuel rate are read at once and every <= 10 s', async () => {
+    const t0 = 1_797_760_651_000;
+    const h = harness({ clockStart: t0, latencyMs: 700 });
+    const slow = Array.from({ length: 400 }, (_, i) => signal(`DID:${(0x1200 + i).toString(16).toUpperCase()}`, 'slow'));
+    const logger = new TripLogger(h.deps);
+    await logger.start([signal('PID:0D', 'fast'), signal('DID:113F', 'fast'), signal('PID:0C', 'fast'), ...slow]);
+    await runFor(h, 300_000);
+    await logger.stop();
+    for (const ref of ['PID:0D', 'DID:113F']) {
+      const times = h.readLog.filter(([r]) => r === ref).map(([, t]) => t - t0);
+      expect(times[0]).toBeLessThan(10_000);
+      const gaps = times.slice(1).map((t, i) => t - times[i]);
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(10_000);
+    }
+  });
+
+  it('SPEC 0082: the trip meta records the critical refs and their period; the status carries the coverage', async () => {
+    const h = harness();
+    const speed = { ...signal('PID:0D', 'fast'), decode: { type: 'BYTES_LINEAR', bytes: 1, mul: 1, div: 1, offset: 0 } };
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start([signal('PID:0C', 'fast'), speed, signal('PID:05', 'medium')]);
+    expect(logger.status().coverage).toBeNull(); // under a minute
+    await runFor(h, 90_000);
+    const coverage = logger.status().coverage;
+    expect(coverage).toBeGreaterThan(0.9);
+    expect(coverage).toBeLessThanOrEqual(1);
+    await logger.stop();
+    const trip = await h.store.loadTrip(id);
+    expect(trip?.meta.scheduler.critical?.refs).toEqual(['PID:0D']);
+    expect(trip?.meta.scheduler.critical?.periodMs).toBeGreaterThanOrEqual(2000);
+    expect(logger.status().coverage).toBeGreaterThan(0.9); // frozen at the end of the trip
   });
 });
