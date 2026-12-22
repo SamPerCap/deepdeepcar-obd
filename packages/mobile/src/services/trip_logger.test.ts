@@ -293,3 +293,69 @@ describe('TripLogger (SPEC 0069)', () => {
     expect(logger.status().coverage).toBeGreaterThan(0.9); // frozen at the end of the trip
   });
 });
+
+describe('TripLogger study trip (SPEC 0083 AC5)', () => {
+  const STUDY_SIGNALS = [signal('PID:0C', 'fast'), signal('PID:0D', 'fast'), signal('PID:0B', 'fast'), signal('PID:05', 'medium'), signal('DID:1200', 'slow'), signal('DID:1201', 'slow'), signal('DID:2200@714', 'slow')];
+  const studyGroups = [['DID:1200', 'DID:1201'], ['DID:2200@714']];
+
+  it('reads the groups in turn, logs each one and writes them in the file', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(STUDY_SIGNALS, { studyGroups });
+    expect(logger.isStudying()).toBe(true);
+    expect(logger.status().study).toEqual({ group: 1, studied: 0, remaining: 3 });
+    await runFor(h, 60_000);
+    await logger.stop();
+    expect(logger.isStudying()).toBe(false);
+    const stored = (await h.store.loadTrip(id))!;
+    const file = encodeTripFile(stored.meta, stored.chunks, id);
+    const groups = file.events.filter(([, type]) => type === 'study_group').map(([, , , info]) => info);
+    expect(groups.slice(0, 2)).toEqual([
+      { group: 1, refs: ['DID:1200', 'DID:1201'] },
+      { group: 2, refs: ['DID:2200@714'] }
+    ]);
+    const study = file.scheduler.study!;
+    expect(study).toMatchObject({ groupSize: 12, targetReads: 40 });
+    expect(study.groups).toHaveLength(groups.length);
+    expect(study.groups[1].startMs).toBe(study.groups[0].endMs);
+    expect(study.groups[study.groups.length - 1].endMs).toBeNull();
+    expect(file.events.some(([, type]) => type === 'rate')).toBe(false);
+    expect(logger.studyRecord()!['DID:1200'].n).toBe(file.stats[4].n);
+    expect(file.stats[4].n).toBeGreaterThanOrEqual(40);
+  });
+
+  it('a normal trip has no study data', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(SIGNALS, { studyGroups: [] });
+    await runFor(h, 5_000);
+    await logger.stop();
+    expect(logger.isStudying()).toBe(false);
+    expect(logger.studyRecord()).toBeNull();
+    expect((await h.store.loadTrip(id))!.meta.scheduler.study).toBeNull();
+  });
+
+  it('ignition off does not drop the codes of the group', async () => {
+    const h = harness();
+    const logger = new TripLogger(h.deps);
+    await logger.start(STUDY_SIGNALS, { studyGroups });
+    await runFor(h, 3_000);
+    h.setSilent(true);
+    await runFor(h, 60_000);
+    expect(logger.status().study!.remaining).toBe(3);
+    h.setSilent(false);
+    await runFor(h, 20_000);
+    expect(logger.studyRecord()!['DID:1200'].n).toBeGreaterThan(5);
+    await logger.stop();
+  });
+
+  it('a code that keeps failing is dropped and the next group starts', async () => {
+    const h = harness({ failRefs: { 'DID:1200': 'UDSNegativeResponseError' } });
+    const logger = new TripLogger(h.deps);
+    await logger.start(STUDY_SIGNALS, { studyGroups });
+    await runFor(h, 60_000);
+    expect(logger.status().study!.group).toBeGreaterThan(1);
+    expect(h.reads.filter((r) => r === 'DID:1200')).toHaveLength(3);
+    await logger.stop();
+  });
+});

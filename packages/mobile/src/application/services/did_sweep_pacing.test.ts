@@ -148,3 +148,37 @@ describe('SweepPacer', () => {
     expect(pacer.isHeld()).toBe(false);
   });
 });
+
+describe('SPEC 0083 study trip', () => {
+  it('a running sweep finishes its burst and sends nothing until the study trip ends', async () => {
+    let clock = 0;
+    let use: BusContext['use'] = 'study';
+    const slept: number[] = [];
+    let requests = 0;
+    const pacer = new SweepPacer(
+      {
+        context: () => ({ use, fastPeriodMs: null, fastLag: 0 }),
+        acquire: async () => undefined,
+        release: () => undefined,
+        now: () => clock,
+        sleep: async (ms) => {
+          slept.push(ms);
+          clock += ms;
+          if (clock > 60_000) use = 'idle';
+        }
+      },
+      SWEEP_PACING
+    );
+    const probe = async (): Promise<void> => {
+      await pacer.request(async () => {
+        requests++;
+        clock += 100;
+      });
+      await pacer.afterProbe();
+    };
+    await probe();
+    expect(requests).toBe(1);
+    expect(clock).toBeGreaterThan(60_000);
+    expect(pacer.isHeld()).toBe(false);
+  });
+});

@@ -7,9 +7,19 @@ import { humanizeError } from '@/lib/humanize_error';
 import { logError } from '@/lib/logger';
 import type { TripStatus } from '@/services/trip_logger';
 import { consumptionText } from '@/lib/trip_consumption';
-import { IDLE_STOP_OPTIONS_MIN, TripStartError, hydrateTripStore, setTripIdleStopMin, startTrip, stopTrip } from '@/services/trip_service';
+import {
+  IDLE_STOP_OPTIONS_MIN,
+  TripStartError,
+  countStudyCandidates,
+  hydrateTripStore,
+  setTripIdleStopMin,
+  startTrip,
+  stopTrip,
+  type TripMode
+} from '@/services/trip_service';
 import { exportTrip } from '@/services/trip_export';
 import { useDeviceStore } from '@/store/device_store';
+import { useDiscoveryStore } from '@/store/discovery_store';
 import { useTripStore } from '@/store/trip_store';
 import { colors, fonts, radii, spacing, touch, typography } from '@/theme/tokens';
 
@@ -43,8 +53,20 @@ export function tripStatusText(status: TripStatus | null, now: number): string |
   return parts.join(' · ');
 }
 
+const MODE_TEXT: Readonly<Record<TripMode, { label: string; help: string }>> = {
+  normal: { label: 'Normal', help: 'Lee todos los sensores del coche durante el viaje y guarda un archivo para analizarlo.' },
+  study: { label: 'Investigar códigos', help: 'Lee pocos códigos desconocidos muchas veces, para averiguar qué miden. No guarda el resto de sensores.' }
+};
+
+/** SPEC 0083 RF6, pure: «Grupo 2 · 24 códigos estudiados · quedan 141»; null in a normal trip. */
+export function studyText(status: TripStatus | null): string | null {
+  if (!status?.study) return null;
+  const { group, studied, remaining } = status.study;
+  return `Grupo ${group} · ${studied} ${studied === 1 ? 'código estudiado' : 'códigos estudiados'} · ${remaining === 1 ? 'queda' : 'quedan'} ${remaining}`;
+}
+
 export interface TripLogCardProps {
-  readonly onStart?: () => Promise<unknown>;
+  readonly onStart?: (mode: TripMode) => Promise<unknown>;
   readonly onStop?: () => Promise<unknown>;
   readonly onExport?: (tripId: number) => Promise<unknown>;
 }
@@ -58,9 +80,12 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
   const status = useTripStore((s) => s.status);
   const lastTripId = useTripStore((s) => s.lastTripId);
   const idleStopMin = useTripStore((s) => s.idleStopMin);
+  const discoveryRevision = useDiscoveryStore((s) => s.revision);
   const active = status?.active === true;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<TripMode>('normal');
+  const [canStudy, setCanStudy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const mounted = useRef(true);
 
@@ -78,6 +103,23 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
     return () => clearInterval(id);
   }, [active]);
 
+  // SPEC 0083: the choice appears once the discovery has found unknown codes (it may finish after connecting).
+  useEffect(() => {
+    if (!connected || active) return undefined;
+    let current = true;
+    void countStudyCandidates().then((n) => {
+      if (current) setCanStudy(n > 0);
+    });
+    return () => {
+      current = false;
+    };
+  }, [connected, active, discoveryRevision]);
+
+  // Not remembered: every trip starts as a normal one unless the user asks again.
+  useEffect(() => {
+    if (active) setMode('normal');
+  }, [active]);
+
   const run = (tag: string, fn: () => Promise<unknown>): void => {
     setError(null);
     setBusy(true);
@@ -89,20 +131,43 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
       .finally(() => mounted.current && setBusy(false));
   };
 
+  const showModes = !active && connected && canStudy;
+  const startMode: TripMode = showModes ? mode : 'normal';
+  const shownMode: TripMode = active ? (status?.study ? 'study' : 'normal') : startMode;
+  const study = studyText(status);
   const canStart = connected && !busy;
   const statusText = tripStatusText(status, now);
   const consumption = status?.tripId != null ? consumptionText(status, status.coverage) : null; // SPEC 0081, coverage SPEC 0082
   return (
     <View testID="trip-log-card" style={[cardStyle.card, styles.card]}>
       <Text style={styles.title}>Registro de viaje</Text>
-      <Text style={styles.muted}>Lee todos los sensores del coche durante el viaje y guarda un archivo para analizarlo.</Text>
+      {showModes ? (
+        <View style={styles.row} accessibilityRole="radiogroup">
+          {(Object.keys(MODE_TEXT) as TripMode[]).map((m) => (
+            <PressableScale
+              key={m}
+              testID={`trip-log-mode-${m}`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: mode === m, disabled: busy }}
+              disabled={busy}
+              onPress={() => setMode(m)}
+              style={[styles.chip, mode === m && styles.chipOn]}
+            >
+              <Text style={[styles.chipLabel, mode === m && styles.chipLabelOn]}>{MODE_TEXT[m].label}</Text>
+            </PressableScale>
+          ))}
+        </View>
+      ) : null}
+      <Text testID="trip-log-help" style={styles.muted}>
+        {MODE_TEXT[shownMode].help}
+      </Text>
       <PressableScale
         testID="trip-log-toggle"
         accessibilityRole="switch"
         accessibilityState={{ checked: active, disabled: active ? busy : !canStart }}
         accessibilityLabel="Registro de viaje"
         disabled={active ? busy : !canStart}
-        onPress={() => (active ? run('stop', onStop) : run('start', onStart))}
+        onPress={() => (active ? run('stop', onStop) : run('start', () => onStart(startMode)))}
         style={[styles.button, active && styles.buttonOn, !active && !canStart && styles.buttonDisabled]}
       >
         <Text style={[styles.buttonLabel, active && styles.buttonLabelOn]}>{active ? 'Detener registro' : 'Iniciar registro de viaje'}</Text>
@@ -115,6 +180,11 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
       {statusText ? (
         <Text testID="trip-log-status" style={styles.status}>
           {statusText}
+        </Text>
+      ) : null}
+      {study ? (
+        <Text testID="trip-log-study" style={styles.status}>
+          {study}
         </Text>
       ) : null}
       {consumption ? (

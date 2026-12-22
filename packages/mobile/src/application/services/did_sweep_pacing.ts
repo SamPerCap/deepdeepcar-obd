@@ -7,8 +7,8 @@ import type { SweepPacingConfig } from '@/config/did_sweep_ranges';
  * pacer over ports (the app wires them to the transport queue at `background` priority).
  */
 
-/** `trip`: a trip is logging (a greedy reader); `live`: another feature used the bus lately; `idle`: nobody else. */
-export type BusUse = 'idle' | 'live' | 'trip';
+/** `study`: a study trip (SPEC 0083) wants the whole bus, the sweep waits; `trip`: a trip is logging (a greedy reader); `live`: another feature used the bus lately; `idle`: nobody else. */
+export type BusUse = 'idle' | 'live' | 'trip' | 'study';
 
 export interface BusContext {
   readonly use: BusUse;
@@ -43,6 +43,7 @@ export interface BurstLatency {
  * latency is known the burst is 2 DIDs (the second one measures it).
  */
 export function burstSize(latency: BurstLatency, ctx: BusContext, cfg: SweepPacingConfig): number {
+  if (ctx.use === 'study') return 1; // a sweep that starts during a study trip: one DID, then it waits
   if (latency.steadyMs === null || latency.steadyMs <= 0) return 2;
   const n = Math.floor((burstBudgetMs(ctx, cfg) - latency.switchMs) / latency.steadyMs);
   return Math.max(1, Math.min(cfg.maxBurst, n));
@@ -60,6 +61,9 @@ export function pauseAfterBurst(busyMs: number, ctx: BusContext, cfg: SweepPacin
 
 /** Starvation guard: a fast trip signal is a whole period late. */
 export const isStarving = (ctx: BusContext): boolean => ctx.use === 'trip' && ctx.fastLag >= 1;
+
+/** SPEC 0083 RF4: no sweep requests at all until the study trip ends. */
+export const isPaused = (ctx: BusContext): boolean => ctx.use === 'study';
 
 export interface PacerPorts {
   context(): BusContext;
@@ -149,7 +153,11 @@ export class SweepPacer {
     if (this.held && this.inBurst < this.target) return;
     this.release();
     await this.ports.sleep(pauseAfterBurst(this.lastBusy, this.ports.context(), this.cfg, this.switchCost), signal);
-    while (!signal?.aborted && isStarving(this.ports.context())) await this.ports.sleep(this.cfg.guardPauseMs, signal);
+    const blocked = (): boolean => {
+      const ctx = this.ports.context();
+      return isStarving(ctx) || isPaused(ctx);
+    };
+    while (!signal?.aborted && blocked()) await this.ports.sleep(this.cfg.guardPauseMs, signal);
   }
 
   release(): void {

@@ -6,6 +6,7 @@ jest.mock('@/services/trip_service', () => ({
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     require('@/store/trip_store').useTripStore.getState().setIdleStopMin(min);
   }),
+  countStudyCandidates: jest.fn(async () => 0),
   startTrip: jest.fn(async () => 1),
   stopTrip: jest.fn(async () => undefined)
 }));
@@ -13,11 +14,11 @@ jest.mock('@/services/trip_export', () => ({ exportTrip: jest.fn(async () => und
 
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { TripLogCard, tripStatusText } from './TripLogCard';
+import { TripLogCard, studyText, tripStatusText } from './TripLogCard';
 import { useDeviceStore } from '@/store/device_store';
 import { useTripStore } from '@/store/trip_store';
 import type { TripStatus } from '@/services/trip_logger';
-import { TripStartError } from '@/services/trip_service';
+import { TripStartError, countStudyCandidates } from '@/services/trip_service';
 
 const STATUS: TripStatus = { active: true, tripId: 3, startedAt: 1_000, samples: 3420, signals: 40, activeSignals: 38, rps: 8.74, reconnects: 1, endReason: null };
 
@@ -108,5 +109,54 @@ describe('TripLogCard (SPEC 0069 AC6)', () => {
       fireEvent.press(screen.getByTestId('trip-log-idle-10'));
     });
     expect(useTripStore.getState().idleStopMin).toBe(10);
+  });
+});
+
+describe('TripLogCard study mode (SPEC 0083 AC8)', () => {
+  const candidates = countStudyCandidates as jest.Mock;
+  afterEach(() => candidates.mockImplementation(async () => 0));
+
+  it('offers the choice, explains it, starts in that mode and goes back to Normal', async () => {
+    candidates.mockImplementation(async () => 165);
+    useDeviceStore.setState({ connectionStatus: 'connected' });
+    const onStart = jest.fn(async () => 1);
+    render(<TripLogCard onStart={onStart} />);
+    fireEvent.press(await screen.findByTestId('trip-log-mode-study'));
+    expect(screen.getByTestId('trip-log-help').props.children).toMatch(/^Lee pocos códigos desconocidos muchas veces/);
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('trip-log-toggle'));
+    });
+    expect(onStart).toHaveBeenLastCalledWith('study');
+    act(() => useTripStore.setState({ status: { ...STATUS, study: { group: 1, studied: 0, remaining: 165 } } }));
+    expect(screen.queryByTestId('trip-log-mode-study')).toBeNull();
+    expect(screen.getByTestId('trip-log-help').props.children).toMatch(/^Lee pocos/);
+    act(() => useTripStore.setState({ status: { ...STATUS, active: false } }));
+    await screen.findByTestId('trip-log-mode-study');
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('trip-log-toggle'));
+    });
+    expect(onStart).toHaveBeenLastCalledWith('normal');
+  });
+
+  it('hides the choice without candidates or without a connection', async () => {
+    useDeviceStore.setState({ connectionStatus: 'connected' });
+    const { unmount } = render(<TripLogCard />);
+    await act(async () => undefined);
+    expect(screen.queryByTestId('trip-log-mode-study')).toBeNull();
+    unmount();
+    candidates.mockImplementation(async () => 5);
+    useDeviceStore.setState({ connectionStatus: 'disconnected' });
+    render(<TripLogCard />);
+    await act(async () => undefined);
+    expect(screen.queryByTestId('trip-log-mode-study')).toBeNull();
+  });
+
+  it('shows the progress of a study trip only', () => {
+    expect(studyText({ ...STATUS, study: { group: 2, studied: 24, remaining: 141 } })).toBe('Grupo 2 · 24 códigos estudiados · quedan 141');
+    expect(studyText({ ...STATUS, study: { group: 1, studied: 1, remaining: 1 } })).toBe('Grupo 1 · 1 código estudiado · queda 1');
+    expect(studyText(STATUS)).toBeNull();
+    useTripStore.setState({ status: { ...STATUS, study: { group: 2, studied: 24, remaining: 141 } }, lastTripId: 3 });
+    render(<TripLogCard />);
+    expect(screen.getByTestId('trip-log-study')).toBeTruthy();
   });
 });

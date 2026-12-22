@@ -15,6 +15,8 @@ import { sqliteTripStore, type TripStore } from '@/services/trip_repository';
 import { useCopilotStore } from '@/store/copilot_store';
 import { useDeviceStore } from '@/store/device_store';
 import { useTripStore } from '@/store/trip_store';
+import { planStudyGroups, studyCandidates, studySignals } from '@/lib/study_plan';
+import { addToStudyRecord, loadStudyRecord } from '@/services/study_repository';
 import { sweepBusStats } from '@/services/sweep_bus_stats';
 import { startTripForeground, type TripForegroundHandle } from '@/services/trip_foreground';
 import { backgroundActionsRunner } from '@/infrastructure/foreground/background_actions_runner';
@@ -30,6 +32,11 @@ const IDLE_STOP_KEY = 'trip_idle_stop_min';
 /** Spanish texts that reach the screen. */
 export const TRIP_NEEDS_CONNECTION = 'Conecta el adaptador para registrar un viaje.';
 export const TRIP_NEEDS_DISCOVERY = 'Primero detecta los sensores del coche en Ajustes.';
+
+export const TRIP_NOTHING_TO_STUDY = 'No hay códigos desconocidos que investigar en este coche.';
+
+/** SPEC 0083: `study` reads a few unknown codes many times next to known signals. */
+export type TripMode = 'normal' | 'study';
 
 /** A start refused for a reason the user can fix; its message is Spanish and shown as is. */
 export class TripStartError extends Error {
@@ -125,24 +132,39 @@ function subscribeSession(onChange: (hasSession: boolean) => void): () => void {
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** SPEC 0083 RF6: how many unknown codes a study trip could read; 0 when the discovery is missing or unreadable. */
+export async function countStudyCandidates(): Promise<number> {
+  try {
+    return studyCandidates(await loadTripSignals()).length;
+  } catch (error) {
+    logWarn('trip_service', 'study candidates unavailable', errorMeta(error));
+    return 0;
+  }
+}
+
 /**
  * RF1: starts logging every supported sensor. @throws (Spanish message) without a connection or
  * without a discovery; when a trip is already running.
  */
-export async function startTrip(): Promise<number> {
+export async function startTrip(mode: TripMode = 'normal'): Promise<number> {
   if (starting || logger?.isActive()) throw new TripStartError('Ya hay un viaje en curso.');
   if (!useDeviceStore.getState().activeSession) throw new TripStartError(TRIP_NEEDS_CONNECTION);
   starting = true;
   try {
-    return await startLogger();
+    return await startLogger(mode);
   } finally {
     starting = false;
   }
 }
 
-async function startLogger(): Promise<number> {
-  const signals = await loadTripSignals();
-  if (signals.length === 0) throw new TripStartError(TRIP_NEEDS_DISCOVERY);
+async function startLogger(mode: TripMode): Promise<number> {
+  const all = await loadTripSignals();
+  if (all.length === 0) throw new TripStartError(TRIP_NEEDS_DISCOVERY);
+  const candidates = mode === 'study' ? studyCandidates(all) : [];
+  if (mode === 'study' && candidates.length === 0) throw new TripStartError(TRIP_NOTHING_TO_STUDY);
+  const signals = mode === 'study' ? studySignals(all) : all;
+  // Before the purge: the first time, the record is seeded from the stored trips.
+  const studyGroups = mode === 'study' ? planStudyGroups(candidates, await loadStudyRecord()) : [];
   await purgeTrips();
   const idleStopMin = await getTripIdleStopMin();
   const store = useTripStore.getState();
@@ -171,8 +193,12 @@ async function startLogger(): Promise<number> {
     }
   });
   logger = current;
-  const id = await current.start(signals);
-  void current.finished.then(() => useTripStore.getState().setStatus(current.status()));
+  const id = await current.start(signals, { studyGroups });
+  void current.finished.then(() => {
+    useTripStore.getState().setStatus(current.status());
+    const learnt = current.studyRecord();
+    return learnt ? addToStudyRecord(learnt) : undefined; // never throws
+  });
   // SPEC 0078: keep logging with the app in the background / screen off. Started here, from the
   // user's tap with the app in the foreground (Android 12+ forbids starting it from the background).
   // Not awaited: a native start that never answers must not leave the start button busy; it never throws.
@@ -194,6 +220,11 @@ async function startLogger(): Promise<number> {
  */
 export function activeTripFastLag(): { periodMs: number; lag: number } | null {
   return logger?.isActive() ? logger.fastLag() : null;
+}
+
+/** SPEC 0083 RF4: a study trip is running, so the background DID sweep stays off the bus. */
+export function isStudyTripActive(): boolean {
+  return logger?.isStudying() ?? false;
 }
 
 /** RF1: stops the running trip (no-op without one); resolves once it is written. */

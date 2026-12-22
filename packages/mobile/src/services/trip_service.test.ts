@@ -21,7 +21,8 @@ jest.mock('@/services/sensor_reader', () => ({
   readCodeByRef: jest.fn(async () => new Promise(() => undefined)), // never answers: the test stops the trip
   readCodesByRef: jest.fn(async () => new Promise(() => undefined)),
   currentPidPackSize: () => 6,
-  linkTuningOf: () => null
+  linkTuningOf: () => null,
+  foregroundBusWithin: () => false
 }));
 jest.mock('@/db/database', () => ({
   execAsync: jest.fn(async () => ({ rows: { _array: [] } })),
@@ -34,7 +35,9 @@ import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { DiscoveryReport } from '@/core/value_objects/discovery_report';
 import { useDeviceStore } from '@/store/device_store';
 import { MAX_TRIPS } from '@/lib/trip_retention';
-import { TRIP_NEEDS_CONNECTION, TRIP_NEEDS_DISCOVERY, loadTripSignals, purgeTrips, startTrip, stopTrip } from './trip_service';
+import { execAsync } from '@/db/database';
+import { sweepBusContext } from './sweep_bus_context';
+import { TRIP_NEEDS_CONNECTION, TRIP_NEEDS_DISCOVERY, TRIP_NOTHING_TO_STUDY, countStudyCandidates, loadTripSignals, purgeTrips, startTrip, stopTrip } from './trip_service';
 import type { TripMeta } from '@/lib/trip_format';
 
 const META = (startedAt: number): TripMeta => ({
@@ -167,5 +170,39 @@ describe('trip_service (SPEC 0069)', () => {
   it('purgeTrips never throws', async () => {
     const broken = { closeOpenTrips: async () => { throw new Error('db'); } } as unknown as typeof mockStore;
     await expect(purgeTrips(broken)).resolves.toEqual([]);
+  });
+});
+
+describe('study trip wiring (SPEC 0083)', () => {
+  beforeEach(() => {
+    jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() } as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const discovered = (...codes: ReturnType<typeof supported>[]): void => {
+    mockReports.push(DiscoveryReport.create('v', '7E0', codes));
+  };
+
+  it('needs unknown codes', async () => {
+    useDeviceStore.setState({ activeSession: {} as never });
+    discovered(supported('PID', '0C'));
+    expect(await countStudyCandidates()).toBe(0);
+    await expect(startTrip('study')).rejects.toThrow(TRIP_NOTHING_TO_STUDY);
+  });
+
+  it('logs references plus unknown codes, pauses the sweep meanwhile and saves the record', async () => {
+    useDeviceStore.setState({ activeSession: {} as never });
+    discovered(supported('PID', '0C'), supported('PID', '0E'), supported('DID', '1200'), supported('DID', '1201'));
+    expect(await countStudyCandidates()).toBe(2);
+    const id = await startTrip('study');
+    expect(sweepBusContext().use).toBe('study');
+    (execAsync as jest.Mock).mockClear();
+    await stopTrip();
+    await new Promise((r) => setImmediate(r));
+    expect(sweepBusContext().use).toBe('idle');
+    const meta = (await mockStore.loadTrip(id))!.meta;
+    expect(meta.signals.map((s) => s.ref)).toEqual(['PID:0C', 'DID:1200', 'DID:1201']);
+    expect(meta.scheduler.study!.groups[0].refs).toEqual(['DID:1200', 'DID:1201']);
+    expect((execAsync as jest.Mock).mock.calls.some(([sql, params]) => /INSERT OR REPLACE/.test(sql) && params[0] === 'study_codes')).toBe(true);
   });
 });

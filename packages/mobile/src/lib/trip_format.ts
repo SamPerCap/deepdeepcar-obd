@@ -57,7 +57,16 @@ export interface TripMeta {
     sweep?: TripSweepStats | null;
     /** SPEC 0082: refs read first on their own period (speed, fuel rate); null without any; absent before 0082. */
     critical?: { readonly refs: readonly string[]; readonly periodMs: number } | null;
+    /** SPEC 0083: the groups of unknown codes a study trip read; null in a normal trip; absent before 0083. */
+    study?: TripStudyInfo | null;
   };
+}
+
+/** SPEC 0083 RF7: one entry per pass over a group; times in ms since the trip start (`endMs` null = cut by the stop). */
+export interface TripStudyInfo {
+  readonly groupSize: number;
+  readonly targetReads: number;
+  readonly groups: readonly { readonly refs: readonly string[]; readonly startMs: number; readonly endMs: number | null }[];
 }
 
 /** SPEC 0071 RF7: sweep requests during the trip, the time they held the bus and the share cap. */

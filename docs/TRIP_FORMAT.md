@@ -12,6 +12,10 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 - Pinned widgets keep polling: they share the transport queue, and their reads are recorded too (one read tap in `sensor_reader.ts:readCode`), counting as the scheduler's read of that signal.
 - One trip id across BLE reconnects. Auto-stop after 2/5/10 min (setting on the card) without any successful reading: ignition off, or a link that never comes back. Stored in SQLite (`trips`, `trip_chunks`) in chunks every 30 s or 1,500 samples. The last 10 trips and at most 40 MB are kept, purged when a trip starts.
 
+### Study trips (SPEC 0083)
+
+«Investigar códigos» on the card logs a different trip: `signals` holds only the unknown numeric codes (DIDs without a catalog entry, 1 to 4 bytes) and the known references. `lib/study_scheduler.ts` reads blocks of rpm, manifold pressure and up to 4 unknown codes, so each unknown value has its references a few reads away. It stays on a group of 12 until every code has 40 reads, then moves on. Speed and fuel rate are read every 5 s and the slow references every 60 s, all fixed: `periodsMs.fast` and `periodsMs.slow` are only nominal and there are no `rate` events. The background sweep is paused. Analyse the file with `python scripts/identify_codes.py <file>`.
+
 ## Top level
 
 | Field | Meaning |
@@ -23,7 +27,7 @@ The JSON file the app writes from Home → «Registro de viaje» → «Exportar 
 | `endReason` | `user` (stopped on the card), `idle` (auto-stop: no successful reading for the set period), `error` (loop failure, see logs), `interrupted` (left open by a crash; closed when the next trip started). |
 | `appVersion` | `app.json` `expo.version`. |
 | `context` | The bundle v3 context at export time (`docs/DIAGNOSTICS_BUNDLE.md` § `context`): device model, settings, pins, catalog counts and the **discovery summary** (supported/rejected per unit with NRC). Anonymised the same way. |
-| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s; `sps` the last measured signals/s (SPEC 0070; equals `rps` without packing); `link` the connection's link tuning `{physicalObd, countHint, multiPid, multiDid}` (`multiDid` null until its first packed request; `link` null before the probe). `sps` and `link` are absent from trips recorded before SPEC 0070 (additive, still version 1). `sweep` (SPEC 0071, additive): what the background DID sweep took from the bus during the trip, `{share, requests, busyMs, rps}` (`share` = sweep bus time / trip duration); null when it sent nothing. `critical` (SPEC 0082, additive): `{refs, periodMs}`, the signals read ahead of every other (speed `PID:0D` and the fuel-rate ref) and their last period; null when the trip has none. Their `signals[].tier` stays `fast`. |
+| `scheduler` | `targetsMs` per tier; `periodsMs` the last applied periods; `rps` the last measured requests/s; `sps` the last measured signals/s (SPEC 0070; equals `rps` without packing); `link` the connection's link tuning `{physicalObd, countHint, multiPid, multiDid}` (`multiDid` null until its first packed request; `link` null before the probe). `sps` and `link` are absent from trips recorded before SPEC 0070 (additive, still version 1). `sweep` (SPEC 0071, additive): what the background DID sweep took from the bus during the trip, `{share, requests, busyMs, rps}` (`share` = sweep bus time / trip duration); null when it sent nothing. `critical` (SPEC 0082, additive): `{refs, periodMs}`, the signals read ahead of every other (speed `PID:0D` and the fuel-rate ref) and their last period; null when the trip has none. Their `signals[].tier` stays `fast`. `study` (SPEC 0083, additive): `{groupSize, targetReads, groups: [{refs, startMs, endMs}]}` in a study trip, one entry per pass over a group (`endMs` null = the trip stopped before it was complete); null in a normal trip. |
 | `signals[]` | Sent once; the index is the signal id everywhere else (below). |
 | `series[]` | Aligned with `signals`: `{ t: [...], v: [...] }` (below). |
 | `events[]` | `[tMs, type, signalIndex \| null, info \| null]`, chronological per chunk (below). |
@@ -62,6 +66,7 @@ Since SPEC 0080, «Exportar nuevo/todo» also carries these files in the diagnos
 | `skip` | i | `{r}`: not offered on this connection (`CodeNotSupportedError` after NRC 0x31 / NO DATA, or `AdapterUnsupportedError`); not polled again until the next reconnection. |
 | `ecu_silent` / `ecu_answering` | null | null. The engine stopped/resumed answering (ignition). |
 | `copilot` | null | `{on}`: «Modo copiloto» toggled. |
+| `study_group` | null | `{group, refs}` (SPEC 0083): the study trip starts reading this group; `group` counts from 1. |
 | `rate` | null | `{rps, sps, periodsMs}`: the scheduler re-planned (`sps` since SPEC 0070; the plan follows `sps`). |
 
 ## `stats[i]`

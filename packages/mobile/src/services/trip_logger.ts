@@ -8,10 +8,13 @@ import {
   type TripEvent,
   type TripMeta,
   type TripSample,
-  type TripSignal
+  type TripSignal,
+  type TripStudyInfo
 } from '@/lib/trip_format';
 import { SPEED_REF, TripConsumption, linearValue, pickFuelRateRef } from '@/lib/trip_consumption';
-import { TIER_TARGET_MS, ThroughputMeter, TripScheduler, planTierPeriods, type TierPeriods } from '@/lib/trip_scheduler';
+import { TIER_TARGET_MS, ThroughputMeter, TripScheduler, planTierPeriods, type SignalScheduler, type TierPeriods } from '@/lib/trip_scheduler';
+import { STUDY_BLOCK_REFS, STUDY_GROUP_SIZE, STUDY_MEDIUM_REFS, type StudyRecord } from '@/lib/study_plan';
+import { StudyScheduler, TARGET_READS, type StudyProgress } from '@/lib/study_scheduler';
 import type { BatchRead, ReadTap, ReadTapOutcome } from '@/services/sensor_reader';
 import type { TripStore } from '@/services/trip_repository';
 
@@ -70,6 +73,14 @@ export interface TripStatus {
   readonly fuelLitres?: number | null;
   /** SPEC 0082: share of the trip time the distance integral covers; null in the first minute. */
   readonly coverage?: number | null;
+  /** SPEC 0083: progress of a study trip; null in a normal one. */
+  readonly study?: StudyProgress | null;
+}
+
+/** SPEC 0083: what makes a trip a study trip. */
+export interface TripStartOptions {
+  /** Groups of unknown codes, from `planStudyGroups`; empty or absent = normal trip. */
+  readonly studyGroups?: readonly (readonly string[])[];
 }
 
 /** SPEC 0082: the coverage is reported from this trip age on (before, one gap dominates it). */
@@ -119,7 +130,12 @@ export class TripLogger {
   private consumption = new TripConsumption(null);
   private fuelRef: string | null = null;
   private criticalRefs: string[] = [];
-  private scheduler = new TripScheduler([]);
+  /** The scheduler in use: `tiers` in a normal trip, `study` in a study trip (SPEC 0083). */
+  private scheduler: SignalScheduler = new TripScheduler([]);
+  private tiers: TripScheduler | null = null;
+  private study: StudyScheduler | null = null;
+  /** Study groups already logged as a `study_group` event. */
+  private loggedGroups = 0;
   private readonly meter = new ThroughputMeter();
   private readonly fails = new FailRunTracker();
   private samples: TripSample[] = [];
@@ -164,6 +180,7 @@ export class TripLogger {
       sps: this.meter.sps(),
       reconnects: this.reconnects,
       endReason: this.endReason,
+      study: this.study?.progress() ?? null,
       ...this.consumptionStatus()
     };
   }
@@ -176,7 +193,7 @@ export class TripLogger {
   }
 
   /** Creates the trip and starts the loop. One instance per trip. @throws without signals or when already started. */
-  async start(signals: readonly TripSignal[]): Promise<number> {
+  async start(signals: readonly TripSignal[], options: TripStartOptions = {}): Promise<number> {
     if (this.started) throw new Error('a TripLogger logs one trip; create a new one');
     this.started = true;
     if (signals.length === 0) throw new Error('no signals to log');
@@ -188,11 +205,7 @@ export class TripLogger {
     this.startedAt = this.deps.now();
     // SPEC 0082: first due times count from the trip start; speed and fuel rate are read first.
     const critical = [SPEED_REF, this.fuelRef].filter((ref): ref is string => ref !== null && this.index.has(ref));
-    this.scheduler = new TripScheduler(
-      signals.map((s) => ({ ref: s.ref, tier: s.tier })),
-      { startAt: this.startedAt, critical }
-    );
-    this.scheduler.setPeriods(planTierPeriods(this.scheduler.tierCounts(), INITIAL_RPS));
+    this.scheduler = this.createScheduler(signals, critical, options.studyGroups ?? []);
     this.criticalRefs = critical;
     const base = this.readSweepStats();
     this.sweepBase = base ? { requests: base.requests, busyMs: base.busyMs } : null;
@@ -206,12 +219,49 @@ export class TripLogger {
     this.lastOkAt = this.startedAt;
     this.lastFlushAt = this.startedAt;
     this.event('start', null, { signals: signals.length, periodsMs: roundPeriods(this.scheduler.currentPeriods()) });
+    this.logStudyGroup();
     this.cleanups = [this.deps.addReadTap(this.onTap)];
     if (this.deps.subscribe) this.cleanups.push(this.deps.subscribe((type, info) => this.event(type, null, info)));
     logInfo('trip_logger', 'trip started', { tripId: this.tripId, signals: signals.length });
     this.finished = this.run();
     this.publishStatus(true);
     return this.tripId;
+  }
+
+  private createScheduler(signals: readonly TripSignal[], critical: string[], studyGroups: readonly (readonly string[])[]): SignalScheduler {
+    if (studyGroups.length > 0) {
+      const offered = (refs: readonly string[]): string[] => refs.filter((ref) => this.index.has(ref));
+      this.study = new StudyScheduler({ startAt: this.startedAt, critical, block: offered(STUDY_BLOCK_REFS), medium: offered(STUDY_MEDIUM_REFS), groups: studyGroups });
+      return this.study;
+    }
+    this.tiers = new TripScheduler(
+      signals.map((s) => ({ ref: s.ref, tier: s.tier })),
+      { startAt: this.startedAt, critical }
+    );
+    this.tiers.setPeriods(planTierPeriods(this.tiers.tierCounts(), INITIAL_RPS));
+    return this.tiers;
+  }
+
+  /** SPEC 0083: true while a study trip runs (the background sweep stays off the bus). */
+  isStudying(): boolean {
+    return this.running && this.study !== null;
+  }
+
+  /** SPEC 0083: reads and changes per code of this trip; null in a normal trip. */
+  studyRecord(): StudyRecord | null {
+    return this.study?.record() ?? null;
+  }
+
+  /** SPEC 0083 RF3: a `study_group` event when the scheduler has moved to another group. */
+  private logStudyGroup(): void {
+    const groups = this.study?.groups() ?? [];
+    if (groups.length === this.loggedGroups) return;
+    this.loggedGroups = groups.length;
+    this.event('study_group', null, { group: groups.length, refs: groups[groups.length - 1].refs });
+  }
+
+  private studyInfo(): TripStudyInfo | null {
+    return this.study ? { groupSize: STUDY_GROUP_SIZE, targetReads: TARGET_READS, groups: this.study.groups() } : null;
   }
 
   /** Stops the loop, writes what is left and closes the trip. Idempotent; resolves when written. */
@@ -238,7 +288,8 @@ export class TripLogger {
         sps: round2(this.meter.sps()),
         link: this.linkInfo(),
         sweep: this.sweepInfo(),
-        critical: this.criticalRefs.length > 0 ? { refs: this.criticalRefs, periodMs: this.scheduler.criticalPeriod() } : null
+        critical: this.criticalRefs.length > 0 ? { refs: this.criticalRefs, periodMs: this.scheduler.criticalPeriod() } : null,
+        study: this.studyInfo()
       }
     };
   }
@@ -308,7 +359,9 @@ export class TripLogger {
     const now = this.deps.now();
     this.scheduler.markRead(key, now - outcome.latencyMs);
     if (outcome.ok) {
-      this.samples.push([sig, now - this.startedAt, rawValue(outcome.raw)]);
+      const raw = rawValue(outcome.raw);
+      this.samples.push([sig, now - this.startedAt, raw]);
+      this.scheduler.observe(key, true, raw);
       this.totalSamples++;
       if (key === SPEED_REF || key === this.fuelRef) {
         const value = linearValue(this.signals[sig].decode, outcome.raw);
@@ -327,6 +380,8 @@ export class TripLogger {
       }
       return;
     }
+    // Ignition off or link lost says nothing about the code itself.
+    if (!OFF_BUS.has(name)) this.scheduler.observe(key, false, null);
     const merged =
       outcome.rawHex !== undefined
         ? this.fails.fail(sig, now - this.startedAt, outcome.reason, 'decode_fail', { raw: outcome.rawHex })
@@ -380,6 +435,7 @@ export class TripLogger {
       }
       this.scheduler.setPackSize(this.packSize());
       const { batch, waitMs } = this.scheduler.next(now);
+      this.logStudyGroup();
       if (batch.length === 0) {
         await this.pause(Math.min(waitMs, MAX_IDLE_SLEEP_MS));
         continue;
@@ -457,14 +513,16 @@ export class TripLogger {
   /** RF3: re-plans the tier periods from the measured rate; a real change is a `rate` event. */
   private replan(): void {
     this.meter.closeWindow();
+    const tiers = this.tiers;
+    if (tiers === null) return; // SPEC 0083: a study trip has fixed periods
     // SPEC 0070: the plan budgets signals/s (a packed request reads several); equals requests/s without packing.
     const rps = this.meter.sps();
     if (rps === null) return;
     if (this.plannedRps !== null && Math.abs(rps - this.plannedRps) / this.plannedRps <= REPLAN_THRESHOLD) return;
-    const next = planTierPeriods(this.scheduler.tierCounts(), rps);
+    const next = planTierPeriods(tiers.tierCounts(), rps);
     this.plannedRps = rps;
-    if (!changed(next, this.scheduler.currentPeriods())) return;
-    this.scheduler.setPeriods(next);
+    if (!changed(next, tiers.currentPeriods())) return;
+    tiers.setPeriods(next);
     this.event('rate', null, { rps: round2(this.meter.rps()), sps: round2(rps), periodsMs: roundPeriods(next), ...(this.criticalRefs.length > 0 ? { criticalMs: Math.round(next.critical) } : {}) });
   }
 

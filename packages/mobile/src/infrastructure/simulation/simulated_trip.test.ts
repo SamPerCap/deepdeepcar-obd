@@ -22,6 +22,7 @@ jest.mock('@/store/device_store', () => ({
   useDeviceStore: { getState: () => ({ activeSession: mockActiveSession, setEcuSilent: jest.fn() }), setState: jest.fn() }
 }));
 
+import { writeFileSync } from 'fs';
 import { gzipSync } from 'zlib';
 import { Elm327DeviceConnector } from '@/infrastructure/ble/elm327_device_connector';
 import { UDSHandler } from '@/infrastructure/uds_handler';
@@ -39,7 +40,8 @@ import { TripLogger } from '@/services/trip_logger';
 import { createMemoryTripStore } from '@/services/trip_repository';
 import { buildTripExport } from '@/services/trip_export';
 import { decodeTripFile, selectTripSignals, type TripFile } from '@/lib/trip_format';
-import { SimulatedEcuPipe, SIM_VIN, type SimulatedEcuOptions } from './simulated_ecu_pipe';
+import { planStudyGroups, studyCandidates, studySignals } from '@/lib/study_plan';
+import { SimulatedEcuPipe, SIM_STUDY_ENGINE_DIDS, SIM_VIN, type SimulatedEcuOptions } from './simulated_ecu_pipe';
 
 /** Assumed cost of one BLE round trip to the Vgate (SPEC 0058 estimate 80-120 ms; unmeasured). */
 const ADAPTER_MS = 100;
@@ -59,13 +61,14 @@ interface TripRun {
 
 const stacks: VgateStack[] = [];
 
-async function runTrip(simOptions: SimulatedEcuOptions): Promise<TripRun> {
+/** SPEC 0083: `study` finds the simulator's moving unknown codes and runs a study trip over them. */
+async function runTrip(simOptions: SimulatedEcuOptions, study: { adapterMs: number } | null = null): Promise<TripRun> {
   let clock = Date.UTC(2026, 11, 6, 8, 0, 0);
   {
     const pipe = new SimulatedEcuPipe('vag_gateway', { latencyMs: 0, now: () => clock, ...simOptions });
     const exchange = pipe.writeAndRead.bind(pipe); // every exchange (AT included) costs ADAPTER_MS
     pipe.writeAndRead = async (data: Buffer) => {
-      clock += ADAPTER_MS;
+      clock += study?.adapterMs ?? ADAPTER_MS;
       await tick();
       const reply = await exchange(data);
       const frames = reply.toString('ascii').split('\r').filter((l) => /^7[0-9A-F]{2}[0-9A-F]+$/.test(l)).length;
@@ -91,13 +94,15 @@ async function runTrip(simOptions: SimulatedEcuOptions): Promise<TripRun> {
       vehicleId: 'sim',
       presence: new TesterPresentEcuProbe(connector),
       scannerFor: () => didScanner,
-      options: { didRange: { start: 0x0000, end: 0x0003 }, delayMs: 0 }
+      options: { didRange: study ? { start: 0x3a01, end: 0x3a04 } : { start: 0x0000, end: 0x0003 }, delayMs: 0 }
     });
     const index = catalogIndex();
-    const signals = selectTripSignals(
+    const all = selectTripSignals(
       reports.flatMap((r) => r.codes.map((c) => c.toJSON())).map((c) => ({ ...c, ecuAddress: c.ecuAddress.toUpperCase() })),
       (key) => index.get(key)
     );
+    const signals = study ? studySignals(all) : all;
+    const studyGroups = study ? planStudyGroups(studyCandidates(all), {}) : [];
     mockActiveSession = newStack();
 
     const store = createMemoryTripStore();
@@ -121,7 +126,7 @@ async function runTrip(simOptions: SimulatedEcuOptions): Promise<TripRun> {
       idleStopMs: 5 * 60_000
     });
     const startedAt = clock;
-    const id = await logger.start(signals);
+    const id = await logger.start(signals, { studyGroups });
     let dropped = false;
     while (clock - startedAt < TRIP_MS) {
       if (!dropped && clock - startedAt >= DROP_AT_MS) {
@@ -222,5 +227,33 @@ describe('SPEC 0069/0070 — simulated 40-minute trip (SIM:vag_gateway)', () => 
     expect(json).not.toMatch(/"startedAt"\s*:\s*1\d{12}/);
     expect(file.startDay).toBe('2026-12-06');
     expect(file.signals.some((s) => /^DID:F1/.test(s.ref))).toBe(false);
+  });
+});
+
+describe('SPEC 0083 — simulated study trip on a slow link', () => {
+  let run: TripRun;
+  beforeAll(async () => {
+    run = await runTrip({ legacyClone: true }, { adapterMs: 500 }); // 2 exchanges/s, as measured on the car
+    // For scripts/identify_codes.py on a file made by the app's own code.
+    if (process.env.STUDY_TRIP_OUT) writeFileSync(process.env.STUDY_TRIP_OUT, run.json);
+  }, 60_000);
+
+  it('reads every unknown code at least 40 times, with rpm within 10 s', () => {
+    const { signals, samples } = decodeTripFile(run.file);
+    const of = (ref: string): { tMs: number; raw: number | string }[] => samples[signals.findIndex((s) => s.ref === ref)];
+    const rpm = of('PID:0C').map((s) => s.tMs);
+    for (const did of Object.keys(SIM_STUDY_ENGINE_DIDS)) {
+      const reads = of(`DID:${Number(did).toString(16).toUpperCase()}`);
+      expect(reads.length).toBeGreaterThanOrEqual(40);
+      const beside = reads.filter((s) => rpm.some((t) => Math.abs(t - s.tMs) <= 10_000)).length;
+      expect(beside / reads.length).toBeGreaterThan(0.95); // the link drop leaves a few alone
+    }
+  });
+
+  it('keeps distance and says which groups it read', () => {
+    expect(run.file.scheduler.study!.groups.length).toBeGreaterThanOrEqual(1);
+    expect(run.file.scheduler.study!.groups[0].refs).toHaveLength(4);
+    const speed = run.file.stats[run.file.signals.findIndex((s) => s.ref === 'PID:0D')];
+    expect(speed.n).toBeGreaterThan(200);
   });
 });

@@ -109,7 +109,22 @@ export const MAX_PID_BATCH = 12;
  */
 export const MAX_BATCH_BESIDE_CRITICAL = 4;
 
-export class TripScheduler {
+/** What the trip logger needs from a scheduler (SPEC 0083: a normal trip or a study trip). */
+export interface SignalScheduler {
+  next(now: number): { batch: string[]; waitMs: number };
+  markRead(ref: string, t: number): void;
+  /** A read ended: `raw` is the sample's value (null when it failed). */
+  observe(ref: string, ok: boolean, raw: number | string | null): void;
+  skip(ref: string): void;
+  unskipAll(): void;
+  setPackSize(n: number): void;
+  activeCount(): number;
+  currentPeriods(): PlannedPeriods;
+  criticalPeriod(): number;
+  maxLag(now: number, tier?: TripTier): number;
+}
+
+export class TripScheduler implements SignalScheduler {
   private readonly entries = new Map<string, Entry>();
   private periods: Record<TripTier, number> = { ...TIER_TARGET_MS };
   private criticalMs = CRITICAL_TARGET_MS;
@@ -193,6 +208,11 @@ export class TripScheduler {
     if (!e) return;
     e.due = t + this.period(e);
     e.read = true;
+  }
+
+  /** A normal trip schedules by time only: outcomes do not matter. */
+  observe(_ref: string, _ok: boolean, _raw: number | string | null): void {
+    /* nothing to count */
   }
 
   /**

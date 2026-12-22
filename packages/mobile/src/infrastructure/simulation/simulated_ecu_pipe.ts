@@ -125,6 +125,18 @@ export const SIM_SWEEP_ENGINE_DIDS: Readonly<Record<number, readonly number[]>> 
 };
 export const SIM_SWEEP_EXTENDED_ONLY = 0x1150;
 
+/**
+ * SPEC 0083 (vag_gateway only): uncatalogued engine DIDs that follow the driving cycle, for study trips
+ * and `scripts/identify_codes.py`. Synthetic: 3A01 = rpm × 2, 3A02 = coolant as (°C + 48) / 0.75,
+ * 3A03 = speed − 60 in tenths, signed; 3A04 never changes.
+ */
+export const SIM_STUDY_ENGINE_DIDS: Readonly<Record<number, (s: VehicleState) => number[]>> = {
+  0x3a01: (s) => u16(s.rpm * 2),
+  0x3a02: (s) => [u8((s.coolantC + 48) / 0.75)],
+  0x3a03: (s) => u16(((s.speedKmh - 60) * 10 + 0x10000) % 0x10000),
+  0x3a04: () => [0x2a]
+};
+
 type UdsSession = 'default' | 'extended';
 
 /** SPEC 0061: synthetic identification of the simulated cluster 714 (not from any real car). */
@@ -528,6 +540,8 @@ export class SimulatedEcuPipe implements BleBytePipe {
     if (this.scenario.vagUnits) {
       const sweep = SIM_SWEEP_ENGINE_DIDS[did];
       if (sweep) return [0x62, did >> 8, did & 0xff, ...sweep];
+      const study = SIM_STUDY_ENGINE_DIDS[did];
+      if (study) return [0x62, did >> 8, did & 0xff, ...study(this.state())];
       if (did === SIM_SWEEP_EXTENDED_ONLY) return this.engineSession === 'extended' ? [0x62, 0x11, 0x50, 0x5a] : [0x7f, 0x22, 0x22];
     }
     return [0x7f, 0x22, 0x31];

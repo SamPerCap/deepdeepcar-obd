@@ -1,6 +1,6 @@
 # SPEC 0083 — Study trip: read a few unknown codes often, next to known signals
 
-Status: backlog 2026-12-22 · Estimated effort: M (about two days) · Depends on: 0069 (trip logging), 0071 (background sweep), 0082 (critical signals)
+Status: active 2026-12-22 · Estimated effort: M (about two days) · Depends on: 0069 (trip logging), 0071 (background sweep), 0082 (critical signals)
 Validation: /prompt-score 8/10 (2026-12-22).
 
 ## Objective
@@ -50,14 +50,14 @@ rpm changes completely in 10 s, so those pairs are useless for fast signals. The
 
 ## Acceptance criteria
 
-1. [ ] **AC1** Simulation of `StudyScheduler` at 1.3 and 2.0 signals/s, epoch clock, 60 candidates (45 engine, 15 on `@714`), 40 min. Every study read has a rpm read within 5 reads. Each code of a finished group has at least 40 reads. At least 2 groups finish at 1.3 and at least 3 at 2.0. The longest gap of `PID:0D` and `DID:113F` is at most 15 s.
-2. [ ] **AC2** The same read pattern with the clock at 0 (§ SPEC 0082 AC2).
-3. [ ] **AC3** `study_plan`: order, group size, header grouping and exclusions (PIDs, catalogued codes, payloads over 4 bytes, `F100-F1FF`). With no candidates it returns no groups.
-4. [ ] **AC4** Rotation: a group with a code that always fails still finishes. A reconnect keeps the active group and its read counts.
-5. [ ] **AC5** Logger in study mode: `study_group` events, `scheduler.study` in the exported file, sweep paused during the trip and resumed after stop, idle stop and loop error. A normal trip gives the same file as before.
-6. [ ] **AC6** The study record survives a restart, is seeded once from stored trips and tolerates a corrupt value.
-7. [ ] **AC7** Analysis script on a synthetic trip: it finds a planted linear copy of rpm, a planted temperature (`X * 0.75 - 48`) and a signed copy of a reference. It reports nothing for a random walk, a constant and a counter.
-8. [ ] **AC8** Card: the choice, the progress line, and hidden without candidates. Type-check, lint and the full mobile run green, with counts from the real run.
+1. [x] **AC1** Simulation of `StudyScheduler` at 1.3 and 2.0 signals/s, epoch clock, 60 candidates (45 engine, 15 on `@714`), 40 min. Every study read has a rpm read within 5 reads. Each code of a finished group has at least 40 reads. At least 2 groups finish at 1.3 and at least 3 at 2.0. The longest gap of `PID:0D` and `DID:113F` is at most 15 s.
+2. [x] **AC2** The same read pattern with the clock at 0 (§ SPEC 0082 AC2).
+3. [x] **AC3** `study_plan`: order, group size, header grouping and exclusions (PIDs, catalogued codes, payloads over 4 bytes, `F100-F1FF`). With no candidates it returns no groups.
+4. [x] **AC4** Rotation: a group with a code that always fails still finishes. A reconnect keeps the active group and its read counts.
+5. [x] **AC5** Logger in study mode: `study_group` events, `scheduler.study` in the exported file, sweep paused during the trip and resumed after stop, idle stop and loop error. A normal trip gives the same file as before.
+6. [x] **AC6** The study record survives a restart, is seeded once from stored trips and tolerates a corrupt value.
+7. [x] **AC7** Analysis script on a synthetic trip: it finds a planted linear copy of rpm, a planted temperature (`X * 0.75 - 48`) and a signed copy of a reference. It reports nothing for a random walk, a constant, a counter and a code with two reads.
+8. [x] **AC8** Card: the choice, the progress line, and hidden without candidates. Type-check, lint and the full mobile run green, with counts from the real run.
 9. [ ] **AC9 — manual user verification:** one real drive of 20 minutes or more in study mode. The exported file has at least one finished group, and the analysis of that file is reviewed with the user.
 
 ## Risks
@@ -78,3 +78,14 @@ rpm changes completely in 10 s, so those pairs are useless for fast signals. The
 - New: `lib/study_plan.ts`, `lib/study_scheduler.ts`, `services/study_repository.ts` (+ tests), `scripts/identify_codes.py` (+ a self-test on the synthetic trip).
 - Changed: `services/trip_logger.ts`, `services/trip_service.ts`, `services/sweep_bus_context.ts`, `lib/trip_format.ts`, `components/TripLogCard.tsx` (+ tests).
 - Docs: `docs/TRIP_FORMAT.md`, `.claude/PROJECT_MAP.md`, `docs/index.html` (row 0083), `docs/PROJECT_METADATA.json`.
+
+## Closing notes (2026-12-22)
+
+Headless part done; AC9 waits for a study trip on the car.
+- Measured with the real scheduler over 165 engine codes in 40 minutes: 1 finished group at 0.9 signals/s, 2 at 1.3, 5 at 2.0 and 8 at 3.0. The first group ends at 20, 13.5, 7.4 and 4.7 minutes.
+- After the last group the trip starts again from the first, so a long trip keeps collecting reads.
+- Reads that never reached the bus (ignition off, link lost) do not count as failures of a code.
+- A sweep that starts while a study trip runs sends one request before it pauses.
+- The simulator gained four uncatalogued engine DIDs (3A01-3A04). A headless study trip over them at 2 requests/s, analysed with the script, gives the three planted meanings.
+- The match threshold is R² 0.8, chosen on synthetic groups of 40 reads: 150 of 180 planted copies found, 1 of 360 decoys accepted. Real trips have more references (73 decoded signals in trips 11 and 12, about 10 in a study trip), so expect some chance matches and repeat them in a second trip.
+- The script first dismissed a warming-up coolant as a counter. Codes that only rise or fall are now accepted when a usual formula fits as it is.
