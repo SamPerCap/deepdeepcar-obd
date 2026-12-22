@@ -128,11 +128,19 @@ def main():
         seen = {k: v['bytes'] for k, v in old.items() if v['responde_en_tu_coche']}
     seen.update(answered_refs(args.trip))
     for key, size in seen.items():
+        unit, kind, code = key.split(':')
         if key not in codes:
-            unit, kind, code = key.split(':')
-            codes[key] = entry(names, unit, kind, code, bytes=size, fuente='viaje exportado')
-        codes[key].update(responde_en_tu_coche=True,
-                          estado='verificado en tu coche' if codes[key]['nombre'] else 'responde, significado desconocido')
+            shared = codes.get(f'all units:{kind}:{code}', {})  # a code every VAG unit shares keeps its name
+            codes[key] = entry(names, unit, kind, code, nombre=shared.get('nombre'), nombre_en=shared.get('nombre_en'),
+                               fuente='viaje exportado')
+        found = codes[key]
+        found['responde_en_tu_coche'] = True
+        found['bytes'] = found['bytes'] or size
+        # Answering proves the code exists, not that a name taken from other cars is right for this one.
+        if found['unidad']:
+            found['estado'] = 'verificado en tu coche'
+        elif found['estado'] != 'verificado en tu coche':
+            found['estado'] = 'responde, nombre sin confirmar' if found['nombre'] else 'responde, significado desconocido'
     codes = dict(sorted(codes.items(), key=lambda kv: (kv[1]['centralita'] != ENGINE, kv[1]['centralita'], kv[1]['tipo'] != 'PID', kv[1]['codigo'])))
 
     doc = {
