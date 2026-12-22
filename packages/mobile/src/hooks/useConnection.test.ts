@@ -10,7 +10,7 @@
  * logger is unsafe to exercise unmocked here — see contract §0) so CA4 can
  * assert the logger is called with the right tag/level.
  */
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { useDeviceStore } from '@/store/device_store';
 
 const mockConnect = jest.fn();
@@ -44,6 +44,7 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { useConnection } from './useConnection';
+import * as supervisor from '@/services/connection_supervisor';
 import { logInfo, logWarn, logError } from '@/lib/logger';
 
 describe('useConnection (SPEC 0026 — unified BLE+UDS session)', () => {
@@ -159,6 +160,40 @@ describe('useConnection (SPEC 0026 — unified BLE+UDS session)', () => {
       expect(mockGetSavedDevices).toHaveBeenCalledTimes(1);
     });
     expect(mockConnect).not.toHaveBeenCalled();
+  });
+
+  it('keeps a live session when the screen is created again (Back button during a trip)', async () => {
+    mockGetSavedDevices.mockResolvedValue([
+      { address: 'AA:BB:CC:DD:EE:FF', name: 'Vgate iCar Pro', type: 'BLE', lastConnectedAt: 100 }
+    ]);
+    const first = renderHook(() => useConnection());
+    await waitFor(() => expect(useDeviceStore.getState().connectionStatus).toBe('connected'));
+    const session = useDeviceStore.getState().activeSession;
+    first.unmount();
+
+    const second = renderHook(() => useConnection());
+    await act(async () => undefined);
+
+    expect(mockGetSavedDevices).toHaveBeenCalledTimes(1);
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    expect(useDeviceStore.getState().activeSession).toBe(session);
+    expect(useDeviceStore.getState().connectionStatus).toBe('connected');
+
+    await act(() => second.result.current.reconnect()); // the explicit button still connects
+    expect(mockConnect).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not compete with the supervisor while it restores a dropped link', async () => {
+    const spy = jest.spyOn(supervisor, 'isSupervisorReconnecting').mockReturnValue(true);
+    useDeviceStore.setState({ connectionStatus: 'connecting' });
+
+    renderHook(() => useConnection());
+    await act(async () => undefined);
+
+    expect(mockGetSavedDevices).not.toHaveBeenCalled();
+    expect(useDeviceStore.getState().connectionStatus).toBe('connecting');
+    spy.mockRestore();
   });
 
   describe('CA4: structured logging (SPEC 0029)', () => {

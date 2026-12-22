@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { connectWithStages } from '@/services/connection_flow';
 import { getSavedDevices, reconnectDevice } from '@/services/device_repository';
+import { isSupervisorReconnecting } from '@/services/connection_supervisor';
 import { useDeviceStore } from '@/store/device_store';
 import { logInfo, logWarn, logError } from '@/lib/logger';
 
@@ -17,10 +18,13 @@ export interface UseConnectionResult {
  * directly with its address.
  *
  * SPEC 0025 §0.2: also exposes `reconnect()` so the Home quick action can
- * trigger the SAME logic imperatively (no setTimeout simulation). The mount
- * behaviour is preserved byte-for-byte — the reconnection body is factored into
- * `runReconnect(isCancelled)`, driven by the mount effect's `cancelled` guard
- * and by an always-false guard for the explicit user-invoked call.
+ * trigger the SAME logic imperatively (no setTimeout simulation). The
+ * reconnection body is factored into `runReconnect(isCancelled)`, driven by the
+ * mount effect's `cancelled` guard and by an always-false guard for the explicit
+ * user-invoked call.
+ *
+ * Android's Back button destroys the screen but not the process (a trip keeps
+ * recording), so a mount can find a live session: it is kept, not replaced.
  */
 export function useConnection(): UseConnectionResult {
   const [error, setError] = useState<Error | null>(null);
@@ -78,6 +82,10 @@ export function useConnection(): UseConnectionResult {
   const reconnect = useCallback((): Promise<void> => runReconnect(() => false), [runReconnect]);
 
   useEffect(() => {
+    if (useDeviceStore.getState().activeSession || isSupervisorReconnecting()) {
+      logInfo('useConnection', 'session already live or being restored; no auto-reconnect');
+      return;
+    }
     let cancelled = false;
     void runReconnect(() => cancelled);
     return () => {

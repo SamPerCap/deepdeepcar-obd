@@ -21,7 +21,7 @@ import { ConnectionError } from '@/core/exceptions/connection_error';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { useDeviceStore } from '@/store/device_store';
 import { establishSession } from '@/services/connection_session';
-import { ensureConnectionSupervisor, stopConnectionSupervisor } from '@/services/connection_supervisor';
+import { ensureConnectionSupervisor, isSupervisorReconnecting, stopConnectionSupervisor } from '@/services/connection_supervisor';
 import { SimulatedEcuPipe, type SimulatedEcuOptions } from './simulated_ecu_pipe';
 import type { TransportRunner } from '@/infrastructure/uds_handler';
 
@@ -137,6 +137,7 @@ describe('C2 - link drop and reconnection', () => {
     pipe.simulateLinkLoss();
     expect(useDeviceStore.getState().activeSession).toBeNull();
     expect(useDeviceStore.getState().connectionStatus).toBe('connecting');
+    expect(isSupervisorReconnecting()).toBe(true);
     await expect(inFlight).rejects.toBeInstanceOf(ConnectionError);
     expect(stack.connector.isConnected()).toBe(false);
 
@@ -148,6 +149,7 @@ describe('C2 - link drop and reconnection', () => {
     expect(store.connectionStatus).toBe('connected');
     expect(store.activeSession).not.toBeNull();
     expect(store.activeSession).not.toBe(stack);
+    expect(isSupervisorReconnecting()).toBe(false);
   });
 
   it('gives up after exhausting the backoff and leaves the state at «disconnected»', async () => {
@@ -159,6 +161,7 @@ describe('C2 - link drop and reconnection', () => {
     pipe.simulateLinkLoss();
     await settle();
     expect(reconnect).toHaveBeenCalledTimes(3);
+    expect(isSupervisorReconnecting()).toBe(false);
     expect(useDeviceStore.getState().connectionStatus).toBe('disconnected');
     expect(useDeviceStore.getState().activeSession).toBeNull();
   });
@@ -180,6 +183,7 @@ describe('C2 - link drop and reconnection', () => {
     first.pipe.simulateLinkLoss();
     const manual = await establishSession(ADDRESS, simStack().factory);
     useDeviceStore.setState({ activeSession: manual, connectionStatus: 'connected' });
+    expect(isSupervisorReconnecting()).toBe(false);
     release();
     await settle();
     expect(reconnect).not.toHaveBeenCalled();

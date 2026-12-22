@@ -28,6 +28,13 @@ let watched: { stack: VgateStack; stop: () => void } | null = null;
 let deps: SupervisorDeps | null = null;
 /** Reconnection generation: a manual connection or a stop invalidates the loop in progress. */
 let generation = 0;
+/** Generation of the backoff loop in progress; null = none. */
+let loopGeneration: number | null = null;
+
+/** true while this supervisor is retrying a dropped link: nobody else should connect automatically. */
+export function isSupervisorReconnecting(): boolean {
+  return loopGeneration !== null && loopGeneration === generation;
+}
 
 function defaultDeps(): SupervisorDeps {
   return {
@@ -92,6 +99,7 @@ async function onLinkLost(stack: VgateStack, error: Error): Promise<void> {
 
 async function reconnectWithBackoff(address: string, d: SupervisorDeps): Promise<void> {
   const myGeneration = ++generation;
+  loopGeneration = myGeneration;
   for (let attempt = 0; attempt < d.backoffMs.length; attempt++) {
     await d.sleep(d.backoffMs[attempt]);
     if (myGeneration !== generation) return; // another connection took over
@@ -102,6 +110,7 @@ async function reconnectWithBackoff(address: string, d: SupervisorDeps): Promise
         await stack.connector.disconnect().catch(() => undefined);
         return;
       }
+      loopGeneration = null;
       const store = useDeviceStore.getState();
       store.setActiveSession(stack);
       store.setConnectionStatus('connected');
@@ -112,6 +121,7 @@ async function reconnectWithBackoff(address: string, d: SupervisorDeps): Promise
     }
   }
   if (myGeneration !== generation) return;
+  loopGeneration = null;
   logError('connection_supervisor', 'reconnect gave up', { address, attempts: d.backoffMs.length });
   useDeviceStore.getState().setConnectionStatus('disconnected');
 }
