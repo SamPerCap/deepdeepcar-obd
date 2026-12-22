@@ -1,0 +1,107 @@
+{
+  "714:DID:2216": {
+    "hipotesis": "Hora del reloj del cuadro (un byte por hora, minuto y segundo)",
+    "unidad_probable": "h:m:s",
+    "formula_probable": "byte1:byte2:byte3",
+    "confianza": "alta",
+    "evidencia": "Avanza al ritmo del tiempo transcurrido, con menos de 1 s de diferencia, en 5 lecturas de 2 viajes"
+  },
+  "714:DID:2238": {
+    "hipotesis": "Hora del reloj del cuadro",
+    "unidad_probable": "h",
+    "formula_probable": "X",
+    "confianza": "alta",
+    "evidencia": "Coincide con la hora de 714:DID:2216 en 6 lecturas de 2 viajes"
+  },
+  "714:DID:2239": {
+    "hipotesis": "Minuto del reloj del cuadro",
+    "unidad_probable": "min",
+    "formula_probable": "X",
+    "confianza": "alta",
+    "evidencia": "Coincide con el minuto de 714:DID:2216 en 6 lecturas de 2 viajes"
+  },
+  "714:DID:22B8": {
+    "hipotesis": "Cuentakilómetros en metros",
+    "unidad_probable": "km",
+    "formula_probable": "X / 1000",
+    "confianza": "alta",
+    "evidencia": "Coincide con el cuentakilómetros (714:DID:2203) y con la distancia integrada de la velocidad en 3 lecturas"
+  },
+  "7E0:DID:1160": {
+    "hipotesis": "Contador de distancia del motor en metros",
+    "unidad_probable": "km",
+    "formula_probable": "X / 1000",
+    "confianza": "alta",
+    "evidencia": "Avanza lo mismo que el cuentakilómetros, pero marca un total menor; 3 lecturas"
+  },
+  "714:DID:2243": {
+    "hipotesis": "Kilómetros desde un momento desconocido (¿puesta a cero o revisión?)",
+    "unidad_probable": "km",
+    "formula_probable": "X",
+    "confianza": "alta",
+    "evidencia": "Avanza lo mismo que el cuentakilómetros en 5 lecturas; se desconoce desde cuándo cuenta"
+  },
+  "714:DID:1019": {
+    "hipotesis": "Registro de un suceso con fecha y hora: el más reciente",
+    "unidad_probable": "fecha y hora",
+    "formula_probable": "bytes 7 a 12 = año, mes, día, hora, minuto, segundo",
+    "confianza": "alta",
+    "evidencia": "Las fechas caen dentro de los viajes grabados; se desconoce qué suceso es"
+  },
+  "714:DID:101A": {
+    "hipotesis": "Registro de un suceso con fecha y hora: el anterior a 714:DID:1019",
+    "unidad_probable": "fecha y hora",
+    "formula_probable": "bytes 7 a 12 = año, mes, día, hora, minuto, segundo",
+    "confianza": "alta",
+    "evidencia": "Recibe el registro que antes tenía 714:DID:1019"
+  },
+  "714:DID:101C": {
+    "hipotesis": "Registro de un suceso con fecha y hora: copia de uno reciente",
+    "unidad_probable": "fecha y hora",
+    "formula_probable": "bytes 7 a 12 = año, mes, día, hora, minuto, segundo",
+    "confianza": "alta",
+    "evidencia": "Repite registros vistos en 714:DID:1019 y 714:DID:101A; a veces está a cero"
+  },
+  "7E0:DID:1884": {
+    "hipotesis": "Combustible en el depósito",
+    "unidad_probable": "L",
+    "formula_probable": "X / 10",
+    "confianza": "alta",
+    "evidencia": "Mismo valor que 7E0:DID:14B4 en las 3 lecturas"
+  },
+  "7E0:DID:15B7": {
+    "hipotesis": "Temperatura del aceite en el cárter",
+    "unidad_probable": "°C",
+    "formula_probable": "X / 10 - 273.15",
+    "confianza": "alta",
+    "evidencia": "A 0,1 °C de la temperatura del aceite (7E0:DID:11BD) leída 2 s antes; las otras 2 lecturas son coherentes"
+  },
+  "7E0:DID:15C0": {
+    "hipotesis": "Temperatura del aire en el colector",
+    "unidad_probable": "°C",
+    "formula_probable": "X * 0.75 - 48",
+    "confianza": "alta",
+    "evidencia": "Sigue al PID 0F con 1 °C de diferencia como mucho en 3 lecturas"
+  },
+  "7E0:DID:15C1": {
+    "hipotesis": "Temperatura del aire antes de la mariposa",
+    "unidad_probable": "°C",
+    "formula_probable": "X * 0.75 - 48",
+    "confianza": "alta",
+    "evidencia": "Sigue al PID 0F con 3 °C de diferencia como mucho en 3 lecturas"
+  },
+  "7E0:DID:15CD": {
+    "hipotesis": "Temperatura del refrigerante a la salida del radiador",
+    "unidad_probable": "°C",
+    "formula_probable": "X / 10 - 273.15",
+    "confianza": "media",
+    "evidencia": "Valores posibles con esta fórmula, pero sin una señal con la que comparar; 3 lecturas"
+  },
+  "7E0:DID:128A": {
+    "hipotesis": "Temperatura del combustible",
+    "unidad_probable": "°C",
+    "formula_probable": "X * 0.75 - 48",
+    "confianza": "media",
+    "evidencia": "Valores posibles con esta fórmula, pero sin una señal con la que comparar; 3 lecturas"
+  }
+}

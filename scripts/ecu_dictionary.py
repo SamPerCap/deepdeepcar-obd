@@ -11,6 +11,8 @@ Usage (from the repo root):
 --trip marks the codes that answered in an exported trip and adds the ones with no known name.
 What earlier runs learnt from trips is kept. Only refs and byte counts are taken, never values.
 
+scripts/ecu_hypotheses.json holds meanings deduced from trip data; they go to their own fields.
+
 Writes docs/ecu_codes.json (dictionary keyed UNIT:KIND:CODE), docs/ecu_codes.csv and
 dist/ecu_codes.db (SQLite, table `codes`, not versioned).
 """
@@ -24,12 +26,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INFRA = ROOT / 'packages/mobile/src/infrastructure'
 CATALOGS = ['obd_standard_catalog.json', 'obdb_did_catalog.json', 'vag_did_catalog.json']
+HYPOTHESES = ROOT / 'scripts/ecu_hypotheses.json'
 OUT_JSON = ROOT / 'docs/ecu_codes.json'
 OUT_CSV = ROOT / 'docs/ecu_codes.csv'
 OUT_DB = ROOT / 'dist/ecu_codes.db'
 ENGINE = '7E0'
 FIELDS = ['centralita', 'nombre_centralita', 'tipo', 'codigo', 'peticion', 'nombre', 'nombre_en', 'significado',
-          'unidad', 'formula', 'bytes', 'minimo', 'maximo', 'estado', 'responde_en_tu_coche', 'fuente']
+          'unidad', 'formula', 'bytes', 'minimo', 'maximo', 'estado', 'responde_en_tu_coche', 'fuente',
+          'hipotesis', 'unidad_probable', 'formula_probable', 'confianza', 'evidencia']
 STATUS = {
     'verified on car': 'verificado en tu coche',
     'in app': 'en la app',
@@ -141,12 +145,16 @@ def main():
             found['estado'] = 'verificado en tu coche'
         elif found['estado'] != 'verificado en tu coche':
             found['estado'] = 'responde, nombre sin confirmar' if found['nombre'] else 'responde, significado desconocido'
+    # Deduced by comparing trip values with known signals: kept in their own fields, never as confirmed data.
+    for key, guess in json.loads(HYPOTHESES.read_text(encoding='utf-8')).items():
+        if not codes[key]['unidad']:
+            codes[key].update(guess, estado='responde, identificación probable')
     codes = dict(sorted(codes.items(), key=lambda kv: (kv[1]['centralita'] != ENGINE, kv[1]['centralita'], kv[1]['tipo'] != 'PID', kv[1]['codigo'])))
 
     doc = {
         'vehiculo': 'Seat Ibiza 6F 1.0 TSI',
         'clave': 'CENTRALITA:TIPO:CODIGO. TIPO: PID (OBD-II, servicio 01), DID (UDS, servicio 22), INFO (servicio 09)',
-        'nota': 'unidad null = no confirmada; X en formula = entero de los bytes de la respuesta, el más alto primero',
+        'nota': 'unidad null = no confirmada; hipotesis, unidad_probable y formula_probable = deducidas de viajes, sin confirmar; X en formula = entero de los bytes de la respuesta, el más alto primero',
         'atribucion': 'Parte de los datos: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0',
         'codigos': codes,
     }
