@@ -69,11 +69,12 @@ export function DrivingPanel(): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, backgroundColor: colors.bg },
-  drivingView: { flex: 1, padding: spacing.lg, gap: spacing.lg, justifyContent: 'center' },
+  // flexGrow, never flex: the panel lives in a ScrollView and must not shrink below its content (it would overlap).
+  panel: { flexGrow: 1, backgroundColor: colors.bg },
+  drivingView: { flexGrow: 1, gap: spacing.sm, justifyContent: 'center' },
   drivingNote: { color: colors.muted, fontFamily: fonts.body, fontSize: typography.body, textAlign: 'center' },
-  drivingItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, padding: spacing.lg, alignItems: 'center' },
-  drivingName: { color: colors.muted, fontFamily: fonts.body, fontSize: typography.bodyLarge },
+  drivingItem: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  drivingName: { flexShrink: 1, color: colors.muted, fontFamily: fonts.body, fontSize: typography.bodyLarge },
   drivingValue: { color: colors.fg, fontFamily: fonts.mono, fontSize: typography.valueLarge },
   drivingUnit: { color: colors.muted, fontSize: typography.title },
 });

@@ -1,5 +1,6 @@
 /** SPEC 0073 — driving view moved out of the En vivo list, with its own polling. */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, screen } from '@testing-library/react-native';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 
@@ -31,6 +32,15 @@ describe('DrivingPanel (SPEC 0073)', () => {
     render(<DrivingPanel />);
     expect(mockUseLiveReadings.mock.calls.at(-1)![0]).toEqual(['PID:0C', 'PID:0D', 'PID:05']);
     expect(screen.getByTestId('adv-driving-PID:0C')).toBeTruthy();
+  });
+
+  it('panel and values grow but never shrink below their content (they covered the co-pilot button)', () => {
+    render(<DrivingPanel />);
+    for (const id of ['driving-panel', 'adv-driving-view']) {
+      const style = StyleSheet.flatten(screen.getByTestId(id).props.style);
+      expect(style.flexGrow).toBe(1);
+      expect(style.flex).toBeUndefined();
+    }
   });
 
   it('pins first; a gear reads as a word without the unit', () => {

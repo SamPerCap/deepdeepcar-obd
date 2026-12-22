@@ -557,11 +557,11 @@
     "mobile": {
       "tests_unit": 252,
       "tests_integration": 240,
-      "tests_total": 2933,
+      "tests_total": 2935,
       "jest_suites": 222,
       "coverage_percent": 91.6,
       "status": "passing",
-      "note_latest": "SPEC 0082 (2026-12-20): mobile = 2933 tests / 222 suites, real jest --coverage: 91.6% stmts, 86.83% branches. Backend not re-run, so code.total_tests and code.jest_suites are not recomputed.",
+      "note_latest": "Driving screen fix (2026-12-22): mobile = 2935 tests / 222 suites, real jest --coverage: 91.6% stmts, 86.83% branches. Backend not re-run, so code.total_tests and code.jest_suites are not recomputed.",
       "note": "SPEC 0028 adds 31 new tests (total mobile: 310, 43 suites). SPEC 0029 adds 43 new tests in 4 new suites + 7 modified (logger, log_repository, log_view, LogsScreen, connection_session, useConnection, ble_scanner, database, AppHeader, HomeScreen, DevicesScreen), mobile total: 47 suites, 90.6% coverage. SPEC 0031 adds 9 new tests in VehicleInfoCard.test.tsx (15 bloques it, 19 ejecuciones) for hero wireframe parity (absolute background layer with opacity/transform/cover/pointerEvents-none), mobile total: 47 suites, 362 tests, 90.6% coverage. SPEC 0032 adds 52 new tests in 4 new suites (sensor_catalog_loader, identify_codes, standard_pid_decode, odx_formula_strategies), mobile total: 51 suites, 414 tests, 90.95% coverage. SPEC 0033 adds 33 new tests in 3 new suites (raw_read_codec, read_code, useLiveReadings.refs) + modified discovery_runner.test.ts for mutex serialization, mobile total: 54 suites, 447 tests, 91.56% coverage. SPEC 0034 adds 29 new tests in 2 new suites (identified_catalog, useIdentifiedCatalog) + 5 modified suites (sensor_display_catalog, widget_repository, HomeScreen, TelemetryAdvancedScreen, identify_codes), mobile total: 55 suites, 476 tests, 91.91% coverage (verified 2026-07-22).",
       "coverage_branches_percent": 86.83
     },

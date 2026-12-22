@@ -121,10 +121,11 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
     return (
       <View testID="home-screen" style={styles.screen}>
         {header}
-        <DrivingPanel />
-        <View style={styles.drivingTrip}>
+        {/* One scroll for both: with fixed heights the panel overflowed onto the co-pilot button and the trip card. */}
+        <ScrollView testID="driving-scroll" contentContainerStyle={styles.drivingScroll}>
+          <DrivingPanel />
           <TripLogCard />
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -241,7 +242,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xxxl },
   stack: { gap: spacing.lg },
-  drivingTrip: { padding: spacing.lg },
+  drivingScroll: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
   actions: { gap: spacing.md },
   action: { borderRadius: radii.md, padding: spacing.xl, minHeight: touch.minTarget, borderWidth: StyleSheet.hairlineWidth },
   actionPrimary: { backgroundColor: colors.accentDim, borderColor: colors.accentLine },
