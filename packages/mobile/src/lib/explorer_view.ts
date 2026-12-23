@@ -8,6 +8,7 @@ import {
   type DiscoveredCode
 } from '@/core/value_objects/discovered_code';
 import { catalogKey, isSupportBitmapPid, type SensorDefinition } from '@/core/value_objects/sensor_definition';
+import type { VagCandidate } from '@/core/value_objects/vag_candidate';
 import { ecuName } from '@/core/constants/ecu_names';
 import { sensorSearchText } from '@/lib/sensor_meaning';
 import { matchesSearch } from '@/lib/sensor_search';
@@ -40,6 +41,8 @@ export interface ExplorerItem {
   /** NRC of a LOCKED/NEGATIVE discovery answer. */
   readonly nrc?: number;
   readonly definition?: SensorDefinition;
+  /** SPEC 0085: unconfirmed or rejected formula of a supported code without a definition. */
+  readonly candidate?: VagCandidate;
   readonly origin: ExplorerOrigin;
   /** 'PID 0C' / 'DID 0093'. */
   readonly label: string;
@@ -98,8 +101,16 @@ function originOf(def: SensorDefinition | undefined): ExplorerOrigin {
   return def.source === 'obd_standard' ? 'sae' : 'oem';
 }
 
-function describe(def: SensorDefinition | undefined, support: CodeStatus): string {
+const OBDB_CREDIT = 'Datos de OBDb (github.com/OBDb), CC BY-SA 4.0.';
+
+function describe(def: SensorDefinition | undefined, support: CodeStatus, candidate?: VagCandidate): string {
   if (!def) {
+    if (candidate?.state === 'probable') {
+      return `Interpretación probable, sin confirmar en este coche: la fórmula viene de otros coches del grupo VAG y el valor puede ser falso. ${candidate.reason}\n${OBDB_CREDIT}`;
+    }
+    if (candidate?.state === 'rejected') {
+      return `No se sabe qué es: se muestran los bytes en crudo. Una fórmula de otros coches del grupo VAG se ha descartado. ${candidate.reason}\n${OBDB_CREDIT}`;
+    }
     return support === 'SUPPORTED'
       ? 'La centralita lo ofrece, pero no está en el catálogo: se muestran los bytes en crudo.'
       : 'No está en el catálogo y la centralita no lo ofrece.';
@@ -110,19 +121,23 @@ function describe(def: SensorDefinition | undefined, support: CodeStatus): strin
       : def.source === 'obdb'
         ? // SPEC 0059: CC BY-SA 4.0 attribution travels with the data it describes.
           'Dato propio del fabricante: solo en coches del grupo VAG. Datos de OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0.'
-        : 'Dato propio del fabricante: solo en coches del grupo VAG.';
+        : def.source === 'obdb_vag'
+          ? `Dato propio del fabricante: solo en coches del grupo VAG. Fórmula de otros coches del grupo, comprobada en este. ${OBDB_CREDIT}`
+          : 'Dato propio del fabricante: solo en coches del grupo VAG.';
   return `${def.summary}\n${def.category}. ${scope}`;
 }
 
 /** Merges the discovered codes (all states) with the unified catalog. Input order; support bitmaps (PID 20, 40...) are not sensors. */
 export function buildExplorerItems(
   codes: readonly DiscoveredCode[],
-  index: ReadonlyMap<string, SensorDefinition>
+  index: ReadonlyMap<string, SensorDefinition>,
+  candidates: ReadonlyMap<string, VagCandidate> = new Map()
 ): ExplorerItem[] {
   return codes.filter((c) => !isSupportBitmapPid(c.kind, c.id)).map((c) => {
     // SPEC 0062 RF1: the key carries the unit, so a DID is only identified by an entry of its own unit.
     const key = catalogKey(c.kind, c.id, c.ecuAddress);
     const definition = index.get(key);
+    const candidate = !definition && c.status === 'SUPPORTED' ? candidates.get(key) : undefined;
     return {
       key,
       kind: c.kind,
@@ -132,10 +147,11 @@ export function buildExplorerItems(
       support: c.status,
       nrc: c.nrc,
       definition,
+      candidate,
       origin: originOf(definition),
       label: `${c.kind} ${c.id}`,
-      name: definition?.name ?? 'Dato sin identificar',
-      description: describe(definition, c.status),
+      name: definition?.name ?? (candidate?.state === 'probable' ? `${candidate.name} (sin confirmar)` : 'Dato sin identificar'),
+      description: describe(definition, c.status, candidate),
       sampleBytes: c.sampleBytes ?? []
     };
   });
@@ -228,7 +244,7 @@ export function filterItems(items: readonly ExplorerItem[], { query, filter, fav
 const BYTE_NAMES = ['A', 'B', 'C', 'D'];
 
 /** Readable formula with the output unit. */
-export function formulaText(def: SensorDefinition | undefined): string {
+export function formulaText(def: Pick<SensorDefinition, 'unit' | 'decode'> | undefined): string {
   if (!def) return 'Sin fórmula: se muestran los bytes en crudo';
   const unit = def.unit ? ` → ${def.unit}` : '';
   const d = def.decode;

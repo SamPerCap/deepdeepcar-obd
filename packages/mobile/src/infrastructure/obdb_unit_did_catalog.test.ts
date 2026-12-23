@@ -1,4 +1,5 @@
 import { catalogIndex, engineCatalogDids, loadObdbCatalog, loadVagCatalog, toOdxFormula, unitCatalogDids } from './sensor_catalog_loader';
+import { confirmedCandidates } from './vag_candidate_loader';
 import { obdbDidCatalogSchema, UNCONFIRMED_NOTE } from './sensor_catalog_schema';
 import { ODXTranslator } from './odx_translator';
 import { formulaStrategies } from './odx_formula_strategies';
@@ -262,9 +263,9 @@ describe('SPEC 0062 RF3/RF4 — what discovery probes', () => {
   it('each unit gets exactly its own catalog DIDs', () => {
     const units = unitCatalogDids();
     const expected: Record<string, number[]> = {};
-    for (const def of entries.filter((d) => d.ecu !== undefined)) (expected[def.ecu as string] ??= []).push(parseInt(def.code, 16));
+    for (const def of [...entries, ...confirmedCandidates()].filter((d) => d.ecu !== undefined)) (expected[def.ecu as string] ??= []).push(parseInt(def.code, 16));
     expect(units).toEqual(expected);
     expect(Object.keys(units).sort()).toEqual(['710', '713', '714', '715', '746']);
-    expect(units['714']).toEqual([0x2203, 0x202f, 0x1014, 0x224b, 0x2206, 0x2294, 0x229a]);
+    expect(units['714']).toEqual([0x2203, 0x202f, 0x1014, 0x224b, 0x2206, 0x2294, 0x229a, 0x220c, 0x22b8]);
   });
 });

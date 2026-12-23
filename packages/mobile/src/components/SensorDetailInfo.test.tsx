@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { DiscoveredCode } from '@/core/value_objects/discovered_code';
 import { buildExplorerItems } from '@/lib/explorer_view';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
+import { loadVagCandidates } from '@/infrastructure/vag_candidate_loader';
 
 jest.mock('@/lib/logger', () => ({ logDebug: jest.fn(), logInfo: jest.fn(), logWarn: jest.fn(), logError: jest.fn(), logZodError: jest.fn(), logDecision: jest.fn() }));
 let mockList = buildExplorerItems(
@@ -122,5 +123,28 @@ describe('SensorDetailInfo (SPEC 0073, AC5)', () => {
     expect(pinChoices('large', 3, true, true)[2]).toEqual({ key: 'large', label: 'Grande', disabled: false });
     expect(pinChoices('small', 1, true, false).map((c) => c.disabled)).toEqual([false, false, true]);
     expect(pinChoices('none', 0, false, false).map((c) => c.disabled)).toEqual([false, true, true]);
+  });
+
+  describe('candidate formulas (SPEC 0085 AC6)', () => {
+    const rawSlot = (did: string, rawHex: string) => ({ ok: true as const, dto: { did, value: 2, unit: '', withinRange: true, range: [0, 0] as [number, number], rawHex }, at: 2000 });
+    const listOf = (id: string) =>
+      buildExplorerItems([DiscoveredCode.create({ kind: 'DID', id, ecuAddress: '7E0', status: 'SUPPORTED', payloadLength: 2, sampleBytes: [1, 2] })], catalogIndex(), loadVagCandidates());
+
+    it('probable: value labelled as unconfirmed, and no large pin', async () => {
+      mockList = listOf('177D');
+      await renderInfo({ sensorRef: 'DID:177D', slot: rawSlot('DID:177D', '0BB8') });
+      expect(screen.getByText('Interpretación sin confirmar')).toBeTruthy();
+      expect(txt('detail-candidate')).toBe('Presión de aceite: ≈ 300,0 kPa');
+      expect(txt('detail-formula')).toContain('(sin confirmar)');
+      expect(screen.getByTestId('detail-pin-large').props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it('rejected: no value', async () => {
+      mockList = listOf('1004');
+      await renderInfo({ sensorRef: 'DID:1004', slot: rawSlot('DID:1004', '0BB8') });
+      expect(screen.queryByTestId('detail-candidate')).toBeNull();
+      expect(txt('detail-formula')).toContain('Sin fórmula');
+      expect(txt('sensor-detail-info')).toContain('se ha descartado');
+    });
   });
 });
