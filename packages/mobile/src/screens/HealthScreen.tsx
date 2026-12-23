@@ -29,6 +29,8 @@ import { useTripMonitor } from '@/hooks/useTripMonitor';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { CarSummary } from '@/components/CarSummary';
 import { CarUnits } from '@/components/CarUnits';
+import { BatteryTestSection } from '@/components/BatteryTestSection';
+import { MonitorGuideSection } from '@/components/MonitorGuideSection';
 import { DtcSection } from '@/components/DtcSection';
 
 export { useAsyncAction } from '@/hooks/useAsyncAction';
@@ -255,6 +257,8 @@ export function HealthScreen(_props?: Partial<HealthScreenProps>): React.JSX.Ele
               <SectionHeader testID="diagnosis-group-health" first icon="pulse-outline" title="Salud del coche" subtitle="Comprobaciones guiadas" />
             </View>
             <HealthCheckSection connected={connected} blocked={driving} />
+            <BatteryTestSection connected={connected} blocked={driving} />
+            <MonitorGuideSection connected={connected} driving={driving} />
             {FEATURES.preItv ? <PreItvSection connected={canStart} /> : null}
             <UsedCarSection connected={canStart} />
             <View style={styles.group}>

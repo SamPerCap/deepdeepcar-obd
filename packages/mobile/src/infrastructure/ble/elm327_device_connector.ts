@@ -348,6 +348,24 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     }
   }
 
+  /**
+   * SPEC 0087 RF6: supply voltage at the adapter's OBD pin (`AT RV`, «12.4V»). The adapter measures it
+   * itself: nothing goes on the bus, so it can answer while the ECU is down (cranking). Never retried:
+   * a late value would be placed at the wrong moment. Call it inside the transport mutex like any request.
+   * @throws Elm327Error on an error token, signs of a restarted adapter or anything that is not a voltage.
+   */
+  async readSupplyVoltage(): Promise<number> {
+    if (!this.connected) throw new ConnectionError('Elm327DeviceConnector.readSupplyVoltage() called before connect().');
+    const text = (await this.pipe.writeAndRead(Buffer.from('ATRV' + ELM327_CR, 'ascii'))).toString('ascii').toUpperCase();
+    // Echo was switched off at connect: the banner, or the command coming back, means the setup is lost.
+    if (/ELM327|ATRV/.test(text)) throw new Elm327Error('ELM327: adapter reset (it lost its setup).');
+    const token = findElm327ErrorToken(text);
+    if (token !== null) throw new Elm327Error(`ELM327: AT RV failed (${token}).`);
+    const match = /(?:^|[^\d.])(\d{1,2}\.\d{1,2})\s*V/.exec(text);
+    if (!match) throw new Elm327Error('ELM327: AT RV answered something that is not a voltage.');
+    return Number(match[1]);
+  }
+
   private async runAtCommand(cmd: string): Promise<void> {
     const line = cmd + ELM327_CR;
     const timeoutMs = cmd === 'ATZ' ? this.options.resetTimeoutMs : undefined;

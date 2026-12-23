@@ -24,6 +24,7 @@ import { MainNavBar, mainNavItem, switchTab, type MainNavTarget } from '@/compon
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { SweepSummaryLine } from '@/components/SweepSummaryLine';
 import { EngineCodesScreen } from '@/screens/EngineCodesScreen';
+import { TripCompareScreen } from '@/screens/TripCompareScreen';
 import type { RootStackParamList } from '@/navigation/types';
 import { getDisplayMeta } from '@/lib/sensor_display_catalog';
 import { colors, fonts } from '@/theme/tokens';
@@ -96,6 +97,7 @@ export function RootNavigator(): React.JSX.Element {
       <Stack.Screen name="Logs" component={LogsScreen} options={{ title: 'Registros' }} />
       <Stack.Screen name="HistoryDetail" component={HistoryDetailScreen} options={{ title: 'Detalle' }} />
       <Stack.Screen name="EngineCodes" component={EngineCodesScreen} options={{ title: 'Códigos del motor' }} />
+      <Stack.Screen name="TripCompare" component={TripCompareScreen} options={{ title: 'Comparar viajes' }} />
       <Stack.Screen name="UnitDetail" component={UnitDetailScreen} options={({ route }) => ({ title: ecuName(route.params?.address ?? '') })} />
     </Stack.Navigator>
   );
