@@ -31,4 +31,4 @@ On Windows (PowerShell): `.\scripts\check.ps1` (type-check + lint + tests) and `
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE). Some bundled data has its own licence: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
