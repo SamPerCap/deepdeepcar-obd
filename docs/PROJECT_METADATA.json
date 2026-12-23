@@ -9,11 +9,11 @@
     "phase_1_optimization": "COMPLETED"
   },
   "specs": {
-    "total": 88,
+    "total": 86,
     "completed": 46,
     "active": 37,
-    "backlog": 5,
-    "counts_note": "Distinct SPEC numbers per folder, counted 2026-12-23. The lists below are not complete after 0043.",
+    "backlog": 3,
+    "counts_note": "Distinct SPEC numbers per folder, counted 2026-12-23; 0040 and 0043 also have a file in backlog and count as completed. The lists below are not complete after 0043.",
     "completed_list": [
       {
         "number": "0001",
