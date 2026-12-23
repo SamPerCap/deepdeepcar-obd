@@ -1,4 +1,5 @@
 import { loadObdbCatalog, loadStandardCatalog, loadVagCatalog } from '@/infrastructure/sensor_catalog_loader';
+import { confirmedCandidates } from '@/infrastructure/vag_candidate_loader';
 import { obdStandardEntrySchema } from '@/infrastructure/sensor_catalog_schema';
 import { definitionKey, type SensorDefinition } from '@/core/value_objects/sensor_definition';
 import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
@@ -8,7 +9,7 @@ import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
  * chart, and a dial or chart never ends at the byte encoding limit unless the reason is written here.
  */
 
-const ALL: readonly SensorDefinition[] = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
+const ALL: readonly SensorDefinition[] = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog(), ...confirmedCandidates()];
 
 /** Units that name a code, not a quantity. */
 const NON_NUMERIC_UNITS = ['flag', 'enum', 'estado', 'marcha', 'boolean'];

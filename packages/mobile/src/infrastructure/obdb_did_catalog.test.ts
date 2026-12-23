@@ -1,5 +1,6 @@
 import { catalogIndex, loadObdbCatalog, loadStandardCatalog, loadVagCatalog, toOdxFormula } from './sensor_catalog_loader';
 import { obdbDidCatalogSchema, OBDB_ATTRIBUTION } from './sensor_catalog_schema';
+import { confirmedCandidates } from './vag_candidate_loader';
 import { ODXTranslator } from './odx_translator';
 import { formulaStrategies } from './odx_formula_strategies';
 import obdbDidCatalogJson from './obdb_did_catalog.json';
@@ -98,8 +99,8 @@ describe('OBDb engine DID catalog (SPEC 0059 RF4)', () => {
     expect(pid5c?.thresholds).toMatchObject({ warnHigh: 130, dangerHigh: 140 });
   });
 
-  it('codes are unique across the three bundled catalogs', () => {
-    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
+  it('codes are unique across the bundled catalogs', () => {
+    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog(), ...confirmedCandidates()];
     expect(catalogIndex().size).toBe(all.length);
     expect(catalogIndex().get('DID:24FC')?.name).toBe('Combustible en el depósito');
   });

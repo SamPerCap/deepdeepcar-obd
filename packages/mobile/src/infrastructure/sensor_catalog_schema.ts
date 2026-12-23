@@ -47,7 +47,7 @@ const profileThresholdsSchema = z.object({ profile: z.literal('voltage'), basis:
 export const catalogThresholdsSchema = z.union([profileThresholdsSchema, bandsThresholdsSchema]);
 
 /** SPEC 0068 RF4: physical scale of a gauge/line, separate from the decode range; `basis` = its source. */
-const displayRangeSchema = z
+export const displayRangeSchema = z
   .object({ min: z.number(), max: z.number(), basis: z.string().min(10) })
   .strict()
   .refine((r) => r.min < r.max, { message: 'display.min must be below display.max' });

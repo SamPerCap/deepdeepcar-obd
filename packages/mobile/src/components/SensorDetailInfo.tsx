@@ -21,6 +21,7 @@ import {
   type ExplorerItem,
   type ReadSlot,
 } from '@/lib/explorer_view';
+import { candidateValueText, probableOf } from '@/lib/vag_candidate_view';
 import { colors, radii, spacing, typography } from '@/theme/tokens';
 
 /** Decoded value of a slot, null when there is none (failed, raw bytes or not read yet). */
@@ -71,6 +72,8 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
 
   const definition = item?.definition ?? catalogIndex().get(sensorRef);
   const normal = definition ? normalRangeText(definition) : undefined;
+  // SPEC 0085: a formula nobody confirmed here is shown only on this screen, always labelled.
+  const probable = probableOf(item?.candidate);
   const state = item ? deriveState(item, slot) : undefined;
   const reason = item ? supportExplanation(item) : null;
   // SPEC 0059 RF3: «Pisado: N %» under the pedal value (PID 49 / 4A).
@@ -95,6 +98,13 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
   return (
     <View testID="sensor-detail-info" style={styles.wrap}>
       {item?.description ? <Text style={styles.desc}>{item.description}</Text> : null}
+      {probable ? (
+        <Field
+          testID="detail-candidate"
+          label="Interpretación sin confirmar"
+          value={`${probable.name}: ${candidateValueText(probable, slot?.ok ? slot.dto.rawHex : undefined)}`}
+        />
+      ) : null}
       {normal !== undefined ? <Field testID="detail-normal" label="Valor normal" value={normal} /> : null}
       {pedalText !== null ? (
         <Text testID="detail-pedal" style={styles.help}>
@@ -133,7 +143,7 @@ export function SensorDetailInfo({ sensorRef, slot, companionSlot }: SensorDetai
         <Field label="Código" value={item ? `${item.label}${definition?.odxId ? ` (${definition.odxId})` : ''}` : sensorRef} />
         {item ? <Field label="Centralita de origen" value={`${item.ecuName} (${item.ecuAddress})`} /> : null}
         {item ? <Field label="Catálogo" value={ORIGIN_LABELS[item.origin]} /> : null}
-        <Field label="Fórmula" value={formulaText(definition)} testID="detail-formula" />
+        <Field label="Fórmula" value={probable ? `${formulaText(probable)} (sin confirmar)` : formulaText(definition)} testID="detail-formula" />
         <Field label="Unidad" value={definition?.unit || '—'} />
         <Field label="Frecuencia de actualización" value={updateRateText(slot)} testID="detail-rate" />
       </View>

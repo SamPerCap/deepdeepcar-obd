@@ -6,6 +6,7 @@ import { definitionKey } from '@/core/value_objects/sensor_definition';
 import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import type { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { obdbDidCatalogSchema, obdStandardCatalogSchema, vagDidCatalogSchema } from '@/infrastructure/sensor_catalog_schema';
+import { confirmedCandidates } from '@/infrastructure/vag_candidate_loader';
 import obdStandardCatalogJson from '@/infrastructure/obd_standard_catalog.json';
 import vagDidCatalogJson from '@/infrastructure/vag_did_catalog.json';
 import obdbDidCatalogJson from '@/infrastructure/obdb_did_catalog.json';
@@ -69,14 +70,15 @@ export function loadObdbCatalog(): readonly SensorDefinition[] {
 }
 
 /**
- * Cross-reference index → definition, over ALL bundled catalogs (RF4, SPEC 0059). Keys are
+ * Cross-reference index → definition, over ALL bundled catalogs (RF4, SPEC 0059) and the confirmed
+ * candidates (SPEC 0085; probable and rejected ones never get here). Keys are
  * catalogKey: 'DID:11BD' for the engine, 'DID:2203@714' for another unit (SPEC 0062 RF1), so an
  * engine code never resolves to a cluster entry nor the other way round. A repeated
  * (kind, code, ecu) across catalogs is a catalog bug: fail fast instead of silently shadowing one.
  */
 export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
   if (!indexCache) {
-    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog()];
+    const all = [...loadStandardCatalog(), ...loadVagCatalog(), ...loadObdbCatalog(), ...confirmedCandidates()];
     const index = new Map<string, SensorDefinition>();
     for (const def of all) {
       const key = definitionKey(def);
@@ -89,7 +91,7 @@ export function catalogIndex(): ReadonlyMap<string, SensorDefinition> {
 }
 
 function probedDids(): SensorDefinition[] {
-  return [...loadVagCatalog(), ...loadObdbCatalog()].filter((def) => def.kind === 'DID' && def.deprecated === undefined);
+  return [...loadVagCatalog(), ...loadObdbCatalog(), ...confirmedCandidates()].filter((def) => def.kind === 'DID' && def.deprecated === undefined);
 }
 
 /**

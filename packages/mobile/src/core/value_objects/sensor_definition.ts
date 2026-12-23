@@ -5,8 +5,8 @@ import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 /** Catalog thresholds: fixed bands or from the voltage profile (Audit P1-5). `basis` = criterion or source. */
 export type CatalogThresholds = (ThresholdBands & { readonly basis: string }) | { readonly profile: 'voltage'; readonly basis: string };
 
-/** Origin of the catalog entry (RF1). */
-export type SensorSource = 'obd_standard' | 'vag_curated' | 'obdb';
+/** Origin of the catalog entry (RF1). 'obdb_vag' = SPEC 0085, OBDb formula of other VAG cars confirmed on this one. */
+export type SensorSource = 'obd_standard' | 'vag_curated' | 'obdb' | 'obdb_vag';
 
 /**
  * SPEC 0062: where an OBDb entry's formula was checked against a real capture. '6F' = a test
