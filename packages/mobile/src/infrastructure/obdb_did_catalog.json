@@ -725,15 +725,14 @@
       "unit": "°C",
       "decode": {
         "type": "BYTES_LINEAR",
-        "bytes": 1,
-        "mul": 0.333,
-        "div": 1,
-        "offset": 0,
-        "signed": true
+        "bytes": 2,
+        "mul": 1,
+        "div": 10,
+        "offset": -40
       },
       "category": "Climatización",
-      "min": -42.624,
-      "max": 42.291,
+      "min": -40,
+      "max": 87.5,
       "vizKind": "line",
       "display": {
         "min": -10,

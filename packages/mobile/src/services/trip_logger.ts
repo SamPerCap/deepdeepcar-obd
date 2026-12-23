@@ -38,7 +38,7 @@ export interface TripLoggerDeps {
   /** SPEC 0070: PIDs one request carries on the current connection (scheduler packing); absent = 1. */
   packSize?(): number;
   /** SPEC 0070: the connection's link tuning, for the trip file's `scheduler.link`. */
-  linkInfo?(): Readonly<Record<string, boolean | null>> | null;
+  linkInfo?(): Readonly<Record<string, boolean | string | null>> | null;
   hasSession(): boolean;
   addReadTap(tap: ReadTap): () => void;
   store: TripStore;
@@ -336,7 +336,7 @@ export class TripLogger {
     return { periodMs: this.scheduler.currentPeriods().fast, lag: this.scheduler.maxLag(this.deps.now(), 'fast') };
   }
 
-  private linkInfo(): Readonly<Record<string, boolean | null>> | null {
+  private linkInfo(): Readonly<Record<string, boolean | string | null>> | null {
     try {
       return this.deps.linkInfo?.() ?? null;
     } catch {

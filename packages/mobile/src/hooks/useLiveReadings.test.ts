@@ -103,6 +103,18 @@ describe('useLiveReadings (SPEC 0026 §7.4)', () => {
     expect(read).toHaveBeenCalledTimes(1);
   });
 
+  it('SPEC 0084: coolant is read at most every 5 s and keeps its last reading in between', async () => {
+    const read = jest.fn().mockResolvedValue(baseReading);
+    const { result } = renderHook(() => useLiveReadings(['PID:05', 'PID:0C'], 1000, read));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    const calls = (ref: string): number => read.mock.calls.filter(([r]) => r === ref).length;
+    expect(calls('PID:0C')).toBe(6);
+    expect(calls('PID:05')).toBe(2); // t = 0, 5 s
+    expect(result.current['PID:05']).toEqual(baseReading);
+  });
+
   it('SPEC 0062 RF5: a gateway-unit code is read at most every 2 s; engine codes every tick', async () => {
     const read = jest.fn().mockResolvedValue(baseReading);
     const { result } = renderHook(() => useLiveReadings(['DID:2203@714', 'PID:0C'], 1000, read));

@@ -373,7 +373,7 @@ Our car's bitmaps: `01 00` → `BE3EB813`, `01 20` → `A007A011`, `01 40` → `
 | 746 | live data | DID 260C | Front left deflector temperature | 6F capture (2023) | planned (SPEC 0067) |  |
 | 746 | live data | DID 260D | Front right deflector temperature | 6F capture (2023) | planned (SPEC 0067) |  |
 | 746 | live data | DID 2611 | Leg deflector temperature | 6F capture (2023) | planned (SPEC 0067) |  |
-| 746 | live data | DID 2612 | Temperature after evaporator | 6F capture (2023) | in app |  |
+| 746 | live data | DID 2612 | Temperature after evaporator | 6F capture (2023) | in app | own formula raw16/10-40 (SPEC 0084); OBDb's reads one byte |
 | 746 | live data | DID 2613 | Cabin temperature | 6F capture (2023) | in app |  |
 | 746 | live data | DID 261E | Recirculation flap actual position | 6F capture (2023) | planned (SPEC 0067) |  |
 | 746 | live data | DID 261F | Recirculation flap target position | 6F capture (2023) | planned (SPEC 0067) |  |

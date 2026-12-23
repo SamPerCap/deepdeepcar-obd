@@ -34,14 +34,14 @@ describe('probeLinkTuning', () => {
     const { result, sent } = await probeWith('healthy');
     expect(result).toEqual({ physicalObd: true, countHint: true, multiPid: true, multiDid: null });
     // physical on 7E0 (connect already left ATSH7E0: no header switch), then the hint; the multi-PID probe
-    // pairs 00 with rpm (0C) and hints the frames of `41 00 xxxxxxxx 0C xxxx` (9 bytes = 2 frames).
-    expect(sent).toEqual(['0100', '01001', '01000C2']);
+    // asks rpm + speed (SPEC 0084: never a range marker) and hints `41 0C xxxx 0D xx` (6 bytes = 1 frame).
+    expect(sent).toEqual(['0100', '01001', '010C0D1']);
     expect(decisions()).toMatchObject({ physical_obd: 'on', count_hint: 'on', multi_pid: 'on' });
   });
 
   it('a legacy clone: physical works, the hint is rejected, multi-PID answers only the first PID', async () => {
     const { result } = await probeWith('healthy', { legacyClone: true });
-    expect(result).toEqual({ physicalObd: true, countHint: false, multiPid: false, multiDid: null });
+    expect(result).toEqual({ physicalObd: true, countHint: false, multiPid: false, multiDid: null, multiPidNote: expect.stringMatching(/^answered 41 0C/) });
     expect(decisions()).toMatchObject({ physical_obd: 'on', count_hint: 'off', multi_pid: 'off' });
   });
 
@@ -49,7 +49,7 @@ describe('probeLinkTuning', () => {
     const { result, sent } = await probeWith('multi_ecu', { noPhysicalObd: true });
     expect(result).toEqual({ physicalObd: false, countHint: false, multiPid: true, multiDid: null });
     expect(sent.some((c) => /^0100[0-9A-F]$/.test(c))).toBe(false);
-    expect(sent[sent.length - 1]).toBe('01000C'); // functional, no hint
+    expect(sent[sent.length - 1]).toBe('010C0D'); // functional, no hint
   });
 
   it('inconclusive when the engine does not answer 01 00 (ignition off): nothing decided', async () => {
@@ -70,6 +70,30 @@ describe('probeLinkTuning', () => {
     const result = await probeLinkTuning(send);
     expect(result?.physicalObd).toBe(true);
     expect(result?.countHint).toBe(false);
+  });
+
+  /** An ECU that answers `01 00` and refuses to mix the range marker with data, like Caruspex assumes. */
+  const strictEcu = (pair: () => number[]): ProbeSend => async (data) => {
+    const pids = [...data].slice(1);
+    if (pids.length === 1) return [{ ecu: '7E8', data: Buffer.from([0x41, 0x00, 0x18, 0x18, 0x00, 0x01]) }];
+    if (pids.includes(0x00)) throw new Error('NO DATA');
+    return [{ ecu: '7E8', data: Buffer.from(pair()) }];
+  };
+
+  it('SPEC 0084: an ECU that refuses 00 next to a data PID still gets multi-PID', async () => {
+    const result = await probeLinkTuning(strictEcu(() => [0x41, 0x0c, 0x1a, 0xf8, 0x0d, 0x32]));
+    expect(result?.multiPid).toBe(true);
+    expect(result?.multiPidNote).toBeUndefined();
+  });
+
+  it('SPEC 0084: a rejected probe keeps the raw answer as its note', async () => {
+    const result = await probeLinkTuning(strictEcu(() => [0x41, 0x0c, 0x1a, 0xf8]));
+    expect(result).toMatchObject({ multiPid: false, multiPidNote: 'answered 41 0C 1A F8' });
+  });
+
+  it('SPEC 0084: a probe error keeps its message as the note', async () => {
+    const result = await probeLinkTuning(strictEcu(() => { throw new Error('boom'); }));
+    expect(result).toMatchObject({ multiPid: false, multiPidNote: 'Error: boom' });
   });
 
   it('a link loss propagates instead of being taken as «not supported»', async () => {

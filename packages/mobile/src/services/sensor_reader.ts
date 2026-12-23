@@ -357,11 +357,66 @@ async function ensureLinkTuning(session: VgateStack): Promise<LinkTuning | null>
   return st.tuning;
 }
 
+/** «Name: message», for the note kept with a lever that went off. */
+const describe = (error: unknown): string => {
+  const { error: name, errorMessage } = errorMeta(error);
+  return `${name}: ${errorMessage}`;
+};
+
+type Lever = 'multiPid' | 'multiDid';
+
+/**
+ * SPEC 0084: what packed requests of this connection taught us. One untrusted reply no longer turns
+ * packing off: after two in a row a code is packed in groups half as big, down to alone, which
+ * isolates the culprit while the others stay packed.
+ */
+interface PackHistory {
+  /** Consecutive untrusted replies per lever; a trusted one resets it. */
+  readonly failuresInARow: Record<Lever, number>;
+  /** The lever returned two or more codes in one reply at least once: the link does pack. */
+  readonly worked: Record<Lever, boolean>;
+  readonly codes: Map<string, { strikes: number; limit: number }>;
+}
+const packHistoryBySession = new WeakMap<VgateStack, PackHistory>();
+/** Untrusted replies in a row to the same code before its group shrinks. */
+export const PACK_STRIKES = 2;
+/** Untrusted replies in a row of one lever that turn it off for the connection. */
+export const PACK_MAX_FAILURES = 8;
+
+function packHistory(session: VgateStack): PackHistory {
+  let h = packHistoryBySession.get(session);
+  if (!h) {
+    h = { failuresInARow: { multiPid: 0, multiDid: 0 }, worked: { multiPid: false, multiDid: false }, codes: new Map() };
+    packHistoryBySession.set(session, h);
+  }
+  return h;
+}
+
+/** Largest group `key` may be packed in (1 = read alone). */
+function packLimit(session: VgateStack, key: string, max: number): number {
+  return Math.min(max, packHistoryBySession.get(session)?.codes.get(key)?.limit ?? max);
+}
+
+/** A packed request of `size` codes went wrong for `keys`: a strike each, and smaller groups after PACK_STRIKES. */
+function strike(session: VgateStack, keys: readonly string[], size: number): void {
+  const { codes } = packHistory(session);
+  for (const key of keys) {
+    const c = codes.get(key) ?? { strikes: 0, limit: MAX_PIDS_PER_REQUEST };
+    c.strikes++;
+    if (c.strikes >= PACK_STRIKES) {
+      c.strikes = 0;
+      c.limit = Math.max(1, size > 1 ? Math.ceil(size / 2) : 1);
+      logDecision('link_tuning', { rule: 'pack_limit', measured: key, threshold: `${PACK_STRIKES} untrusted replies`, result: String(c.limit) });
+    }
+    codes.set(key, c);
+  }
+}
+
 /** Disables one packing lever for the rest of the connection (RF4), logged as a decision. */
-function disablePacking(session: VgateStack, lever: 'multiPid' | 'multiDid', why: string): void {
+function disablePacking(session: VgateStack, lever: Lever, why: string): void {
   const st = tuningBySession.get(session);
   if (!st?.tuning || st.tuning[lever] === false) return;
-  st.tuning = { ...st.tuning, [lever]: false };
+  st.tuning = { ...st.tuning, [lever]: false, [`${lever}Note`]: why };
   logDecision('link_tuning', { rule: lever === 'multiPid' ? 'multi_pid' : 'multi_did', measured: why, threshold: 'every packed code answered', result: 'off' });
 }
 
@@ -676,8 +731,15 @@ export async function readCodesByRef(refs: readonly string[], options: { shouldS
   // Jobs in order of their first ref, so a batch keeps the caller's order as far as packing allows.
   const jobs: Array<{ first: number; run: () => Promise<void> }> = [];
   const chunk = (list: number[], size: number): number[][] => {
+    // SPEC 0084: a group is never larger than the smallest limit of its members; codes with the same
+    // limit go together, so one limited code does not shrink everybody's group.
+    const byLimit = new Map<number, number[]>();
+    for (const i of list) {
+      const limit = packLimit(session as VgateStack, refKey(parsed[i] as CodeRef), size);
+      byLimit.set(limit, [...(byLimit.get(limit) ?? []), i]);
+    }
     const out: number[][] = [];
-    for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+    for (const [limit, members] of byLimit) for (let i = 0; i < members.length; i += limit) out.push(members.slice(i, i + limit));
     return out;
   };
   for (const group of chunk(pids, MAX_PIDS_PER_REQUEST)) jobs.push({ first: group[0], run: () => readPack(session as VgateStack, 'PID', group, parsed, refs, results, counter) });
@@ -717,8 +779,10 @@ async function readSingle(ref: CodeRef, counter: RequestCounter): Promise<Fetche
 
 /**
  * One packed request. Items whose precheck throws fail alone; with fewer than two left it is a single
- * read. A malformed reply, a reply with only the first code, or an NRC to a packed DID request
- * disables that packing for the connection; codes missing from the reply are read singly.
+ * read. Before any packed reply worked, one with only the first code, or NRC 0x13 to a packed DID
+ * request, means the link does not pack: off for the connection. SPEC 0084: any other untrusted reply only counts against its
+ * codes (`strike`), and PACK_MAX_FAILURES in a row turn the lever off. Codes missing from the reply
+ * are read singly, with a strike each.
  */
 async function readPack(
   session: VgateStack,
@@ -756,7 +820,9 @@ async function readPack(
   const ids = live.map((i) => parseInt((parsed[i] as CodeRef).code, 16));
   const lengths = new Map<number, number>(live.map((i, n) => [ids[n], learnedLength(session, (checked.get(i) as Checked).key) as number]));
   const lengthOf = (id: number): number | undefined => lengths.get(id);
-  const lever = kind === 'PID' ? 'multiPid' : 'multiDid';
+  const lever: Lever = kind === 'PID' ? 'multiPid' : 'multiDid';
+  const history = packHistory(session);
+  const keyOf = (i: number): string => (checked.get(i) as Checked).key;
   let parts: Map<number, Buffer>;
   try {
     const request = kind === 'PID' ? buildMultiPidRequest(ids) : buildMultiDidRequest(ids);
@@ -770,12 +836,27 @@ async function readPack(
       return;
     }
     // NO DATA may be the ignition going off: the single reads decide (ECU silent logic). Anything else = untrusted packing.
-    if (!isNoData(error)) disablePacking(session, lever, errorMeta(error).error);
+    if (!isNoData(error)) {
+      const why = error instanceof UDSNegativeResponseError ? `NRC 0x${error.errorCode.toString(16).toUpperCase()}` : describe(error);
+      // NRC 0x13 (incorrect length) before any packed DID reply: this ECU takes one DID per request.
+      const onlyOne = kind === 'DID' && !history.worked.multiDid && error instanceof UDSNegativeResponseError && error.errorCode === 0x13;
+      strike(session, live.map(keyOf), live.length);
+      if (++history.failuresInARow[lever] >= PACK_MAX_FAILURES || onlyOne) disablePacking(session, lever, why);
+    }
     for (const i of live) await fallback(i);
     return;
   }
-  if (parts.size === 1 && parts.has(ids[0])) disablePacking(session, lever, 'only the first code answered');
-  else if (kind === 'DID' && parts.size === ids.length) enablePacking(session, 'multiDid');
+  if (parts.size >= 2) history.worked[lever] = true;
+  if (parts.size === 1 && parts.has(ids[0]) && !history.worked[lever]) disablePacking(session, lever, 'only the first code answered');
+  else {
+    history.failuresInARow[lever] = 0;
+    if (kind === 'DID' && parts.size === ids.length) enablePacking(session, 'multiDid');
+    for (let n = 0; n < live.length; n++) {
+      const c = history.codes.get(keyOf(live[n]));
+      if (c && parts.has(ids[n])) c.strikes = 0;
+    }
+    strike(session, live.filter((_, n) => !parts.has(ids[n])).map(keyOf), 2); // left out twice in a row: read alone from then on
+  }
   for (let n = 0; n < live.length; n++) {
     const i = live[n];
     const data = parts.get(ids[n]);

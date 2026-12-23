@@ -4080,6 +4080,13 @@ Screen shows the rotating 3D model
               <td>Scheduler simulation at 1.3 and 2 signals/s, trip logger, study record, sweep pause and trip card suites; a simulated study trip analysed with the script</td>
               <td>Delta of trip logging (0069). A normal trip reads each of the ~450 unnamed codes once or twice, too few to tell what they are. «Investigar códigos» reads 12 of them at a time, 40 times each, right beside rpm and manifold pressure, and pauses the background sweep. A PC script then compares them with the known signals and rejects matches that also appear by chance.</td>
             </tr>
+            <tr>
+              <td><strong>0084</strong></td>
+              <td>Packed reads that survive one bad reply, slow pins, evaporator temperature</td>
+              <td>Implemented 2026-12-23 (headless); a real drive pending manual verification</td>
+              <td>Link probe, codec, batch read, poll plan and live reading suites</td>
+              <td>Delta of link throughput (0070) and the unit catalog (0062). Reading several sensors per request was off in the trips of December. The probe now asks two ordinary sensors, one bad reply no longer turns the feature off (the sensor that causes it is read alone), and the trip file says why it is off when it is. Pinned temperatures, voltage and levels are read every 5 s. The temperature after the evaporator uses both of its bytes.</td>
+            </tr>
           </tbody>
         </table>
 

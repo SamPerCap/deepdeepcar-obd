@@ -196,7 +196,7 @@ describe('SPEC 0069/0070 — simulated 40-minute trip (SIM:vag_gateway)', () => 
 
   it('SPEC 0070: packed reads multiply signals/s over the single-request baseline (legacy clone)', () => {
     expect(file.scheduler.link).toEqual({ physicalObd: true, countHint: true, multiPid: true, multiDid: true });
-    expect(legacy.file.scheduler.link).toEqual({ physicalObd: true, countHint: false, multiPid: false, multiDid: false });
+    expect(legacy.file.scheduler.link).toMatchObject({ physicalObd: true, countHint: false, multiPid: false, multiDid: false });
     const packedFast = mean(byTier(file, 'fast'));
     const singleFast = mean(byTier(legacy.file, 'fast'));
     expect(file.scheduler.sps as number).toBeGreaterThan(1.5 * (file.scheduler.rps as number));

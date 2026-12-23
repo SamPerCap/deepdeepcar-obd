@@ -1,7 +1,7 @@
 import { ConnectionError } from '@/core/exceptions/connection_error';
 import type { EcuMessage } from '@/infrastructure/ble/elm327_codec';
 import type { SendOptions } from '@/infrastructure/ble/elm327_device_connector';
-import { buildMultiPidRequest, expectedFrames, parseMultiPidResponse } from '@/infrastructure/multi_read_codec';
+import { buildMultiPidRequest, expectedFrames, multiPidReplyLength, parseMultiPidResponse } from '@/infrastructure/multi_read_codec';
 import { errorMeta } from '@/lib/error_meta';
 import { logDecision } from '@/lib/logger';
 
@@ -19,6 +19,9 @@ export interface LinkTuning {
   readonly multiPid: boolean;
   /** `22 D1 D2…` on the engine; null until its first packed request (the probe itself). */
   readonly multiDid: boolean | null;
+  /** SPEC 0084: why a packing lever is off (error or raw answer), so an exported trip explains itself. */
+  readonly multiPidNote?: string;
+  readonly multiDidNote?: string;
 }
 
 export const NO_TUNING: LinkTuning = { physicalObd: false, countHint: false, multiPid: false, multiDid: false };
@@ -30,7 +33,11 @@ export type ProbeResult = LinkTuning | null;
 export type ProbeSend = (data: Buffer, options: SendOptions) => Promise<EcuMessage[]>;
 
 const ENGINE_RESPONSE = '7E8';
-/** Candidates for the multi-PID probe pair with `00`, with their J1979 data lengths. */
+/**
+ * Candidates for the multi-PID probe pair, with their J1979 data lengths. SPEC 0084: two data PIDs,
+ * never a range marker (00, 20...): an ECU may refuse to mix a bitmap with data in one request, and
+ * the app itself never packs a marker.
+ */
 const PAIR_CANDIDATES: ReadonlyArray<readonly [number, number]> = [
   [0x0c, 2],
   [0x0d, 1],
@@ -52,11 +59,13 @@ function advertised(bitmap: readonly number[], pid: number): boolean {
 }
 
 /** Runs one probe step; any adapter/ECU failure is «not supported», only a link loss propagates. */
-async function attempt(send: ProbeSend, data: Buffer, options: SendOptions, step: string): Promise<Buffer | null> {
+async function attempt(send: ProbeSend, data: Buffer, options: SendOptions, step: string, onError?: (why: string) => void): Promise<Buffer | null> {
   try {
     return engineAnswer(await send(data, options));
   } catch (error) {
     if (error instanceof ConnectionError) throw error;
+    const { error: name, errorMessage } = errorMeta(error);
+    onError?.(`${name}: ${errorMessage}`);
     logDecision('link_tuning', { rule: `probe_${step}`, measured: 'error', threshold: null, result: 'rejected', ...errorMeta(error) });
     return null;
   }
@@ -66,12 +75,15 @@ async function attempt(send: ProbeSend, data: Buffer, options: SendOptions, step
 const bitmapOf = (resp: ArrayLike<number> | null): number[] | null =>
   resp !== null && resp.length >= 6 && resp[0] === 0x41 && resp[1] === 0x00 ? [resp[2], resp[3], resp[4], resp[5]] : null;
 
+/** Spaced hex by hand: on Hermes a reply may be a plain Uint8Array. */
+const hexOf = (bytes: ArrayLike<number>): string => Array.from(bytes, (b) => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+
 const sameBytes = (a: ArrayLike<number>, b: ArrayLike<number>): boolean => a.length === b.length && Array.from(a).every((x, i) => x === b[i]);
 
 /**
  * (1) `01 00` on the physical header 7E0 → physicalObd; if not, `01 00` functional is the baseline
- * (neither answers = inconclusive). (2) with physical, `01 00` + hint 1 → countHint. (3) `01 00 PP`
- * (PP advertised, known length) → multiPid when both come back with their lengths and the same bitmap.
+ * (neither answers = inconclusive). (2) with physical, `01 00` + hint 1 → countHint. (3) `01 PP QQ`
+ * (both advertised, known lengths) → multiPid when both come back whole.
  */
 export async function probeLinkTuning(send: ProbeSend): Promise<ProbeResult> {
   const request = Buffer.from([0x01, 0x00]);
@@ -95,30 +107,33 @@ export async function probeLinkTuning(send: ProbeSend): Promise<ProbeResult> {
   logDecision('link_tuning', { rule: 'count_hint', measured: countHint, threshold: physicalObd ? '41 00 to 0100 1' : 'needs physical_obd', result: countHint ? 'on' : 'off' });
 
   let multiPid = false;
-  const pair = PAIR_CANDIDATES.find(([pid]) => advertised(baseline, pid));
-  if (pair) {
-    const [pid, len] = pair;
-    const lengths = new Map<number, number>([
-      [0x00, 4],
-      [pid, len]
-    ]);
+  let note: string | undefined;
+  const pair = PAIR_CANDIDATES.filter(([pid]) => advertised(baseline, pid)).slice(0, 2);
+  const ids = pair.map(([pid]) => pid);
+  if (pair.length === 2) {
+    const lengths = new Map<number, number>(pair);
+    const lengthOf = (id: number): number | undefined => lengths.get(id);
     const options: SendOptions = {
       physical: physicalObd,
-      responses: countHint ? expectedFrames(1 + 5 + 1 + len) : undefined
+      responses: countHint ? expectedFrames(multiPidReplyLength(ids, lengthOf) as number) : undefined
     };
-    const resp = await attempt(send, buildMultiPidRequest([0x00, pid]), options, 'multi_pid');
+    const resp = await attempt(send, buildMultiPidRequest(ids), options, 'multi_pid', (why) => {
+      note = why;
+    });
     try {
-      const parts = resp === null ? null : parseMultiPidResponse(resp, [0x00, pid], (id) => lengths.get(id));
-      multiPid = parts !== null && parts.size === 2 && sameBytes(parts.get(0x00) as Buffer, baseline);
+      multiPid = resp !== null && parseMultiPidResponse(resp, ids, lengthOf).size === 2;
     } catch {
       multiPid = false; // malformed / truncated
     }
+    if (!multiPid) note = resp === null ? note ?? 'no answer from the engine' : `answered ${hexOf(resp)}`;
+  } else {
+    note = 'no probe pair advertised';
   }
   logDecision('link_tuning', {
     rule: 'multi_pid',
-    measured: multiPid,
-    threshold: pair ? `01 00 ${pair[0].toString(16).toUpperCase().padStart(2, '0')} answered whole` : 'no probe pair advertised',
+    measured: note ?? multiPid,
+    threshold: pair.length === 2 ? `01 ${hexOf(ids)} answered whole` : 'two known PIDs advertised',
     result: multiPid ? 'on' : 'off'
   });
-  return { physicalObd, countHint, multiPid, multiDid: null };
+  return { physicalObd, countHint, multiPid, multiDid: null, ...(note === undefined ? {} : { multiPidNote: note }) };
 }

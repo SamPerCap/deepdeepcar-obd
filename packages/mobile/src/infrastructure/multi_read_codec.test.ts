@@ -69,6 +69,21 @@ describe('multi-PID codec', () => {
     expect(got.has(0x05)).toBe(false);
   });
 
+  it.each([0x00, 0x55, 0xaa, 0xcc])('SPEC 0084: a tail of filler 0x%x is ignored, after at least one code', (pad) => {
+    const len = (pid: number): number | undefined => ({ 0x0c: 2, 0x0d: 1 })[pid];
+    const reply = [0x41, 0x0c, 0x1a, 0xf8, 0x0d, 0x32];
+    expect(parseMultiPidResponse([...reply, pad, pad, pad], [0x0c, 0x0d], len).size).toBe(2);
+    expect(() => parseMultiPidResponse([0x41, pad, pad, pad], [0x0c, 0x0d], len)).toThrow();
+    expect(() => parseMultiPidResponse([...reply, pad, 0x01], [0x0c, 0x0d], len)).toThrow(); // mixed tail
+    expect(() => parseMultiPidResponse([...reply, ...Array(8).fill(pad)], [0x0c, 0x0d], len)).toThrow(); // longer than a frame
+  });
+
+  it('SPEC 0084: a filler byte that is a code still expected is read as that code', () => {
+    const len = (pid: number): number | undefined => ({ 0x0d: 1, 0x55: 1 })[pid];
+    const parts = parseMultiPidResponse([0x41, 0x0d, 0x32, 0x55, 0x55], [0x0d, 0x55], len);
+    expect(Array.from(parts.get(0x55) as Buffer)).toEqual([0x55]);
+  });
+
   it('rejects truncated, foreign and unknown-length replies', () => {
     const full = pidReply([[0x0c, [0x1a, 0xf8]], [0x0d, [0x32]]]);
     expect(() => parseMultiPidResponse(full.subarray(0, full.length - 1), [0x0c, 0x0d], lengthOf)).toThrow(ProtocolError);

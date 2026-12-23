@@ -30,6 +30,15 @@ export function buildMultiDidRequest(dids: readonly number[]): Buffer {
   return Buffer.from([UDS_READ_REQUEST, ...dids.flatMap((d) => [(d >> 8) & 0xff, d & 0xff])]);
 }
 
+/** SPEC 0084: bytes ECUs and adapters fill the last CAN frame with. */
+const PADDING_BYTES: ReadonlySet<number> = new Set([0x00, 0x55, 0xaa, 0xcc]);
+
+/** True when `bytes` from `i` on is one repeated filler byte (at most a CAN frame's worth). */
+function isPadding(bytes: Buffer, i: number): boolean {
+  const rest = Array.from(bytes.slice(i));
+  return rest.length > 0 && rest.length <= 7 && PADDING_BYTES.has(rest[0]) && rest.every((b) => b === rest[0]);
+}
+
 /** Walks `resp` after its service byte: id (idBytes wide), then lengthOf(id) data bytes, repeated. */
 function split(resp: ArrayLike<number>, service: number, idBytes: 1 | 2, requested: readonly number[], lengthOf: LengthOf): Map<number, Buffer> {
   const bytes = Buffer.from(Array.from(resp));
@@ -41,6 +50,8 @@ function split(resp: ArrayLike<number>, service: number, idBytes: 1 | 2, request
   const out = new Map<number, Buffer>();
   let i = 1;
   while (i < bytes.length) {
+    // SPEC 0084: a filler tail is not a code, unless its byte could start a code still expected.
+    if (out.size > 0 && isPadding(bytes, i) && !requested.some((r) => !out.has(r) && (idBytes === 1 ? r : r >> 8) === bytes[i])) break;
     if (i + idBytes > bytes.length) throw new ProtocolError(`Truncated multi-${label} response.`);
     const id = idBytes === 1 ? bytes[i] : (bytes[i] << 8) | bytes[i + 1];
     if (!wanted.has(id) || out.has(id)) throw new ProtocolError(`Multi-${label} response carries ${label} ${hex(id, idBytes * 2)} that was not requested once.`);

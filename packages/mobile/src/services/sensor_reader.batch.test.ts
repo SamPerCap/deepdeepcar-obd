@@ -183,7 +183,7 @@ describe('readCodesByRef — untrusted packed replies (stub connector)', () => {
       sendAllEcu: jest.fn(async (data: Buffer) => {
         const hex = data.toString('hex');
         if (hex === '0100') return [{ ecu: '7E8', data: Buffer.from(bitmap) }];
-        return [{ ecu: '7E8', data: Buffer.from([...bitmap, 0x0c, 0x1a, 0xf8]) }];
+        return [{ ecu: '7E8', data: Buffer.from([0x41, 0x0c, 0x1a, 0xf8, 0x0d, 0x32]) }];
       }),
       send: jest.fn(async (data: Buffer) => {
         const hex = data.toString('hex');
@@ -198,15 +198,69 @@ describe('readCodesByRef — untrusted packed replies (stub connector)', () => {
   }
   const REFS = ['PID:0C', 'PID:0D', 'PID:05'];
 
-  it('a malformed reply disables multi-PID and the batch is read singly', async () => {
+  it('SPEC 0084: a malformed reply is read singly but does not turn multi-PID off', async () => {
     const { sent } = stubSession(() => Buffer.from([0x41, 0x0c, 0x1a]));
     await readCodesByRef(REFS);
     sent.length = 0;
     const r = await readCodesByRef(REFS);
     expect(r.items.every((i) => 'value' in i)).toBe(true);
     expect(sent).toEqual(['010c0d05', '010c', '010d', '0105']);
-    expect(linkTuningOf()?.multiPid).toBe(false);
-    expect(mockLogDecision).toHaveBeenCalledWith('link_tuning', expect.objectContaining({ rule: 'multi_pid', result: 'off' }));
+    expect(linkTuningOf()?.multiPid).toBe(true);
+  });
+
+  /** Replies to a packed request with every asked PID, except that `bad` garbles the whole reply. */
+  const garbledBy = (bad: string) => (data: Buffer): Buffer => {
+    const one: Record<string, number[]> = { '0c': [0x0c, 0x1a, 0xf8], '0d': [0x0d, 0x32], '05': [0x05, 0x7b] };
+    const pids = (data.toString('hex').match(/../g) as string[]).slice(1);
+    if (pids.includes(bad)) return Buffer.from([0x41, 0x0c, 0x1a]);
+    return Buffer.from([0x41, ...pids.flatMap((p) => one[p])]);
+  };
+
+  it('SPEC 0084: a code that garbles its group ends up alone and the others stay packed', async () => {
+    const { sent } = stubSession(garbledBy('05'));
+    for (let n = 0; n < 8; n++) {
+      const r = await readCodesByRef(REFS);
+      expect(r.items.map((i) => ('value' in i ? i.value.value : null))).toEqual([1726, 50, 83]);
+    }
+    sent.length = 0;
+    await readCodesByRef(REFS);
+    expect(sent).toEqual(['010c0d', '0105']);
+    expect(linkTuningOf()?.multiPid).toBe(true);
+  });
+
+  it('SPEC 0084: one garbled reply among good ones changes nothing', async () => {
+    let n = 0;
+    const good = garbledBy('none');
+    const { sent } = stubSession((data) => (++n % 2 === 1 ? Buffer.from([0x41, 0x0c, 0x1a]) : good(data)));
+    for (let i = 0; i < 11; i++) await readCodesByRef(REFS);
+    sent.length = 0;
+    await readCodesByRef(REFS);
+    expect(sent[0]).toBe('010c0d05');
+  });
+
+  it('SPEC 0084: once packing has worked, a pair that lost its second code only sets that code apart', async () => {
+    const good = garbledBy('none');
+    let drop = false;
+    const { sent } = stubSession((data) => (drop ? Buffer.from([0x41, 0x0c, 0x1a, 0xf8]) : good(data)));
+    await readCodesByRef(REFS);
+    await readCodesByRef(REFS); // packed and whole
+    drop = true;
+    const r = await readCodesByRef(['PID:0C', 'PID:0D']);
+    expect(r.items.map((i) => ('value' in i ? i.value.value : null))).toEqual([1726, 50]);
+    await readCodesByRef(['PID:0C', 'PID:0D']);
+    expect(linkTuningOf()?.multiPid).toBe(true);
+    drop = false;
+    sent.length = 0;
+    await readCodesByRef(REFS);
+    expect(sent).toEqual(['010c05', '010d']);
+  });
+
+  it('SPEC 0084: a link where no packed reply is ever whole ends without packing', async () => {
+    const { sent } = stubSession(() => Buffer.from([0x41, 0x0c, 0x1a]));
+    for (let i = 0; i < 12; i++) await readCodesByRef(REFS);
+    sent.length = 0;
+    await readCodesByRef(REFS);
+    expect(sent).toEqual(['010c', '010d', '0105']);
   });
 
   it('only the first PID answered: multi-PID off, the first value kept, the rest read singly', async () => {
@@ -250,5 +304,10 @@ describe('readCodesByRef — untrusted packed replies (stub connector)', () => {
     expect(r.items.every((i) => 'value' in i)).toBe(true);
     expect(sent).toEqual(['010c0d05', '010d']);
     expect(linkTuningOf()?.multiPid).toBe(true);
+    // SPEC 0084: left out twice in a row, it is read alone from then on (no wasted slot).
+    await readCodesByRef(REFS);
+    sent.length = 0;
+    await readCodesByRef(REFS);
+    expect(sent).toEqual(['010c05', '010d']);
   });
 });

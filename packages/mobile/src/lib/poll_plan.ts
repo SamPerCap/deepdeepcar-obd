@@ -8,6 +8,23 @@ import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
  */
 export const NON_ENGINE_POLL_MS = 2000;
 
+/**
+ * SPEC 0084: engine values that move over tens of seconds (temperatures, supply voltage, levels,
+ * odometers). A pinned one is read every 5 s instead of every tick: in the trips of 2026-12-23 the
+ * pins took a third of all reads. Alerts and the health check read on their own path.
+ */
+export const SLOW_POLL_MS = 5000;
+export const SLOW_ENGINE_REFS: ReadonlySet<string> = new Set([
+  'PID:05', 'PID:0F', 'PID:21', 'PID:2F', 'PID:31', 'PID:33', 'PID:42', 'PID:46', 'PID:5C',
+  'DID:10E0', 'DID:11BD'
+]);
+
+/** Least time between two reads of a ref in the live poll (0 = every tick). */
+export function livePollInterval(ref: string): number {
+  if (isNonEngineRef(ref)) return NON_ENGINE_POLL_MS;
+  return SLOW_ENGINE_REFS.has(ref) ? SLOW_POLL_MS : 0;
+}
+
 /** Mode 01 PIDs go out on the functional broadcast header (7DF), not on 7E0. */
 const BROADCAST_TARGET = '7DF';
 
@@ -33,20 +50,19 @@ export function isNonEngineRef(ref: string): boolean {
  * (groups in order of first appearance, refs inside a group in input order), so the connector
  * switches header once per unit per cycle. A non-engine ref read less than `minIntervalMs` ago
  * is left out of this cycle (its last reading stays on screen).
+ * SPEC 0084: `intervalOf` sets the least time per ref (default: only non-engine refs wait).
  * @param lastPolledAt when each ref was last sent (the caller records it as it reads).
  */
 export function planPollCycle(
   refs: readonly string[],
   lastPolledAt: ReadonlyMap<string, number>,
   now: number,
-  minIntervalMs: number = NON_ENGINE_POLL_MS
+  intervalOf: (ref: string) => number = (ref) => (isNonEngineRef(ref) ? NON_ENGINE_POLL_MS : 0)
 ): string[] {
   const groups = new Map<string, string[]>();
   for (const ref of refs) {
-    if (isNonEngineRef(ref)) {
-      const last = lastPolledAt.get(ref);
-      if (last !== undefined && now - last < minIntervalMs) continue;
-    }
+    const last = lastPolledAt.get(ref);
+    if (last !== undefined && now - last < intervalOf(ref)) continue;
     const target = pollTarget(ref);
     const group = groups.get(target);
     if (group) group.push(ref);

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import { readCodesByRef, type BatchRead } from '@/services/sensor_reader';
-import { planPollCycle } from '@/lib/poll_plan';
+import { livePollInterval, planPollCycle } from '@/lib/poll_plan';
 
 export interface LiveReadingsState {
   [ref: string]: SensorReadingResponseDTO | null;
@@ -28,6 +28,7 @@ function nullMap(refs: readonly string[]): LiveReadingsState {
  * the last readings (R3: screen without focus or app in the background).
  * SPEC 0062 RF5: each tick reads refs grouped per unit (one header switch per unit) and a
  * gateway-unit code at most every NON_ENGINE_POLL_MS; a skipped code keeps its last reading.
+ * SPEC 0084: a slow engine value (`SLOW_ENGINE_REFS`) is read at most every SLOW_POLL_MS.
  * SPEC 0070 RF5: without an injected `read`, a cycle is ONE `readBatch` (readCodesByRef: engine
  * PIDs/DIDs packed into multi-code requests when the link allows it); an injected `read` keeps
  * the per-ref loop.
@@ -69,7 +70,7 @@ export function useLiveReadings(
       }
       inFlight = true;
       try {
-        const cycle = planPollCycle(current, polledAt, Date.now());
+        const cycle = planPollCycle(current, polledAt, Date.now(), livePollInterval);
         const perRef = readRef.current;
         if (perRef === undefined) {
           if (cycle.length === 0) return;
