@@ -4087,6 +4087,27 @@ Screen shows the rotating 3D model
               <td>Link probe, codec, batch read, poll plan and live reading suites</td>
               <td>Delta of link throughput (0070) and the unit catalog (0062). Reading several sensors per request was off in the trips of December. The probe now asks two ordinary sensors, one bad reply no longer turns the feature off (the sensor that causes it is read alone), and the trip file says why it is off when it is. Pinned temperatures, voltage and levels are read every 5 s. The temperature after the evaporator uses both of its bytes.</td>
             </tr>
+            <tr>
+              <td><strong>0085</strong></td>
+              <td>Candidate formulas for VAG codes, each with a validation state</td>
+              <td>Implemented 2026-12-23 (headless); a real car pending manual verification</td>
+              <td>Candidate catalog, loader and view suites; script unit tests; formulas compared with the readings of real trips</td>
+              <td>Delta of the unit catalog (0062). Formulas other Volkswagen group cars use, checked against known signals of our car: 7 confirmed and shown as normal sensors, 91 probable and marked «(sin confirmar)», 60 rejected with the reason. Data from OBDb, CC BY-SA 4.0.</td>
+            </tr>
+            <tr>
+              <td><strong>0086</strong></td>
+              <td>Offline fault-code catalog in Spanish and UDS failure type</td>
+              <td>Implemented 2026-12-23 (headless); a real car pending manual verification</td>
+              <td>Imported catalog, failure type, brand and fault service suites</td>
+              <td>Delta of the fault modes (0046) and the per-unit fault memory (0063). About 10,000 fault codes in Spanish, offline, with how the circuit fails. A text backed by a single source says so, and Volkswagen texts appear only with a VIN of that group. Imported from Caruspex, MIT.</td>
+            </tr>
+            <tr>
+              <td><strong>0087</strong></td>
+              <td>Compare two trips, battery test, emission monitor guide</td>
+              <td>Implemented 2026-12-23 (headless); a real car pending manual verification</td>
+              <td>Trip comparison, simulated battery sequence, monitor guide and screen suites</td>
+              <td>Delta of trip logging (0069), the guided check (0049) and the readiness monitors (0047). Two trips are compared only in the moments they were driven alike. The battery test covers rest, cranking and charging, and answers «No disponible» when the adapter was too slow to catch the start. The guide tells which monitors are missing and what driving usually completes them.</td>
+            </tr>
           </tbody>
         </table>
 

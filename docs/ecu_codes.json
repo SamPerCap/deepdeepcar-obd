@@ -2,7 +2,7 @@
   "vehiculo": "Seat Ibiza 6F 1.0 TSI",
   "clave": "CENTRALITA:TIPO:CODIGO. TIPO: PID (OBD-II, servicio 01), DID (UDS, servicio 22), INFO (servicio 09)",
   "nota": "unidad null = no confirmada; hipotesis, unidad_probable y formula_probable = deducidas de viajes, sin confirmar; X en formula = entero de los bytes de la respuesta, el más alto primero",
-  "atribucion": "Parte de los datos: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0",
+  "atribucion": "Parte de los datos: colaboradores de OBDb (github.com/OBDb), CC BY-SA 4.0. Ver THIRD_PARTY_NOTICES.md",
   "codigos": {
     "7E0:PID:01": {
       "centralita": "7E0",
@@ -2367,11 +2367,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Par pedido por el compresor del aire acondicionado",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1004": {
       "centralita": "7E0",
@@ -2459,11 +2459,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Par del compresor del aire acondicionado",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:101C": {
       "centralita": "7E0",
@@ -2482,11 +2482,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Carga del alternador",
+      "unidad_probable": "%",
+      "formula_probable": "X / 100 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1026": {
       "centralita": "7E0",
@@ -2528,11 +2528,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Tensión del pedal en el punto de reducción",
+      "unidad_probable": "mV",
+      "formula_probable": "X / 5",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:102A": {
       "centralita": "7E0",
@@ -2643,11 +2643,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Límite de par del pedal del acelerador",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:105C": {
       "centralita": "7E0",
@@ -2666,11 +2666,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión de freno",
+      "unidad_probable": "bar",
+      "formula_probable": "X / 10",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Casi siempre cero, y otros coches usan este código para la carga del alternador."
     },
     "7E0:DID:105F": {
       "centralita": "7E0",
@@ -2781,11 +2781,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Par pedido para los equipos auxiliares",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:10C2": {
       "centralita": "7E0",
@@ -2827,11 +2827,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Calibración de los inyectores (código 10D3)",
+      "unidad_probable": "ms",
+      "formula_probable": "X / 20000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Valores casi nulos, y otro código (10D4) tiene el mismo nombre."
     },
     "7E0:DID:10D4": {
       "centralita": "7E0",
@@ -2850,11 +2850,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Calibración de los inyectores (código 10D4)",
+      "unidad_probable": "ms",
+      "formula_probable": "X / 20000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Valores casi nulos, y otro código (10D3) tiene el mismo nombre."
     },
     "7E0:DID:10D6": {
       "centralita": "7E0",
@@ -3034,11 +3034,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ángulo de apertura de la válvula de la bomba de alta presión",
+      "unidad_probable": "°",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:10EB": {
       "centralita": "7E0",
@@ -3057,11 +3057,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ángulo de cierre de la válvula de la bomba de alta presión",
+      "unidad_probable": "°",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:10EC": {
       "centralita": "7E0",
@@ -3080,11 +3080,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Diferencia entre la distribución real y la pedida",
+      "unidad_probable": "°",
+      "formula_probable": "X / 64 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1124": {
       "centralita": "7E0",
@@ -3092,22 +3092,22 @@
       "tipo": "DID",
       "codigo": "1124",
       "peticion": "22 11 24",
-      "nombre": null,
-      "nombre_en": null,
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "nombre": "Velocidad del árbol de levas",
+      "nombre_en": "Camshaft speed",
+      "significado": "Vueltas por minuto del árbol de levas, que abre y cierra las válvulas. Gira justo a la mitad que el cigüeñal: si se aparta de esa mitad, falla la distribución o un sensor.",
+      "unidad": "1/min",
+      "formula": "X * 2500 / 10000",
       "bytes": 2,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, significado desconocido",
+      "minimo": 0,
+      "maximo": 4000,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "viaje exportado",
+      "fuente": "obdb_vag",
       "hipotesis": null,
       "unidad_probable": null,
       "formula_probable": null,
       "confianza": null,
-      "evidencia": null
+      "evidencia": "Es la mitad de las revoluciones del motor, como debe ser en un motor de cuatro tiempos."
     },
     "7E0:DID:1125": {
       "centralita": "7E0",
@@ -3126,11 +3126,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación del árbol de levas de admisión",
+      "unidad_probable": "°",
+      "formula_probable": "X / 50 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1128": {
       "centralita": "7E0",
@@ -3149,11 +3149,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación del árbol de levas de escape",
+      "unidad_probable": "°",
+      "formula_probable": "X / 50 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:112A": {
       "centralita": "7E0",
@@ -3195,11 +3195,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ventilador del radiador",
+      "unidad_probable": "%",
+      "formula_probable": "X * 100 / 10000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1135": {
       "centralita": "7E0",
@@ -3241,11 +3241,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Corrección por altitud",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 6.10348e-05",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Sube y baja con la presión atmosférica, pero no se conoce su definición exacta."
     },
     "7E0:DID:1139": {
       "centralita": "7E0",
@@ -3264,11 +3264,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Cantidad media inyectada",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 100 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Apenas cambia con la carga del motor y no se conoce la unidad."
     },
     "7E0:DID:113A": {
       "centralita": "7E0",
@@ -3287,11 +3287,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación de la mariposa",
+      "unidad_probable": "%",
+      "formula_probable": "X * 78123 / 3.2767e+08 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:113F": {
       "centralita": "7E0",
@@ -3356,11 +3356,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Fallos de encendido, total",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1147": {
       "centralita": "7E0",
@@ -3379,11 +3379,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Fallos de encendido por 1000 vueltas, cilindro 1",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1148": {
       "centralita": "7E0",
@@ -3402,11 +3402,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Fallos de encendido por 1000 vueltas, cilindro 3",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1149": {
       "centralita": "7E0",
@@ -3724,11 +3724,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ralentí pedido",
+      "unidad_probable": "1/min",
+      "formula_probable": "X / 2 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:118D": {
       "centralita": "7E0",
@@ -3908,11 +3908,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Activación de la bomba de gasolina",
+      "unidad_probable": "%",
+      "formula_probable": "X * 0.00152587",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11AC": {
       "centralita": "7E0",
@@ -3931,11 +3931,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Caudal de aire por la mariposa",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 10",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Cuadra en kg/h con el aire calculado a partir del consumo, pero no hay una medida directa."
     },
     "7E0:DID:11AD": {
       "centralita": "7E0",
@@ -3954,11 +3954,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Caudal de aire pedido",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 10",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Cuadra en kg/h con el aire calculado a partir del consumo, pero no hay una medida directa."
     },
     "7E0:DID:11B7": {
       "centralita": "7E0",
@@ -4000,11 +4000,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Fugas de aire",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 10",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11B9": {
       "centralita": "7E0",
@@ -4023,11 +4023,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Mando de la válvula de presión de aceite",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:11BA": {
       "centralita": "7E0",
@@ -4069,11 +4069,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Nivel de aceite crítico",
+      "unidad_probable": "cm",
+      "formula_probable": "X / 2500",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11BD": {
       "centralita": "7E0",
@@ -4230,11 +4230,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión de gasolina pedida en baja",
+      "unidad_probable": "kPa",
+      "formula_probable": "X / 10",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11CF": {
       "centralita": "7E0",
@@ -4253,11 +4253,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión en el servofreno",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 19531 / 500000",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Sumada al vacío del servofreno (1490) da la presión atmosférica, pero ninguna de las dos está comprobada por separado."
     },
     "7E0:DID:11D1": {
       "centralita": "7E0",
@@ -4299,11 +4299,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación de la alta presión de gasolina",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 2000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11D5": {
       "centralita": "7E0",
@@ -4322,11 +4322,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Error de regulación de la alta presión de gasolina",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 2000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11D7": {
       "centralita": "7E0",
@@ -4345,11 +4345,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión de gasolina pedida en la rampa",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X / 2000",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11DC": {
       "centralita": "7E0",
@@ -4368,11 +4368,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión del colector (sin filtrar)",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 5 / 64",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No coincide siempre con la presión del colector estándar; cambia muy rápido y faltan lecturas simultáneas."
     },
     "7E0:DID:11DD": {
       "centralita": "7E0",
@@ -4391,11 +4391,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión del colector pedida",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 5 / 64",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11E0": {
       "centralita": "7E0",
@@ -4414,11 +4414,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Par pedido al cigüeñal",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:11E6": {
       "centralita": "7E0",
@@ -4621,11 +4621,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Sensor de picado, cilindro 1",
+      "unidad_probable": "V",
+      "formula_probable": "X * 0.00484899",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:120F": {
       "centralita": "7E0",
@@ -4644,11 +4644,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Sensor de picado, cilindro 3",
+      "unidad_probable": "V",
+      "formula_probable": "X * 0.00484899",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1210": {
       "centralita": "7E0",
@@ -4690,11 +4690,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Carga relativa del motor",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 0.0234403",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1219": {
       "centralita": "7E0",
@@ -4736,11 +4736,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Llenado de aire",
+      "unidad_probable": "%",
+      "formula_probable": "X * 11719 / 500000",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1221": {
       "centralita": "7E0",
@@ -4782,11 +4782,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Pérdida de par con aire acondicionado y marcha",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1223": {
       "centralita": "7E0",
@@ -4805,11 +4805,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Pérdida de par con aire acondicionado",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1224": {
       "centralita": "7E0",
@@ -4828,11 +4828,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Pérdida de par con marcha",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1225": {
       "centralita": "7E0",
@@ -4851,11 +4851,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Pérdida de par al ralentí",
+      "unidad_probable": "Nm",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:122C": {
       "centralita": "7E0",
@@ -4966,11 +4966,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Nivel máximo de aceite del intervalo de servicio",
+      "unidad_probable": "mm",
+      "formula_probable": "X / 250",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1231": {
       "centralita": "7E0",
@@ -4989,11 +4989,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Nivel mínimo de aceite del intervalo de servicio",
+      "unidad_probable": "mm",
+      "formula_probable": "X / 250",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:123A": {
       "centralita": "7E0",
@@ -5219,11 +5219,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Regulación de la distribución de admisión",
+      "unidad_probable": "%",
+      "formula_probable": "X * 0.00305175",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero otros coches usan este código para el escape con la mitad de escala."
     },
     "7E0:DID:127D": {
       "centralita": "7E0",
@@ -5242,11 +5242,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Activación de la distribución de admisión",
+      "unidad_probable": "%",
+      "formula_probable": "X * 0.00305175",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1282": {
       "centralita": "7E0",
@@ -5265,11 +5265,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Temperatura de escape antes del catalizador",
+      "unidad_probable": "°C",
+      "formula_probable": "X / 50 - 193.93",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Lee bastante por debajo de la temperatura del catalizador, sin lecturas simultáneas."
     },
     "7E0:DID:128A": {
       "centralita": "7E0",
@@ -5311,11 +5311,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Tiempo medio de inyección",
+      "unidad_probable": "ms",
+      "formula_probable": "X / 2500",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1291": {
       "centralita": "7E0",
@@ -5472,11 +5472,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Aceleración",
+      "unidad_probable": "m/s²",
+      "formula_probable": "X * 10 / 10000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:12B7": {
       "centralita": "7E0",
@@ -6162,11 +6162,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Posición final del árbol de levas",
+      "unidad_probable": "°",
+      "formula_probable": "X / 5 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:136C": {
       "centralita": "7E0",
@@ -6185,11 +6185,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ajuste del árbol de levas de escape, real",
+      "unidad_probable": "°",
+      "formula_probable": "X / 125 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:136E": {
       "centralita": "7E0",
@@ -6208,11 +6208,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ajuste del árbol de levas de admisión, real",
+      "unidad_probable": "°",
+      "formula_probable": "X / 125 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1371": {
       "centralita": "7E0",
@@ -6231,11 +6231,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ajuste del árbol de levas de escape, pedido",
+      "unidad_probable": "°",
+      "formula_probable": "X / 125 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1373": {
       "centralita": "7E0",
@@ -6254,11 +6254,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Ajuste del árbol de levas de admisión, pedido",
+      "unidad_probable": "°",
+      "formula_probable": "X / 125 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:137B": {
       "centralita": "7E0",
@@ -6668,11 +6668,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Vacío del servofreno",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 39063 / 1e+06",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Sumado a la presión en el servofreno (11CF) da la presión atmosférica, pero ninguna de las dos está comprobada por separado."
     },
     "7E0:DID:14AF": {
       "centralita": "7E0",
@@ -6898,11 +6898,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Capacidad de oxígeno del catalizador, medida",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 1000 / 10000",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1509": {
       "centralita": "7E0",
@@ -7013,11 +7013,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Refrigerante, valor máximo",
+      "unidad_probable": "°C",
+      "formula_probable": "X * 3 / 4 - 48",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Sigue al refrigerante, pero a la vez difiere hasta 4 °C por arriba y por abajo, así que no es la misma medida."
     },
     "7E0:DID:1512": {
       "centralita": "7E0",
@@ -7036,11 +7036,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Refrigerante, valor mínimo",
+      "unidad_probable": "°C",
+      "formula_probable": "X * 3 / 4 - 48",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1513": {
       "centralita": "7E0",
@@ -7048,22 +7048,22 @@
       "tipo": "DID",
       "codigo": "1513",
       "peticion": "22 15 13",
-      "nombre": null,
-      "nombre_en": null,
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "nombre": "Temperatura del refrigerante (precisa)",
+      "nombre_en": "Coolant temperature linear",
+      "significado": "La misma temperatura del refrigerante que el dato estándar, pero con decimales. Sirve para ver cambios pequeños que el dato estándar redondea.",
+      "unidad": "°C",
+      "formula": "X * 29297 / 1e+07 - 48",
       "bytes": 2,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, significado desconocido",
+      "minimo": -48,
+      "maximo": 143.9978,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "viaje exportado",
+      "fuente": "obdb_vag",
       "hipotesis": null,
       "unidad_probable": null,
       "formula_probable": null,
       "confianza": null,
-      "evidencia": null
+      "evidencia": "Coincide con la temperatura del refrigerante estándar, en frío y en caliente."
     },
     "7E0:DID:1514": {
       "centralita": "7E0",
@@ -7209,22 +7209,22 @@
       "tipo": "DID",
       "codigo": "159F",
       "peticion": "22 15 9F",
-      "nombre": "High fuel pressure, actual",
+      "nombre": "Presión real de la gasolina en la rampa",
       "nombre_en": "High fuel pressure, actual",
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "significado": "Presión con la que la gasolina llega a los inyectores. Sube con la carga; si se queda baja al acelerar, puede fallar la bomba de alta presión.",
+      "unidad": "MPa",
+      "formula": "X / 2000",
       "bytes": 2,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, nombre sin confirmar",
+      "minimo": 0,
+      "maximo": 32.7675,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "docs/COVERAGE.md",
+      "fuente": "obdb_vag",
       "hipotesis": null,
       "unidad_probable": null,
       "formula_probable": null,
       "confianza": null,
-      "evidencia": null
+      "evidencia": "Coincide con la presión de la rampa del dato estándar, a baja y a alta presión."
     },
     "7E0:DID:15A4": {
       "centralita": "7E0",
@@ -7462,22 +7462,22 @@
       "tipo": "DID",
       "codigo": "15B7",
       "peticion": "22 15 B7",
-      "nombre": "Engine oil sump temperature",
-      "nombre_en": "Engine oil sump temperature",
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "nombre": "Temperatura del aceite en el cárter",
+      "nombre_en": "Oil sump temperature",
+      "significado": "Temperatura del aceite en el cárter, donde se recoge antes de volver al motor. En el calentamiento puede ir unos grados distinta de la otra temperatura del aceite.",
+      "unidad": "°C",
+      "formula": "X / 10 - 273.1",
       "bytes": 2,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, identificación probable",
+      "minimo": -60,
+      "maximo": 200,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "docs/COVERAGE.md",
-      "hipotesis": "Temperatura del aceite en el cárter",
-      "unidad_probable": "°C",
-      "formula_probable": "X / 10 - 273.15",
-      "confianza": "alta",
-      "evidencia": "A 0,1 °C de la temperatura del aceite (7E0:DID:11BD) leída 2 s antes; las otras 2 lecturas son coherentes"
+      "fuente": "obdb_vag",
+      "hipotesis": null,
+      "unidad_probable": null,
+      "formula_probable": null,
+      "confianza": null,
+      "evidencia": "Coincide con la temperatura del aceite que la app ya conocía."
     },
     "7E0:DID:15B8": {
       "centralita": "7E0",
@@ -7496,11 +7496,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Nivel de aceite, último valor dinámico",
+      "unidad_probable": "mm",
+      "formula_probable": "X / 250",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:15B9": {
       "centralita": "7E0",
@@ -7519,11 +7519,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Nivel de aceite, media dinámica",
+      "unidad_probable": "mm",
+      "formula_probable": "X / 250",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:15BA": {
       "centralita": "7E0",
@@ -7554,22 +7554,22 @@
       "tipo": "DID",
       "codigo": "15C0",
       "peticion": "22 15 C0",
-      "nombre": "Intake air temperature in intake manifold raw value",
+      "nombre": "Temperatura del aire en el colector",
       "nombre_en": "Intake air temperature in intake manifold raw value",
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "significado": "Temperatura del aire en el colector de admisión, justo antes de entrar en los cilindros. Cuanto más frío, más oxígeno y mejor rendimiento.",
+      "unidad": "°C",
+      "formula": "X * 0.75 - 48",
       "bytes": 1,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, identificación probable",
+      "minimo": -48,
+      "maximo": 143.25,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "docs/COVERAGE.md",
-      "hipotesis": "Temperatura del aire en el colector",
-      "unidad_probable": "°C",
-      "formula_probable": "X * 0.75 - 48",
-      "confianza": "alta",
-      "evidencia": "Sigue al PID 0F con 1 °C de diferencia como mucho en 3 lecturas"
+      "fuente": "obdb_vag",
+      "hipotesis": null,
+      "unidad_probable": null,
+      "formula_probable": null,
+      "confianza": null,
+      "evidencia": "Coincide con la temperatura del aire de admisión estándar."
     },
     "7E0:DID:15C1": {
       "centralita": "7E0",
@@ -7634,11 +7634,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Aceleración longitudinal (sin filtrar)",
+      "unidad_probable": "m/s²",
+      "formula_probable": "X * 10 / 10000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:15D1": {
       "centralita": "7E0",
@@ -7657,11 +7657,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Aceleración lateral (sin filtrar)",
+      "unidad_probable": "m/s²",
+      "formula_probable": "X / 100 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:15D2": {
       "centralita": "7E0",
@@ -7703,11 +7703,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Lambda, valor de salida",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 199997 / 6.5535e+09",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Está siempre cerca del lambda pedido, pero este no se ha movido de 1 en las lecturas comparadas."
     },
     "7E0:DID:15D5": {
       "centralita": "7E0",
@@ -8462,11 +8462,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Aceleración longitudinal",
+      "unidad_probable": "m/s²",
+      "formula_probable": "X / 1000 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:163A": {
       "centralita": "7E0",
@@ -8531,11 +8531,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Aceleración lateral",
+      "unidad_probable": "m/s²",
+      "formula_probable": "X / 100 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1688": {
       "centralita": "7E0",
@@ -9106,11 +9106,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación del turbo, umbral inferior",
+      "unidad_probable": "mV",
+      "formula_probable": "X / 5 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:16ED": {
       "centralita": "7E0",
@@ -9129,11 +9129,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Adaptación del turbo, umbral superior",
+      "unidad_probable": "mV",
+      "formula_probable": "X / 5 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:16EE": {
       "centralita": "7E0",
@@ -9267,11 +9267,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Encendidos anticipados desde siempre, cilindro 1",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1716": {
       "centralita": "7E0",
@@ -9290,11 +9290,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Encendidos anticipados desde siempre, cilindro 3",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1717": {
       "centralita": "7E0",
@@ -9336,11 +9336,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Corrección básica de mezcla, cilindro 1",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 7999 / 6.5535e+07",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:171B": {
       "centralita": "7E0",
@@ -9359,11 +9359,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Corrección básica de mezcla, cilindro 3",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X * 7999 / 6.5535e+07",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:171C": {
       "centralita": "7E0",
@@ -9405,11 +9405,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Encendidos anticipados, cilindro 1",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1723": {
       "centralita": "7E0",
@@ -9428,11 +9428,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Encendidos anticipados, cilindro 3",
+      "unidad_probable": "sin unidad",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar."
     },
     "7E0:DID:1724": {
       "centralita": "7E0",
@@ -9543,11 +9543,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Tolerancia del sensor de levas de admisión",
+      "unidad_probable": "°",
+      "formula_probable": "X * 0.021973 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1741": {
       "centralita": "7E0",
@@ -9681,11 +9681,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Desviación del árbol de levas de escape",
+      "unidad_probable": "°",
+      "formula_probable": "X * 0.021973 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:174B": {
       "centralita": "7E0",
@@ -9704,11 +9704,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Desviación del árbol de levas de admisión",
+      "unidad_probable": "°",
+      "formula_probable": "X * 0.021973 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1755": {
       "centralita": "7E0",
@@ -9727,11 +9727,11 @@
       "estado": "responde, nombre sin confirmar",
       "responde_en_tu_coche": true,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Tolerancia del sensor de levas de escape",
+      "unidad_probable": "°",
+      "formula_probable": "X * 0.021973 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar."
     },
     "7E0:DID:1756": {
       "centralita": "7E0",
@@ -9911,11 +9911,11 @@
       "estado": "responde, significado desconocido",
       "responde_en_tu_coche": true,
       "fuente": "viaje exportado",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Presión de aceite",
+      "unidad_probable": "kPa",
+      "formula_probable": "X / 10 (con signo)",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos."
     },
     "7E0:DID:1807": {
       "centralita": "7E0",
@@ -11751,11 +11751,11 @@
       "estado": "previsto en la app",
       "responde_en_tu_coche": false,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Tensión objetivo de la batería",
+      "unidad_probable": "V",
+      "formula_probable": "X / 10 + 10.6",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor."
     },
     "710:DID:2A07": {
       "centralita": "710",
@@ -11843,11 +11843,11 @@
       "estado": "previsto en la app",
       "responde_en_tu_coche": false,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Temperatura de la batería (sensor)",
+      "unidad_probable": "°C",
+      "formula_probable": "X - 40",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor."
     },
     "710:DID:2A0C": {
       "centralita": "710",
@@ -11889,11 +11889,11 @@
       "estado": "previsto en la app",
       "responde_en_tu_coche": false,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Resistencia interna de la batería",
+      "unidad_probable": "mΩ",
+      "formula_probable": "X * 20 / 100",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor."
     },
     "710:DID:2A0F": {
       "centralita": "710",
@@ -11912,11 +11912,11 @@
       "estado": "previsto en la app",
       "responde_en_tu_coche": false,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Carga utilizable de la batería",
+      "unidad_probable": "Ah",
+      "formula_probable": "X",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor."
     },
     "710:DID:2A10": {
       "centralita": "710",
@@ -11958,11 +11958,11 @@
       "estado": "previsto en la app",
       "responde_en_tu_coche": false,
       "fuente": "docs/COVERAGE.md",
-      "hipotesis": null,
-      "unidad_probable": null,
-      "formula_probable": null,
-      "confianza": null,
-      "evidencia": null
+      "hipotesis": "Corriente del alternador",
+      "unidad_probable": "A",
+      "formula_probable": "X / 10 + 9",
+      "confianza": "baja",
+      "evidencia": "Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor."
     },
     "710:DID:2A61": {
       "centralita": "710",
@@ -13005,22 +13005,22 @@
       "tipo": "DID",
       "codigo": "220C",
       "peticion": "22 22 0C",
-      "nombre": null,
-      "nombre_en": null,
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "nombre": "Temperatura exterior (segunda del cuadro)",
+      "nombre_en": "Outside temperature",
+      "significado": "Otra lectura de la temperatura exterior que guarda el cuadro de instrumentos. Debería ir a la par de la temperatura exterior principal.",
+      "unidad": "°C",
+      "formula": "X / 2 - 50",
       "bytes": 1,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, significado desconocido",
+      "minimo": -50,
+      "maximo": 77.5,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "viaje exportado",
+      "fuente": "obdb_vag",
       "hipotesis": null,
       "unidad_probable": null,
       "formula_probable": null,
       "confianza": null,
-      "evidencia": null
+      "evidencia": "Coincide con la temperatura exterior del cuadro que la app ya conocía."
     },
     "714:DID:2211": {
       "centralita": "714",
@@ -14155,22 +14155,22 @@
       "tipo": "DID",
       "codigo": "22B8",
       "peticion": "22 22 B8",
-      "nombre": null,
-      "nombre_en": null,
-      "significado": null,
-      "unidad": null,
-      "formula": null,
+      "nombre": "Kilometraje con decimales (cuadro)",
+      "nombre_en": "Odometer, mileage, HR",
+      "significado": "El mismo cuentakilómetros del cuadro, pero con precisión de metros. Sirve para medir distancias cortas con exactitud.",
+      "unidad": "km",
+      "formula": "X / 1000",
       "bytes": 4,
-      "minimo": null,
-      "maximo": null,
-      "estado": "responde, identificación probable",
+      "minimo": 0,
+      "maximo": 2000000,
+      "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
-      "fuente": "viaje exportado",
-      "hipotesis": "Cuentakilómetros en metros",
-      "unidad_probable": "km",
-      "formula_probable": "X / 1000",
-      "confianza": "alta",
-      "evidencia": "Coincide con el cuentakilómetros (714:DID:2203) y con la distancia integrada de la velocidad en 3 lecturas"
+      "fuente": "obdb_vag",
+      "hipotesis": null,
+      "unidad_probable": null,
+      "formula_probable": null,
+      "confianza": null,
+      "evidencia": "Avanza con el cuentakilómetros del cuadro y marca el mismo total."
     },
     "714:DID:22B9": {
       "centralita": "714",
@@ -14895,10 +14895,10 @@
       "nombre_en": "Temperature After Evaporator",
       "significado": "Temperatura del aire justo después de enfriarse en el evaporador. Muestra si el aire acondicionado enfría.",
       "unidad": "°C",
-      "formula": "X * 0.333 (con signo)",
-      "bytes": 1,
-      "minimo": -42.624,
-      "maximo": 42.291,
+      "formula": "X / 10 - 40",
+      "bytes": 2,
+      "minimo": -40,
+      "maximo": 87.5,
       "estado": "verificado en tu coche",
       "responde_en_tu_coche": true,
       "fuente": "obdb",

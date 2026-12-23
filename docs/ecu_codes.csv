@@ -101,28 +101,28 @@
 7E0:DID:0608;7E0;Motor;DID;0608;22 06 08;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:INFO:08;7E0;Motor;INFO;08;09 08;In-use performance ratios (spark);In-use performance ratios (spark);;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 7E0:INFO:0A;7E0;Motor;INFO;0A;09 0A;ECU name;ECU name;;;;;;;en la app;no;docs/COVERAGE.md;;;;;
-7E0:DID:1002;7E0;Motor;DID;1002;22 10 02;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:1002;7E0;Motor;DID;1002;22 10 02;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Par pedido por el compresor del aire acondicionado;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1004;7E0;Motor;DID;1004;22 10 04;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1010;7E0;Motor;DID;1010;22 10 10;Par motor;Engine Torque;Par que la centralita calcula que está dando el motor en este momento. Puede ser negativo al retener con una marcha metida y sin pisar.;Nm;X / 10 (con signo);2;-100;400;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:1017;7E0;Motor;DID;1017;22 10 17;Air conditioning compressor pressure;Air conditioning compressor pressure;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:101A;7E0;Motor;DID;101A;22 10 1A;Air conditioning compressor torque;Air conditioning compressor torque;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:101C;7E0;Motor;DID;101C;22 10 1C;Alternator load;Alternator load;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:101A;7E0;Motor;DID;101A;22 10 1A;Air conditioning compressor torque;Air conditioning compressor torque;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Par del compresor del aire acondicionado;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
+7E0:DID:101C;7E0;Motor;DID;101C;22 10 1C;Alternator load;Alternator load;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Carga del alternador;%;X / 100 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1026;7E0;Motor;DID;1026;22 10 26;Mass airflow sensor 1 bank 1 raw value;Mass airflow sensor 1 bank 1 raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1028;7E0;Motor;DID;1028;22 10 28;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:1028;7E0;Motor;DID;1028;22 10 28;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Tensión del pedal en el punto de reducción;mV;X / 5;baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:102A;7E0;Motor;DID;102A;22 10 2A;Tensión del sensor del pedal 1;Accelerator Pedal Sensor 1 Voltage;"Tensión de la primera pista del sensor del pedal del acelerador. Sube al pisar; la centralita la compara con la segunda pista para detectar fallos.";mV;X / 5;2;0;5000;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:102B;7E0;Motor;DID;102B;22 10 2B;Tensión del sensor del pedal 2;Accelerator Pedal Sensor 2 Voltage;Tensión de la segunda pista del sensor del pedal del acelerador, de respaldo. Debe moverse a la vez que la pista 1, más o menos a la mitad de su valor.;mV;X / 5;2;0;5000;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:103E;7E0;Motor;DID;103E;22 10 3E;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:103F;7E0;Motor;DID;103F;22 10 3F;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1059;7E0;Motor;DID;1059;22 10 59;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:105C;7E0;Motor;DID;105C;22 10 5C;Brake pressure;Brake pressure;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1059;7E0;Motor;DID;1059;22 10 59;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Límite de par del pedal del acelerador;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:105C;7E0;Motor;DID;105C;22 10 5C;Brake pressure;Brake pressure;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Presión de freno;bar;X / 10;baja;Fórmula de otros coches del grupo. Casi siempre cero, y otros coches usan este código para la carga del alternador.
 7E0:DID:105F;7E0;Motor;DID;105F;22 10 5F;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:107A;7E0;Motor;DID;107A;22 10 7A;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:107D;7E0;Motor;DID;107D;22 10 7D;Torque limitation;Torque limitation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:1097;7E0;Motor;DID;1097;22 10 97;Potencia del alternador;Alternator Power;Potencia eléctrica que está generando el alternador. Sube al encender luces, ventilador, luneta térmica u otros consumidores.;W;X * 9.4247;2;0;3000;verificado en tu coche;sí;obdb;;;;;
-7E0:DID:10BE;7E0;Motor;DID;10BE;22 10 BE;Requested torque, amount for auxiliary units;Requested torque, amount for auxiliary units;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:10BE;7E0;Motor;DID;10BE;22 10 BE;Requested torque, amount for auxiliary units;Requested torque, amount for auxiliary units;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Par pedido para los equipos auxiliares;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:10C2;7E0;Motor;DID;10C2;22 10 C2;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:10D3;7E0;Motor;DID;10D3;22 10 D3;Injector 2 rail pressure calibration point 1;Injector 2 rail pressure calibration point 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:10D4;7E0;Motor;DID;10D4;22 10 D4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:10D3;7E0;Motor;DID;10D3;22 10 D3;Injector 2 rail pressure calibration point 1;Injector 2 rail pressure calibration point 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Calibración de los inyectores (código 10D3);ms;X / 20000 (con signo);baja;Fórmula de otros coches del grupo. Valores casi nulos, y otro código (10D4) tiene el mismo nombre.
+7E0:DID:10D4;7E0;Motor;DID;10D4;22 10 D4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Calibración de los inyectores (código 10D4);ms;X / 20000 (con signo);baja;Fórmula de otros coches del grupo. Valores casi nulos, y otro código (10D3) tiene el mismo nombre.
 7E0:DID:10D6;7E0;Motor;DID;10D6;22 10 D6;Injector 1 rail pressure calibration point 2;Injector 1 rail pressure calibration point 2;;;;;;;sin comprobar;no;docs/COVERAGE.md;;;;;
 7E0:DID:10DB;7E0;Motor;DID;10DB;22 10 DB;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:10DE;7E0;Motor;DID;10DE;22 10 DE;Injector 4 rail pressure calibration point 3;Injector 4 rail pressure calibration point 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
@@ -130,23 +130,23 @@
 7E0:DID:10E2;7E0;Motor;DID;10E2;22 10 E2;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:10E3;7E0;Motor;DID;10E3;22 10 E3;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:10E4;7E0;Motor;DID;10E4;22 10 E4;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:10EA;7E0;Motor;DID;10EA;22 10 EA;Open cam shaft angle at quantity control valve;Open cam shaft angle at quantity control valve;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:10EB;7E0;Motor;DID;10EB;22 10 EB;Crankshaft rotation angle when closing the quantity control valve;Crankshaft rotation angle when closing the quantity control valve;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:10EC;7E0;Motor;DID;10EC;22 10 EC;Valve timing, the difference between the, actual and the set angle;Valve timing, the difference between the, actual and the set angle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1124;7E0;Motor;DID;1124;22 11 24;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1125;7E0;Motor;DID;1125;22 11 25;Camshaft adaptation, intake bank 1, phase position;Camshaft adaptation, intake bank 1, phase position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1128;7E0;Motor;DID;1128;22 11 28;Camshaft adaptation, exhaust bank 1, phase position;Camshaft adaptation, exhaust bank 1, phase position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:10EA;7E0;Motor;DID;10EA;22 10 EA;Open cam shaft angle at quantity control valve;Open cam shaft angle at quantity control valve;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ángulo de apertura de la válvula de la bomba de alta presión;°;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:10EB;7E0;Motor;DID;10EB;22 10 EB;Crankshaft rotation angle when closing the quantity control valve;Crankshaft rotation angle when closing the quantity control valve;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ángulo de cierre de la válvula de la bomba de alta presión;°;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:10EC;7E0;Motor;DID;10EC;22 10 EC;Valve timing, the difference between the, actual and the set angle;Valve timing, the difference between the, actual and the set angle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Diferencia entre la distribución real y la pedida;°;X / 64 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1124;7E0;Motor;DID;1124;22 11 24;Velocidad del árbol de levas;Camshaft speed;Vueltas por minuto del árbol de levas, que abre y cierra las válvulas. Gira justo a la mitad que el cigüeñal: si se aparta de esa mitad, falla la distribución o un sensor.;1/min;X * 2500 / 10000;2;0;4000;verificado en tu coche;sí;obdb_vag;;;;;Es la mitad de las revoluciones del motor, como debe ser en un motor de cuatro tiempos.
+7E0:DID:1125;7E0;Motor;DID;1125;22 11 25;Camshaft adaptation, intake bank 1, phase position;Camshaft adaptation, intake bank 1, phase position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación del árbol de levas de admisión;°;X / 50 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1128;7E0;Motor;DID;1128;22 11 28;Camshaft adaptation, exhaust bank 1, phase position;Camshaft adaptation, exhaust bank 1, phase position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación del árbol de levas de escape;°;X / 50 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:112A;7E0;Motor;DID;112A;22 11 2A;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1130;7E0;Motor;DID;1130;22 11 30;Coolant fan 1, commanded duty;Coolant fan 1, commanded duty;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1130;7E0;Motor;DID;1130;22 11 30;Coolant fan 1, commanded duty;Coolant fan 1, commanded duty;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ventilador del radiador;%;X * 100 / 10000 (con signo);baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:1135;7E0;Motor;DID;1135;22 11 35;Coolant temperature at radiator outlet;Coolant temperature at radiator outlet;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1136;7E0;Motor;DID;1136;22 11 36;Height correction;Height correction;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1139;7E0;Motor;DID;1139;22 11 39;Mean injection quantity;Mean injection quantity;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:113A;7E0;Motor;DID;113A;22 11 3A;Long term throttle adaptation to MAF sensor;Long term throttle adaptation to MAF sensor;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1136;7E0;Motor;DID;1136;22 11 36;Height correction;Height correction;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Corrección por altitud;sin unidad;X * 6.10348e-05;baja;Fórmula de otros coches del grupo. Sube y baja con la presión atmosférica, pero no se conoce su definición exacta.
+7E0:DID:1139;7E0;Motor;DID;1139;22 11 39;Mean injection quantity;Mean injection quantity;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Cantidad media inyectada;sin unidad;X / 100 (con signo);baja;Fórmula de otros coches del grupo. Apenas cambia con la carga del motor y no se conoce la unidad.
+7E0:DID:113A;7E0;Motor;DID;113A;22 11 3A;Long term throttle adaptation to MAF sensor;Long term throttle adaptation to MAF sensor;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación de la mariposa;%;X * 78123 / 3.2767e+08 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:113F;7E0;Motor;DID;113F;22 11 3F;Consumo instantáneo (L/h);Fuel Rate;Litros por hora que está inyectando el motor ahora mismo según su centralita.;L/h;X / 100;2;0;60;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:1145;7E0;Motor;DID;1145;22 11 45;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1146;7E0;Motor;DID;1146;22 11 46;Misfires total;Misfires total;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1147;7E0;Motor;DID;1147;22 11 47;Misfires / 1000 revolutions, cylinder 1;Misfires / 1000 revolutions, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1148;7E0;Motor;DID;1148;22 11 48;Misfires / 1000 revolutions, cylinder 3;Misfires / 1000 revolutions, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1146;7E0;Motor;DID;1146;22 11 46;Misfires total;Misfires total;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Fallos de encendido, total;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
+7E0:DID:1147;7E0;Motor;DID;1147;22 11 47;Misfires / 1000 revolutions, cylinder 1;Misfires / 1000 revolutions, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Fallos de encendido por 1000 vueltas, cilindro 1;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
+7E0:DID:1148;7E0;Motor;DID;1148;22 11 48;Misfires / 1000 revolutions, cylinder 3;Misfires / 1000 revolutions, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Fallos de encendido por 1000 vueltas, cilindro 3;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
 7E0:DID:1149;7E0;Motor;DID;1149;22 11 49;Misfires / 1000 revolutions, cylinder 4;Misfires / 1000 revolutions, cylinder 4;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:114F;7E0;Motor;DID;114F;22 11 4F;Misfires, cylinder 1;Misfires, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:1150;7E0;Motor;DID;1150;22 11 50;Misfires, cylinder 3;Misfires, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
@@ -160,7 +160,7 @@
 7E0:DID:115E;7E0;Motor;DID;115E;22 11 5E;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:115F;7E0;Motor;DID;115F;22 11 5F;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1160;7E0;Motor;DID;1160;22 11 60;Odometer, high resolution;Odometer, high resolution;;;;4;;;responde, identificación probable;sí;docs/COVERAGE.md;Contador de distancia del motor en metros;km;X / 1000;alta;"Avanza lo mismo que el cuentakilómetros, pero marca un total menor; 3 lecturas"
-7E0:DID:1161;7E0;Motor;DID;1161;22 11 61;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:1161;7E0;Motor;DID;1161;22 11 61;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Ralentí pedido;1/min;X / 2 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:118D;7E0;Motor;DID;118D;22 11 8D;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:118E;7E0;Motor;DID;118E;22 11 8E;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:118F;7E0;Motor;DID;118F;22 11 8F;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -168,29 +168,29 @@
 7E0:DID:1191;7E0;Motor;DID;1191;22 11 91;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1199;7E0;Motor;DID;1199;22 11 99;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:11A3;7E0;Motor;DID;11A3;22 11 A3;Ea888b boost pressure regulator, commanded;Ea888b boost pressure regulator, commanded;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11A4;7E0;Motor;DID;11A4;22 11 A4;Fuel pump, commanded duty;Fuel pump, commanded duty;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11AC;7E0;Motor;DID;11AC;22 11 AC;Mass air flow through throttle;Mass air flow through throttle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11AD;7E0;Motor;DID;11AD;22 11 AD;Mass air flow, commanded;Mass air flow, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:11A4;7E0;Motor;DID;11A4;22 11 A4;Fuel pump, commanded duty;Fuel pump, commanded duty;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Activación de la bomba de gasolina;%;X * 0.00152587;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11AC;7E0;Motor;DID;11AC;22 11 AC;Mass air flow through throttle;Mass air flow through throttle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Caudal de aire por la mariposa;sin unidad;X / 10;baja;Fórmula de otros coches del grupo. Cuadra en kg/h con el aire calculado a partir del consumo, pero no hay una medida directa.
+7E0:DID:11AD;7E0;Motor;DID;11AD;22 11 AD;Mass air flow, commanded;Mass air flow, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Caudal de aire pedido;sin unidad;X / 10;baja;Fórmula de otros coches del grupo. Cuadra en kg/h con el aire calculado a partir del consumo, pero no hay una medida directa.
 7E0:DID:11B7;7E0;Motor;DID;11B7;22 11 B7;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:11B8;7E0;Motor;DID;11B8;22 11 B8;Air leakage;Air leakage;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11B9;7E0;Motor;DID;11B9;22 11 B9;Oil pressure valve switch, control;Oil pressure valve switch, control;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:11B8;7E0;Motor;DID;11B8;22 11 B8;Air leakage;Air leakage;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Fugas de aire;sin unidad;X / 10;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11B9;7E0;Motor;DID;11B9;22 11 B9;Oil pressure valve switch, control;Oil pressure valve switch, control;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Mando de la válvula de presión de aceite;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
 7E0:DID:11BA;7E0;Motor;DID;11BA;22 11 BA;Nivel de aceite;Oil Level;Nivel de aceite del cárter medido por el sensor del motor. Solo existe si el motor lleva sensor de nivel.;cm;X / 2500;2;0;26.2;verificado en tu coche;sí;obdb;;;;;
-7E0:DID:11BB;7E0;Motor;DID;11BB;22 11 BB;Oil level, critical;Oil level, critical;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:11BB;7E0;Motor;DID;11BB;22 11 BB;Oil level, critical;Oil level, critical;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Nivel de aceite crítico;cm;X / 2500;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:11BD;7E0;Motor;DID;11BD;22 11 BD;Temperatura del aceite;Engine Oil Temperature;Temperatura del aceite del motor medida por la centralita. Tarda más que el refrigerante en calentarse: conviene no exigir al motor hasta que suba.;°C;X / 10 - 273.1;2;-40;160;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:11BE;7E0;Motor;DID;11BE;22 11 BE;Oil temperature variant, raw;Oil temperature variant, raw;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:11C0;7E0;Motor;DID;11C0;22 11 C0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:11C2;7E0;Motor;DID;11C2;22 11 C2;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:11C6;7E0;Motor;DID;11C6;22 11 C6;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:11CA;7E0;Motor;DID;11CA;22 11 CA;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:11CE;7E0;Motor;DID;11CE;22 11 CE;Low fuel pressure, commanded;Low fuel pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11CF;7E0;Motor;DID;11CF;22 11 CF;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:11CE;7E0;Motor;DID;11CE;22 11 CE;Low fuel pressure, commanded;Low fuel pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Presión de gasolina pedida en baja;kPa;X / 10;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11CF;7E0;Motor;DID;11CF;22 11 CF;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Presión en el servofreno;sin unidad;X * 19531 / 500000;baja;Fórmula de otros coches del grupo. Sumada al vacío del servofreno (1490) da la presión atmosférica, pero ninguna de las dos está comprobada por separado.
 7E0:DID:11D1;7E0;Motor;DID;11D1;22 11 D1;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:11D2;7E0;Motor;DID;11D2;22 11 D2;High pressure control, adaptation;High pressure control, adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11D5;7E0;Motor;DID;11D5;22 11 D5;High fuel pressure, regulation error;High fuel pressure, regulation error;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11D7;7E0;Motor;DID;11D7;22 11 D7;High fuel pressure, commanded;High fuel pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11DC;7E0;Motor;DID;11DC;22 11 DC;Intake manifold pressure raw value;Intake manifold pressure raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11DD;7E0;Motor;DID;11DD;22 11 DD;Intake manifold pressure, commanded;Intake manifold pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:11E0;7E0;Motor;DID;11E0;22 11 E0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:11D2;7E0;Motor;DID;11D2;22 11 D2;High pressure control, adaptation;High pressure control, adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación de la alta presión de gasolina;sin unidad;X / 2000 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11D5;7E0;Motor;DID;11D5;22 11 D5;High fuel pressure, regulation error;High fuel pressure, regulation error;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Error de regulación de la alta presión de gasolina;sin unidad;X / 2000 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11D7;7E0;Motor;DID;11D7;22 11 D7;High fuel pressure, commanded;High fuel pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Presión de gasolina pedida en la rampa;sin unidad;X / 2000;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11DC;7E0;Motor;DID;11DC;22 11 DC;Intake manifold pressure raw value;Intake manifold pressure raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Presión del colector (sin filtrar);sin unidad;X * 5 / 64;baja;"Fórmula de otros coches del grupo. No coincide siempre con la presión del colector estándar; cambia muy rápido y faltan lecturas simultáneas."
+7E0:DID:11DD;7E0;Motor;DID;11DD;22 11 DD;Intake manifold pressure, commanded;Intake manifold pressure, commanded;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Presión del colector pedida;sin unidad;X * 5 / 64;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:11E0;7E0;Motor;DID;11E0;22 11 E0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Par pedido al cigüeñal;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:11E6;7E0;Motor;DID;11E6;22 11 E6;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:11F0;7E0;Motor;DID;11F0;22 11 F0;Presión de sobrealimentación real;Actual Boost Pressure (absolute);"Presión absoluta en la admisión después del turbo. Al ralentí ronda la presión atmosférica (unos 100 kPa); lo que pase de ahí es lo que sopla el turbo.";kPa;X / 128;2;0;300;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:11F1;7E0;Motor;DID;11F1;22 11 F1;Transmission input shaft speed;Transmission input shaft speed;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
@@ -199,23 +199,23 @@
 7E0:DID:1201;7E0;Motor;DID;1201;22 12 01;Ea888b boost pressure control, adaptation value 2;Ea888b boost pressure control, adaptation value 2;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:1202;7E0;Motor;DID;1202;22 12 02;Ea888b boost pressure control, adaptation value 3;Ea888b boost pressure control, adaptation value 3;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:120D;7E0;Motor;DID;120D;22 12 0D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:120E;7E0;Motor;DID;120E;22 12 0E;Knock sensor, cylinder 1;Knock sensor, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:120F;7E0;Motor;DID;120F;22 12 0F;Knock sensor, cylinder 3;Knock sensor, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:120E;7E0;Motor;DID;120E;22 12 0E;Knock sensor, cylinder 1;Knock sensor, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Sensor de picado, cilindro 1;V;X * 0.00484899;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:120F;7E0;Motor;DID;120F;22 12 0F;Knock sensor, cylinder 3;Knock sensor, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Sensor de picado, cilindro 3;V;X * 0.00484899;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1210;7E0;Motor;DID;1210;22 12 10;Knock sensor, cylinder 4;Knock sensor, cylinder 4;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1216;7E0;Motor;DID;1216;22 12 16;Relative load value;Relative load value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1216;7E0;Motor;DID;1216;22 12 16;Relative load value;Relative load value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Carga relativa del motor;sin unidad;X * 0.0234403;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1219;7E0;Motor;DID;1219;22 12 19;Boost regulation duty, commanded value;Boost regulation duty, commanded value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:121C;7E0;Motor;DID;121C;22 12 1C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:121C;7E0;Motor;DID;121C;22 12 1C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Llenado de aire;%;X * 11719 / 500000;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1221;7E0;Motor;DID;1221;22 12 21;Accelerator pedal sensor 1;Accelerator pedal sensor 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1222;7E0;Motor;DID;1222;22 12 22;Torque loss adaptation, A/C compressor + gear engaged;Torque loss adaptation, A/C compressor + gear engaged;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1223;7E0;Motor;DID;1223;22 12 23;Torque loss adaptation, A/C compressor;Torque loss adaptation, A/C compressor;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1224;7E0;Motor;DID;1224;22 12 24;Torque loss adaptation, gear engaged;Torque loss adaptation, gear engaged;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1225;7E0;Motor;DID;1225;22 12 25;Torque loss adaptation at idle;Torque loss adaptation at idle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1222;7E0;Motor;DID;1222;22 12 22;Torque loss adaptation, A/C compressor + gear engaged;Torque loss adaptation, A/C compressor + gear engaged;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Pérdida de par con aire acondicionado y marcha;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
+7E0:DID:1223;7E0;Motor;DID;1223;22 12 23;Torque loss adaptation, A/C compressor;Torque loss adaptation, A/C compressor;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Pérdida de par con aire acondicionado;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1224;7E0;Motor;DID;1224;22 12 24;Torque loss adaptation, gear engaged;Torque loss adaptation, gear engaged;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Pérdida de par con marcha;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
+7E0:DID:1225;7E0;Motor;DID;1225;22 12 25;Torque loss adaptation at idle;Torque loss adaptation at idle;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Pérdida de par al ralentí;Nm;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:122C;7E0;Motor;DID;122C;22 12 2C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:122D;7E0;Motor;DID;122D;22 12 2D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:122E;7E0;Motor;DID;122E;22 12 2E;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:122F;7E0;Motor;DID;122F;22 12 2F;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1230;7E0;Motor;DID;1230;22 12 30;Maximum oil level for the service interval;Maximum oil level for the service interval;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1231;7E0;Motor;DID;1231;22 12 31;Minimum oil level for the service interval;Minimum oil level for the service interval;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1230;7E0;Motor;DID;1230;22 12 30;Maximum oil level for the service interval;Maximum oil level for the service interval;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Nivel máximo de aceite del intervalo de servicio;mm;X / 250;baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
+7E0:DID:1231;7E0;Motor;DID;1231;22 12 31;Minimum oil level for the service interval;Minimum oil level for the service interval;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Nivel mínimo de aceite del intervalo de servicio;mm;X / 250;baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:123A;7E0;Motor;DID;123A;22 12 3A;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:123B;7E0;Motor;DID;123B;22 12 3B;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1248;7E0;Motor;DID;1248;22 12 48;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -225,18 +225,18 @@
 7E0:DID:126B;7E0;Motor;DID;126B;22 12 6B;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:126C;7E0;Motor;DID;126C;22 12 6C;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:126F;7E0;Motor;DID;126F;22 12 6F;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:127B;7E0;Motor;DID;127B;22 12 7B;Camshaft adjustment, exhaust, activation;Camshaft adjustment, exhaust, activation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:127D;7E0;Motor;DID;127D;22 12 7D;Variable valve timing, intake, bank 1, switch on;Variable valve timing, intake, bank 1, switch on;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1282;7E0;Motor;DID;1282;22 12 82;Exhaust gas temperature before catalyst;Exhaust gas temperature before catalyst;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:127B;7E0;Motor;DID;127B;22 12 7B;Camshaft adjustment, exhaust, activation;Camshaft adjustment, exhaust, activation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Regulación de la distribución de admisión;%;X * 0.00305175;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero otros coches usan este código para el escape con la mitad de escala.
+7E0:DID:127D;7E0;Motor;DID;127D;22 12 7D;Variable valve timing, intake, bank 1, switch on;Variable valve timing, intake, bank 1, switch on;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Activación de la distribución de admisión;%;X * 0.00305175;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1282;7E0;Motor;DID;1282;22 12 82;Exhaust gas temperature before catalyst;Exhaust gas temperature before catalyst;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Temperatura de escape antes del catalizador;°C;X / 50 - 193.93;baja;Fórmula de otros coches del grupo. Lee bastante por debajo de la temperatura del catalizador, sin lecturas simultáneas.
 7E0:DID:128A;7E0;Motor;DID;128A;22 12 8A;Fuel temperature;Fuel temperature;;;;1;;;responde, identificación probable;sí;docs/COVERAGE.md;Temperatura del combustible;°C;X * 0.75 - 48;media;"Valores posibles con esta fórmula, pero sin una señal con la que comparar; 3 lecturas"
-7E0:DID:128C;7E0;Motor;DID;128C;22 12 8C;Avg. injection time;Avg. injection time;;;;4;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:128C;7E0;Motor;DID;128C;22 12 8C;Avg. injection time;Avg. injection time;;;;4;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Tiempo medio de inyección;ms;X / 2500;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1291;7E0;Motor;DID;1291;22 12 91;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1295;7E0;Motor;DID;1295;22 12 95;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12A0;7E0;Motor;DID;12A0;22 12 A0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12A1;7E0;Motor;DID;12A1;22 12 A1;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12A2;7E0;Motor;DID;12A2;22 12 A2;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12A4;7E0;Motor;DID;12A4;22 12 A4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:12B0;7E0;Motor;DID;12B0;22 12 B0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:12B0;7E0;Motor;DID;12B0;22 12 B0;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Aceleración;m/s²;X * 10 / 10000 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:12B7;7E0;Motor;DID;12B7;22 12 B7;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12B8;7E0;Motor;DID;12B8;22 12 B8;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:12BD;7E0;Motor;DID;12BD;22 12 BD;;;;;;3;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -266,11 +266,11 @@
 7E0:DID:1338;7E0;Motor;DID;1338;22 13 38;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:133F;7E0;Motor;DID;133F;22 13 3F;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1340;7E0;Motor;DID;1340;22 13 40;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1341;7E0;Motor;DID;1341;22 13 41;Camshaft end position;Camshaft end position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:136C;7E0;Motor;DID;136C;22 13 6C;Camshaft adjustment, exhaust bank 1, actual value;Camshaft adjustment, exhaust bank 1, actual value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:136E;7E0;Motor;DID;136E;22 13 6E;Camshaft adjustment, intake bank 1, actual value;Camshaft adjustment, intake bank 1, actual value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1371;7E0;Motor;DID;1371;22 13 71;Camshaft adjustment, exhaust bank 1, specified value;Camshaft adjustment, exhaust bank 1, specified value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1373;7E0;Motor;DID;1373;22 13 73;Camshaft adjustment, intake bank 1, specified value;Camshaft adjustment, intake bank 1, specified value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1341;7E0;Motor;DID;1341;22 13 41;Camshaft end position;Camshaft end position;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Posición final del árbol de levas;°;X / 5 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:136C;7E0;Motor;DID;136C;22 13 6C;Camshaft adjustment, exhaust bank 1, actual value;Camshaft adjustment, exhaust bank 1, actual value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ajuste del árbol de levas de escape, real;°;X / 125 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:136E;7E0;Motor;DID;136E;22 13 6E;Camshaft adjustment, intake bank 1, actual value;Camshaft adjustment, intake bank 1, actual value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ajuste del árbol de levas de admisión, real;°;X / 125 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1371;7E0;Motor;DID;1371;22 13 71;Camshaft adjustment, exhaust bank 1, specified value;Camshaft adjustment, exhaust bank 1, specified value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ajuste del árbol de levas de escape, pedido;°;X / 125 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1373;7E0;Motor;DID;1373;22 13 73;Camshaft adjustment, intake bank 1, specified value;Camshaft adjustment, intake bank 1, specified value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Ajuste del árbol de levas de admisión, pedido;°;X / 125 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:137B;7E0;Motor;DID;137B;22 13 7B;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:137C;7E0;Motor;DID;137C;22 13 7C;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1394;7E0;Motor;DID;1394;22 13 94;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -288,7 +288,7 @@
 7E0:DID:1477;7E0;Motor;DID;1477;22 14 77;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1480;7E0;Motor;DID;1480;22 14 80;;;;;;3;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1481;7E0;Motor;DID;1481;22 14 81;;;;;;3;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1490;7E0;Motor;DID;1490;22 14 90;Brake booster, actual vacuum;Brake booster, actual vacuum;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1490;7E0;Motor;DID;1490;22 14 90;Brake booster, actual vacuum;Brake booster, actual vacuum;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Vacío del servofreno;sin unidad;X * 39063 / 1e+06;baja;Fórmula de otros coches del grupo. Sumado a la presión en el servofreno (11CF) da la presión atmosférica, pero ninguna de las dos está comprobada por separado.
 7E0:DID:14AF;7E0;Motor;DID;14AF;22 14 AF;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:14B4;7E0;Motor;DID;14B4;22 14 B4;Nivel de combustible (litros);Fuel Level Input;Otra lectura en litros del aforador del depósito que publica la centralita del motor. Debería coincidir con «Combustible en el depósito».;L;X / 100;2;0;80;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:14CB;7E0;Motor;DID;14CB;22 14 CB;Marcha engranada;Engaged Gear;Marcha que la centralita del motor cree que llevas metida. 0 suele ser punto muerto y 255 significa que no tiene el dato.;marcha;X;1;0;255;verificado en tu coche;sí;obdb;;;;;
@@ -298,21 +298,21 @@
 7E0:DID:14D3;7E0;Motor;DID;14D3;22 14 D3;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:14D4;7E0;Motor;DID;14D4;22 14 D4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:14F9;7E0;Motor;DID;14F9;22 14 F9;Main catalyst aging factor;Main catalyst aging factor;;;;1;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1507;7E0;Motor;DID;1507;22 15 07;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:1507;7E0;Motor;DID;1507;22 15 07;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Capacidad de oxígeno del catalizador, medida;sin unidad;X * 1000 / 10000;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1509;7E0;Motor;DID;1509;22 15 09;Ambient air pressure;Ambient air pressure;;;;;;;sin comprobar;no;docs/COVERAGE.md;;;;;
 7E0:DID:150C;7E0;Motor;DID;150C;22 15 0C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:150D;7E0;Motor;DID;150D;22 15 0D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1510;7E0;Motor;DID;1510;22 15 10;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1511;7E0;Motor;DID;1511;22 15 11;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1512;7E0;Motor;DID;1512;22 15 12;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1513;7E0;Motor;DID;1513;22 15 13;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:1511;7E0;Motor;DID;1511;22 15 11;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;Refrigerante, valor máximo;°C;X * 3 / 4 - 48;baja;Fórmula de otros coches del grupo. Sigue al refrigerante, pero a la vez difiere hasta 4 °C por arriba y por abajo, así que no es la misma medida.
+7E0:DID:1512;7E0;Motor;DID;1512;22 15 12;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;Refrigerante, valor mínimo;°C;X * 3 / 4 - 48;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1513;7E0;Motor;DID;1513;22 15 13;Temperatura del refrigerante (precisa);Coolant temperature linear;La misma temperatura del refrigerante que el dato estándar, pero con decimales. Sirve para ver cambios pequeños que el dato estándar redondea.;°C;X * 29297 / 1e+07 - 48;2;-48;143.9978;verificado en tu coche;sí;obdb_vag;;;;;Coincide con la temperatura del refrigerante estándar, en frío y en caliente.
 7E0:DID:1514;7E0;Motor;DID;1514;22 15 14;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1518;7E0;Motor;DID;1518;22 15 18;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1558;7E0;Motor;DID;1558;22 15 58;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1578;7E0;Motor;DID;1578;22 15 78;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1588;7E0;Motor;DID;1588;22 15 88;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1595;7E0;Motor;DID;1595;22 15 95;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:159F;7E0;Motor;DID;159F;22 15 9F;High fuel pressure, actual;High fuel pressure, actual;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:159F;7E0;Motor;DID;159F;22 15 9F;Presión real de la gasolina en la rampa;High fuel pressure, actual;"Presión con la que la gasolina llega a los inyectores. Sube con la carga; si se queda baja al acelerar, puede fallar la bomba de alta presión.";MPa;X / 2000;2;0;32.7675;verificado en tu coche;sí;obdb_vag;;;;;Coincide con la presión de la rampa del dato estándar, a baja y a alta presión.
 7E0:DID:15A4;7E0;Motor;DID;15A4;22 15 A4;Nivel de aceite (estático);Oil Level, Static Measured;Nivel de aceite medido con el motor parado, que es la medida más fiable del sensor de nivel.;mm;X / 250;2;0;262.14;verificado en tu coche;sí;obdb;;;;;
 7E0:DID:15A6;7E0;Motor;DID;15A6;22 15 A6;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:15A7;7E0;Motor;DID;15A7;22 15 A7;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -323,17 +323,17 @@
 7E0:DID:15B2;7E0;Motor;DID;15B2;22 15 B2;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:15B4;7E0;Motor;DID;15B4;22 15 B4;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:15B5;7E0;Motor;DID;15B5;22 15 B5;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:15B7;7E0;Motor;DID;15B7;22 15 B7;Engine oil sump temperature;Engine oil sump temperature;;;;2;;;responde, identificación probable;sí;docs/COVERAGE.md;Temperatura del aceite en el cárter;°C;X / 10 - 273.15;alta;"A 0,1 °C de la temperatura del aceite (7E0:DID:11BD) leída 2 s antes; las otras 2 lecturas son coherentes"
-7E0:DID:15B8;7E0;Motor;DID;15B8;22 15 B8;Diesel particulate filter diff pressure: dynamic offset;Diesel particulate filter diff pressure: dynamic offset;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:15B9;7E0;Motor;DID;15B9;22 15 B9;Oil level, average dynamic value;Oil level, average dynamic value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:15B7;7E0;Motor;DID;15B7;22 15 B7;Temperatura del aceite en el cárter;Oil sump temperature;Temperatura del aceite en el cárter, donde se recoge antes de volver al motor. En el calentamiento puede ir unos grados distinta de la otra temperatura del aceite.;°C;X / 10 - 273.1;2;-60;200;verificado en tu coche;sí;obdb_vag;;;;;Coincide con la temperatura del aceite que la app ya conocía.
+7E0:DID:15B8;7E0;Motor;DID;15B8;22 15 B8;Diesel particulate filter diff pressure: dynamic offset;Diesel particulate filter diff pressure: dynamic offset;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Nivel de aceite, último valor dinámico;mm;X / 250;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:15B9;7E0;Motor;DID;15B9;22 15 B9;Oil level, average dynamic value;Oil level, average dynamic value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Nivel de aceite, media dinámica;mm;X / 250;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:15BA;7E0;Motor;DID;15BA;22 15 BA;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:15C0;7E0;Motor;DID;15C0;22 15 C0;Intake air temperature in intake manifold raw value;Intake air temperature in intake manifold raw value;;;;1;;;responde, identificación probable;sí;docs/COVERAGE.md;Temperatura del aire en el colector;°C;X * 0.75 - 48;alta;Sigue al PID 0F con 1 °C de diferencia como mucho en 3 lecturas
+7E0:DID:15C0;7E0;Motor;DID;15C0;22 15 C0;Temperatura del aire en el colector;Intake air temperature in intake manifold raw value;Temperatura del aire en el colector de admisión, justo antes de entrar en los cilindros. Cuanto más frío, más oxígeno y mejor rendimiento.;°C;X * 0.75 - 48;1;-48;143.25;verificado en tu coche;sí;obdb_vag;;;;;Coincide con la temperatura del aire de admisión estándar.
 7E0:DID:15C1;7E0;Motor;DID;15C1;22 15 C1;Intake air temperature before throttle valve, raw value;Intake air temperature before throttle valve, raw value;;;;1;;;responde, identificación probable;sí;docs/COVERAGE.md;Temperatura del aire antes de la mariposa;°C;X * 0.75 - 48;alta;Sigue al PID 0F con 3 °C de diferencia como mucho en 3 lecturas
 7E0:DID:15CD;7E0;Motor;DID;15CD;22 15 CD;Coolant temperature at radiator outlet v.1;Coolant temperature at radiator outlet v.1;;;;2;;;responde, identificación probable;sí;docs/COVERAGE.md;Temperatura del refrigerante a la salida del radiador;°C;X / 10 - 273.15;media;"Valores posibles con esta fórmula, pero sin una señal con la que comparar; 3 lecturas"
-7E0:DID:15CF;7E0;Motor;DID;15CF;22 15 CF;Longitudinal acceleration, raw value;Longitudinal acceleration, raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:15D1;7E0;Motor;DID;15D1;22 15 D1;Lateral acceleration, raw value;Lateral acceleration, raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:15CF;7E0;Motor;DID;15CF;22 15 CF;Longitudinal acceleration, raw value;Longitudinal acceleration, raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Aceleración longitudinal (sin filtrar);m/s²;X * 10 / 10000 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:15D1;7E0;Motor;DID;15D1;22 15 D1;Lateral acceleration, raw value;Lateral acceleration, raw value;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Aceleración lateral (sin filtrar);m/s²;X / 100 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:15D2;7E0;Motor;DID;15D2;22 15 D2;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:15D4;7E0;Motor;DID;15D4;22 15 D4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:15D4;7E0;Motor;DID;15D4;22 15 D4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Lambda, valor de salida;sin unidad;X * 199997 / 6.5535e+09;baja;Fórmula de otros coches del grupo. Está siempre cerca del lambda pedido, pero este no se ha movido de 1 en las lecturas comparadas.
 7E0:DID:15D5;7E0;Motor;DID;15D5;22 15 D5;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:15D6;7E0;Motor;DID;15D6;22 15 D6;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:15DA;7E0;Motor;DID;15DA;22 15 DA;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -366,10 +366,10 @@
 7E0:DID:162B;7E0;Motor;DID;162B;22 16 2B;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:162C;7E0;Motor;DID;162C;22 16 2C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:162D;7E0;Motor;DID;162D;22 16 2D;Fuel temperature read, raw;Fuel temperature read, raw;;;;4;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1633;7E0;Motor;DID;1633;22 16 33;Longitudinal acceleration;Longitudinal acceleration;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1633;7E0;Motor;DID;1633;22 16 33;Longitudinal acceleration;Longitudinal acceleration;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Aceleración longitudinal;m/s²;X / 1000 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:163A;7E0;Motor;DID;163A;22 16 3A;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1641;7E0;Motor;DID;1641;22 16 41;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1644;7E0;Motor;DID;1644;22 16 44;Lateral acceleration;Lateral acceleration;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1644;7E0;Motor;DID;1644;22 16 44;Lateral acceleration;Lateral acceleration;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Aceleración lateral;m/s²;X / 100 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1688;7E0;Motor;DID;1688;22 16 88;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:16A2;7E0;Motor;DID;16A2;22 16 A2;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:16A4;7E0;Motor;DID;16A4;22 16 A4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -394,34 +394,34 @@
 7E0:DID:16E3;7E0;Motor;DID;16E3;22 16 E3;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:16E4;7E0;Motor;DID;16E4;22 16 E4;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:16E5;7E0;Motor;DID;16E5;22 16 E5;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:16EC;7E0;Motor;DID;16EC;22 16 EC;Charge pressure regulator, lower threshold adaptation;Charge pressure regulator, lower threshold adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:16ED;7E0;Motor;DID;16ED;22 16 ED;Charge pressure regulator, upper threshold adaptation;Charge pressure regulator, upper threshold adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:16EC;7E0;Motor;DID;16EC;22 16 EC;Charge pressure regulator, lower threshold adaptation;Charge pressure regulator, lower threshold adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación del turbo, umbral inferior;mV;X / 5 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:16ED;7E0;Motor;DID;16ED;22 16 ED;Charge pressure regulator, upper threshold adaptation;Charge pressure regulator, upper threshold adaptation;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Adaptación del turbo, umbral superior;mV;X / 5 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:16EE;7E0;Motor;DID;16EE;22 16 EE;Boost pressure actuator, commanded duty;Boost pressure actuator, commanded duty;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:16F5;7E0;Motor;DID;16F5;22 16 F5;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:16F6;7E0;Motor;DID;16F6;22 16 F6;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1700;7E0;Motor;DID;1700;22 17 00;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1704;7E0;Motor;DID;1704;22 17 04;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1715;7E0;Motor;DID;1715;22 17 15;Early ignition counter, total, cylinder 1;Early ignition counter, total, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1716;7E0;Motor;DID;1716;22 17 16;Early ignition counter, total, cylinder 3;Early ignition counter, total, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1715;7E0;Motor;DID;1715;22 17 15;Early ignition counter, total, cylinder 1;Early ignition counter, total, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Encendidos anticipados desde siempre, cilindro 1;sin unidad;X;baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
+7E0:DID:1716;7E0;Motor;DID;1716;22 17 16;Early ignition counter, total, cylinder 3;Early ignition counter, total, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Encendidos anticipados desde siempre, cilindro 3;sin unidad;X;baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:1717;7E0;Motor;DID;1717;22 17 17;Early ignition counter, total, cylinder 4;Early ignition counter, total, cylinder 4;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:171A;7E0;Motor;DID;171A;22 17 1A;Basic correction factor:, cylinder 1, filtered;Basic correction factor:, cylinder 1, filtered;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:171B;7E0;Motor;DID;171B;22 17 1B;Basic correction factor:, cylinder 3, filtered;Basic correction factor:, cylinder 3, filtered;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:171A;7E0;Motor;DID;171A;22 17 1A;Basic correction factor:, cylinder 1, filtered;Basic correction factor:, cylinder 1, filtered;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Corrección básica de mezcla, cilindro 1;sin unidad;X * 7999 / 6.5535e+07;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:171B;7E0;Motor;DID;171B;22 17 1B;Basic correction factor:, cylinder 3, filtered;Basic correction factor:, cylinder 3, filtered;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Corrección básica de mezcla, cilindro 3;sin unidad;X * 7999 / 6.5535e+07;baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:171C;7E0;Motor;DID;171C;22 17 1C;Basic correction factor:, cylinder 4, filtered;Basic correction factor:, cylinder 4, filtered;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1722;7E0;Motor;DID;1722;22 17 22;Early ignition counter, cylinder 1;Early ignition counter, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1723;7E0;Motor;DID;1723;22 17 23;Early ignition counter, cylinder 3;Early ignition counter, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1722;7E0;Motor;DID;1722;22 17 22;Early ignition counter, cylinder 1;Early ignition counter, cylinder 1;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Encendidos anticipados, cilindro 1;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
+7E0:DID:1723;7E0;Motor;DID;1723;22 17 23;Early ignition counter, cylinder 3;Early ignition counter, cylinder 3;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Encendidos anticipados, cilindro 3;sin unidad;X;baja;Fórmula de otros coches del grupo. Siempre ha dado cero, así que no se puede comprobar.
 7E0:DID:1724;7E0;Motor;DID;1724;22 17 24;Early ignition counter, cylinder 4;Early ignition counter, cylinder 4;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 7E0:DID:1734;7E0;Motor;DID;1734;22 17 34;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:173C;7E0;Motor;DID;173C;22 17 3C;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:173D;7E0;Motor;DID;173D;22 17 3D;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:1740;7E0;Motor;DID;1740;22 17 40;Intake camshaft, adaptation sensor tolerance;Intake camshaft, adaptation sensor tolerance;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:1740;7E0;Motor;DID;1740;22 17 40;Intake camshaft, adaptation sensor tolerance;Intake camshaft, adaptation sensor tolerance;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Tolerancia del sensor de levas de admisión;°;X * 0.021973 (con signo);baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:1741;7E0;Motor;DID;1741;22 17 41;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1742;7E0;Motor;DID;1742;22 17 42;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1744;7E0;Motor;DID;1744;22 17 44;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1745;7E0;Motor;DID;1745;22 17 45;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1746;7E0;Motor;DID;1746;22 17 46;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:174A;7E0;Motor;DID;174A;22 17 4A;Exhaust camshaft, adaptation bias;Exhaust camshaft, adaptation bias;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:174B;7E0;Motor;DID;174B;22 17 4B;Intake camshaft, adaptation bias;Intake camshaft, adaptation bias;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
-7E0:DID:1755;7E0;Motor;DID;1755;22 17 55;Exhaust camshaft, adaptation sensor tolerance;Exhaust camshaft, adaptation sensor tolerance;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
+7E0:DID:174A;7E0;Motor;DID;174A;22 17 4A;Exhaust camshaft, adaptation bias;Exhaust camshaft, adaptation bias;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Desviación del árbol de levas de escape;°;X * 0.021973 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:174B;7E0;Motor;DID;174B;22 17 4B;Intake camshaft, adaptation bias;Intake camshaft, adaptation bias;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Desviación del árbol de levas de admisión;°;X * 0.021973 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
+7E0:DID:1755;7E0;Motor;DID;1755;22 17 55;Exhaust camshaft, adaptation sensor tolerance;Exhaust camshaft, adaptation sensor tolerance;;;;2;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;Tolerancia del sensor de levas de escape;°;X * 0.021973 (con signo);baja;Fórmula de otros coches del grupo. No ha cambiado en ningún viaje, así que no se puede comprobar.
 7E0:DID:1756;7E0;Motor;DID;1756;22 17 56;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1757;7E0;Motor;DID;1757;22 17 57;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1761;7E0;Motor;DID;1761;22 17 61;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -429,7 +429,7 @@
 7E0:DID:1763;7E0;Motor;DID;1763;22 17 63;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1777;7E0;Motor;DID;1777;22 17 77;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:1778;7E0;Motor;DID;1778;22 17 78;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
-7E0:DID:177D;7E0;Motor;DID;177D;22 17 7D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
+7E0:DID:177D;7E0;Motor;DID;177D;22 17 7D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;Presión de aceite;kPa;X / 10 (con signo);baja;Fórmula de otros coches del grupo. Los valores son posibles, pero no hay otra señal de este coche con la que compararlos.
 7E0:DID:1807;7E0;Motor;DID;1807;22 18 07;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:181C;7E0;Motor;DID;181C;22 18 1C;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
 7E0:DID:181D;7E0;Motor;DID;181D;22 18 1D;;;;;;2;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -509,16 +509,16 @@
 710:DID:04FD;710;Pasarela;DID;04FD;22 04 FD;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 710:DID:04FE;710;Pasarela;DID;04FE;22 04 FE;;;;;;3;;;responde, significado desconocido;sí;viaje exportado;;;;;
 710:DID:04FF;710;Pasarela;DID;04FF;22 04 FF;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
-710:DID:2A00;710;Pasarela;DID;2A00;22 2A 00;Start/stop battery target voltage;Start/stop battery target voltage;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
+710:DID:2A00;710;Pasarela;DID;2A00;22 2A 00;Start/stop battery target voltage;Start/stop battery target voltage;;;;;;;previsto en la app;no;docs/COVERAGE.md;Tensión objetivo de la batería;V;X / 10 + 10.6;baja;Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor.
 710:DID:2A07;710;Pasarela;DID;2A07;22 2A 07;Tensión de la batería;Battery Voltage;Tensión de la batería de 12 V medida por su sensor. Sube con el motor en marcha porque carga el alternador.;V;X / 1000 + 4;2;4;20;verificado en tu coche;sí;obdb;;;;;
 710:DID:2A09;710;Pasarela;DID;2A09;22 2A 09;Corriente de la batería;Battery Current;Corriente que entra (positiva) o sale (negativa) de la batería de 12 V. Negativa al arrancar o con consumos y el motor parado.;A;X / 1000 (con signo);4;-1000;1000;verificado en tu coche;sí;obdb;;;;;
 710:DID:2A0A;710;Pasarela;DID;2A0A;22 2A 0A;Temperatura de la batería;12V Battery Temperature;Temperatura de la batería de 12 V según su sensor. El frío reduce la capacidad de arranque.;°C;X - 40;1;-40;100;verificado en tu coche;sí;obdb;;;;;
-710:DID:2A0B;710;Pasarela;DID;2A0B;22 2A 0B;Battery temperature;Battery temperature;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
+710:DID:2A0B;710;Pasarela;DID;2A0B;22 2A 0B;Battery temperature;Battery temperature;;;;;;;previsto en la app;no;docs/COVERAGE.md;Temperatura de la batería (sensor);°C;X - 40;baja;Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor.
 710:DID:2A0C;710;Pasarela;DID;2A0C;22 2A 0C;Carga de la batería;Battery Charge Level;Porcentaje de carga de la batería de 12 V que estima su sensor. Con poca carga el start-stop deja de actuar.;%;X;1;0;100;verificado en tu coche;sí;obdb;;;;;
-710:DID:2A0E;710;Pasarela;DID;2A0E;22 2A 0E;Battery internal resistance;Battery internal resistance;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
-710:DID:2A0F;710;Pasarela;DID;2A0F;22 2A 0F;Usable battery charge;Usable battery charge;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
+710:DID:2A0E;710;Pasarela;DID;2A0E;22 2A 0E;Battery internal resistance;Battery internal resistance;;;;;;;previsto en la app;no;docs/COVERAGE.md;Resistencia interna de la batería;mΩ;X * 20 / 100;baja;Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor.
+710:DID:2A0F;710;Pasarela;DID;2A0F;22 2A 0F;Usable battery charge;Usable battery charge;;;;;;;previsto en la app;no;docs/COVERAGE.md;Carga utilizable de la batería;Ah;X;baja;Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor.
 710:DID:2A10;710;Pasarela;DID;2A10;22 2A 10;Tensión en reposo;Battery Voltage at Rest;Tensión de la batería medida tras un rato con el coche parado. Es la mejor pista de su estado de carga.;V;X / 10 + 9;1;9;34.5;verificado en tu coche;sí;obdb;;;;;
-710:DID:2A1C;710;Pasarela;DID;2A1C;22 2A 1C;Generator current;Generator current;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
+710:DID:2A1C;710;Pasarela;DID;2A1C;22 2A 1C;Generator current;Generator current;;;;;;;previsto en la app;no;docs/COVERAGE.md;Corriente del alternador;A;X / 10 + 9;baja;Fórmula de otros coches del grupo. El coche dice que tiene este dato, pero todavía no se ha leído ningún valor.
 710:DID:2A61;710;Pasarela;DID;2A61;22 2A 61;"Start/stop battery total charge; Start/stop battery total discharge";"Start/stop battery total charge; Start/stop battery total discharge";;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 712:DID:1805;712;Dirección asistida;DID;1805;22 18 05;Steering wheel torque sensor 1;Steering wheel torque sensor 1;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 712:DID:1806;712;Dirección asistida;DID;1806;22 18 06;Steering wheel torque sensor 2;Steering wheel torque sensor 2;;;;;;;sin comprobar;no;docs/COVERAGE.md;;;;;
@@ -564,7 +564,7 @@
 714:DID:2201;714;Cuadro de instrumentos;DID;2201;22 22 01;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 714:DID:2203;714;Cuadro de instrumentos;DID;2203;22 22 03;Kilometraje (cuadro);Odometer;Kilómetros totales que guarda el cuadro de instrumentos. Debe coincidir con el cuentakilómetros del salpicadero.;km;X;3;0;16777215;verificado en tu coche;sí;obdb;;;;;
 714:DID:2206;714;Cuadro de instrumentos;DID;2206;22 22 06;Combustible (cuadro);Fuel Level;Litros de combustible según el cuadro de instrumentos. Sirve para compararlo con lo que mide la centralita del motor. Dato sin confirmar en este modelo.;L;X;1;0;80;en la app;no;obdb;;;;;
-714:DID:220C;714;Cuadro de instrumentos;DID;220C;22 22 0C;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
+714:DID:220C;714;Cuadro de instrumentos;DID;220C;22 22 0C;Temperatura exterior (segunda del cuadro);Outside temperature;Otra lectura de la temperatura exterior que guarda el cuadro de instrumentos. Debería ir a la par de la temperatura exterior principal.;°C;X / 2 - 50;1;-50;77.5;verificado en tu coche;sí;obdb_vag;;;;;Coincide con la temperatura exterior del cuadro que la app ya conocía.
 714:DID:2211;714;Cuadro de instrumentos;DID;2211;22 22 11;Charge air pressure;Charge air pressure;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 714:DID:2216;714;Cuadro de instrumentos;DID;2216;22 22 16;;;;;;3;;;responde, identificación probable;sí;viaje exportado;Hora del reloj del cuadro (un byte por hora, minuto y segundo);h:m:s;byte1:byte2:byte3;alta;Avanza al ritmo del tiempo transcurrido, con menos de 1 s de diferencia, en 5 lecturas de 2 viajes
 714:DID:2217;714;Cuadro de instrumentos;DID;2217;22 22 17;;;;;;4;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -614,7 +614,7 @@
 714:DID:22B0;714;Cuadro de instrumentos;DID;22B0;22 22 B0;Fuel level, volume;Fuel level, volume;;;;53;;;responde, nombre sin confirmar;sí;docs/COVERAGE.md;;;;;
 714:DID:22B1;714;Cuadro de instrumentos;DID;22B1;22 22 B1;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 714:DID:22B3;714;Cuadro de instrumentos;DID;22B3;22 22 B3;;;;;;12;;;responde, significado desconocido;sí;viaje exportado;;;;;
-714:DID:22B8;714;Cuadro de instrumentos;DID;22B8;22 22 B8;;;;;;4;;;responde, identificación probable;sí;viaje exportado;Cuentakilómetros en metros;km;X / 1000;alta;Coincide con el cuentakilómetros (714:DID:2203) y con la distancia integrada de la velocidad en 3 lecturas
+714:DID:22B8;714;Cuadro de instrumentos;DID;22B8;22 22 B8;Kilometraje con decimales (cuadro);Odometer, mileage, HR;El mismo cuentakilómetros del cuadro, pero con precisión de metros. Sirve para medir distancias cortas con exactitud.;km;X / 1000;4;0;2000000;verificado en tu coche;sí;obdb_vag;;;;;Avanza con el cuentakilómetros del cuadro y marca el mismo total.
 714:DID:22B9;714;Cuadro de instrumentos;DID;22B9;22 22 B9;;;;;;1;;;responde, significado desconocido;sí;viaje exportado;;;;;
 714:DID:22BA;714;Cuadro de instrumentos;DID;22BA;22 22 BA;;;;;;64;;;responde, significado desconocido;sí;viaje exportado;;;;;
 714:DID:22BB;714;Cuadro de instrumentos;DID;22BB;22 22 BB;;;;;;64;;;responde, significado desconocido;sí;viaje exportado;;;;;
@@ -646,7 +646,7 @@
 746:DID:260C;746;Climatización;DID;260C;22 26 0C;Front left deflector temperature;Front left deflector temperature;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 746:DID:260D;746;Climatización;DID;260D;22 26 0D;Front right deflector temperature;Front right deflector temperature;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 746:DID:2611;746;Climatización;DID;2611;22 26 11;Leg deflector temperature;Leg deflector temperature;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
-746:DID:2612;746;Climatización;DID;2612;22 26 12;Temperatura tras el evaporador;Temperature After Evaporator;Temperatura del aire justo después de enfriarse en el evaporador. Muestra si el aire acondicionado enfría.;°C;X * 0.333 (con signo);1;-42.624;42.291;verificado en tu coche;sí;obdb;;;;;
+746:DID:2612;746;Climatización;DID;2612;22 26 12;Temperatura tras el evaporador;Temperature After Evaporator;Temperatura del aire justo después de enfriarse en el evaporador. Muestra si el aire acondicionado enfría.;°C;X / 10 - 40;2;-40;87.5;verificado en tu coche;sí;obdb;;;;;
 746:DID:2613;746;Climatización;DID;2613;22 26 13;Temperatura del habitáculo;Cabin Temperature;Temperatura del aire dentro del coche según el sensor del climatizador.;°C;X / 10 (con signo);2;-40;90;verificado en tu coche;sí;obdb;;;;;
 746:DID:261E;746;Climatización;DID;261E;22 26 1E;Recirculation flap actual position;Recirculation flap actual position;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;
 746:DID:261F;746;Climatización;DID;261F;22 26 1F;Recirculation flap target position;Recirculation flap target position;;;;;;;previsto en la app;no;docs/COVERAGE.md;;;;;

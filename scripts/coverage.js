@@ -25,6 +25,9 @@ const DOC = path.join(ROOT, 'docs', 'COVERAGE.md');
 const CATALOG_DIR = 'packages/mobile/src/infrastructure';
 const CATALOGS = ['obd_standard_catalog.json', 'obdb_did_catalog.json', 'vag_did_catalog.json'];
 
+/** SPEC 0085: only its confirmed entries are sensors of the app. */
+const CANDIDATES = 'vag_candidate_catalog.json';
+
 const STATUSES = [
   'verified on car',
   'in app',
@@ -211,7 +214,12 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const text = fs.readFileSync(DOC, 'utf8');
   const rows = parseInventory(text);
-  const catalogEntries = CATALOGS.flatMap((f) => readCatalog(f, args.ref));
+  const catalogEntries = [
+    ...CATALOGS.flatMap((f) => readCatalog(f, args.ref)),
+    ...readCatalog(CANDIDATES, args.ref)
+      .filter((e) => e.state === 'confirmed')
+      .map((e) => ({ ...e, kind: 'DID' }))
+  ];
   const problems = validate(rows, catalogEntries);
   const totals = totalsMarkdown(rows);
 

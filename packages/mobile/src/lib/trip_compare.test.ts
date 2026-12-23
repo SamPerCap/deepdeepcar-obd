@@ -141,6 +141,7 @@ describe('compareTrips (SPEC 0087 AC1-AC3)', () => {
 describe('what is compared and how it reads', () => {
   it('leaves out the axes, the fuel level, the pedal and units without a meaning here', () => {
     expect(isComparable({ ref: 'PID:0B', unit: 'kPa' })).toBe(true);
+    expect(isComparable({ ref: 'DID:159F', unit: 'MPa' })).toBe(true);
     expect(isComparable({ ref: 'PID:0C', unit: 'rpm' })).toBe(false);
     expect(isComparable({ ref: 'PID:2F', unit: '%' })).toBe(false);
     expect(isComparable({ ref: 'PID:49', unit: '%' })).toBe(false);

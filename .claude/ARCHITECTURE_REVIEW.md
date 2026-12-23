@@ -65,3 +65,8 @@ Origin: /code-review of SPEC 0065 (2026-12-07), findings skipped on purpose.
 - **Units left in 10 03**: a unit that accepted 10 03 for the protected re-probe keeps its TesterPresent keep-alive until the link drops or the Explorer unmounts (same as SPEC 0057's retry). Fix if the extra 3E traffic shows up in a real trace: dispose the sweep's non-engine handlers after the run.
 - **`did_sweep_chunks` grows**: every run segment (and every «Empezar de cero») appends rows and the bundle exports all of them. Fine for a few runs; prune on rescan if bundles grow.
 - **Discovery vs sweep**: they are mutually exclusive only through the Settings UI (`SettingsScreen` refuses discovery while `useDidSweepStore.running`; the section disables «Explorar» while discovery runs); a future caller of `runDiscovery` elsewhere must keep that rule (both rewrite `discovered_codes`).
+
+### [P2] SPEC 0085-0087 leftovers
+- **Battery test not verified on the car**: thresholds, `AT RV` accuracy and rate, and behaviour after an adapter reset (SPEC 0087 AC11).
+- **Imported fault texts only partly read**: mostly machine translated, no full review of the composed texts (SPEC 0086, «Spanish quality»).
+- **Tables CI cannot rebuild**: `vag_candidate_catalog.json` and the two imported fault tables need a Caruspex checkout; run their scripts by hand after editing the decisions or the overrides.

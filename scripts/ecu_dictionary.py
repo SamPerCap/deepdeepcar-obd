@@ -12,6 +12,8 @@ Usage (from the repo root):
 What earlier runs learnt from trips is kept. Only refs and byte counts are taken, never values.
 
 scripts/ecu_hypotheses.json holds meanings deduced from trip data; they go to their own fields.
+Candidate formulas (SPEC 0085): the confirmed ones count as catalog entries, the probable ones as
+low-confidence hypotheses, the rejected ones are left out.
 
 Writes docs/ecu_codes.json (dictionary keyed UNIT:KIND:CODE), docs/ecu_codes.csv and
 dist/ecu_codes.db (SQLite, table `codes`, not versioned).
@@ -26,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 INFRA = ROOT / 'packages/mobile/src/infrastructure'
 CATALOGS = ['obd_standard_catalog.json', 'obdb_did_catalog.json', 'vag_did_catalog.json']
+CANDIDATES = INFRA / 'vag_candidate_catalog.json'
 HYPOTHESES = ROOT / 'scripts/ecu_hypotheses.json'
 OUT_JSON = ROOT / 'docs/ecu_codes.json'
 OUT_CSV = ROOT / 'docs/ecu_codes.csv'
@@ -77,6 +80,10 @@ def entry(names, unit, kind, code, **values):
     return base
 
 
+def candidates(state):
+    return [e for e in json.loads(CANDIDATES.read_text(encoding='utf-8'))['entries'] if e['state'] == state]
+
+
 def build(names):
     codes = {}
     for file in CATALOGS:
@@ -87,6 +94,12 @@ def build(names):
                 names, unit, e['kind'], e['code'], nombre=e['name'], nombre_en=e['nameEn'], significado=e['summary'],
                 unidad=e['unit'] or 'sin unidad', formula=formula(e['decode']), bytes=(e['decode'] or {}).get('bytes'),
                 minimo=e.get('min'), maximo=e.get('max'), estado='en la app', fuente=e['source'])
+    for e in candidates('confirmed'):
+        unit = e.get('ecu', ENGINE)
+        codes[f"{unit}:DID:{e['code']}"] = entry(
+            names, unit, 'DID', e['code'], nombre=e['name'], nombre_en=e['nameEn'], significado=e['sensor']['summary'],
+            unidad=e['unit'] or 'sin unidad', formula=formula(e['decode']), bytes=e['bytes'], minimo=e['sensor']['min'],
+            maximo=e['sensor']['max'], estado='en la app', fuente='obdb_vag', evidencia=e['reason'])
     text = (ROOT / 'docs/COVERAGE.md').read_text(encoding='utf-8')
     text = text.split('<!-- inventory:start -->')[1].split('<!-- inventory:end -->')[0]
     for line in text.splitlines():
@@ -149,13 +162,18 @@ def main():
     for key, guess in json.loads(HYPOTHESES.read_text(encoding='utf-8')).items():
         if not codes[key]['unidad']:
             codes[key].update(guess, estado='responde, identificación probable')
+    for e in candidates('probable'):
+        found = codes.get(f"{e.get('ecu', ENGINE)}:DID:{e['code']}")
+        if found and not found['unidad'] and not found['hipotesis']:
+            found.update(hipotesis=e['name'], unidad_probable=e['unit'] or 'sin unidad', formula_probable=formula(e['decode']),
+                         confianza='baja', evidencia=f"Fórmula de otros coches del grupo. {e['reason']}")
     codes = dict(sorted(codes.items(), key=lambda kv: (kv[1]['centralita'] != ENGINE, kv[1]['centralita'], kv[1]['tipo'] != 'PID', kv[1]['codigo'])))
 
     doc = {
         'vehiculo': 'Seat Ibiza 6F 1.0 TSI',
         'clave': 'CENTRALITA:TIPO:CODIGO. TIPO: PID (OBD-II, servicio 01), DID (UDS, servicio 22), INFO (servicio 09)',
         'nota': 'unidad null = no confirmada; hipotesis, unidad_probable y formula_probable = deducidas de viajes, sin confirmar; X en formula = entero de los bytes de la respuesta, el más alto primero',
-        'atribucion': 'Parte de los datos: OBDb (github.com/OBDb/Seat-Ibiza), CC BY-SA 4.0',
+        'atribucion': 'Parte de los datos: colaboradores de OBDb (github.com/OBDb), CC BY-SA 4.0. Ver THIRD_PARTY_NOTICES.md',
         'codigos': codes,
     }
     OUT_JSON.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')

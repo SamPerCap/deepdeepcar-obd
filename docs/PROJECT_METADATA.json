@@ -5,14 +5,15 @@
     "version": "0.4.1",
     "status": "Phase 2 — Standalone Android app. 41/42 SPECs completed (Phases 1-4 of the OBD-II Catalog completed 2026-08-17: 70 SAE J1979 PIDs, 95% coverage), 1 active (0017 discovery: RF-HW2 multiframe + RF-HW3 semantic mapping pending), empty backlog. User hardware session 2026-07-30: connection/reconnection/discovery/live reading confirmed (closed 0024, 0036 AC5, 0037 AC5, 0038 AC4). Final catalog: 70 standard OBD-II PIDs (Phases 1-4 completed 2026-08-17), 3 VAG HVAC DIDs.",
     "initialized": "2026-07-02",
-    "updated": "2026-12-10",
+    "updated": "2026-12-23",
     "phase_1_optimization": "COMPLETED"
   },
   "specs": {
-    "total": 42,
-    "completed": 41,
-    "active": 1,
-    "backlog": 0,
+    "total": 88,
+    "completed": 46,
+    "active": 37,
+    "backlog": 5,
+    "counts_note": "Distinct SPEC numbers per folder, counted 2026-12-23. The lists below are not complete after 0043.",
     "completed_list": [
       {
         "number": "0001",
@@ -557,13 +558,13 @@
     "mobile": {
       "tests_unit": 252,
       "tests_integration": 240,
-      "tests_total": 2972,
-      "jest_suites": 225,
-      "coverage_percent": 91.89,
+      "tests_total": 3147,
+      "jest_suites": 238,
+      "coverage_percent": 92.41,
       "status": "passing",
-      "note_latest": "Back-button fix (2026-12-22): mobile = 2972 tests / 225 suites, real jest --coverage: 91.89% stmts, 87.25% branches. Backend not re-run, so code.total_tests and code.jest_suites are not recomputed.",
+      "note_latest": "SPECs 0084-0087 merged (2026-12-23): mobile = 3147 tests / 238 suites, real jest --coverage: 92.41% stmts, 87.88% branches. Backend not re-run, so code.total_tests and code.jest_suites are not recomputed.",
       "note": "SPEC 0028 adds 31 new tests (total mobile: 310, 43 suites). SPEC 0029 adds 43 new tests in 4 new suites + 7 modified (logger, log_repository, log_view, LogsScreen, connection_session, useConnection, ble_scanner, database, AppHeader, HomeScreen, DevicesScreen), mobile total: 47 suites, 90.6% coverage. SPEC 0031 adds 9 new tests in VehicleInfoCard.test.tsx (15 bloques it, 19 ejecuciones) for hero wireframe parity (absolute background layer with opacity/transform/cover/pointerEvents-none), mobile total: 47 suites, 362 tests, 90.6% coverage. SPEC 0032 adds 52 new tests in 4 new suites (sensor_catalog_loader, identify_codes, standard_pid_decode, odx_formula_strategies), mobile total: 51 suites, 414 tests, 90.95% coverage. SPEC 0033 adds 33 new tests in 3 new suites (raw_read_codec, read_code, useLiveReadings.refs) + modified discovery_runner.test.ts for mutex serialization, mobile total: 54 suites, 447 tests, 91.56% coverage. SPEC 0034 adds 29 new tests in 2 new suites (identified_catalog, useIdentifiedCatalog) + 5 modified suites (sensor_display_catalog, widget_repository, HomeScreen, TelemetryAdvancedScreen, identify_codes), mobile total: 55 suites, 476 tests, 91.91% coverage (verified 2026-07-22).",
-      "coverage_branches_percent": 87.25
+      "coverage_branches_percent": 87.88
     },
     "total_tests": 1921,
     "total_tests_note": "1921 = 431 node backend + 284 jsdom web (measured 2026-07-22; on 2026-11-29 the backend package gives 718 passing and 19 jsdom suites not starting) + 1206 mobile (measured 2026-11-29, block F). jest_suites = 62 backend + 108 mobile = 170.",

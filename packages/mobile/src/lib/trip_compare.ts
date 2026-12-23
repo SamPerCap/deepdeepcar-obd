@@ -82,6 +82,7 @@ export const SMALLEST_DIFFERENCE: Readonly<Record<string, number>> = {
   '°': 2,
   kPa: 3,
   bar: 0.5,
+  MPa: 0.1,
   V: 0.2,
   mV: 20,
   A: 2,
