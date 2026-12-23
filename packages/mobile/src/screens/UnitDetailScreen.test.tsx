@@ -84,4 +84,17 @@ describe('UnitDetailScreen (SPEC 0075 RF5)', () => {
     expect(screen.getByTestId('unit-detail-faults-note').props.children).toBe('Sin averías');
     expect(screen.getByText('Responde, pero no ha dado su identificación.')).toBeTruthy();
   });
+
+  it('shows the failure type and the single-source note on a fault row (SPEC 0086)', async () => {
+    useHealthReportStore.setState({
+      dtc: {
+        dtcs: [{ ...dtc('B1234', '714'), udsCode: 'B1234-11', singleSource: true }],
+        freezeFrame: null,
+        errors: [],
+        units: [{ ecu: '714', unitName: 'Cuadro', outcome: 'ok', dtcs: [] }]
+      }
+    });
+    await renderUnit('714');
+    expect(screen.getByText(/Descripción Tipo de fallo: cortocircuito a masa\. Descripción de una sola fuente/)).toBeTruthy();
+  });
 });
