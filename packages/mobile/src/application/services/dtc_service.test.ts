@@ -68,7 +68,7 @@ describe('DTC catalog', () => {
 
   it('known vs fallback by subsystem', () => {
     expect(describeDtc(decodeDtcBytes(...encodeDtc('P0301')))).toMatchObject({ known: true, severity: 'high' });
-    const unknown = describeDtc(decodeDtcBytes(...encodeDtc('P0399')));
+    const unknown = describeDtc(decodeDtcBytes(...encodeDtc('P034D')));
     expect(unknown).toMatchObject({ known: false, severity: 'unknown' });
     expect(unknown.description).toMatch(/encendido/);
     expect(describeDtc(decodeDtcBytes(...encodeDtc('P1500'))).description).toMatch(/fabricante/);

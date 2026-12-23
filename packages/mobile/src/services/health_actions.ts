@@ -1,5 +1,9 @@
 import { mergeUnitDtcs, readDtcReport, type DtcReport } from '@/application/services/dtc_service';
-import { readUnitDtcs } from '@/application/services/unit_dtc_service';
+import { readUnitDtcs, type UnitDtcResult } from '@/application/services/unit_dtc_service';
+import { readVin } from '@/application/services/vin_reader';
+import { decodeDtcBytes, encodeDtc } from '@/core/value_objects/dtc';
+import { needsBrand } from '@/infrastructure/dtc_catalog_loader';
+import { isVagVin } from '@/lib/vin_brand';
 import { readMonitorResults } from '@/application/services/monitor_results_service';
 import { loadUnitIdentifications } from '@/services/unit_identification_repository';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
@@ -29,7 +33,14 @@ export async function readDtcs(): Promise<DtcReport> {
       return engine.data;
     }
   });
-  return mergeUnitDtcs(obd, unitResults, monitors);
+  const vag = obd.vag ?? (await unitsAreVag(unitResults));
+  return mergeUnitDtcs(vag === undefined ? obd : { ...obd, vag }, unitResults, monitors);
+}
+
+/** SPEC 0086 RF3: the VIN is only asked for if a unit's code needs the brand to be described. */
+async function unitsAreVag(units: readonly UnitDtcResult[]): Promise<boolean | undefined> {
+  const needed = units.some((u) => u.dtcs.some((d) => needsBrand(decodeDtcBytes(...encodeDtc(d.saeCode)))));
+  return needed ? isVagVin(await withTransport((s) => readVin(s.connector))) : undefined;
 }
 
 /** SPEC 0063: the engine plus every unit the last discovery identified (SPEC 0061 cards), engine first. */

@@ -16,6 +16,7 @@ import { SEVERITY_LABEL } from '@/lib/health_view';
 import { severityBadge } from '@/lib/status_badge';
 import type { UnitDetailScreenProps } from '@/navigation/types';
 import { colors, spacing, typography } from '@/theme/tokens';
+import { dtcDetailText } from '@/lib/dtc_detail';
 
 /**
  * SPEC 0075 RF5 — one control unit (stacked from Coche → Centralitas): what it said about
@@ -78,7 +79,7 @@ export function UnitDetailScreen({ navigation, route }: Partial<UnitDetailScreen
             key={`${d.ecu ?? ''}:${d.udsCode ?? d.code}`}
             testID={`unit-detail-dtc-${d.code}`}
             label={unitDtcLabel(d)}
-            detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.`}
+            detail={`${dtcDetailText(d)} ${SEVERITY_LABEL[d.severity]}.`}
             badge={severityBadge(d.severity)}
           />
         ))}
