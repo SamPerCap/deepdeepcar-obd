@@ -5,6 +5,7 @@ import { USED_CAR_DISCLAIMER } from '@/application/services/used_car_service';
 import { HEALTH_CHECK_DISCLAIMER } from '@/application/services/health_check_service';
 import { DTC_DISCLAIMER, SEVERITY_LABEL, VERDICT_LABEL, type Traffic } from '@/lib/health_view';
 import { trafficBadge } from '@/lib/status_badge';
+import { dtcDetailText } from '@/lib/dtc_detail';
 
 /** SPEC 0053 — report HTML (pure). All variable text is escaped. */
 export function escapeHtml(text: string): string {
@@ -52,7 +53,7 @@ export function buildReportHtml(d: HealthReportData, date: Date = new Date()): s
     const sevTraffic = { high: 'red', medium: 'amber', low: 'green', unknown: 'grey' } as const;
     const body = d.dtc.dtcs.length
       ? d.dtc.dtcs
-          .map((x) => row(sevTraffic[x.severity], `${x.code} (${x.status === 'stored' ? 'confirmada' : 'pendiente'})`, `${x.description} ${SEVERITY_LABEL[x.severity]}.`))
+          .map((x) => row(sevTraffic[x.severity], `${x.code} (${x.status === 'stored' ? 'confirmada' : 'pendiente'})`, `${dtcDetailText(x)} ${SEVERITY_LABEL[x.severity]}.`))
           .join('')
       : d.dtc.errors.length > 0
         ? row('grey', 'No se pudieron leer todas las averías', `Sin respuesta en: modo ${d.dtc.errors.map((e) => e.mode).join(', ')}.`)

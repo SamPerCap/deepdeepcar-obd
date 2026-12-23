@@ -5,7 +5,9 @@ import {
   type Dtc,
   type DtcStatus
 } from '@/core/value_objects/dtc';
-import { describeDtc, type DtcInfo } from '@/infrastructure/dtc_catalog_loader';
+import { describeDtc, needsBrand, type DtcInfo } from '@/infrastructure/dtc_catalog_loader';
+import { readVin } from '@/application/services/vin_reader';
+import { isVagVin } from '@/lib/vin_brand';
 import { decodeDtcBytes, encodeDtc } from '@/core/value_objects/dtc';
 import type { UnitDtcResult } from '@/application/services/unit_dtc_service';
 import type { MonitorTest } from '@/core/value_objects/monitor_results';
@@ -67,6 +69,8 @@ export interface DtcReport {
   readonly units?: readonly UnitDtcResult[];
   /** SPEC 0063 RF5: mode 06 results; null = the engine does not offer mode 06; absent = not read. */
   readonly monitors?: readonly MonitorTest[] | null;
+  /** SPEC 0086 RF3: the VIN is from the Volkswagen group; absent = no code needed to know. */
+  readonly vag?: boolean;
 }
 
 /** Freeze frame PIDs requested if the ECU stores them (those useful to understand the fault). */
@@ -145,7 +149,8 @@ export async function readDtcReport(requester: ObdRequester): Promise<DtcReport>
   const permanentCodes = new Set(permanent.map(key));
   const withEcu = (d: TaggedDtc) => (d.ecu === null ? {} : { ecu: d.ecu });
   const withPermanent = (d: TaggedDtc) => (permanentCodes.has(key(d)) ? { permanent: true } : {});
-  const describe = (d: TaggedDtc) => describeDtc({ code: d.code, system: d.system, generic: d.generic });
+  const vag = [...stored, ...pending, ...permanent].some(needsBrand) ? isVagVin(await readVin(requester)) : undefined;
+  const describe = (d: TaggedDtc) => describeDtc({ code: d.code, system: d.system, generic: d.generic }, { vag });
   const dtcs: ReportedDtc[] = [
     ...stored.map((d) => ({ ...describe(d), status: 'stored' as const, ...withEcu(d), ...withPermanent(d) })),
     ...pending.filter((d) => !storedCodes.has(key(d))).map((d) => ({ ...describe(d), status: 'pending' as const, ...withEcu(d), ...withPermanent(d) })),
@@ -162,7 +167,7 @@ export async function readDtcReport(requester: ObdRequester): Promise<DtcReport>
     freezeFrameDtc: freezeFrame?.dtc?.code ?? null,
     errors: errors.length
   });
-  return { dtcs, freezeFrame, errors };
+  return { dtcs, freezeFrame, errors, ...(vag === undefined ? {} : { vag }) };
 }
 
 /** SPEC 0063 RF4: text of a UDS DTC whose code the catalog does not describe (no invented texts). */
@@ -171,8 +176,9 @@ export const ASK_A_WORKSHOP_TEXT = 'Consulta el código con un taller';
 /**
  * SPEC 0063 RF4: the OBD report + every unit's fault memory + mode 06. A UDS DTC is added to `dtcs`
  * with `source: 'uds'`, unless it is the engine's own code already reported by 03/07/0A (same SAE
- * code from the engine): that one is kept once, as the OBD entry. P/U codes use the catalog
- * description; B/C codes show «Consulta el código con un taller» with unknown severity.
+ * code from the engine): that one is kept once, as the OBD entry. The catalog describes what it
+ * knows (Volkswagen codes only if `report.vag`); an unknown B/C code shows «Consulta el código con
+ * un taller».
  * Confirmed (status bit 3) → 'stored', otherwise 'pending'.
  */
 export function mergeUnitDtcs(report: DtcReport, units: readonly UnitDtcResult[], monitors: readonly MonitorTest[] | null): DtcReport {
@@ -183,7 +189,8 @@ export function mergeUnitDtcs(report: DtcReport, units: readonly UnitDtcResult[]
     for (const entry of unit.dtcs) {
       if (unit.ecu.toUpperCase() === ENGINE_ECU_ADDRESS && engineObdCodes.has(entry.saeCode)) continue;
       const sae = decodeDtcBytes(...encodeDtc(entry.saeCode));
-      const info = sae.system === 'P' || sae.system === 'U' ? describeDtc(sae) : { ...sae, description: ASK_A_WORKSHOP_TEXT, severity: 'unknown' as const, known: false };
+      const described = describeDtc(sae, { vag: report.vag });
+      const info = described.known || sae.system === 'P' || sae.system === 'U' ? described : { ...described, description: ASK_A_WORKSHOP_TEXT };
       extra.push({
         ...info,
         status: (entry.statusByte & 0x08) !== 0 ? 'stored' : 'pending',

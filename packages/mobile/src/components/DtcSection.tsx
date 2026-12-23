@@ -13,13 +13,14 @@ import { severityBadge, trafficBadge } from '@/lib/status_badge';
 import { DTC_GLOSSARY, dtcNextStep, dtcSummary, sortDtcs } from '@/lib/dtc_advice';
 import { faultCountText, groupDtcsByUnit, monitorRows, splitDtcGroups, unitDtcLabel } from '@/lib/unit_dtc_view';
 import { colors, fonts, radii, spacing, typography } from '@/theme/tokens';
+import { dtcDetailText } from '@/lib/dtc_detail';
 
 function UnitDtcRow({ d, testID }: { d: ReportedDtc; testID: string }): React.JSX.Element {
   return (
     <StatusRow
       testID={testID}
       label={unitDtcLabel(d)}
-      detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.${d.extendedHex ? ` Datos ampliados: ${d.extendedHex}` : ''}`}
+      detail={`${dtcDetailText(d)} ${SEVERITY_LABEL[d.severity]}.${d.extendedHex ? ` Datos ampliados: ${d.extendedHex}` : ''}`}
       badge={severityBadge(d.severity)}
     />
   );
@@ -103,7 +104,7 @@ export function DtcSection({ connected }: { connected: boolean }): React.JSX.Ele
               key={`${d.ecu ?? ''}:${d.code}`}
               testID={`health-dtc-${d.code}`}
               label={`${d.code} · ${d.status === 'stored' ? 'confirmada' : 'pendiente'}${ecuLabel(d.ecu) ? ` · ${ecuLabel(d.ecu)}` : ''}`}
-              detail={`${d.description} ${SEVERITY_LABEL[d.severity]}.`}
+              detail={`${dtcDetailText(d)} ${SEVERITY_LABEL[d.severity]}.`}
               badge={severityBadge(d.severity)}
             />
           ))

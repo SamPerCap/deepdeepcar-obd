@@ -20,6 +20,7 @@ import { humanizeError } from '@/lib/humanize_error';
 import { errorMeta } from '@/lib/error_meta';
 import { logError } from '@/lib/logger';
 import { colors, spacing, radii, fonts, typography, touch } from '@/theme/tokens';
+import { dtcDetailText } from '@/lib/dtc_detail';
 
 type Loaded =
   | { kind: 'recording'; startedAt: number; durationMs: number; frameCount: number; analysis: TraceAnalysis }
@@ -179,7 +180,7 @@ function DtcDetail({ report }: { report: DtcReport }): React.JSX.Element {
               {d.udsCode ?? d.code} · {d.status === 'stored' ? 'confirmado' : 'pendiente'}
               {ecu ? ` · ${ecu}` : ''}
             </Text>
-            <Text style={styles.body}>{d.description}</Text>
+            <Text style={styles.body}>{dtcDetailText(d)}</Text>
             <Text style={[styles.body, { color: b.color }]}>
               {b.icon} {b.word}
             </Text>

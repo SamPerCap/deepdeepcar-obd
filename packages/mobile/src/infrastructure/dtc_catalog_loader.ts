@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import dtcCatalogJson from './dtc_catalog.json';
 import type { Dtc } from '@/core/value_objects/dtc';
+import { findImportedDtc } from './dtc_imported_catalog';
 import { logZodError } from '@/lib/logger';
 
 /** SPEC 0046 - indicative severity (own criterion; the UI carries a disclaimer). */
@@ -25,6 +26,8 @@ export interface DtcInfo extends Dtc {
   readonly severity: DtcSeverity;
   /** true if the description comes from the catalog; false if it is the generic subsystem one. */
   readonly known: boolean;
+  /** SPEC 0086 RF4: imported text backed by a single source; the UI says so. */
+  readonly singleSource?: boolean;
 }
 
 let index: Map<string, z.infer<typeof entrySchema>> | null = null;
@@ -72,12 +75,22 @@ function fallbackDescription(dtc: Dtc): string {
   return `${owner} de ${SYSTEM_NAME[dtc.system]}. Sin descripción detallada en el catálogo.`;
 }
 
-/** Description and severity of a DTC; never fails for a valid DTC. */
-export function describeDtc(dtc: Dtc): DtcInfo {
-  const entry = catalog().get(dtc.code);
-  return entry
-    ? { ...dtc, description: entry.description, severity: entry.severity, known: true }
-    : { ...dtc, description: fallbackDescription(dtc), severity: 'unknown', known: false };
+/**
+ * Description and severity of a DTC; never fails for a valid DTC. Our own entry wins, then the
+ * imported generic table, then the Volkswagen group table, only for a car of that group (SPEC 0086).
+ */
+export function describeDtc(dtc: Dtc, options: { readonly vag?: boolean } = {}): DtcInfo {
+  const own = catalog().get(dtc.code);
+  if (own) return { ...dtc, description: own.description, severity: own.severity, known: true };
+  const imported = findImportedDtc('generic', dtc.code) ?? (options.vag ? findImportedDtc('vag', dtc.code) : null);
+  if (!imported) return { ...dtc, description: fallbackDescription(dtc), severity: 'unknown', known: false };
+  const { description, severity, singleSource } = imported;
+  return { ...dtc, description, severity, known: true, ...(singleSource ? { singleSource } : {}) };
+}
+
+/** True if only the Volkswagen group table describes this code, so the car's brand matters. */
+export function needsBrand(dtc: Dtc): boolean {
+  return !catalog().has(dtc.code) && !findImportedDtc('generic', dtc.code) && findImportedDtc('vag', dtc.code) !== null;
 }
 
 export function dtcCatalogSize(): number {
