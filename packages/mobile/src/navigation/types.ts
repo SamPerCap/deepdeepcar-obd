@@ -30,6 +30,8 @@ export type RootStackParamList = {
   UnitDetail: { address: string };
   /** SPEC 0077: engine discovery code list + JSON (Ajustes → Desarrollador). */
   EngineCodes: undefined;
+  /** SPEC 0087: compare two recorded trips (from Datos → Historial). */
+  TripCompare: undefined;
 };
 
 /** SPEC 0072/0075: segments of the «Coche» tab (`Health` route): Resumen, Averías, Salud, Centralitas. */

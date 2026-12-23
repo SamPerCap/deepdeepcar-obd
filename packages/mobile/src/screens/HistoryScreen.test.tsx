@@ -26,6 +26,14 @@ describe('HistoryScreen (UI paso 3)', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Settings');
   });
 
+  it('opens the trip comparison, also with an empty history (SPEC 0087)', async () => {
+    const navigation = nav();
+    render(<HistoryScreen navigation={navigation as never} />);
+    await waitFor(() => expect(screen.getByTestId('history-empty')).toBeTruthy());
+    fireEvent.press(screen.getByTestId('history-compare-trips'));
+    expect(navigation.navigate).toHaveBeenCalledWith('TripCompare');
+  });
+
   it('groups by day (Hoy) and opens the detail of the pressed row', async () => {
     const now = Date.now();
     mockRecordings.mockResolvedValue([{ id: 3, startedAt: now - 1000, durationMs: 5000, frameCount: 10 }]);

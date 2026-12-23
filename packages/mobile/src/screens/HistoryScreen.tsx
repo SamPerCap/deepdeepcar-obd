@@ -12,7 +12,7 @@ import { errorMeta } from '@/lib/error_meta';
 import { logError } from '@/lib/logger';
 import { colors, spacing, fonts, typography } from '@/theme/tokens';
 import { SectionHeader } from '@/components/ui/SectionHeader';
-import { Group } from '@/components/ui/SettingsGroup';
+import { Group, ListRow } from '@/components/ui/SettingsGroup';
 
 const time = (t: number): string => {
   const d = new Date(t);
@@ -53,9 +53,17 @@ export function HistoryScreen(props?: Pick<Partial<HistoryScreenProps>, 'navigat
 
   const open = (item: HistoryItem) => navigation?.navigate('HistoryDetail', { kind: item.kind, id: item.id });
 
+  // SPEC 0087: trips are not timeline entries, so the way in is shown with an empty history too.
+  const compareTrips = (
+    <Group>
+      <ListRow testID="history-compare-trips" icon="git-compare-outline" title="Comparar viajes" subtitle="Dos viajes registrados, en condiciones parecidas" onPress={() => navigation?.navigate('TripCompare')} />
+    </Group>
+  );
+
   if (days !== null && days.length === 0 && !error) {
     return (
       <View testID="history-screen" style={styles.screen}>
+        <View style={styles.compareAlone}>{compareTrips}</View>
         <EmptyState
           testID="history-empty"
           icon="time-outline"
@@ -73,6 +81,7 @@ export function HistoryScreen(props?: Pick<Partial<HistoryScreenProps>, 'navigat
   return (
     <ScrollView testID="history-screen" style={styles.screen} contentContainerStyle={styles.content}>
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      <View style={styles.compare}>{compareTrips}</View>
       {days?.map((day, dayIndex) => (
         <View key={day.key} testID={`history-day-${day.key}`}>
           <SectionHeader first={dayIndex === 0} icon="calendar-outline" title={day.label} subtitle={day.items.length === 1 ? '1 registro' : `${day.items.length} registros`} />
@@ -113,7 +122,11 @@ export function HistoryScreen(props?: Pick<Partial<HistoryScreenProps>, 'navigat
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+  content: { padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xxxl },
+
+
+  compare: { marginBottom: spacing.section },
+  compareAlone: { padding: spacing.lg },
   error: { color: colors.danger, fontSize: typography.body },
   row: {
     flexDirection: 'row',
@@ -129,5 +142,6 @@ const styles = StyleSheet.create({
   rowStatus: { fontSize: typography.caption, fontWeight: '700' },
   rowTitle: { color: colors.fg, fontSize: typography.body, fontWeight: '600' },
   rowDetail: { color: colors.muted, fontSize: typography.caption },
-  chevron: { color: colors.muted, fontSize: typography.title }
+  chevron: { color: colors.muted, fontSize: typography.title }
+
 });

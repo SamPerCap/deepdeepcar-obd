@@ -70,6 +70,28 @@ export const VOLTAGE_PROFILES: Readonly<Record<VoltageProfileId, VoltageProfile>
   }
 };
 
+/**
+ * SPEC 0087 — thresholds of the guided battery test that do not depend on the charging system.
+ * Usual workshop values for a 12 V lead-acid battery at mild temperature; NOT verified on the car.
+ */
+export const BATTERY_TEST_THRESHOLDS = {
+  /** AGM batteries rest about 0.1 V higher than flooded ones. */
+  agmRestOffset: 0.1,
+  /** Above this a resting battery still carries surface charge from driving or a charger. */
+  surfaceCharge: 12.9,
+  /** A starter takes well over 100 A; a smaller drop is ignition, lamps or the edge of the start. */
+  crankDip: 1.0,
+  /** 9.6 V is the usual limit of a workshop load test, harder than a start: 10 leaves margin, 8.5 is clearly under. */
+  crankGreen: 10.0,
+  crankAmber: 8.5,
+  /** A resting 12 V battery does not hold this: only an alternator keeps it there. */
+  chargeSeen: 13.2,
+  /** Adapter and engine ECU further apart than this at rest: one of them is wrong. */
+  sourceMismatch: 0.5,
+  /** With consumers on, a battery this far under its rest voltage is feeding the car by itself. */
+  drainUnderRest: 0.3
+} as const;
+
 /** The reference car is a 1.0 TSI: smart alternator by default (unverified). */
 export const DEFAULT_VOLTAGE_PROFILE_ID: VoltageProfileId = 'smart_alternator';
 

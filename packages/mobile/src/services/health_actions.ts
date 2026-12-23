@@ -11,6 +11,8 @@ import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import { runPreItv, type PreItvResult } from '@/application/services/pre_itv_service';
 import { runUsedCarCheck, type UsedCarResult } from '@/application/services/used_car_service';
 import { analyzeDrift, type DriftMetric, type DriftResult } from '@/application/services/drift_detection';
+import { decodeReadiness, type ReadinessStatus } from '@/core/value_objects/readiness';
+import { parseMode01Response } from '@/infrastructure/raw_read_codec';
 import { withTransport } from '@/services/sensor_reader';
 import { loadBaselineSeries } from '@/services/baseline_repository';
 import { useHealthReportStore } from '@/store/health_report_store';
@@ -49,6 +51,14 @@ export async function presentUnits(): Promise<string[]> {
   const others = cards.map((c) => c.ecuAddress.toUpperCase()).filter((e) => e !== ENGINE_ECU_ADDRESS);
   return [ENGINE_ECU_ADDRESS, ...[...new Set(others)].sort()];
 }
+/** SPEC 0087 RF12: monitors since the last clear (PID 01) of the engine ECU; the gearbox answers with its own. */
+export async function readMonitors(): Promise<ReadinessStatus> {
+  const messages = await withTransport((s) => s.connector.sendAllEcu(Buffer.from([0x01, 0x01])));
+  const engine = messages.find((m) => m.ecu === '7E8') ?? messages[0];
+  if (!engine) throw new Error('NO DATA');
+  return decodeReadiness(parseMode01Response(engine.data, 0x01), true);
+}
+
 export const checkPreItv = (): Promise<PreItvResult> => withTransport((s) => runPreItv(s.connector));
 export const checkUsedCar = (): Promise<UsedCarResult> => withTransport((s) => runUsedCarCheck(s.connector));
 
