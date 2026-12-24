@@ -22,14 +22,14 @@ import type { VgateStack } from '@/infrastructure/ble/vgate_stack';
 import { SimulatedEcuPipe, type SimulatedEcuOptions } from '@/infrastructure/simulation/simulated_ecu_pipe';
 import { disposeEcuSessions } from '@/services/ecu_sessions';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
-import { BatchStoppedError, CodeNotSupportedError, EcuSilentError, addReadTap, currentPidPackSize, linkTuningOf, readCodesByRef, type BatchRead } from './sensor_reader';
+import { BatchStoppedError, CodeNotSupportedError, EcuSilentError, addReadTap, currentPidPackSize, engineObdRequester, linkTuningOf, readCodesByRef, type BatchRead } from './sensor_reader';
 
 const FAST = ['PID:0C', 'PID:0D', 'PID:05', 'PID:11', 'PID:0B', 'PID:04'];
 const ENGINE_DIDS = ['DID:24FC', 'DID:11BD', 'DID:14CB'];
 
 let stacks: VgateStack[] = [];
 
-async function connect(options: SimulatedEcuOptions = {}, scenario: 'healthy' | 'multi_ecu' = 'healthy') {
+async function connect(options: SimulatedEcuOptions = {}, scenario: 'healthy' | 'multi_ecu' | 'vag_gateway' = 'healthy') {
   const pipe = new SimulatedEcuPipe(scenario, { now: () => 1_000_000, latencyMs: 0, ...options });
   const connector = new Elm327DeviceConnector(pipe);
   await connector.connect('SIM:' + scenario);
@@ -309,5 +309,35 @@ describe('readCodesByRef — untrusted packed replies (stub connector)', () => {
     sent.length = 0;
     await readCodesByRef(REFS);
     expect(sent).toEqual(['010c05', '010d']);
+  });
+});
+
+describe('count hint beyond the engine DIDs', () => {
+  it('a gateway unit DID that answered once is asked with its frame count', async () => {
+    const { pipe } = await connect({}, 'vag_gateway');
+    const refs = ['PID:0C', 'DID:2203@714', 'DID:F187@714'];
+    const first = await readCodesByRef(refs);
+    const mark = pipe.requests.length;
+    const second = await readCodesByRef(refs);
+    const length = (i: number): number => {
+      const item = first.items[i];
+      return 'value' in item ? 3 + (item.value.rawHex?.length ?? 0) / 2 : 0;
+    };
+    const units = pipe.requests.slice(mark).filter((c) => c.startsWith('22'));
+    expect(units[0]).toBe('222203' + '1');
+    expect(length(2)).toBeGreaterThan(7); // a multi-frame answer
+    expect(units[1]).toBe('22F187' + frames(length(2)).toString(16).toUpperCase());
+    expect(second.items.every((i) => 'value' in i)).toBe(true);
+  });
+
+  it('single OBD reads of the alert monitor stay on 7E0 with one expected frame once the link is tuned', async () => {
+    const { pipe, stack } = await connect();
+    const requester = engineObdRequester(stack);
+    const before = await requester.sendAll(Buffer.from([0x01, 0x0c]));
+    await readCodesByRef(['PID:0C', 'PID:0D']);
+    const mark = pipe.requests.length;
+    const after = await requester.sendAll(Buffer.from([0x01, 0x0c]));
+    expect(after).toEqual(before);
+    expect(pipe.requests.slice(mark)).toEqual(['010C1']);
   });
 });

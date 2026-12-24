@@ -9,4 +9,6 @@ export interface IDeviceConnector {
   isConnected(): boolean;
   /** SPEC 0057: `target` = physical address of another ECU (e.g. '7E1'); omitted = default ECU. */
   send(data: Buffer, target?: string): Promise<Buffer>;
+  /** Time since `target` last answered a DID read; null = never. Absent = the connector does not track it. */
+  msSinceRead?(target?: string): number | null;
 }

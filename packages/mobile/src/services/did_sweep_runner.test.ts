@@ -80,7 +80,7 @@ describe('unit sessions of the sweep', () => {
     jest.useFakeTimers();
     const sent: string[] = [];
     const connector = {
-      isConnected: () => true,
+      isConnected: () => true, msSinceRead: () => null,
       send: async (data: Buffer, target?: string) => {
         sent.push(`${data.toString('hex')}@${target}`);
         return Buffer.from([data[0] + 0x40, data[1]]);

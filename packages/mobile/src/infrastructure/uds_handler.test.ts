@@ -54,3 +54,49 @@ describe('UDSHandler keep-alive', () => {
     expect(sent).toEqual(['1003', '1001']);
   });
 });
+
+describe('UDSHandler keep-alive: only while the session is needed', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  /** A connector that knows when its ECU last answered a DID read. */
+  const tracked = (sent: string[]) => {
+    const state = { lastReadAt: null as number | null };
+    const connector: IDeviceConnector = { ...fakeConnector(sent), msSinceRead: () => (state.lastReadAt === null ? null : Date.now() - state.lastReadAt) };
+    const h = new UDSHandler(connector, new MapDidCodec(defaultDidMap()));
+    h.setKeepAliveRunner((op) => op());
+    return { h, state };
+  };
+
+  it('sends no TesterPresent while DID reads keep the session alive', async () => {
+    const sent: string[] = [];
+    const { h, state } = tracked(sent);
+    await h.openSession('extended');
+    for (let i = 0; i < 60; i++) {
+      state.lastReadAt = Date.now();
+      await jest.advanceTimersByTimeAsync(1_000);
+    }
+    expect(sent).toEqual(['1003']);
+    expect(h.sessionState()).toBe('extended');
+    h.dispose();
+  });
+
+  it('keeps the session through a short pause, never leaving it more than 5 s without traffic', async () => {
+    const sent: string[] = [];
+    const { h, state } = tracked(sent);
+    await h.openSession('extended');
+    state.lastReadAt = Date.now();
+    await jest.advanceTimersByTimeAsync(4_000);
+    expect(sent).toEqual(['1003', '3e00', '3e00']);
+    h.dispose();
+  });
+
+  it('lets the session lapse once nothing has read through it for 30 s', async () => {
+    const sent: string[] = [];
+    const { h } = tracked(sent);
+    await h.openSession('extended');
+    await jest.advanceTimersByTimeAsync(60_000);
+    expect(h.sessionState()).toBe('none');
+    expect(sent.filter((c) => c === '3e00')).toHaveLength(14);
+  });
+});

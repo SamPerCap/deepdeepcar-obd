@@ -3,6 +3,7 @@ import { BleBytePipe } from '@/core/interfaces/ble_byte_pipe';
 import { ConnectionError } from '@/core/exceptions/connection_error';
 import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 import { TimeoutError } from '@/core/exceptions/timeout_error';
+import { UDS_SERVICE } from '@/infrastructure/uds_constants';
 import { AdapterUnsupportedError } from '@/core/exceptions/adapter_unsupported_error';
 import { assertReadOnlyRequest } from '@/core/constants/read_only_services';
 import {
@@ -100,6 +101,8 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   private unitTarget: string | null = null;
   /** true while AT FC SM 1 is active on the adapter. */
   private flowControlOn = false;
+  /** When each ECU (request address) last answered a 0x22: that traffic keeps its UDS session open. */
+  private readonly lastReadAt = new Map<string, number>();
 
   constructor(
     private readonly pipe: BleBytePipe,
@@ -127,6 +130,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     await this.pipe.open(address);
     await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // RF1: clears leftovers from a previous session
     this.currentHeader = null;
+    this.lastReadAt.clear();
     this.functionalUsable = this.options.functionalHeader !== undefined;
     for (const cmd of this.options.initSequence) {
       try {
@@ -249,7 +253,9 @@ export class Elm327DeviceConnector implements IDeviceConnector {
         await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // discards the late response
       }
       try {
-        const messages = await this.sendOnce(data, requestLine);
+        // A retry drops the hint: an answer longer than the hinted one would be cut short again.
+        const messages = await this.sendOnce(data, attempt === 0 ? requestLine : plainLine);
+        if (data[0] === UDS_SERVICE.READ_DATA_BY_IDENTIFIER) this.lastReadAt.set((unit ?? physical).toUpperCase(), Date.now());
         if (hint === undefined || !isPendingOnly(messages)) return messages;
         // SPEC 0070 RF2: the hint made the adapter stop at «response pending»; the final answer is still
         // coming. Discard it and ask again without the hint, so it never lands in the next request.
@@ -266,6 +272,12 @@ export class Elm327DeviceConnector implements IDeviceConnector {
       }
     }
     throw lastError;
+  }
+
+  /** Time since `target` (default: the engine) last answered a 0x22 on this connection; null = never. */
+  msSinceRead(target: string = this.options.header): number | null {
+    const at = this.lastReadAt.get(target.toUpperCase());
+    return at === undefined ? null : Date.now() - at;
   }
 
   /** P1-1: changes the header only when needed; a rejected functional ATSH is disabled for the session. */

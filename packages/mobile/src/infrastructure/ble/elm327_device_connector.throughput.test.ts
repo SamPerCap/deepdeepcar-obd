@@ -76,3 +76,29 @@ describe('Elm327DeviceConnector send options (SPEC 0070)', () => {
     expect(h.sent).toEqual(['2211BD']);
   });
 });
+
+describe('Elm327DeviceConnector: a hint that turns out too small', () => {
+  it('the retry drops the hint, so a longer answer than last time is still read whole', async () => {
+    const h = harness(['7E81009621234 010203'.replace(/ /g, ''), '7E81009621234010203\r7E821040506AAAAAAAA']);
+    await h.connect();
+    const out = await h.connector.send(Buffer.from([0x22, 0x12, 0x34]), undefined, { responses: 1 });
+    expect(out).toEqual(Buffer.from([0x62, 0x12, 0x34, 1, 2, 3, 4, 5, 6]));
+    expect(h.sent).toEqual(['2212341', '221234']);
+  });
+});
+
+describe('Elm327DeviceConnector.msSinceRead', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('counts from the last DID answer of that ECU; mode 01 does not count', async () => {
+    jest.useFakeTimers();
+    const h = harness(['7E803410D32', '7E8056211BD0E00']);
+    await h.connect();
+    await h.connector.send(Buffer.from([0x01, 0x0d]), undefined, { physical: true });
+    expect(h.connector.msSinceRead()).toBeNull();
+    await h.connector.send(Buffer.from([0x22, 0x11, 0xbd]));
+    jest.advanceTimersByTime(1500);
+    expect(h.connector.msSinceRead()).toBe(1500);
+    expect(h.connector.msSinceRead('714')).toBeNull();
+  });
+});
