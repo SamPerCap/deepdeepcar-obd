@@ -1,5 +1,6 @@
 import { loadStandardCatalog, loadVagCatalog, catalogIndex, toOdxFormula as toOdxFormulaStrict } from './sensor_catalog_loader';
 import { vagDidEntrySchema } from './sensor_catalog_schema';
+import { ODXTranslator } from './odx_translator';
 // The tests read fields of the concrete variant; the discriminated union does not expose them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const toOdxFormula = (e: Parameters<typeof toOdxFormulaStrict>[0]): Record<string, any> => toOdxFormulaStrict(e);
@@ -20,6 +21,18 @@ describe('loadStandardCatalog (RF2)', () => {
     expect(rpm?.name).toBe('Régimen del motor');
     expect(rpm?.unit).toBe('rpm');
     expect(rpm?.decode).toEqual({ type: 'BYTES_LINEAR', bytes: 2, mul: 1, div: 4, offset: 0 });
+  });
+});
+
+describe('O2 sensor voltages, PID 14-1B (J1979: A = voltage, B = short term fuel trim)', () => {
+  const pids = ['14', '15', '16', '17', '18', '19', '1A', '1B'];
+  const translator = new ODXTranslator(new Map(loadStandardCatalog().filter((d) => pids.includes(d.code)).map((d) => [d.code, toOdxFormulaStrict(d)])));
+
+  it('reads A x 5 mV of the 2-byte answer and ignores the trim byte, used or not (FF)', () => {
+    for (const pid of pids) {
+      expect(translator.parse(pid, Buffer.from([0xa3, 0x8a])).value).toBe(815);
+      expect(translator.parse(pid, Buffer.from([0x1b, 0xff])).value).toBe(135);
+    }
   });
 });
 

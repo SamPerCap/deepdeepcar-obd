@@ -23,9 +23,9 @@ export function rawToBytes(raw: number | string, length: number): Buffer | null 
 }
 
 /**
- * The payload of a signal has one length, but the file does not always tell it: `bytes` is the length
- * of the formula at recording time, and the formula may read only the first bytes. The largest value
- * seen shows the real length.
+ * The payload of a signal has one length, but a stored trip does not always tell it: older recordings
+ * saved the length of the formula in `bytes`, and the formula may read only the first bytes. The
+ * largest value seen shows the real length.
  */
 export function payloadLength(signal: Pick<TripSignal, 'bytes'>, decodeBytes: number, raws: readonly (number | string)[]): number {
   let length = Math.max(signal.bytes ?? 1, decodeBytes);

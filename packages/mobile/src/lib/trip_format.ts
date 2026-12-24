@@ -276,7 +276,8 @@ export function selectTripSignals(
         valid: def && def.min !== undefined && def.max !== undefined ? ([def.min, def.max] as const) : null,
         display: def?.display ? ([def.display.min, def.display.max] as const) : null,
         tier: tierFor(ref, def),
-        bytes: typeof decodeBytes === 'number' ? decodeBytes : c.payloadLength ?? null
+        // The answer may be longer than the formula reads (PID 14: voltage in A, fuel trim in B).
+        bytes: Math.max(c.payloadLength ?? 0, typeof decodeBytes === 'number' ? decodeBytes : 0) || (c.payloadLength ?? null)
       };
     })
     .filter((s) => (seen.has(s.ref) ? false : (seen.add(s.ref), true)));
