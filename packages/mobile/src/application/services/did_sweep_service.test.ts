@@ -45,6 +45,10 @@ class FakeBus {
         if (this.extendedAccepted) this.sessions.set(ecu, '03');
         return this.extendedAccepted;
       },
+      closeExtendedSession: async (ecu) => {
+        this.calls.push({ ecu, bytes: [0x10, 0x01] });
+        this.sessions.delete(ecu);
+      },
       saveChunk: async (record) => {
         this.records.push(record);
       },
@@ -117,6 +121,24 @@ describe('SPEC 0065 AC2 runner classification', () => {
     expect(bus.calls.filter((c) => c.bytes[0] === 0x10)).toHaveLength(1);
     expect(bus.calls.filter((c) => c.bytes[2] === 0x51)).toHaveLength(2); // 0x33 retried in 03, still locked
     expect(bus.records[0].stats.nrcCounts).toEqual({ '33': 1 });
+  });
+
+  it('a unit goes back to the default session after each re-probe, so no keep-alive outlives it', async () => {
+    const extendedOnly = (did: number): Answer => (s) => (s === '03' ? pos(did, 0xaa) : nrc(0x22));
+    const bus = new FakeBus({ '714': { 0x2200: extendedOnly(0x2200), 0x2300: extendedOnly(0x2300) } });
+    await runDidSweep(bus.ports(), planSweep(['714'], { '714': [{ start: 0x2200, end: 0x2200 }, { start: 0x2300, end: 0x2300 }] }, []), OPTS);
+    expect(bus.calls.map((c) => c.bytes[0] === 0x10 ? `10 0${c.bytes[1]}` : '22')).toEqual(['22', '10 03', '22', '10 01', '22', '10 03', '22', '10 01']);
+    expect(statusOf(bus)['2300']).toMatchObject({ bytesHex: 'AA', session: '03' });
+  });
+
+  it('closes the unit session also when the run is cancelled during the re-probe', async () => {
+    const abort = new AbortController();
+    const bus = new FakeBus({ '714': { 0x2200: nrc(0x22), 0x2201: nrc(0x22) } });
+    bus.onRequest = () => {
+      if (bus.sessionOf('714') === '03') abort.abort();
+    };
+    await runDidSweep(bus.ports(), plan1('714', 0x2200, 0x2201), { ...OPTS, signal: abort.signal });
+    expect(bus.sessionOf('714')).toBe('01');
   });
 
   it('a unit that rejects 10 03 is not asked again in the same run and nothing is re-probed', async () => {

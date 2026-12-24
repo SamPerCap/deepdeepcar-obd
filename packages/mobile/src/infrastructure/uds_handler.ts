@@ -46,7 +46,7 @@ export const DEFAULT_UDS_OPTIONS: UDSHandlerOptions = {
  *
  * SPEC 0024: DI decorators (@injectable/@inject/@unmanaged) removed for the
  * React Native/Hermes runtime — mobile constructs this class manually (no
- * Inversify container). Method bodies are byte-identical to the backend copy.
+ * Inversify container). The keep-alive differs from the backend copy: one queued TesterPresent at most.
  */
 export class UDSHandler implements IProtocolHandler {
   private sessionOpen = false;
@@ -173,13 +173,24 @@ export class UDSHandler implements IProtocolHandler {
     const period = this.options.keepAliveMs ?? 0;
     const runner = this.keepAliveRunner;
     if (this.keepAliveTimer || !runner || period <= 0) return;
+    // One TesterPresent in the queue at most: on a busy bus the ticks must not pile up.
+    let queued = false;
     this.keepAliveTimer = setInterval(() => {
       if (this.state !== 'extended') return this.stopKeepAlive();
-      runner(() => this.testerPresent()).catch((error: unknown) => {
-        // The ECU will return to the default session: it will be reopened on the next DID read.
-        logWarn('uds_handler', 'TesterPresent failed; session marked closed', errorMeta(error));
-        this.dispose();
-      });
+      if (queued) return;
+      queued = true;
+      // The session may have been closed while the tick waited for the bus.
+      runner(async () => {
+        if (this.state === 'extended') await this.testerPresent();
+      })
+        .catch((error: unknown) => {
+          // The ECU will return to the default session: it will be reopened on the next DID read.
+          logWarn('uds_handler', 'TesterPresent failed; session marked closed', errorMeta(error));
+          this.dispose();
+        })
+        .finally(() => {
+          queued = false;
+        });
     }, period);
   }
 

@@ -67,6 +67,15 @@ export function sweepPorts(
     request: (ecu, data) => enqueueTransportOp(() => send(ecu, data), 'live'),
     sessionOf: (ecu) => (handlerFor(session, ecu, KEEP_ALIVE_RUNNER).sessionState() === 'extended' ? '03' : '01'),
     openExtendedSession: (ecu) => enqueueTransportOp(() => handlerFor(session, ecu, KEEP_ALIVE_RUNNER).retryExtendedSession(), 'interactive'),
+    closeExtendedSession: async (ecu) => {
+      const handler = handlerFor(session, ecu, KEEP_ALIVE_RUNNER);
+      try {
+        await enqueueTransportOp(() => handler.closeSession(), 'interactive');
+      } catch (error) {
+        handler.dispose(); // link lost or 10 01 unanswered: the unit times out by itself
+        logWarn('did_sweep', 'unit session not closed', { ecu, ...errorMeta(error) });
+      }
+    },
     saveChunk,
     sleep,
     now,
