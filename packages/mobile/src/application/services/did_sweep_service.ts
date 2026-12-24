@@ -1,3 +1,4 @@
+import { ENGINE_ECU_ADDRESS } from '@/core/constants/ecu_names';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { TimeoutError } from '@/core/exceptions/timeout_error';
 import { ProtocolError } from '@/core/exceptions/protocol_error';
@@ -26,6 +27,8 @@ export interface DidSweepPorts {
   sessionOf(ecu: string): SweepSession;
   /** Fresh 10 03 attempt; false = rejected. */
   openExtendedSession(ecu: string): Promise<boolean>;
+  /** Back to the default session, which stops the unit's TesterPresent. Never rejects. */
+  closeExtendedSession(ecu: string): Promise<void>;
   /** Persists one chunk record (progress + statistics + hits) and merges its hits into discovery. */
   saveChunk(record: SweepChunkRecord): Promise<void>;
   /** Resolves after `ms`, or earlier when `signal` aborts. */
@@ -105,8 +108,8 @@ class SweepRun {
   private readonly answeredUnits = new Set<string>();
   private reprobing = false;
   private lastEcu: string | null = null;
-  /** Per unit: result of this run's single 10 03 attempt (absent = not tried). */
-  private readonly extendedAccepted = new Map<string, boolean>();
+  /** Units that rejected 10 03 in this run: not asked again. */
+  private readonly extendedRejected = new Set<string>();
   private readonly skipped = new Set<string>();
   private readonly perUnit = new Map<string, { done: number; total: number; hits: number }>();
 
@@ -216,13 +219,20 @@ class SweepRun {
     this.emit(chunk.ecu, null, { start: chunk.start, end: chunk.end, stats });
   }
 
-  /** RF2: protected answers get one more try in 10 03, if the unit accepts it (asked once per run). */
+  /**
+   * RF2: protected answers get one more try in 10 03, if the unit accepts it. A gateway unit goes back
+   * to the default session right after: its TesterPresent costs a header/filter switch every 2 s for as
+   * long as it stays open, and the trip pays for it. The engine shares the header and the handler with
+   * the live reads, so its session stays open.
+   */
   private async reprobeProtected(ecu: string, results: SweepDidResult[]): Promise<void> {
     const protectedIdx = results.map((r, i) => (isProtectedResult(r) ? i : -1)).filter((i) => i >= 0);
-    if (protectedIdx.length === 0 || this.ports.sessionOf(ecu) === '03') return;
+    if (protectedIdx.length === 0 || this.extendedRejected.has(ecu) || this.ports.sessionOf(ecu) === '03') return;
     this.ports.release?.(); // the 10 03 is an `interactive` op: holding the burst lease would deadlock
-    if (!this.extendedAccepted.has(ecu)) this.extendedAccepted.set(ecu, await this.ports.openExtendedSession(ecu));
-    if (!this.extendedAccepted.get(ecu)) return;
+    if (!(await this.ports.openExtendedSession(ecu))) {
+      this.extendedRejected.add(ecu);
+      return;
+    }
     this.reprobing = true;
     try {
       for (const i of protectedIdx) {
@@ -233,6 +243,10 @@ class SweepRun {
       }
     } finally {
       this.reprobing = false;
+      if (ecu !== ENGINE_ECU_ADDRESS) {
+        this.ports.release?.(); // the close is an `interactive` op too
+        await this.ports.closeExtendedSession(ecu);
+      }
     }
   }
 

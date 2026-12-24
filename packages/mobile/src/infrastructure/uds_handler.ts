@@ -32,6 +32,9 @@ export type TransportRunner = <T>(op: () => Promise<T>) => Promise<T>;
 /** UDS session state: not opened, extended (10 03 accepted) or default (10 03 rejected; 22 still allowed). */
 export type UdsSessionState = 'none' | 'extended' | 'default';
 
+/** An extended session nothing has read through for this long is left to lapse; the next DID read reopens it. */
+export const KEEP_ALIVE_IDLE_MS = 30_000;
+
 export const DEFAULT_UDS_OPTIONS: UDSHandlerOptions = {
   timeoutMs: 1000,
   maxAttempts: 2,
@@ -46,13 +49,14 @@ export const DEFAULT_UDS_OPTIONS: UDSHandlerOptions = {
  *
  * SPEC 0024: DI decorators (@injectable/@inject/@unmanaged) removed for the
  * React Native/Hermes runtime — mobile constructs this class manually (no
- * Inversify container). Method bodies are byte-identical to the backend copy.
+ * Inversify container). The keep-alive differs from the backend copy: one queued TesterPresent at most.
  */
 export class UDSHandler implements IProtocolHandler {
   private sessionOpen = false;
   private state: UdsSessionState = 'none';
   private keepAliveTimer: ReturnType<typeof setInterval> | undefined;
   private keepAliveRunner: TransportRunner | undefined;
+  private openedAt = 0;
 
   constructor(
     private readonly connector: IDeviceConnector,
@@ -67,6 +71,7 @@ export class UDSHandler implements IProtocolHandler {
     this.assertPositive(response, UDS_POSITIVE_RESPONSE.DIAGNOSTIC_SESSION_CONTROL);
     this.sessionOpen = true;
     this.state = sessionType === 'extended' ? 'extended' : 'default';
+    this.openedAt = Date.now();
     if (this.state === 'extended') this.startKeepAlive();
   }
 
@@ -173,13 +178,30 @@ export class UDSHandler implements IProtocolHandler {
     const period = this.options.keepAliveMs ?? 0;
     const runner = this.keepAliveRunner;
     if (this.keepAliveTimer || !runner || period <= 0) return;
+    // One TesterPresent in the queue at most: on a busy bus the ticks must not pile up.
+    let queued = false;
     this.keepAliveTimer = setInterval(() => {
       if (this.state !== 'extended') return this.stopKeepAlive();
-      runner(() => this.testerPresent()).catch((error: unknown) => {
-        // The ECU will return to the default session: it will be reopened on the next DID read.
-        logWarn('uds_handler', 'TesterPresent failed; session marked closed', errorMeta(error));
-        this.dispose();
-      });
+      // Any DID read restarts the ECU's session timer, so TesterPresent only fills the pauses.
+      const sinceRead = this.connector.msSinceRead?.();
+      if (sinceRead !== undefined) {
+        if (sinceRead !== null && sinceRead < period) return;
+        if (Math.min(Date.now() - this.openedAt, sinceRead ?? Infinity) >= KEEP_ALIVE_IDLE_MS) return this.dispose();
+      }
+      if (queued) return;
+      queued = true;
+      // The session may have been closed while the tick waited for the bus.
+      runner(async () => {
+        if (this.state === 'extended') await this.testerPresent();
+      })
+        .catch((error: unknown) => {
+          // The ECU will return to the default session: it will be reopened on the next DID read.
+          logWarn('uds_handler', 'TesterPresent failed; session marked closed', errorMeta(error));
+          this.dispose();
+        })
+        .finally(() => {
+          queued = false;
+        });
     }, period);
   }
 

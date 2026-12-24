@@ -427,10 +427,31 @@ function enablePacking(session: VgateStack, lever: 'multiDid'): void {
   logDecision('link_tuning', { rule: 'multi_did', measured: true, threshold: 'every packed code answered', result: 'on' });
 }
 
+/** Frames to announce to the adapter so it does not wait out its timeout; undefined = unknown or over one hex digit. */
+function countHint(tuning: LinkTuning, replyLength: number | null): number | undefined {
+  if (!tuning.countHint || replyLength === null) return undefined;
+  const frames = expectedFrames(replyLength);
+  return frames <= 15 ? frames : undefined;
+}
+
+/**
+ * OBD requester for reads outside the poller (alert monitor): on a tuned link, mode 01 goes to the
+ * engine's own header expecting one frame (single PIDs only), instead of a functional request the
+ * adapter has to wait out.
+ */
+export function engineObdRequester(session: VgateStack): { sendAll(request: Buffer): Promise<Buffer[]> } {
+  return {
+    sendAll: async (request) => {
+      const tuning = linkTuningOf(session);
+      return tuning?.physicalObd ? [await sendEngine(session, request, engineOptions(tuning, 2, true))] : session.connector.sendAll(request);
+    }
+  };
+}
+
 /** Physical header + count hint for an engine request whose reply length is known (RF2). */
 function engineOptions(tuning: LinkTuning | null, replyLength: number | null, obd: boolean): SendOptions {
   if (!tuning?.physicalObd) return {};
-  const responses = tuning.countHint && replyLength !== null ? expectedFrames(replyLength) : undefined;
+  const responses = countHint(tuning, replyLength);
   return obd ? { physical: true, responses } : { responses };
 }
 
@@ -470,8 +491,12 @@ async function readDidBytes(session: VgateStack, code: string, odxId: string | u
     const resp = await busOp(() => sendEngine(session, request, options), counter);
     return parseUdsReadResponse(resp, hi, lo);
   }
+  // One responder (the receive filter is on this unit), so the frame count of its last answer applies.
+  const tuning = linkTuningOf(session);
+  const len = learnedLength(session, refKey({ kind: 'DID', code, ecu }));
+  const responses = tuning && len !== undefined ? countHint(tuning, 3 + len) : undefined;
   const target = targetedConnector(session, ecu);
-  const resp = await busOp(() => target.send(request), counter);
+  const resp = await busOp(() => (responses === undefined ? target.send(request) : session.connector.send(request, ecu, { responses })), counter);
   return parseUdsReadResponse(resp, hi, lo);
 }
 

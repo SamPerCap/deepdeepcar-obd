@@ -3,7 +3,7 @@ import { AlertEngine, buildAlertRules, type FiredAlert } from '@/application/ser
 import { VOLTAGE_PROFILES } from '@/core/constants/voltage_profiles';
 import { useVehicleProfileStore } from '@/store/vehicle_profile_store';
 import { readHealthSample } from '@/application/services/health_check_service';
-import { withTransport } from '@/services/sensor_reader';
+import { engineObdRequester, withTransport } from '@/services/sensor_reader';
 import { notifyAlert } from '@/services/alert_notifier';
 import { Vibration } from 'react-native';
 import { useDeviceStore } from '@/store/device_store';
@@ -45,10 +45,10 @@ export function showAlertInApp(a: FiredAlert, at: number): void {
 
 const defaultDeps: AlertMonitorDeps = {
   sample: () =>
-    withTransport(async (s) => ({
-      ...(await readHealthSample(s.connector, 0, new Set(NOT_NEEDED_PIDS))),
-      speedKmh: await readSpeed(s.connector)
-    }), 'alert'), // P1-4: alerts jump ahead of telemetry in the queue
+    withTransport(async (s) => {
+      const obd = engineObdRequester(s);
+      return { ...(await readHealthSample(obd, 0, new Set(NOT_NEEDED_PIDS))), speedKmh: await readSpeed(obd) };
+    }, 'alert'), // P1-4: alerts jump ahead of telemetry in the queue
   notify: notifyAlert,
   now: Date.now,
   showInApp: showAlertInApp,

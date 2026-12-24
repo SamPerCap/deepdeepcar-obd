@@ -23,7 +23,8 @@ export function targetedConnector(stack: VgateStack, ecuAddress: string): IDevic
     connect: () => Promise.reject(new Error('targetedConnector: connect through the shared connector')),
     disconnect: () => Promise.resolve(),
     isConnected: () => base.isConnected(),
-    send: (data: Buffer) => (ecuAddress === ENGINE_ECU_ADDRESS ? base.send(data) : base.send(data, ecuAddress))
+    send: (data: Buffer) => (ecuAddress === ENGINE_ECU_ADDRESS ? base.send(data) : base.send(data, ecuAddress)),
+    msSinceRead: () => base.msSinceRead(ecuAddress === ENGINE_ECU_ADDRESS ? undefined : ecuAddress)
   };
 }
 

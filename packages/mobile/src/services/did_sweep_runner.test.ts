@@ -7,7 +7,7 @@ jest.mock('@/services/did_sweep_repository', () => ({
   saveSweepChunk: jest.fn(async (r: unknown) => void mockSaved.push(r))
 }));
 
-import { abortableSleep, cancelDidSweep, isDidSweepRunning, startDidSweep } from '@/services/did_sweep_runner';
+import { abortableSleep, cancelDidSweep, isDidSweepRunning, startDidSweep, sweepPorts } from '@/services/did_sweep_runner';
 import { useDidSweepStore } from '@/store/did_sweep_store';
 import { useDeviceStore } from '@/store/device_store';
 import { Elm327DeviceConnector } from '@/infrastructure/ble/elm327_device_connector';
@@ -70,5 +70,33 @@ describe('startDidSweep', () => {
     expect(isDidSweepRunning()).toBe(false);
     expect(useDidSweepStore.getState()).toMatchObject({ running: false, message: expect.stringMatching(/pausa/) });
     expect(mockSaved.length).toBeGreaterThan(0);
+  });
+});
+
+describe('unit sessions of the sweep', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('closing a unit session stops its TesterPresent', async () => {
+    jest.useFakeTimers();
+    const sent: string[] = [];
+    const connector = {
+      isConnected: () => true, msSinceRead: () => null,
+      send: async (data: Buffer, target?: string) => {
+        sent.push(`${data.toString('hex')}@${target}`);
+        return Buffer.from([data[0] + 0x40, data[1]]);
+      }
+    };
+    const stack = { connector } as unknown as VgateStack;
+    const ports = sweepPorts(stack, async () => undefined);
+    try {
+      expect(await ports.openExtendedSession('714')).toBe(true);
+      await jest.advanceTimersByTimeAsync(2_000);
+      await ports.closeExtendedSession('714');
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(sent).toEqual(['1003@714', '3e00@714', '1001@714']);
+      expect(ports.sessionOf('714')).toBe('01');
+    } finally {
+      disposeEcuSessions(stack);
+    }
   });
 });
