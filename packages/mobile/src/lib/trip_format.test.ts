@@ -130,4 +130,12 @@ describe('selectTripSignals (RF2/RF6)', () => {
     expect(signals[0]).toMatchObject({ name: 'Engine speed', unit: 'rpm', valid: [0, 16383.75], display: [0, 8000], bytes: 2 });
     expect(signals[2]).toMatchObject({ name: null, unit: null, decode: null, bytes: 8 });
   });
+
+  it('records the length of the answer when the formula reads only its first bytes', () => {
+    const signals = selectTripSignals([code('PID', '05', '7E0', 'SUPPORTED', 2), code('PID', '0C', '7E0', 'SUPPORTED', 0)], lookup);
+    expect(signals.map((s) => [s.ref, s.bytes, (s.decode as { bytes: number }).bytes])).toEqual([
+      ['PID:05', 2, 1],
+      ['PID:0C', 2, 2]
+    ]);
+  });
 });

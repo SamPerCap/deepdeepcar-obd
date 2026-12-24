@@ -36,6 +36,11 @@ describe('decoding stored trips (SPEC 0087 AC4)', () => {
     expect(payloadLength({ bytes: null }, 2, [3])).toBe(2);
   });
 
+  it('decodes PID 14 from the voltage byte, not from the whole 2-byte integer', () => {
+    const [s] = decodeTrip([sig('PID:14', 1)], [{ s: [[0, 0, 0xa38a], [0, 1000, 0x1bff]], e: [] }]);
+    expect(s.points.map((p) => p.v)).toEqual([815, 135]);
+  });
+
   it('uses the current catalog, not the formula stored with the trip', () => {
     const old = sig('DID:2612@746', 1, { type: 'BYTES_LINEAR', bytes: 1, mul: 1, div: 10, offset: 0 });
     const [s] = decodeTrip([old], [{ s: [[0, 0, 0x24e]], e: [] }], new Map([['DID:2612@746', def({})]]));

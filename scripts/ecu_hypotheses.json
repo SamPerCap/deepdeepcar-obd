@@ -103,5 +103,33 @@
     "formula_probable": "X * 0.75 - 48",
     "confianza": "media",
     "evidencia": "Valores posibles con esta fórmula, pero sin una señal con la que comparar; 3 lecturas"
+  },
+  "714:DID:22D1": {
+    "hipotesis": "Régimen del motor que muestra el cuadro",
+    "unidad_probable": "rpm",
+    "formula_probable": "X / 4",
+    "confianza": "alta",
+    "evidencia": "Sigue al PID 0C (r = 0,998) en 80 lecturas de un viaje de estudio"
+  },
+  "714:DID:22D2": {
+    "hipotesis": "Velocidad que muestra el cuadro",
+    "unidad_probable": "km/h",
+    "formula_probable": "X",
+    "confianza": "alta",
+    "evidencia": "Sigue al PID 0D (r = 0,997), un 4 % por encima, en 80 lecturas de un viaje de estudio"
+  },
+  "7E0:DID:11DC": {
+    "hipotesis": "Presión del colector (sin filtrar)",
+    "unidad_probable": "hPa",
+    "formula_probable": "X * 5 / 64",
+    "confianza": "alta",
+    "evidencia": "Sigue al PID 0B (r = 0,998) en 40 lecturas de un viaje de estudio; 39 a menos de 4 kPa y una a 11 kPa"
+  },
+  "7E0:DID:11DD": {
+    "hipotesis": "Presión del colector pedida",
+    "unidad_probable": "hPa",
+    "formula_probable": "X * 5 / 64",
+    "confianza": "media",
+    "evidencia": "Sigue al PID 0B, que es la presión medida y no la pedida (r = 0,983), en 40 lecturas de un viaje de estudio"
   }
 }
