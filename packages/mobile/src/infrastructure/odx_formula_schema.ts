@@ -21,6 +21,8 @@ const linearFormulaSchema = z.object({
   type: z.literal('LINEAR'),
   scale: z.number(),
   offset: z.number(),
+  /** Decimals of the reading (catalog `decimals`); never coarser than ODX_VALUE_PRECISION. */
+  decimals: z.number().int().min(0).optional(),
   unit: z.string().min(1),
   normalRange: normalRangeSchema
 });
@@ -51,6 +53,8 @@ const bytesLinearFormulaSchema = z.object({
   mul: z.number(),
   div: z.number().refine((d) => d !== 0, { message: 'div must not be 0' }),
   offset: z.number(),
+  /** Decimals of the reading (catalog `decimals`); never coarser than ODX_VALUE_PRECISION. */
+  decimals: z.number().int().min(0).optional(),
   /** Raw read as two's complement over `bytes` bytes (SAE signed PIDs such as 32). */
   signed: z.boolean().optional(),
   unit: z.string().min(1),

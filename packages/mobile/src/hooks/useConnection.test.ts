@@ -52,6 +52,7 @@ describe('useConnection (SPEC 0026 — unified BLE+UDS session)', () => {
     jest.clearAllMocks();
     mockConnect.mockResolvedValue(undefined);
     mockOpenSession.mockResolvedValue(undefined);
+    mockDisconnect.mockResolvedValue(undefined);
     mockReconnectDevice.mockResolvedValue(null);
     useDeviceStore.setState({
       connectionStatus: 'disconnected',
@@ -182,6 +183,7 @@ describe('useConnection (SPEC 0026 — unified BLE+UDS session)', () => {
 
     await act(() => second.result.current.reconnect()); // the explicit button still connects
     expect(mockConnect).toHaveBeenCalledTimes(2);
+    expect(mockDisconnect).toHaveBeenCalledTimes(1); // the previous session is closed first
   });
 
   it('does not compete with the supervisor while it restores a dropped link', async () => {

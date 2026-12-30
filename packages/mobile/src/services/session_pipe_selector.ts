@@ -13,14 +13,12 @@ import { logInfo, logWarn, logZodError } from '@/lib/logger';
 import { setLogContext } from '@/lib/log_context';
 import { SimulatedEcuPipe } from '@/infrastructure/simulation/simulated_ecu_pipe';
 import { SCENARIOS, type ScenarioId } from '@/infrastructure/simulation/vehicle_model';
+import { DEMO_ADDRESS, SIM_ADDRESS_PREFIX } from '@/config/offline_address';
 import appJson from '../../app.json';
 import demoTraceJson from '../../assets/traces/demo_gasolina.json';
 
 export const APP_VERSION: string = appJson.expo.version;
-/** Dummy address with which the UI connects in demo mode (there is no adapter). */
-export const DEMO_ADDRESS = 'DEMO';
-/** Address prefix of the ECU simulator: `SIM:<scenario>` (no adapter). */
-export const SIM_ADDRESS_PREFIX = 'SIM:';
+export { DEMO_ADDRESS, SIM_ADDRESS_PREFIX };
 export function simAddress(id: ScenarioId): string {
   return SIM_ADDRESS_PREFIX + id;
 }

@@ -126,8 +126,9 @@ export function toOdxFormula(def: SensorDefinition): ODXFormula {
     throw new InvalidFormulaConfigError(`entry ${def.kind}:${def.code} lacks min/max for its normalRange`);
   }
   const normalRange = { min: def.min, max: def.max };
+  const precision = def.decimals > 1 ? { decimals: def.decimals } : {};
   if (def.decode.type === 'LINEAR') {
-    return { name: def.name, type: 'LINEAR', scale: def.decode.scale, offset: def.decode.offset, unit: def.unit, normalRange };
+    return { name: def.name, type: 'LINEAR', scale: def.decode.scale, offset: def.decode.offset, ...precision, unit: def.unit, normalRange };
   }
   return {
     name: def.name,
@@ -136,6 +137,7 @@ export function toOdxFormula(def: SensorDefinition): ODXFormula {
     mul: def.decode.mul,
     div: def.decode.div,
     offset: def.decode.offset,
+    ...precision,
     ...(def.decode.signed === true ? { signed: true } : {}),
     unit: def.unit,
     normalRange

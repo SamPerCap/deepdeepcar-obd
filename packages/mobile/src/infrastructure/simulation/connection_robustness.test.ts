@@ -21,7 +21,7 @@ import { ConnectionError } from '@/core/exceptions/connection_error';
 import { UDSNegativeResponseError } from '@/core/exceptions/uds_error';
 import { useDeviceStore } from '@/store/device_store';
 import { establishSession } from '@/services/connection_session';
-import { ensureConnectionSupervisor, isSupervisorReconnecting, stopConnectionSupervisor } from '@/services/connection_supervisor';
+import { ensureConnectionSupervisor, isSupervisorReconnecting, releaseConnection, stopConnectionSupervisor } from '@/services/connection_supervisor';
 import { SimulatedEcuPipe, type SimulatedEcuOptions } from './simulated_ecu_pipe';
 import type { TransportRunner } from '@/infrastructure/uds_handler';
 
@@ -188,6 +188,79 @@ describe('C2 - link drop and reconnection', () => {
     await settle();
     expect(reconnect).not.toHaveBeenCalled();
     expect(useDeviceStore.getState().activeSession).toBe(manual);
+  });
+
+  it('during a trip it keeps trying at the slow pace after the backoff, and stops once the trip ends', async () => {
+    let failuresLeft = 6;
+    let trip = true;
+    const reconnect = jest.fn(async (address: string): Promise<VgateStack> => {
+      if (failuresLeft-- > 0) throw new ConnectionError('sin adaptador');
+      return establishSession(address, simStack().factory);
+    });
+    const sleep = jest.fn(async () => undefined);
+    ensureConnectionSupervisor({ reconnect, sleep, backoffMs: [10, 20], tripRetryMs: 45, isTripActive: () => trip });
+    const first = simStack();
+    useDeviceStore.setState({ activeSession: await establishSession(ADDRESS, first.factory), connectionStatus: 'connected' });
+
+    first.pipe.simulateLinkLoss();
+    expect(useDeviceStore.getState().reconnecting).toBe(true);
+    await settle();
+    expect(sleep.mock.calls.map((c) => (c as unknown[])[0])).toEqual([10, 20, 45, 45, 45, 45, 45]);
+    expect(useDeviceStore.getState()).toMatchObject({ connectionStatus: 'connected', reconnecting: false });
+
+    // Second drop: the trip ends (auto-stop) while the adapter is still away.
+    failuresLeft = Infinity;
+    reconnect.mockClear();
+    sleep.mockImplementation(async () => {
+      if (reconnect.mock.calls.length === 4) trip = false;
+      return undefined;
+    });
+    await useDeviceStore.getState().activeSession?.connector.disconnect();
+    const second = simStack();
+    useDeviceStore.setState({ activeSession: await establishSession(ADDRESS, second.factory), connectionStatus: 'connected' });
+    second.pipe.simulateLinkLoss();
+    await settle();
+    expect(reconnect).toHaveBeenCalledTimes(4);
+    expect(useDeviceStore.getState()).toMatchObject({ connectionStatus: 'disconnected', reconnecting: false });
+  });
+
+  it('releaseConnection waits for the attempt in flight, drops its link and stops the retries', async () => {
+    let finish: () => void = () => undefined;
+    const late = simStack();
+    const reconnect = jest.fn(async (address: string): Promise<VgateStack> => {
+      await new Promise<void>((r) => {
+        finish = r;
+      });
+      return establishSession(address, late.factory);
+    });
+    const { pipe } = await connectedSession(reconnect);
+    pipe.simulateLinkLoss();
+    await flush();
+    expect(reconnect).toHaveBeenCalledTimes(1);
+
+    let released = false;
+    const release = releaseConnection().then(() => {
+      released = true;
+    });
+    await flush();
+    expect(isSupervisorReconnecting()).toBe(false);
+    expect(released).toBe(false); // two links to the same adapter must never be opened at once
+    finish();
+    await release;
+    await settle();
+    expect(late.pipe.isOpen()).toBe(false);
+    expect(useDeviceStore.getState().activeSession).toBeNull();
+    expect(reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('releaseConnection closes the live session without triggering a reconnection', async () => {
+    const reconnect = jest.fn<Promise<VgateStack>, [string]>();
+    const { pipe } = await connectedSession(reconnect);
+    await releaseConnection();
+    await settle();
+    expect(pipe.isOpen()).toBe(false);
+    expect(useDeviceStore.getState().activeSession).toBeNull();
+    expect(reconnect).not.toHaveBeenCalled();
   });
 
   it('a requested disconnect() does not trigger reconnection', async () => {

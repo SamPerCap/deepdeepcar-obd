@@ -5,7 +5,7 @@ import { SensorValue, SensorValueRange } from '@/core/value_objects/sensor_readi
 import { ODXFormula } from '@/infrastructure/odx_formula_schema';
 import { FormulaStrategy, formulaStrategies } from '@/infrastructure/odx_formula_strategies';
 
-/** BR5: minimum reportable precision — avoids values like 12.000000001. */
+/** BR5: default reportable precision — avoids values like 12.000000001. A formula may ask for more decimals. */
 export const ODX_VALUE_PRECISION = 0.1;
 
 /**
@@ -47,7 +47,7 @@ export class ODXTranslator implements ISensorParser {
   }
 
   private toSensorValue(formula: ODXFormula, rawValue: number): SensorValue {
-    const value = roundToPrecision(rawValue);
+    const value = roundTo(rawValue, 'decimals' in formula ? formula.decimals : undefined);
     return SensorValue.create({ value, unit: formula.unit, range: this.rangeOf(formula) });
   }
 
@@ -59,6 +59,8 @@ export class ODXTranslator implements ISensorParser {
   }
 }
 
-function roundToPrecision(value: number): number {
-  return Number((Math.round(value / ODX_VALUE_PRECISION) * ODX_VALUE_PRECISION).toFixed(1));
+function roundTo(value: number, decimals: number = 1): number {
+  const places = Math.max(1, decimals);
+  const precision = Math.min(ODX_VALUE_PRECISION, 10 ** -places);
+  return Number((Math.round(value / precision) * precision).toFixed(places));
 }

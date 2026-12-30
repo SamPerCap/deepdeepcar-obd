@@ -1,4 +1,5 @@
 import { execAsync, initConnectionTables } from '@/db/database';
+import { guestReason } from '@/services/car_data_guard';
 import { DISCOVERED_CODES_TABLE } from '@/db/schema';
 import {
   DiscoveredCode,
@@ -55,6 +56,7 @@ async function insertCode(report: DiscoveryReport, code: DiscoveredCode, now: nu
 
 /** Persists the full report for (vehicleId, ecuAddress): DELETE of the pair + INSERT per code. Throws on SQL failure. */
 export async function saveDiscoveryReport(report: DiscoveryReport): Promise<void> {
+  if (guestReason() !== null) return;
   await initConnectionTables();
   await execAsync(`DELETE FROM ${DISCOVERED_CODES_TABLE} WHERE vehicle_id = ? AND ecu_address = ?`, [
     report.vehicleId,

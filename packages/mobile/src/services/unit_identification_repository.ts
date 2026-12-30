@@ -1,3 +1,4 @@
+import { guestReason } from '@/services/car_data_guard';
 import { execAsync, initConnectionTables } from '@/db/database';
 import { UNIT_IDENTIFICATIONS_TABLE } from '@/db/schema';
 import type { UnitIdentification } from '@/application/services/unit_identification';
@@ -36,6 +37,7 @@ function parseFields(json: string): Fields {
 
 /** SPEC 0061 RF5: replaces the card of (vehicleId, unit). Throws on SQL failure (the caller logs). */
 export async function saveUnitIdentification(vehicleId: string, card: UnitIdentification): Promise<void> {
+  if (guestReason() !== null) return;
   await initConnectionTables();
   const { ecuAddress, readAt, ...fields } = card;
   await execAsync(
@@ -49,6 +51,7 @@ export async function saveUnitIdentification(vehicleId: string, card: UnitIdenti
  * adapter cannot address them, or left over from a simulator session under the same vehicle id).
  */
 export async function pruneUnitIdentifications(vehicleId: string, keep: readonly string[]): Promise<void> {
+  if (guestReason() !== null) return;
   await initConnectionTables();
   const placeholders = keep.map(() => '?').join(', ');
   const notIn = keep.length > 0 ? ` AND ecu_address NOT IN (${placeholders})` : '';

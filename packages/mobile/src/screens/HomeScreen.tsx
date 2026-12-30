@@ -2,11 +2,12 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
 import { TripLogCard } from '@/components/TripLogCard';
-import { useDeviceStore } from '@/store/device_store';
+import { useConnectionBusy, useDeviceStore } from '@/store/device_store';
 import { useHealthReportStore } from '@/store/health_report_store';
 import { useConnection } from '@/hooks/useConnection';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
 import { EcuSilentBanner } from '@/components/EcuSilentBanner';
+import { OtherCarBanner } from '@/components/OtherCarBanner';
 import { ConnectionStagesCard } from '@/components/ConnectionStagesCard';
 import { AppHeader } from '@/components/AppHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -72,6 +73,8 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   const offlineDemo = useDeviceStore((state) => state.offlineDemo);
   const connectionProgress = useDeviceStore((state) => state.connectionProgress);
   const connected = connectionStatus === 'connected';
+  const reconnecting = useDeviceStore((state) => state.reconnecting);
+  const connectBusy = useConnectionBusy();
   const dtc = useHealthReportStore((s) => s.dtc);
   const milOn = useHealthReportStore((s) => s.milOn);
   const { reconnect } = useConnection();
@@ -111,7 +114,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
     lastAttempt.current = attempt;
     attempt();
   }, []);
-  const showStages = connectionProgress !== null && (connectionStatus === 'connecting' || connectionProgress.failure != null);
+  const showStages = connectionProgress !== null && (connectBusy || connectionProgress.failure != null);
   const header = <AppHeader connectionStatus={connectionStatus} demo={connected && offlineDemo} />;
 
   const healthLine = HEALTH_LINE.map((h) => {
@@ -161,10 +164,10 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
       ) : null}
       <ActionButton
         testID="home-action-connect"
-        label={connectionStatus === 'connecting' ? 'Conectando…' : 'Conectar adaptador'}
-        sub="Reintenta con el último adaptador guardado"
+        label={connectBusy ? 'Conectando…' : reconnecting ? 'Reconectar ahora' : 'Conectar adaptador'}
+        sub={reconnecting ? 'Conexión perdida: se está reintentando automáticamente' : 'Reintenta con el último adaptador guardado'}
         primary
-        disabled={connectionStatus === 'connecting'}
+        disabled={connectBusy}
         onPress={() => connect('reconnect', reconnect)}
       />
       <ActionButton testID="home-action-pair" label="Emparejar un adaptador" sub="Busca y conecta un adaptador OBD-II Bluetooth" onPress={() => navigation?.navigate('Devices')} />
@@ -172,7 +175,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
         testID="home-action-try-demo"
         label="Probar sin adaptador"
         sub="Coche de demostración: los datos no son de tu coche. Más escenarios en Ajustes."
-        disabled={connectionStatus === 'connecting'}
+        disabled={connectBusy}
         onPress={() => connect('demo', () => connectOffline(DEMO_ADDRESS, 'Demo (replay)'))}
       />
     </View>
@@ -182,6 +185,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
     <View testID="home-screen" style={styles.screen}>
       {header}
       <EcuSilentBanner />
+      <OtherCarBanner />
       <ScrollView testID="home-scroll" contentContainerStyle={styles.scroll}>
         {source === 'fallback' ? (
           <Text testID="home-discovery-notice" style={[styles.muted, styles.notice]}>

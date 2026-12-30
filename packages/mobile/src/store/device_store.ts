@@ -33,6 +33,12 @@ export interface DeviceStoreState {
   connectionProgress: ConnectionProgress | null;
   /** The adapter is linked but the ECU stopped answering codes it answered before (ignition off). Reset per session. */
   ecuSilent: boolean;
+  /** The supervisor is retrying a dropped link (status «connecting», but the user may still act). */
+  reconnecting: boolean;
+  setReconnecting: (reconnecting: boolean) => void;
+  /** Hash of the connected car's VIN when it is not the user's own car (`services/own_vehicle.ts`); null = own car. */
+  otherCarHash: string | null;
+  setOtherCarHash: (hash: string | null) => void;
   setEcuSilent: (silent: boolean) => void;
   setConnectionProgress: (progress: ConnectionProgress | null) => void;
   setOfflineDemo: (offline: boolean) => void;
@@ -65,7 +71,11 @@ export const useDeviceStore = create<DeviceStoreState>((set) => ({
   offlineDemo: false,
   connectionProgress: null,
   ecuSilent: false,
+  reconnecting: false,
+  otherCarHash: null,
 
+  setReconnecting: (reconnecting) => set({ reconnecting }),
+  setOtherCarHash: (hash) => set({ otherCarHash: hash }),
   setEcuSilent: (silent) => set({ ecuSilent: silent }),
   setConnectionProgress: (progress) => set({ connectionProgress: progress }),
 
@@ -113,3 +123,6 @@ export const useDeviceStore = create<DeviceStoreState>((set) => ({
       return devices.length === state.devices.length ? state : { devices };
     })
 }));
+
+/** A connection the user or the app started is under way: nothing else may connect (automatic retries do not count). */
+export const useConnectionBusy = (): boolean => useDeviceStore((s) => s.isConnecting || (s.connectionStatus === 'connecting' && !s.reconnecting));

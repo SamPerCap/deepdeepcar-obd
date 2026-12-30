@@ -5,6 +5,7 @@ import { SweepPacer, type BusContext } from '@/application/services/did_sweep_pa
 import { planSweep, type CustomRange, type SweepChunk } from '@/application/services/did_sweep_plan';
 import type { SweepChunkRecord } from '@/application/services/did_sweep_record';
 import { defaultRangesFor, SWEEP_BACKOFF_MS, SWEEP_DELAY_MS, SWEEP_PACING, SWEEP_SILENT_RUN, type DidRange } from '@/config/did_sweep_ranges';
+import { GUEST_MESSAGE, guestReason } from '@/services/car_data_guard';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { enqueueTransportOp, KEEP_ALIVE_RUNNER, NoActiveSessionError } from '@/services/sensor_reader';
 import { handlerFor } from '@/services/ecu_sessions';
@@ -176,6 +177,11 @@ let running: Promise<void> | null = null;
 export async function startDidSweep(units: readonly string[], options: StartSweepOptions = {}): Promise<DidSweepResult | null> {
   if (controller) return null;
   const store = useDidSweepStore.getState();
+  const guest = guestReason();
+  if (guest) {
+    store.finish(GUEST_MESSAGE[guest]);
+    return null;
+  }
   const own = new AbortController();
   controller = own;
   let markStopped: () => void = () => undefined;

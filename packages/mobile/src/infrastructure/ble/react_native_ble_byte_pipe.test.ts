@@ -220,6 +220,30 @@ describe('ReactNativeBleBytePipe (SPEC 0024)', () => {
       expect(pipe.isOpen()).toBe(false);
     });
 
+    it.each(['discoverAllServicesAndCharacteristics', 'services', 'characteristicsForService', 'monitorCharacteristicForService'] as const)(
+      'releases the link when %s fails after connecting, keeps the original error and can be opened again',
+      async (step) => {
+        const { manager, connectToDevice, cancelDeviceConnection } = buildFakeManager();
+        const { device } = buildFakeDevice(ADDRESS);
+        const failure = new Error('GATT 133');
+        const works = device[step].getMockImplementation();
+        device[step].mockImplementation(() => {
+          if (step === 'monitorCharacteristicForService') throw failure;
+          return Promise.reject(failure);
+        });
+        connectToDevice.mockResolvedValue(device);
+        const pipe = new ReactNativeBleBytePipe(manager, OPTIONS);
+
+        await expect(pipe.open(ADDRESS)).rejects.toBe(failure);
+        expect(cancelDeviceConnection.mock.calls).toEqual([[ADDRESS]]);
+        expect(pipe.isOpen()).toBe(false);
+
+        device[step].mockImplementation(works);
+        await pipe.open(ADDRESS);
+        expect(pipe.isOpen()).toBe(true);
+      }
+    );
+
     it('rejects when a service has notify but no writable characteristic', async () => {
       const { manager, connectToDevice } = buildFakeManager();
       const { device } = buildFakeDevice(ADDRESS, [

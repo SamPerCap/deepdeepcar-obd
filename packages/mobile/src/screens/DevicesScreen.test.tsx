@@ -426,6 +426,46 @@ describe('DevicesScreen (SPEC 0026 — unified connection stack)', () => {
     expect(screen.getByTestId('themed-dialog-message').props.children).toContain('Vgate iCar Pro');
   });
 
+  it('the connected device cannot be tapped again; another one closes its session first', async () => {
+    const disconnect = jest.fn(async () => undefined);
+    const live = { address: 'device-1', connector: { disconnect }, handler: {} };
+    useDeviceStore.setState({
+      devices: [
+        { id: 'device-1', address: 'device-1', name: 'Vgate iCar Pro', rssi: -45 },
+        { id: 'device-2', address: 'device-2', name: 'OBDII', rssi: -60 }
+      ],
+      connectionStatus: 'connected',
+      activeSession: live as never
+    });
+    render(<DevicesScreen />);
+    fireEvent.press(screen.getByText('Vgate iCar Pro'));
+    expect(disconnect).not.toHaveBeenCalled();
+    expect(mockConnect).not.toHaveBeenCalled();
+
+    mockConnect.mockRejectedValueOnce(new Error('fuera de alcance'));
+    fireEvent.press(screen.getByText('OBDII'));
+    await waitFor(() => expect(useDeviceStore.getState().connectionStatus).toBe('disconnected'));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(useDeviceStore.getState().activeSession).toBeNull();
+  });
+
+  it('«Desconectar» closes the live session', async () => {
+    const disconnect = jest.fn(async () => undefined);
+    useDeviceStore.setState({ connectionStatus: 'connected', activeSession: { address: 'device-1', connector: { disconnect }, handler: {} } as never });
+    render(<DevicesScreen />);
+    fireEvent.press(screen.getByText('Desconectar'));
+    await waitFor(() => expect(useDeviceStore.getState().connectionStatus).toBe('disconnected'));
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('disconnect-button')).toBeNull();
+  });
+
+  it('no device can be tapped while another connection is under way', () => {
+    useDeviceStore.setState({ devices: [{ id: 'device-1', address: 'device-1', name: 'Vgate iCar Pro', rssi: -45 }], connectionStatus: 'connecting' });
+    render(<DevicesScreen />);
+    fireEvent.press(screen.getByText('Vgate iCar Pro'));
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
+
   it('stays connected even when saveDevice() fails (best-effort local persist, SPEC 0024 precedent)', async () => {
     mockSaveDevice.mockRejectedValue(new Error('disk full'));
     useDeviceStore.setState({

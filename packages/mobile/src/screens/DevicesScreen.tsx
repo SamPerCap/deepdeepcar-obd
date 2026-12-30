@@ -5,10 +5,10 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ThemedDialog, type ThemedDialogVariant } from '@/components/ThemedDialog';
 import { BLEScanner, DiscoveredDevice, isLocationServicesDisabledError } from '@/services/ble_scanner';
 import { ensureBlePermissions, openLocationSettings } from '@/services/ble_permissions';
-import { connectWithStages } from '@/services/connection_flow';
+import { connectWithStages, disconnectCurrent } from '@/services/connection_flow';
 import { getSavedDevices, saveDevice } from '@/services/device_repository';
 import { pruneStaleDevices, rankScannedDevices, type RankedDevice } from '@/lib/obd_adapter_ranking';
-import { useDeviceStore, ScannedDevice } from '@/store/device_store';
+import { useConnectionBusy, useDeviceStore, ScannedDevice } from '@/store/device_store';
 import { humanizeError } from '@/lib/humanize_error';
 import { connectOffline } from '@/services/offline_connect';
 import { DEMO_ADDRESS } from '@/services/session_pipe_selector';
@@ -68,7 +68,11 @@ export function DevicesScreen(): React.JSX.Element {
   );
   const selectedDevice = useDeviceStore((state) => state.selectedDevice);
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
-  const isConnecting = useDeviceStore((state) => state.isConnecting);
+  const busy = useConnectionBusy();
+  const reconnecting = useDeviceStore((state) => state.reconnecting);
+  /** Address of the live session, whoever opened it (this screen, Home or the automatic reconnection). */
+  const connectedAddress = useDeviceStore((state) => state.activeSession?.address ?? null);
+  const hasSession = useDeviceStore((state) => state.activeSession !== null);
   const addDevice = useDeviceStore((state) => state.addDevice);
   const selectDevice = useDeviceStore((state) => state.selectDevice);
   const setConnecting = useDeviceStore((state) => state.setConnecting);
@@ -294,6 +298,12 @@ export function DevicesScreen(): React.JSX.Element {
         </View>
       )}
 
+      {hasSession || reconnecting ? (
+        <PressableScale testID="disconnect-button" accessibilityRole="button" style={styles.cancelButton} onPress={() => void disconnectCurrent()}>
+          <Text style={styles.cancelButtonText}>{hasSession ? 'Desconectar' : 'Dejar de reconectar'}</Text>
+        </PressableScale>
+      ) : null}
+
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.device.id}
@@ -305,7 +315,8 @@ export function DevicesScreen(): React.JSX.Element {
         )}
         renderItem={({ item }: { item: RankedDevice<ScannedDevice> }) => {
           const device = item.device;
-          const isSelected = selectedDevice?.id === device.id;
+          const isConnected = connectedAddress === device.address;
+          const isSelected = isConnected || (connectedAddress === null && selectedDevice?.id === device.id);
           const statusLabel = isSelected ? describeStatus(connectionStatus) : null;
 
           return (
@@ -313,7 +324,7 @@ export function DevicesScreen(): React.JSX.Element {
               testID={`device-row-${device.id}`}
               style={[styles.deviceRow, isSelected && styles.deviceRowSelected]}
               onPress={() => handleSelect(device)}
-              disabled={isConnecting}
+              disabled={busy || isConnected}
             >
               <View style={styles.deviceNameRow}>
                 <Text style={styles.deviceName}>{device.name ?? 'Dispositivo sin nombre'}</Text>
@@ -351,7 +362,7 @@ export function DevicesScreen(): React.JSX.Element {
         testID="devices-try-demo"
         accessibilityRole="button"
         style={styles.cancelButton}
-        disabled={isConnecting || connectionStatus === 'connected'}
+        disabled={busy || connectionStatus === 'connected'}
         onPress={() => {
           connectOffline(DEMO_ADDRESS, 'Demo (replay)')
             .then(() => setDialog({ variant: 'success', title: 'Modo demo', message: 'Conectado a un coche de demostración. Los datos no son de tu coche.' }))

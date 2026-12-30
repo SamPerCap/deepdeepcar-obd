@@ -108,6 +108,8 @@ Full rows with every symbol and "also look at" list: `.claude/map/routing_full.m
 | «Sensores» view = PID/DID Explorer (UI step 4, SPEC 0058; SPEC 0073: the only sensor list, segment of Datos… | `screens/ExplorerScreen.tsx:ExplorerScreen` | replacing `DiagnosticProbeScreen` (it remains in Developer); a sixth tab (see decisions); a second detail s… |
 | Driving view (P1-17, SPEC 0073) | `components/DrivingPanel.tsx:DrivingPanel` | a second sensor list (SPEC 0073 removed the En vivo list) |
 | Transport access from new features, priority (P1-4) | `services/sensor_reader.ts:withTransport(fn, priority)` | nesting `withTransport` (deadlock) |
+| Connect / disconnect / automatic retries | `services/connection_supervisor.ts:releaseConnection` | `establishSession` without releasing first |
+| Is this the user's car? (demo, other VIN: nothing stored) | `services/car_data_guard.ts:guestReason` | storing car data without the guard |
 | Adapter header / receive filter / flow control out of step with the connector (NO DATA from an ECU that is up) | `infrastructure/ble/elm327_device_connector.ts:Elm327DeviceConnector.resyncAdapter` | calling `pipe.writeAndRead` directly from the connector (use `exchange`) |
 | ECU simulator without hardware (scenarios) | `infrastructure/simulation/simulated_ecu_pipe.ts:SimulatedEcuPipe` | other manufacturer UDS DIDs (not modeled: `7F2231`) |
 

@@ -1,3 +1,4 @@
+import { guestReason } from '@/services/car_data_guard';
 import { execAsync, execBatchAsync, initConnectionTables, type BatchStatement } from '@/db/database';
 import { DID_SWEEP_CHUNKS_TABLE, DID_SWEEP_HITS_TABLE, DID_SWEEP_PROGRESS_TABLE } from '@/db/schema';
 import { hitsToCodes, type SweepChunkRecord, type SweepSession } from '@/application/services/did_sweep_record';
@@ -89,6 +90,7 @@ async function mergeHitsIntoDiscovery(r: SweepChunkRecord): Promise<void> {
 }
 
 export async function saveSweepChunk(r: SweepChunkRecord): Promise<void> {
+  if (guestReason() !== null) return;
   await initConnectionTables();
   await execBatchAsync(chunkStatements(r));
   await mergeHitsIntoDiscovery(r);

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { EMPTY_PEDAL_CALIBRATION, observePedal, type PedalRef } from '@/lib/pedal_travel';
+import { guestReason } from '@/services/car_data_guard';
 import { loadPedalCalibrations, savePedalCalibrations, type PedalCalibrations } from '@/services/pedal_calibration_repository';
 
 /**
@@ -43,6 +44,7 @@ export const usePedalCalibration = create<PedalCalibrationState>((set, get) => (
     return hydrating;
   },
   observe: (ref, rawPercent) => {
+    if (guestReason() !== null) return; // it would be saved with the own car's next extreme
     const current = get().calibrations[ref] ?? EMPTY_PEDAL_CALIBRATION;
     const next = observePedal(current, rawPercent);
     if (next === current) return;

@@ -11,6 +11,7 @@ import {
   type HistoryEventSummary,
   type StoredDtcReport
 } from '@/lib/history_timeline';
+import { guestReason } from '@/services/car_data_guard';
 import { errorMeta } from '@/lib/error_meta';
 import { logWarn } from '@/lib/logger';
 
@@ -23,6 +24,7 @@ export const MAX_HISTORY_EVENTS = 200;
 interface EventRow { id: number; kind: HistoryEventKind; created_at: number; summary_json: string; payload_json?: string | null }
 
 async function insertEvent(kind: HistoryEventKind, summary: unknown, payload: unknown, createdAt: number): Promise<number | null> {
+  if (guestReason() !== null) return null;
   try {
     await initConnectionTables();
     const res = await execAsync(

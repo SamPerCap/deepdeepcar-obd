@@ -7,6 +7,7 @@ import { selectTripSignals, type TripSignal } from '@/lib/trip_format';
 import { planTripPurge } from '@/lib/trip_retention';
 import { catalogIndex } from '@/infrastructure/sensor_catalog_loader';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
+import { GUEST_MESSAGE, guestReason } from '@/services/car_data_guard';
 import { loadDiscoveryReports } from '@/services/discovery_repository';
 import { addReadTap, currentPidPackSize, linkTuningOf, readCodeByRef, readCodesByRef } from '@/services/sensor_reader';
 import { APP_VERSION } from '@/services/session_pipe_selector';
@@ -149,6 +150,8 @@ export async function countStudyCandidates(): Promise<number> {
 export async function startTrip(mode: TripMode = 'normal'): Promise<number> {
   if (starting || logger?.isActive()) throw new TripStartError('Ya hay un viaje en curso.');
   if (!useDeviceStore.getState().activeSession) throw new TripStartError(TRIP_NEEDS_CONNECTION);
+  const guest = guestReason();
+  if (guest) throw new TripStartError(GUEST_MESSAGE[guest]);
   starting = true;
   try {
     return await startLogger(mode);

@@ -1,5 +1,6 @@
 import { execAsync, initConnectionTables } from '@/db/database';
 import { APP_META_TABLE } from '@/db/schema';
+import { guestReason } from '@/services/car_data_guard';
 import { logWarn } from '@/lib/logger';
 import { PEDAL_REFS, type PedalCalibration, type PedalRef } from '@/lib/pedal_travel';
 
@@ -44,6 +45,7 @@ export async function loadPedalCalibrations(vehicleId: string): Promise<PedalCal
 
 /** Write-through; a failure is logged and the UI keeps the in-memory calibration. */
 export async function savePedalCalibrations(vehicleId: string, calibrations: PedalCalibrations): Promise<void> {
+  if (guestReason() !== null) return;
   try {
     await initConnectionTables();
     await execAsync(`INSERT OR REPLACE INTO ${APP_META_TABLE} (key, value) VALUES (?, ?)`, [

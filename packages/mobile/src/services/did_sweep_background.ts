@@ -1,6 +1,7 @@
 import { orderSweepUnits, planSweep, plannedRequests, type CustomRange, type SweepProgress } from '@/application/services/did_sweep_plan';
 import type { DidSweepResult } from '@/application/services/did_sweep_service';
 import { SWEEP_SILENT_RETRY_MS, SWEEP_START_DELAY_MS } from '@/config/did_sweep_ranges';
+import { guestReason } from '@/services/car_data_guard';
 import { LOCAL_VEHICLE_ID } from '@/config/vehicle';
 import { cancelDidSweep, didSweepStopped, isDidSweepRunning, startDidSweep, sweepRanges, type StartSweepOptions } from '@/services/did_sweep_runner';
 import { loadSweepExport, loadSweepProgress } from '@/services/did_sweep_repository';
@@ -136,6 +137,7 @@ export async function pendingUnits(d: Pick<BackgroundSweepDeps, 'presentUnits' |
 function blockedReason(ignoreStarting = false): SweepPauseReason | 'none' | 'blocked' {
   const device = useDeviceStore.getState();
   if (!device.activeSession) return 'link';
+  if (guestReason() !== null) return 'blocked'; // nothing it finds would be stored
   if (holds > 0) return 'discovery';
   if (userPaused) return 'user';
   if (device.ecuSilent) return 'silent';

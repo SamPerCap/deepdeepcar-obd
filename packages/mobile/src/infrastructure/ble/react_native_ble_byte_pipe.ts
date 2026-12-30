@@ -85,11 +85,25 @@ export class ReactNativeBleBytePipe implements BleBytePipe {
       throw new ConnectionError(connectFailureMessage(address, Date.now() - startedAt, this.options.connectTimeoutMs, error), error);
     }
 
+    try {
+      await this.openChannel(device, address);
+    } catch (error) {
+      // The link is already up: without this nobody owns it (close() only acts on an open pipe).
+      this.notifySubscription?.remove();
+      this.disconnectSubscription?.remove();
+      this.notifySubscription = undefined;
+      this.disconnectSubscription = undefined;
+      await this.manager.cancelDeviceConnection(device.id).catch(() => undefined);
+      throw error;
+    }
+  }
+
+  /** Serial channel over a connected device; marks the pipe open. */
+  private async openChannel(device: Device, address: string): Promise<void> {
     await device.discoverAllServicesAndCharacteristics();
 
     const channel = await this.resolveChannel(device);
     if (!channel) {
-      await this.manager.cancelDeviceConnection(device.id).catch(() => undefined);
       throw new ConnectionError(
         `No se encontró un canal serie BLE (característica notify + write) en ${address}. ` +
           `El dispositivo se conectó pero su perfil GATT no es un ELM327-BLE reconocible.`

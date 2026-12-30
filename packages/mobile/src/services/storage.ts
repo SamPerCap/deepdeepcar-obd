@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
+import { guestReason } from '@/services/car_data_guard';
 import {
   CREATE_DID_TIMESTAMP_INDEX_SQL,
   CREATE_READINGS_TABLE_SQL,
@@ -59,6 +60,7 @@ export async function insertReading(
   reading: SensorReadingResponseDTO,
   timestampMs: number = Date.now()
 ): Promise<void> {
+  if (guestReason() !== null) return;
   await execAsync(
     `INSERT INTO ${READINGS_TABLE} (did, value, unit, timestamp) VALUES (?, ?, ?, ?)`,
     [reading.did, reading.value, reading.unit, timestampMs]

@@ -2,6 +2,7 @@ import { execAsync, initConnectionTables } from '@/db/database';
 import { HEALTH_BASELINES_TABLE } from '@/db/schema';
 import type { DriftMetric } from '@/application/services/drift_detection';
 import type { HealthCheckResult } from '@/application/services/health_check_service';
+import { guestReason } from '@/services/car_data_guard';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
 
@@ -26,6 +27,7 @@ export function baselinePointsFrom(result: HealthCheckResult): Partial<Record<Dr
 }
 
 export async function saveBaselinePoints(points: Partial<Record<DriftMetric, number>>, now: number = Date.now()): Promise<void> {
+  if (guestReason() !== null) return;
   try {
     await initConnectionTables();
     for (const [metric, value] of Object.entries(points)) {

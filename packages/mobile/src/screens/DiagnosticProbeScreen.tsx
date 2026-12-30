@@ -3,6 +3,7 @@ import { View, Text, TextInput, StyleSheet, ActivityIndicator } from 'react-nati
 import { PressableScale } from '@/components/ui/PressableScale';
 import { useDeviceStore } from '@/store/device_store';
 import { establishSession } from '@/services/connection_session';
+import { releaseConnection } from '@/services/connection_supervisor';
 import { withTransport } from '@/services/sensor_reader';
 import { colors, spacing, radii, typography } from '@/theme/tokens';
 
@@ -41,6 +42,7 @@ export function DiagnosticProbeScreen(): React.JSX.Element {
         const store = useDeviceStore.getState();
         store.setConnectionStatus('connecting');
         try {
+          await releaseConnection(); // an automatic retry may be on the air
           const session = await establishSession(address);
           store.setActiveSession(session);
           store.setConnectedDeviceName(selectedDevice?.name ?? address);
