@@ -70,6 +70,13 @@ describe('encodeTripFile / decodeTripFile (RF5)', () => {
     expect(decoded.samples[2]).toEqual([{ tMs: 1200, raw: '0102030405060708' }]);
   });
 
+  it('corrects the length of a stored trip whose values do not fit it', () => {
+    const signals = [{ ...META.signals[0], ref: 'PID:14', bytes: 1 }, META.signals[1], { ...META.signals[2], bytes: null }, { ...META.signals[2], ref: 'PID:01', bytes: 0 }];
+    const file = encodeTripFile({ ...META, signals }, [{ s: [[0, 0, 128], [0, 500, 0x8e7d], [1, 600, 5], [2, 700, 300], [3, 800, 0x07e500]], e: [] }], 7);
+    expect(file.signals.map((s) => s.bytes)).toEqual([2, 3, null, null]); // PID 01: a minimum of 3 is not its length (4)
+    expect(signals[0].bytes).toBe(1);
+  });
+
   it('rejects a file of another format or version', () => {
     expect(() => decodeTripFile({ format: 'ddc-bundle', version: 1 })).toThrow();
     expect(() => decodeTripFile({ ...encodeTripFile(META, [], 1), version: 2 })).toThrow();
@@ -132,10 +139,11 @@ describe('selectTripSignals (RF2/RF6)', () => {
   });
 
   it('records the length of the answer when the formula reads only its first bytes', () => {
-    const signals = selectTripSignals([code('PID', '05', '7E0', 'SUPPORTED', 2), code('PID', '0C', '7E0', 'SUPPORTED', 0)], lookup);
-    expect(signals.map((s) => [s.ref, s.bytes, (s.decode as { bytes: number }).bytes])).toEqual([
+    const signals = selectTripSignals([code('PID', '05', '7E0', 'SUPPORTED', 2), code('PID', '0C', '7E0', 'SUPPORTED', 0), code('PID', '01', '7E0', 'SUPPORTED', 0)], lookup);
+    expect(signals.map((s) => [s.ref, s.bytes, (s.decode as { bytes: number } | null)?.bytes])).toEqual([
       ['PID:05', 2, 1],
-      ['PID:0C', 2, 2]
+      ['PID:0C', 2, 2],
+      ['PID:01', null, undefined] // discovery reads no PID value and there is no formula
     ]);
   });
 });

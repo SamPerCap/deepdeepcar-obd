@@ -21,7 +21,7 @@ export interface TripSignal {
   /** SPEC 0068 physical display range [min, max]. */
   readonly display: readonly [number, number] | null;
   readonly tier: TripTier;
-  /** Payload length in bytes, when known. */
+  /** Length of the answer in bytes, when known: the logger corrects the initial value with the first reads. */
   readonly bytes: number | null;
 }
 
@@ -114,6 +114,9 @@ export function rawValue(bytes: ArrayLike<number>): number | string {
   return arr.map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
 }
 
+/** Bytes needed to hold an integer payload (0 → 1). */
+export const byteLength = (n: number): number => Math.max(1, Math.ceil(Math.log2(n + 1) / 8));
+
 /**
  * RF5 events: consecutive failures of one signal with the same reason are one `fail` event
  * `{ r, n, last }`, updated in place while it is in the unflushed buffer. A success, another reason
@@ -148,6 +151,15 @@ export class FailRunTracker {
   }
 }
 
+/**
+ * A declared length the values exceed was the formula's. 0 means nobody measured it: exported as unknown,
+ * because the values only give a minimum (PID 01 answers four bytes and the first is often 0).
+ */
+function correctLength(signal: TripSignal, minBytes: number): TripSignal {
+  if (signal.bytes === null || (signal.bytes > 0 && signal.bytes >= minBytes)) return signal;
+  return { ...signal, bytes: signal.bytes === 0 ? null : minBytes };
+}
+
 const startDay = (epochMs: number): string => new Date(epochMs).toISOString().slice(0, 10);
 const round3 = (x: number): number => Math.round(x * 1000) / 1000;
 
@@ -155,6 +167,8 @@ const round3 = (x: number): number => Math.round(x * 1000) / 1000;
 export function encodeTripFile(meta: TripMeta, chunks: readonly TripChunk[], tripId: number, context: unknown = null): TripFile {
   const series = meta.signals.map(() => ({ t: [] as number[], v: [] as (number | string)[] }));
   const lastT = meta.signals.map(() => 0);
+  // Trips stored before the logger noted the answer length may declare the formula's length, or 0.
+  const minBytes = meta.signals.map(() => 0);
   const stats: TripSignalStats[] = meta.signals.map(() => ({ n: 0, fail: 0, hz: 0, failBy: {} }));
   const events: TripEvent[] = [];
   let maxT = 0;
@@ -165,6 +179,7 @@ export function encodeTripFile(meta: TripMeta, chunks: readonly TripChunk[], tri
       s.t.push(Math.max(0, t - lastT[sig]));
       s.v.push(raw);
       lastT[sig] = t;
+      if (typeof raw === 'number') minBytes[sig] = Math.max(minBytes[sig], byteLength(raw));
       stats[sig].n++;
       maxT = Math.max(maxT, t);
     }
@@ -192,7 +207,7 @@ export function encodeTripFile(meta: TripMeta, chunks: readonly TripChunk[], tri
     appVersion: meta.appVersion,
     context,
     scheduler: meta.scheduler,
-    signals: [...meta.signals],
+    signals: meta.signals.map((s, i) => correctLength(s, minBytes[i])),
     series,
     events,
     stats
@@ -277,7 +292,7 @@ export function selectTripSignals(
         display: def?.display ? ([def.display.min, def.display.max] as const) : null,
         tier: tierFor(ref, def),
         // The answer may be longer than the formula reads (PID 14: voltage in A, fuel trim in B).
-        bytes: Math.max(c.payloadLength ?? 0, typeof decodeBytes === 'number' ? decodeBytes : 0) || (c.payloadLength ?? null)
+        bytes: Math.max(c.payloadLength ?? 0, typeof decodeBytes === 'number' ? decodeBytes : 0) || null
       };
     })
     .filter((s) => (seen.has(s.ref) ? false : (seen.add(s.ref), true)));

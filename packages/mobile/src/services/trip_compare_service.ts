@@ -4,13 +4,10 @@ import { formulaStrategies, type FormulaStrategy } from '@/infrastructure/odx_fo
 import { catalogIndex, toOdxFormula } from '@/infrastructure/sensor_catalog_loader';
 import { correctionFor } from '@/infrastructure/sensor_corrections';
 import { compareTrips, type CompareSignal, type CompareTrip, type TimedValue, type TripComparison } from '@/lib/trip_compare';
-import type { TripChunk, TripSignal } from '@/lib/trip_format';
+import { byteLength, type TripChunk, type TripSignal } from '@/lib/trip_format';
 import { sqliteTripStore, type StoredTripSummary, type TripStore } from '@/services/trip_repository';
 
 /** SPEC 0087 RF4/RF5 — loads two stored trips, decodes them and compares them. */
-
-/** Bytes needed to hold an integer payload (0 → 1). */
-const byteLength = (n: number): number => Math.max(1, Math.ceil(Math.log2(n + 1) / 8));
 
 /** Inverse of `trip_format.ts:rawValue`; `length` restores the leading zero bytes the integer lost. */
 export function rawToBytes(raw: number | string, length: number): Buffer | null {
