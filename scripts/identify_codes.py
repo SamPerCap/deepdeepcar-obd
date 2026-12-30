@@ -47,16 +47,21 @@ FORMULAS = {
 }
 
 
-def decoder(signal):
+def decoder(signal, raws):
+    """Raw integer -> value, or None without a linear formula. The answer may be longer than the formula reads."""
     d = signal.get('decode')
     if not d or d.get('type') != 'BYTES_LINEAR':
         return None
     size = d.get('bytes') or signal.get('bytes') or 1
+    # Older files declare the formula's length, or none: the largest value shows the real one.
+    needed = max(((raw.bit_length() + 7) // 8 for raw in raws if isinstance(raw, int)), default=0)
+    unread_bits = 8 * (max(size, signal.get('bytes') or 0, needed) - size)
 
     def value(raw):
         if not isinstance(raw, int):
             return None
-        v = signed(raw, size) if d.get('signed') else raw
+        lead = raw >> unread_bits
+        v = signed(lead, size) if d.get('signed') else lead
         return v * d.get('mul', 1) / d.get('div', 1) + d.get('offset', 0)
     return value
 
@@ -78,7 +83,7 @@ def load(path):
             t += dt
             times.append(t)
         size = signal.get('bytes')
-        decode = decoder(signal)
+        decode = decoder(signal, series['v'])
         if decode:
             pairs = [(a, decode(b)) for a, b in zip(times, series['v'])]
             pairs = [p for p in pairs if p[1] is not None]
@@ -231,8 +236,28 @@ def report(result):
           f"{len(result['counter'])} only go up or down; {len(result['few'])} with fewer than {MIN_PAIRS} reads")
 
 
+def decode_test():
+    """The formula reads the leading bytes of the answer (docs/TRIP_FORMAT.md), not the whole integer."""
+    lambda_v = {'type': 'BYTES_LINEAR', 'bytes': 1, 'mul': 5, 'div': 1, 'offset': 0}
+    rpm = {'type': 'BYTES_LINEAR', 'bytes': 2, 'mul': 1, 'div': 4, 'offset': 0}
+    signed_byte = {'type': 'BYTES_LINEAR', 'bytes': 1, 'mul': 1, 'div': 1, 'offset': 0, 'signed': True}
+    cases = [
+        ('one byte of two', lambda_v, 2, [0x8E7D, 0x0080], [710, 0]),
+        ('length declared too small', lambda_v, 1, [0x8E7D, 0x0080], [710, 0]),
+        ('length unknown', lambda_v, None, [0x8E7D, 0x0080], [710, 0]),
+        ('whole answer', rpm, 2, [0x1AF8, 0], [1726, 0]),
+        ('signed leading byte', signed_byte, 2, [0xFF00, 0x01FF], [-1, 1]),
+    ]
+    for name, decode, size, raws, want in cases:
+        value = decoder({'decode': decode, 'bytes': size}, raws)
+        got = [value(raw) for raw in raws]
+        if got != want:
+            raise SystemExit(f'self-test FAILED: {name}\n  got  {got}\n  want {want}')
+
+
 def self_test():
     """Synthetic 40-minute study trip with planted codes and decoys."""
+    decode_test()
     rng = random.Random(7)
 
     def walk(lo, hi, step, seconds=2400):
