@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import {
   initDatabase,
@@ -28,21 +28,19 @@ export interface SensorHistory {
  * Owns local SQLite persistence for the dashboard (SPEC 0007). On mount it
  * inits the DB, seeds initialHistory from disk (offline support — CA2) and
  * purges readings older than the retention window (CA3). Exposes a resilient
- * persist(). Any SQLite failure degrades to in-memory only (CA4) — never throws.
+ * persist(). Readings are stored and loaded under `sensorRef`, the ref the detail was opened with (a
+ * VAG reading carries its odxId in `did` instead). Any SQLite failure degrades to in-memory only (CA4) — never throws.
  */
-export function useSensorHistory(): SensorHistory {
+export function useSensorHistory(sensorRef: string): SensorHistory {
   const [initialHistory, setInitialHistory] = useState<number[]>([]);
   const [ready, setReady] = useState(false);
-  const startedRef = useRef(false);
 
   useEffect(() => {
-    if (startedRef.current) return; // run the bootstrap exactly once
-    startedRef.current = true;
     let cancelled = false;
     (async () => {
       try {
         await initDatabase();
-        const recent = await getRecentReadings();
+        const recent = await getRecentReadings(sensorRef);
         if (!cancelled) setInitialHistory(toValues(recent));
         await deleteOlderThan(cutoffMs(Date.now()));
       } catch (err) {
@@ -54,10 +52,10 @@ export function useSensorHistory(): SensorHistory {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sensorRef]);
 
   const persist = (reading: SensorReadingResponseDTO): void => {
-    insertReading(reading).catch((err) => logStorageError('insertReading', err));
+    insertReading({ ...reading, did: sensorRef }).catch((err) => logStorageError('insertReading', err));
   };
 
   return { initialHistory, ready, persist };

@@ -27,8 +27,13 @@ jest.mock('@/services/sensor_reader', () => ({
 }));
 
 const mockPersist = jest.fn();
+const mockHistoryMount = jest.fn();
 jest.mock('@/hooks/useSensorHistory', () => ({
-  useSensorHistory: () => ({ initialHistory: [], ready: true, persist: mockPersist })
+  useSensorHistory: (ref: string) => {
+    const { useState } = jest.requireActual('react');
+    useState(() => mockHistoryMount(ref));
+    return { initialHistory: [], ready: true, persist: mockPersist };
+  }
 }));
 
 import { DashboardScreen } from './DashboardScreen';
@@ -90,6 +95,18 @@ describe('DashboardScreen (SPEC 0006 smoke)', () => {
     await waitFor(() => {
       expect(screen.getByTestId('reconnect-button')).toBeTruthy();
     });
+  });
+
+  it('another sensor on the same screen instance starts clean: no value or history of the previous one', async () => {
+    mockRead.mockResolvedValue({ ...baseReading, value: 12 });
+    const view = render(<DashboardScreen sensorRef="DID:0093" />);
+    jest.advanceTimersByTime(600);
+    await waitFor(() => expect(screen.getByTestId('gauge-value')).toHaveTextContent('12 bar'));
+
+    mockRead.mockReturnValue(new Promise(() => undefined));
+    view.rerender(<DashboardScreen sensorRef="PID:05" />);
+    expect(screen.getByTestId('gauge-value')).not.toHaveTextContent(/12/);
+    expect(mockHistoryMount.mock.calls).toEqual([['DID:0093'], ['PID:05']]);
   });
 
   it('persists the reading after the first refresh (SPEC 0007, CA1)', async () => {

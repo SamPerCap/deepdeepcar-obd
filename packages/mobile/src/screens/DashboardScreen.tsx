@@ -129,10 +129,17 @@ interface RawViewProps {
  * meta (getDisplayMeta): boolean → BitfieldView; numeric (gauge|line) →
  * LinearView (superset: gauge + chart, CA2); no meta → RawView (RF3). On a
  * fetch error it flips to disconnected + Reconnect (RF7).
+ *
+ * Keyed by ref: `navigate('Dashboard', { ref })` can reuse this instance, and the value and chart of the
+ * previous sensor must not carry over.
  */
 export function DashboardScreen(props: Props): React.JSX.Element {
   const ref: string =
     props.sensor?.did ?? props.sensorRef ?? props.route?.params?.ref ?? DEFAULT_PINNED[0];
+  return <SensorDetail key={ref} sensorRef={ref} />;
+}
+
+function SensorDetail({ sensorRef: ref }: { sensorRef: string }): React.JSX.Element {
   const meta = getDisplayMeta(ref);
   const [reading, setReading] = useState<SensorReadingResponseDTO | null>(null);
   const [history, setHistory] = useState<number[]>([]);
@@ -142,7 +149,7 @@ export function DashboardScreen(props: Props): React.JSX.Element {
   const [companionSlot, setCompanionSlot] = useState<ReadSlot>(undefined);
   const companion = fuelCompanion(ref);
 
-  const { initialHistory, persist } = useSensorHistory();
+  const { initialHistory, persist } = useSensorHistory(ref);
 
   // Seed the in-memory buffer from disk once (offline history — CA2),
   // without clobbering live readings that may have already arrived.

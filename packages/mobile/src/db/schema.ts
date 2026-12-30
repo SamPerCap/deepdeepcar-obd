@@ -34,6 +34,12 @@ export const CREATE_TIMESTAMP_INDEX_SQL = `
   ON ${READINGS_TABLE} (timestamp);
 `;
 
+/** Idempotent index for the history of one sensor (`storage.ts:getRecentReadings`). */
+export const CREATE_DID_TIMESTAMP_INDEX_SQL = `
+  CREATE INDEX IF NOT EXISTS idx_${READINGS_TABLE}_did_timestamp
+  ON ${READINGS_TABLE} (did, timestamp);
+`;
+
 /** SPEC 0026: paired devices (RF0). address = natural key; numeric id for stable ordering. */
 export const PAIRED_DEVICES_TABLE = 'paired_devices';
 export const CREATE_PAIRED_DEVICES_TABLE_SQL = `

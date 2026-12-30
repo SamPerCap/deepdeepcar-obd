@@ -1,6 +1,6 @@
 # PROJECT_MAP — DeepDeepCar
 
-Last updated: 2026-12-30 · commit c05a034 (full history: `.claude/map/history.md`).
+Last updated: 2026-12-30 · branch `claude/fix-evaluation-f1-f4`, on top of 15c79fd (full history: `.claude/map/history.md`).
 
 Product: Android app (Expo 49 / RN 0.72, TS) that discovers on-device the ECU's PIDs/DIDs via ELM327-BLE (Vgate iCar Pro), identifies them against an offline catalog and shows telemetry. Current roadmap: `specs/PRODUCT_ROADMAP_V2.md`. Commands: see `CLAUDE.md`.
 

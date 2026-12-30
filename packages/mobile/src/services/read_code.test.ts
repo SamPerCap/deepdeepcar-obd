@@ -194,8 +194,10 @@ describe('readCode — CA3 (malformadas)', () => {
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(ProtocolError);
   });
 
-  it('ELM327 NO DATA rejects Elm327Error', async () => {
-    mockSend.mockRejectedValue(new Elm327Error('ELM327: NO DATA (no response from ECU)'));
+  it('ELM327 NO DATA rejects Elm327Error (the engine is up: it answers 01 00)', async () => {
+    mockSend
+      .mockRejectedValueOnce(new Elm327Error('ELM327: NO DATA (no response from ECU)'))
+      .mockResolvedValueOnce(Buffer.from([0x41, 0x00, 0xbe, 0x3e, 0xb8, 0x13]));
 
     await expect(readCode({ kind: 'PID', code: '0C' })).rejects.toBeInstanceOf(Elm327Error);
   });

@@ -250,6 +250,8 @@ export class EcuSilentError extends ProtocolError {
 
 /** Codes that answered at least once in this session. */
 const answeredBySession = new WeakMap<VgateStack, Set<string>>();
+/** Sessions whose engine answered at least once (a reading, or the 01 00 of `engineAnswers`). */
+const engineAliveSessions = new WeakSet<VgateStack>();
 /** Last bus probe while the session is «ECU silent»; absent = ECU answering. */
 const silentProbeBySession = new WeakMap<VgateStack, number>();
 
@@ -619,15 +621,42 @@ function precheck(session: VgateStack, ref: CodeRef): Checked {
   return { ref, key, def };
 }
 
+/**
+ * Asks the engine for 01 00, which every OBD ECU supports: any answer means the ignition is on.
+ * @throws ConnectionError when the link is lost.
+ */
+async function engineAnswers(session: VgateStack, counter?: RequestCounter): Promise<boolean> {
+  try {
+    await busOp(() => session.connector.send(buildMode01Request(0x00)), counter);
+    return true;
+  } catch (error) {
+    if (error instanceof ConnectionError) throw error;
+    return false;
+  }
+}
+
+/**
+ * NO DATA from the engine: is it off, or does it just lack this code? A code that answered before says
+ * «off». With no engine answer yet in the session (reconnected with the ignition off) 01 00 decides;
+ * otherwise every code read meanwhile would stay «unsupported» until the next connection.
+ */
+async function engineIsSilent(session: VgateStack, key: string, counter?: RequestCounter): Promise<boolean> {
+  if (answeredBySession.get(session)?.has(key)) return true;
+  if (engineAliveSessions.has(session)) return silentProbeBySession.has(session);
+  if (!(await engineAnswers(session, counter))) return true;
+  engineAliveSessions.add(session);
+  setEcuSilent(session, false, key);
+  return false;
+}
+
 /** A failed read: ECU silent / unsupported flags and the log line; returns the error to throw. */
-function failed(session: VgateStack, { ref, key, def }: Checked, error: unknown): unknown {
-  const answered = answeredBySession.get(session);
+async function failed(session: VgateStack, { ref, key, def }: Checked, error: unknown, counter?: RequestCounter): Promise<unknown> {
   // SPEC 0062: only the engine going quiet means «ignition off»; a gateway unit that stops answering
   // (asleep, gateway busy) fails that read alone and never pauses the rest of the telemetry.
-  if (isNoData(error) && isEngine(ref) && (silentProbeBySession.has(session) || answered?.has(key))) {
+  if (isNoData(error) && isEngine(ref) && (await engineIsSilent(session, key, counter))) {
     // Or the adapter is addressing another unit: the next probe sets its header and filter again.
     session.connector.invalidateAdapterState();
-    setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
+    setEcuSilent(session, true, key); // ignition off, not «unsupported»
     return new EcuSilentError();
   }
   // SPEC 0062: an answer the adapter cannot carry (multi-frame without flow control) will not change
@@ -650,7 +679,8 @@ function failed(session: VgateStack, { ref, key, def }: Checked, error: unknown)
 }
 
 /** Bytes arrived: answered/length bookkeeping, ECU answering again, catalog decode. */
-function fetched(session: VgateStack, { key, def }: Checked, data: Buffer): Fetched {
+function fetched(session: VgateStack, { ref, key, def }: Checked, data: Buffer): Fetched {
+  if (isEngine(ref)) engineAliveSessions.add(session);
   const answered = answeredBySession.get(session) ?? new Set<string>();
   answered.add(key);
   answeredBySession.set(session, answered);
@@ -692,7 +722,7 @@ async function readChecked(session: VgateStack, checked: Checked, counter?: Requ
         ? await readPidBytes(session, ref.code, counter)
         : await readDidBytes(session, ref.code, def?.odxId, ref.ecu ?? ENGINE_ECU_ADDRESS, counter);
   } catch (error) {
-    throw failed(session, checked, error);
+    throw await failed(session, checked, error, counter);
   }
   return fetched(session, checked, data);
 }

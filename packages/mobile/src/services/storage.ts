@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import type { SensorReadingResponseDTO } from '@deepdeepcar/shared';
 import {
+  CREATE_DID_TIMESTAMP_INDEX_SQL,
   CREATE_READINGS_TABLE_SQL,
   CREATE_TIMESTAMP_INDEX_SQL,
   DB_NAME,
@@ -41,10 +42,11 @@ function execAsync(
   });
 }
 
-/** Creates the readings table + index if absent. Idempotent. Call once on startup. */
+/** Creates the readings table + indexes if absent. Idempotent. Call once on startup. */
 export async function initDatabase(): Promise<void> {
   await execAsync(CREATE_READINGS_TABLE_SQL);
   await execAsync(CREATE_TIMESTAMP_INDEX_SQL);
+  await execAsync(CREATE_DID_TIMESTAMP_INDEX_SQL);
 }
 
 /**
@@ -64,15 +66,16 @@ export async function insertReading(
 }
 
 /**
- * Returns the most recent readings in ASC (chronological) order, ready to seed
+ * Returns the most recent readings of one sensor in ASC (chronological) order, ready to seed
  * the LineChart. Fetches newest N via DESC+LIMIT then reverses to ASC.
+ * @param did Sensor key the readings were stored with.
  * @param limit Max rows (default 100 — matches the in-memory buffer cap).
  */
-export async function getRecentReadings(limit: number = 100): Promise<PersistedReading[]> {
+export async function getRecentReadings(did: string, limit: number = 100): Promise<PersistedReading[]> {
   const result = await execAsync(
     `SELECT id, did, value, unit, timestamp FROM ${READINGS_TABLE}
-     ORDER BY timestamp DESC LIMIT ?`,
-    [limit]
+     WHERE did = ? ORDER BY timestamp DESC LIMIT ?`,
+    [did, limit]
   );
   const rows = result.rows._array as ReadingRow[];
   return rows.map(rowToReading).reverse();

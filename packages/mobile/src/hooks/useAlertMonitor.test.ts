@@ -8,7 +8,7 @@ jest.mock('@/store/device_store', () => ({
 }));
 
 import { renderHook, act } from '@testing-library/react-native';
-import { useAlertMonitor, ALERT_POLL_MS, type AlertMonitorDeps } from './useAlertMonitor';
+import { useAlertMonitor, ALERT_POLL_MS, SPEED_LOST_TICKS, type AlertMonitorDeps } from './useAlertMonitor';
 import { ALERT_RULES, ALERT_THRESHOLDS } from '@/application/services/alert_engine';
 
 beforeEach(() => {
@@ -82,5 +82,36 @@ describe('useAlertMonitor', () => {
     expect(onSpeed).toHaveBeenCalledWith(42);
     unmount();
     expect(onSpeed).toHaveBeenLastCalledWith(null);
+  });
+
+  describe('driving mode when the speed cannot be read', () => {
+    /** One speed per tick; `null` = that read failed. The last one repeats. */
+    const speeds = (list: Array<number | null | Error>): AlertMonitorDeps & { onSpeed: jest.Mock } => {
+      let i = 0;
+      const sample: AlertMonitorDeps['sample'] = async () => {
+        const next = list[Math.min(i++, list.length - 1)];
+        if (next instanceof Error) throw next;
+        return { coolantC: 90, voltage: 14, rpm: 2000, speedKmh: next };
+      };
+      return { ...deps(sample), onSpeed: jest.fn() };
+    };
+    const ticks = (n: number): Promise<void> => act(async () => { await jest.advanceTimersByTimeAsync(ALERT_POLL_MS * n + 1); });
+
+    it('failed reads shorter than the limit never release it, whether the read or the whole sample failed', async () => {
+      const d = speeds([100, null, new Error('BUS BUSY'), 100, ...Array<null>(SPEED_LOST_TICKS - 1).fill(null), 100]);
+      renderHook(() => useAlertMonitor(d));
+      await ticks(4 + SPEED_LOST_TICKS);
+      expect(d.onSpeed.mock.calls.every(([v]) => v === 100)).toBe(true);
+      expect(d.onSpeed.mock.calls.length).toBeGreaterThanOrEqual(3);
+    });
+
+    it('is released once after the limit (ignition off without having read 0 km/h)', async () => {
+      const d = speeds([100, null]);
+      renderHook(() => useAlertMonitor(d));
+      await ticks(SPEED_LOST_TICKS);
+      expect(d.onSpeed.mock.calls).toEqual([[100]]);
+      await ticks(3);
+      expect(d.onSpeed.mock.calls).toEqual([[100], [null]]);
+    });
   });
 });

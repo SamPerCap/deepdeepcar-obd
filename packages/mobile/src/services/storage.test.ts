@@ -97,9 +97,17 @@ describe('getRecentReadings (CA2)', () => {
       }
     });
 
-    const result = await getRecentReadings();
+    const result = await getRecentReadings('IDE00193');
 
     expect(result.map((r) => r.timestamp)).toEqual([100, 200]);
+  });
+
+  it('asks only for the readings of that sensor, newest first up to the limit', async () => {
+    await getRecentReadings('PID:05', 20);
+
+    const call = mockExecCalls[mockExecCalls.length - 1];
+    expect(call.sql).toMatch(/WHERE did = \?\s+ORDER BY timestamp DESC LIMIT \?/);
+    expect(call.params).toEqual(['PID:05', 20]);
   });
 });
 

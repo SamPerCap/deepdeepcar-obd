@@ -3,7 +3,6 @@ import { IDeviceConnector } from '@/core/interfaces/device_connector';
 import { DidCodec } from '@/core/interfaces/did_codec';
 import { DiagnosticIdentifier } from '@/core/value_objects/diagnostic_identifier';
 import { UDSResponse } from '@/core/value_objects/uds_response';
-import { TimeoutError } from '@/core/exceptions/timeout_error';
 import { ConnectionError } from '@/core/exceptions/connection_error';
 import { errorMeta } from '@/lib/error_meta';
 import { logInfo, logWarn } from '@/lib/logger';
@@ -19,9 +18,6 @@ import {
 } from '@/infrastructure/uds_constants';
 
 export interface UDSHandlerOptions {
-  timeoutMs: number;
-  maxAttempts: number; // total attempts (1 original + retries); 2 => 1 retry
-  retryDelayMs: number;
   /** Audit C1: TesterPresent (3E 00) period while the extended session stays open. */
   keepAliveMs?: number;
 }
@@ -36,16 +32,15 @@ export type UdsSessionState = 'none' | 'extended' | 'default';
 export const KEEP_ALIVE_IDLE_MS = 30_000;
 
 export const DEFAULT_UDS_OPTIONS: UDSHandlerOptions = {
-  timeoutMs: 1000,
-  maxAttempts: 2,
-  retryDelayMs: 100,
   keepAliveMs: 2000
 };
 
 /**
  * UDS (ISO 14229) protocol handler. Manages diagnostic session lifecycle
- * and ReadDataByIdentifier over an injected IDeviceConnector (DIP). Adds
- * per-command timeout (RF6) and retry-on-timeout (RF7).
+ * and ReadDataByIdentifier over an injected IDeviceConnector (DIP).
+ *
+ * Timeout and retry belong to the connector (unlike the backend copy, RF6/RF7): a shorter timer here
+ * gave up while the link was still waiting, so the next request overlapped the one in flight.
  *
  * SPEC 0024: DI decorators (@injectable/@inject/@unmanaged) removed for the
  * React Native/Hermes runtime — mobile constructs this class manually (no
@@ -67,7 +62,7 @@ export class UDSHandler implements IProtocolHandler {
   async openSession(sessionType: 'extended' | 'standard'): Promise<void> {
     const subfunction = UDS_SESSION_SUBFUNCTION[sessionType];
     const request = Buffer.from([UDS_SERVICE.DIAGNOSTIC_SESSION_CONTROL, subfunction]);
-    const response = await this.exchange(request, 'openSession');
+    const response = await this.exchange(request);
     this.assertPositive(response, UDS_POSITIVE_RESPONSE.DIAGNOSTIC_SESSION_CONTROL);
     this.sessionOpen = true;
     this.state = sessionType === 'extended' ? 'extended' : 'default';
@@ -141,7 +136,7 @@ export class UDSHandler implements IProtocolHandler {
     DiagnosticIdentifier.create(did); // validates format; throws InvalidDiagnosticIdentifierError
     const didBytes = this.codec.encode(did);
     const request = Buffer.concat([Buffer.from([UDS_SERVICE.READ_DATA_BY_IDENTIFIER]), didBytes]);
-    const raw = await this.withRetry(() => this.sendWithTimeout(request, 'readDataByIdentifier'));
+    const raw = await this.connector.send(request);
     const response = UDSResponse.parse(raw);
     this.assertPositive(response, UDS_POSITIVE_RESPONSE.READ_DATA_BY_IDENTIFIER);
     this.assertEcho(raw, didBytes);
@@ -160,7 +155,7 @@ export class UDSHandler implements IProtocolHandler {
       UDS_SESSION_SUBFUNCTION.standard
     ]);
     try {
-      const response = await this.exchange(request, 'closeSession');
+      const response = await this.exchange(request);
       this.assertPositive(response, UDS_POSITIVE_RESPONSE.DIAGNOSTIC_SESSION_CONTROL);
     } finally {
       this.sessionOpen = false;
@@ -170,7 +165,7 @@ export class UDSHandler implements IProtocolHandler {
 
   /** TesterPresent (3E 00): keeps the extended session alive. */
   async testerPresent(): Promise<void> {
-    const response = await this.exchange(Buffer.from([UDS_SERVICE.TESTER_PRESENT, 0x00]), 'testerPresent');
+    const response = await this.exchange(Buffer.from([UDS_SERVICE.TESTER_PRESENT, 0x00]));
     this.assertPositive(response, UDS_POSITIVE_RESPONSE.TESTER_PRESENT);
   }
 
@@ -211,9 +206,8 @@ export class UDSHandler implements IProtocolHandler {
   }
 
   // --- private helpers (each <=20 lines) ---
-  private async exchange(request: Buffer, op: string): Promise<UDSResponse> {
-    const raw = await this.withRetry(() => this.sendWithTimeout(request, op));
-    return UDSResponse.parse(raw);
+  private async exchange(request: Buffer): Promise<UDSResponse> {
+    return UDSResponse.parse(await this.connector.send(request));
   }
 
   private assertPositive(response: UDSResponse, expectedServiceId: number): void {
@@ -232,41 +226,4 @@ export class UDSHandler implements IProtocolHandler {
       throw new UnexpectedResponseError('UDS response DID echo does not match requested DID.');
     }
   }
-
-  private async withRetry<T>(fn: () => Promise<T>): Promise<T> {
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= this.options.maxAttempts; attempt++) {
-      try {
-        return await fn();
-      } catch (error) {
-        lastError = error;
-        if (!(error instanceof TimeoutError) || attempt === this.options.maxAttempts) throw error;
-        await sleep(this.options.retryDelayMs);
-      }
-    }
-    throw lastError;
-  }
-
-  private sendWithTimeout(request: Buffer, op: string): Promise<Buffer> {
-    return new Promise<Buffer>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new TimeoutError(this.options.timeoutMs, op)),
-        this.options.timeoutMs
-      );
-      this.connector
-        .send(request)
-        .then((data) => {
-          clearTimeout(timer);
-          resolve(data);
-        })
-        .catch((error) => {
-          clearTimeout(timer);
-          reject(error);
-        });
-    });
-  }
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }

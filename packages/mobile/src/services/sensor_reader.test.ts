@@ -202,11 +202,56 @@ describe('sensor_reader (SPEC 0026)', () => {
       expect(send).toHaveBeenCalledTimes(1);
     });
 
-    it('NO DATA on a code that never answered still means unsupported', async () => {
+    /** Engine connector whose `01 00` answers or not; `sent` = its requests. */
+    const engineConnector = (alive: () => boolean): jest.Mock => {
+      const send = jest.fn(async () => {
+        if (!alive()) throw noData();
+        return Buffer.from([0x41, 0x00, 0xbe, 0x3e, 0xb8, 0x13]);
+      });
+      (mockActiveSession as unknown as Record<string, unknown>).connector = { send, isConnected: () => true, invalidateAdapterState: mockInvalidateAdapterState };
+      return send;
+    };
+
+    it('NO DATA on a code that never answered means unsupported when the engine answers 01 00', async () => {
+      const send = engineConnector(() => true);
       mockReadDataByIdentifier.mockRejectedValue(noData());
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(Elm327Error);
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(CodeNotSupportedError);
       expect(mockSetEcuSilent).not.toHaveBeenCalledWith(true);
+      // The engine is known to be up from then on: 01 00 is not asked again for the next missing code.
+      await expect(readCodeByRef('IDE00201')).rejects.toBeInstanceOf(Elm327Error);
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+
+    it('a session opened with the ignition off flags nothing; every code reads once it is on', async () => {
+      let ignition = false;
+      engineConnector(() => ignition);
+      mockReadDataByIdentifier.mockImplementation(async () => {
+        if (!ignition) throw noData();
+        return Buffer.from([0x18]);
+      });
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
+      expect(mockSetEcuSilent).toHaveBeenLastCalledWith(true);
+      now += ECU_SILENT_PROBE_MS;
+      await expect(readCodeByRef('IDE00201')).rejects.toBeInstanceOf(EcuSilentError);
+
+      ignition = true;
+      now += ECU_SILENT_PROBE_MS;
+      await expect(readCodeByRef('IDE00193')).resolves.toMatchObject({ value: 12 });
+      expect(mockSetEcuSilent).toHaveBeenLastCalledWith(false);
+      await expect(readCodeByRef('IDE00201')).resolves.toBeDefined();
+    });
+
+    it('a missing code does not keep that session silent once the ignition is on', async () => {
+      let ignition = false;
+      engineConnector(() => ignition);
+      mockReadDataByIdentifier.mockRejectedValue(noData());
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
+      ignition = true;
+      now += ECU_SILENT_PROBE_MS;
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(Elm327Error);
+      expect(mockSetEcuSilent).toHaveBeenLastCalledWith(false);
+      await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(CodeNotSupportedError);
     });
   });
 });

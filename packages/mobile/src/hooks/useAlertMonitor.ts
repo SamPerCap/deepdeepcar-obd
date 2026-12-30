@@ -16,6 +16,11 @@ import { logWarn } from '@/lib/logger';
 
 /** SPEC 0050: every 5 s, 3 PIDs (05, 42, 0C); check PIDs that are not needed are excluded. */
 export const ALERT_POLL_MS = 5000;
+/**
+ * Ticks in a row without a speed before driving mode is released (30 s). A failed read must not unlock
+ * the app at speed; the limit covers an ignition switched off before a tick read 0 km/h.
+ */
+export const SPEED_LOST_TICKS = 6;
 const NOT_NEEDED_PIDS = [0x06, 0x07, 0x1f];
 
 export interface AlertMonitorDeps {
@@ -24,7 +29,7 @@ export interface AlertMonitorDeps {
   now: () => number;
   /** P1-18: alert also inside the app (banner + vibration), even if the notification permission was denied. */
   showInApp?: (a: FiredAlert, at: number) => void;
-  /** P1-17: speed from each tick for driving mode; null on disconnect. */
+  /** P1-17: speed of each tick that read one, for driving mode; null on disconnect or after SPEED_LOST_TICKS without it. */
   onSpeed?: (speedKmh: number | null) => void;
 }
 
@@ -68,11 +73,19 @@ export function useAlertMonitor(deps: AlertMonitorDeps = defaultDeps): void {
     const engine = new AlertEngine(buildAlertRules(VOLTAGE_PROFILES[voltageProfileId]));
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let speedMisses = 0;
+    const speedMissed = (): void => {
+      if (++speedMisses === SPEED_LOST_TICKS) deps.onSpeed?.(null);
+    };
     const tick = async (): Promise<void> => {
       try {
         const input = await deps.sample();
         if (stopped) return;
-        if (input.speedKmh !== undefined) deps.onSpeed?.(input.speedKmh);
+        if (input.speedKmh === null) speedMissed();
+        else if (input.speedKmh !== undefined) {
+          speedMisses = 0;
+          deps.onSpeed?.(input.speedKmh);
+        }
         const now = deps.now();
         for (const alert of engine.evaluate(input, now)) {
           deps.showInApp?.(alert, now);
@@ -80,6 +93,7 @@ export function useAlertMonitor(deps: AlertMonitorDeps = defaultDeps): void {
         }
       } catch (error) {
         logWarn('alert_monitor', 'tick failed', errorMeta(error));
+        if (!stopped) speedMissed();
       } finally {
         if (!stopped) timer = setTimeout(() => void tick(), ALERT_POLL_MS);
       }

@@ -1,4 +1,5 @@
 import type { IDeviceConnector } from '@/core/interfaces/device_connector';
+import { TimeoutError } from '@/core/exceptions/timeout_error';
 import { MapDidCodec, defaultDidMap } from '@/infrastructure/did_codec';
 import { UDSHandler, type TransportRunner } from '@/infrastructure/uds_handler';
 
@@ -98,5 +99,44 @@ describe('UDSHandler keep-alive: only while the session is needed', () => {
     await jest.advanceTimersByTimeAsync(60_000);
     expect(h.sessionState()).toBe('none');
     expect(sent.filter((c) => c === '3e00')).toHaveLength(14);
+  });
+});
+
+describe('UDSHandler: the link owns the timeout', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  /** Answers after `latencyMs` (or rejects then) and records how many requests overlapped. */
+  const slow = (latencyMs: number, failure?: Error) => {
+    const stats = { sent: 0, inFlight: 0, maxInFlight: 0 };
+    const connector: IDeviceConnector = {
+      ...fakeConnector([]),
+      send: async (data: Buffer) => {
+        stats.sent++;
+        stats.maxInFlight = Math.max(stats.maxInFlight, ++stats.inFlight);
+        await new Promise((r) => setTimeout(r, latencyMs));
+        stats.inFlight--;
+        if (failure) throw failure;
+        return Buffer.from([data[0] + 0x40, data[1]]);
+      }
+    };
+    return { h: new UDSHandler(connector, new MapDidCodec(defaultDidMap())), stats };
+  };
+
+  it('a reply slower than 1 s is waited for: one request, never two in flight', async () => {
+    const { h, stats } = slow(1_300);
+    const state = h.ensureSession();
+    await jest.advanceTimersByTimeAsync(5_000);
+    await expect(state).resolves.toBe('extended');
+    expect(stats).toEqual({ sent: 1, inFlight: 0, maxInFlight: 1 });
+    h.dispose();
+  });
+
+  it('a link timeout is not retried again here (the connector already did) and nothing stays in flight', async () => {
+    const { h, stats } = slow(3_000, new TimeoutError(3_000, 'BLE writeAndRead'));
+    const state = h.ensureSession();
+    await jest.advanceTimersByTimeAsync(10_000);
+    await expect(state).resolves.toBe('default');
+    expect(stats).toEqual({ sent: 1, inFlight: 0, maxInFlight: 1 });
   });
 });
