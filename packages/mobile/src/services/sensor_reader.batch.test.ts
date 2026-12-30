@@ -190,7 +190,8 @@ describe('readCodesByRef — untrusted packed replies (stub connector)', () => {
         sent.push(hex);
         if (data.length > 2) return packed(data);
         return Buffer.from(singles[hex]);
-      })
+      }),
+      invalidateAdapterState: jest.fn()
     };
     const stack = { connector, handler: {} } as unknown as VgateStack;
     mockActiveSession = stack;
