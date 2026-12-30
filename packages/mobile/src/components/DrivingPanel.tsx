@@ -22,7 +22,7 @@ export const DRIVING_VALUES = 3;
 export function DrivingView({ refs, readings }: { refs: readonly string[]; readings: Record<string, SensorReadingResponseDTO | null> }): React.JSX.Element {
   return (
     <View testID="adv-driving-view" style={styles.drivingView}>
-      <Text style={styles.drivingNote}>Modo conducción: solo lo esencial. Para el coche para ver todo.</Text>
+      <Text style={styles.drivingNote}>Modo conducción: solo lo esencial. Para el coche o activa el modo copiloto para ver todo.</Text>
       {refs.map((ref) => {
         const meta = getDisplayMeta(ref);
         if (!meta) return null;
@@ -48,14 +48,15 @@ export function DrivingView({ refs, readings }: { refs: readonly string[]; readi
 /**
  * SPEC 0073 — the driving view with its own polling (moved out of the removed En vivo list):
  * only the shown refs, through `useLiveReadings`, gated by focus/foreground; screen kept on
- * while connected. Mounted only while driving (not co-pilot).
+ * while connected. Mounted only by `DrivingLock` (driving, not co-pilot).
  */
 export function DrivingPanel(): React.JSX.Element {
   const { sensors } = useIdentifiedCatalog();
-  const { large: pinned } = useLivePins(); // SPEC 0074: large pins first
+  const { large, small } = useLivePins();
+  const pinned = useMemo(() => [...large, ...small], [large, small]); // SPEC 0088: large pins first, then small
   const identified = useMemo(() => sensors.filter(isIdentified).map(identifiedRef), [sensors]);
   const refs = useMemo(() => drivingRefs(pinned, identified, DRIVING_VALUES), [pinned, identified]);
-  const pollingActive = usePollingActive();
+  const pollingActive = usePollingActive({ underLock: true });
   const readings = useLiveReadings(refs, undefined, undefined, pollingActive);
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   useKeepAwakeWhile(pollingActive && connected, 'driving-panel');

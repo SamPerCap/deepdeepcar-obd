@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import { renderHook, act } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import { usePollingActive } from './usePollingActive';
+import { useDrivingStore } from '@/store/driving_store';
+import { useCopilotStore } from '@/store/copilot_store';
 
 type Listener = () => void;
 function fakeNavigation(initiallyFocused: boolean) {
@@ -65,6 +67,20 @@ describe('usePollingActive (R3)', () => {
     expect(result.current).toBe(false);
     act(() => appListener?.('active'));
     expect(result.current).toBe(true);
+  });
+
+  it('SPEC 0088: is false under the driving lock, except for the panel drawn on it', () => {
+    const under = renderHook(() => usePollingActive());
+    const panel = renderHook(() => usePollingActive({ underLock: true }));
+    act(() => useDrivingStore.setState({ driving: true }));
+    expect(under.result.current).toBe(false);
+    expect(panel.result.current).toBe(true);
+    act(() => useCopilotStore.setState({ enabled: true }));
+    expect(under.result.current).toBe(true);
+    act(() => {
+      useDrivingStore.setState({ driving: false });
+      useCopilotStore.setState({ enabled: false });
+    });
   });
 
   it('removes every listener on unmount (no leaks, §12)', () => {

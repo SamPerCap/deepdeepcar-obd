@@ -4,7 +4,6 @@ import { PressableScale } from '@/components/ui/PressableScale';
 import { TripLogCard } from '@/components/TripLogCard';
 import { useDeviceStore } from '@/store/device_store';
 import { useHealthReportStore } from '@/store/health_report_store';
-import { useDrivingRestricted } from '@/store/driving_store';
 import { useConnection } from '@/hooks/useConnection';
 import { useKeepAwakeWhile } from '@/hooks/useKeepAwakeWhile';
 import { EcuSilentBanner } from '@/components/EcuSilentBanner';
@@ -14,7 +13,7 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 import { cardStyle } from '@/components/ui/Card';
 import { TelemetryWidgetGrid } from '@/components/TelemetryWidgetGrid';
 import { QuickAccessSection } from '@/components/QuickAccessSection';
-import { DrivingPanel } from '@/components/DrivingPanel';
+import { CopilotToggle } from '@/components/CopilotToggle';
 import { HEALTH_STATUS_ICONS, HEALTH_STATUS_LABELS } from '@/components/HealthCard';
 import { useLivePins } from '@/hooks/useLivePins';
 import { availablePresets, quickTileRefs, type QuickSelection } from '@/lib/quick_access';
@@ -66,20 +65,18 @@ function ActionButton({ testID, label, sub, onPress, primary = false, disabled =
  * SPEC 0074 — «En vivo» (route `Home`): what the car is doing now, the only tab designed for
  * driving (R8). Connected: status line, trip card and the pinned sensors (large widgets + small
  * tiles) in one `useLiveReadings` call within HOME_POLL_BUDGET. Disconnected: one connect card.
- * Driving (not co-pilot): the driving panel (its own ≤ 3-ref loop) and the trip card; this
- * screen's loop is off so there is never a second one. Optional `navigation` for tests.
+ * Driving (not co-pilot): covered by `DrivingLock` (SPEC 0088), which also stops this screen's loop. Optional `navigation` for tests.
  */
 export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.Element {
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
   const offlineDemo = useDeviceStore((state) => state.offlineDemo);
   const connectionProgress = useDeviceStore((state) => state.connectionProgress);
   const connected = connectionStatus === 'connected';
-  const restricted = useDrivingRestricted();
   const dtc = useHealthReportStore((s) => s.dtc);
   const milOn = useHealthReportStore((s) => s.milOn);
   const { reconnect } = useConnection();
   const { large, small, sizeOf, toggleSmall } = useLivePins();
-  const pollingActive = usePollingActive(); // R3: no polling without focus or in the background
+  const pollingActive = usePollingActive(); // R3: no polling without focus, in the background or under the driving lock
   const { sensors, source } = useIdentifiedCatalog();
   const [quickSelection, setQuickSelection] = useState<QuickSelection>('favorites');
   const carRefs = useMemo(
@@ -94,7 +91,7 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
     () => Array.from(new Set([...large, HOME_HEALTH_REFS.battery, HOME_HEALTH_REFS.coolant, ...quickTiles])),
     [large, quickTiles]
   );
-  const polling = pollingActive && connected && !restricted;
+  const polling = pollingActive && connected;
   const readings = useLiveReadings(refs, undefined, undefined, polling);
   useKeepAwakeWhile(polling, 'live-home'); // screen off = JS suspended = gaps in a drive
   const history = useReadingHistory(large, readings);
@@ -116,19 +113,6 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
   }, []);
   const showStages = connectionProgress !== null && (connectionStatus === 'connecting' || connectionProgress.failure != null);
   const header = <AppHeader connectionStatus={connectionStatus} demo={connected && offlineDemo} />;
-
-  if (restricted) {
-    return (
-      <View testID="home-screen" style={styles.screen}>
-        {header}
-        {/* One scroll for both: with fixed heights the panel overflowed onto the co-pilot button and the trip card. */}
-        <ScrollView testID="driving-scroll" contentContainerStyle={styles.drivingScroll}>
-          <DrivingPanel />
-          <TripLogCard />
-        </ScrollView>
-      </View>
-    );
-  }
 
   const healthLine = HEALTH_LINE.map((h) => {
     const card = healthCardFromReading(h.kind, readings[HOME_HEALTH_REFS[h.kind]]);
@@ -206,6 +190,8 @@ export function HomeScreen({ navigation }: Partial<HomeScreenProps>): React.JSX.
         ) : null}
         {connected ? (
           <View style={styles.stack}>
+            {/* SPEC 0088: only while the car moves, so here it always reads «activo · Desactivar». */}
+            <CopilotToggle testID="home-copilot" />
             {statusLine}
             <TripLogCard />
             <SectionHeader testID="home-section-live" icon="pin-outline" title="Fijados en En vivo" subtitle="Grandes con gráfica; pequeños con su valor" />
@@ -242,7 +228,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   scroll: { padding: spacing.lg, paddingBottom: spacing.xxxl },
   stack: { gap: spacing.lg },
-  drivingScroll: { flexGrow: 1, padding: spacing.lg, gap: spacing.md },
   actions: { gap: spacing.md },
   action: { borderRadius: radii.md, padding: spacing.xl, minHeight: touch.minTarget, borderWidth: StyleSheet.hairlineWidth },
   actionPrimary: { backgroundColor: colors.accentDim, borderColor: colors.accentLine },

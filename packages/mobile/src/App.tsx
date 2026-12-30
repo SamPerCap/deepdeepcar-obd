@@ -5,6 +5,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, Orbitron_700Bold, Orbitron_800ExtraBold } from '@expo-google-fonts/orbitron';
 import { JetBrainsMono_400Regular, JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono';
+import { DrivingLock } from '@/components/DrivingLock';
 import { RootNavigator } from '@/navigation/RootNavigator';
 import { installGlobalErrorHandlers } from '@/services/global_error_handlers';
 import { runStartupHousekeeping } from '@/services/app_startup';
@@ -70,7 +71,10 @@ export default function App(): React.JSX.Element | null {
     <View style={{ flex: 1 }} onLayout={onLayoutRootView}>
       <SafeAreaProvider>
         <NavigationContainer onStateChange={logNavigation}>
-          <RootNavigator />
+          {/* SPEC 0088: covers every screen while driving; alerts stay above it. */}
+          <DrivingLock>
+            <RootNavigator />
+          </DrivingLock>
           {/* SPEC 0050: live alerts while connected, on any screen. */}
           <AlertMonitor />
           <TripKeepAwake />

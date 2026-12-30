@@ -1,8 +1,7 @@
 /**
  * SPEC 0074 — «En vivo» (route `Home`), rewriting the Home suite (SPECs 0025-0058, 0072): status line,
- * trip card and the pinned sensors when connected; one connect card when not; the driving panel
- * while driving. `useLiveReadings`, `useConnection` and the catalog are mocked; the pins use the real
- * store with a mocked repository; the driving panel is a stub (its own suite covers it).
+ * trip card and the pinned sensors when connected; one connect card when not. `useLiveReadings`,
+ * `useConnection` and the catalog are mocked; the pins use the real store with a mocked repository.
  */
 const mockReconnect = jest.fn();
 jest.mock('@/hooks/useConnection', () => ({
@@ -25,13 +24,9 @@ jest.mock('@/hooks/useLiveReadings', () => ({
 }));
 let mockCatalog: { sensors: readonly IdentifiedSensor[]; source: 'discovery' | 'fallback'; ready: boolean };
 jest.mock('@/hooks/useIdentifiedCatalog', () => ({ useIdentifiedCatalog: () => mockCatalog }));
-jest.mock('@/components/DrivingPanel', () => {
-  const { Text } = jest.requireActual('react-native');
-  return { DrivingPanel: () => <Text testID="driving-panel">driving</Text> };
-});
 
 import React from 'react';
-import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
+import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import { HomeScreen } from './HomeScreen';
 import { useDeviceStore, type ConnectionStatus } from '@/store/device_store';
 import { useHealthReportStore } from '@/store/health_report_store';
@@ -236,24 +231,18 @@ describe('En vivo — connected (SPEC 0074 AC4)', () => {
   });
 });
 
-describe('En vivo — driving (SPEC 0074 AC4, R8)', () => {
-  it('driving: driving panel + trip card, this screen does not poll', () => {
+describe('En vivo — driving (SPEC 0088: covered by DrivingLock)', () => {
+  it('driving: this screen does not poll', () => {
     connect();
     useDrivingStore.setState({ driving: true });
     render(<HomeScreen />);
-    expect(screen.getByTestId('driving-panel')).toBeTruthy();
-    expect(screen.getByTestId('trip-log-card')).toBeTruthy();
-    expect(screen.queryByTestId('telemetry-widget-grid')).toBeNull();
     expect(mockLiveArgs.every((a) => a[3] === false)).toBe(true);
   });
 
-  it('driving: panel and trip card share one scroll, so neither can cover the other', () => {
+  it('stopped: no co-pilot toggle', () => {
     connect();
-    useDrivingStore.setState({ driving: true });
     render(<HomeScreen />);
-    const scroll = within(screen.getByTestId('driving-scroll'));
-    expect(scroll.getByTestId('driving-panel')).toBeTruthy();
-    expect(scroll.getByTestId('trip-log-card')).toBeTruthy();
+    expect(screen.queryByTestId('home-copilot')).toBeNull();
   });
 
   it('co-pilot on: the full page and polling', () => {
@@ -261,7 +250,9 @@ describe('En vivo — driving (SPEC 0074 AC4, R8)', () => {
     useDrivingStore.setState({ driving: true });
     useCopilotStore.setState({ enabled: true });
     render(<HomeScreen />);
-    expect(screen.queryByTestId('driving-panel')).toBeNull();
+    fireEvent.press(screen.getByTestId('home-copilot'));
+    expect(useCopilotStore.getState().enabled).toBe(false);
+    act(() => useCopilotStore.setState({ enabled: true }));
     expect(screen.getByTestId('telemetry-widget-grid')).toBeTruthy();
     expect(lastEnabled()).toBe(true);
   });

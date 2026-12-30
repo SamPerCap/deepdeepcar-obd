@@ -39,6 +39,23 @@ describe('tripStatusText (SPEC 0069)', () => {
   });
 });
 
+describe('TripLogCard compact (SPEC 0088, driving lock)', () => {
+  it('keeps start/stop and the status; no help, modes, idle options or export', async () => {
+    (countStudyCandidates as jest.Mock).mockClear();
+    useDeviceStore.setState({ connectionStatus: 'connected' });
+    useTripStore.setState({ status: { ...STATUS, active: false, endReason: 'user' }, lastTripId: 3 });
+    const onStart = jest.fn(async () => 1);
+    render(<TripLogCard compact onStart={onStart} />);
+    expect(screen.getByTestId('trip-log-status')).toBeTruthy();
+    for (const id of ['trip-log-help', 'trip-log-mode-study', 'trip-log-idle-5', 'trip-log-export']) expect(screen.queryByTestId(id)).toBeNull();
+    expect(countStudyCandidates).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('trip-log-toggle'));
+    });
+    expect(onStart).toHaveBeenCalledWith('normal');
+  });
+});
+
 describe('TripLogCard consumption (SPEC 0081)', () => {
   it('shows km, litres and L/100 km under the status', () => {
     useTripStore.setState({ status: { ...STATUS, distanceKm: 45.51, fuelLitres: 2.32 }, lastTripId: 3 });
