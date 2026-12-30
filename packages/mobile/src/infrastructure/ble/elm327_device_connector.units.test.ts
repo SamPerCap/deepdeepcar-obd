@@ -71,7 +71,7 @@ describe('capability probe (RF2, lazy)', () => {
     failRestore = true;
     sent.length = 0;
     await expect(connector.send(Buffer.from([0x22, 0x00, 0x93]))).rejects.toThrow(/ATCRA/);
-    expect(sent).toEqual(['ATCRA']);
+    expect(sent).toEqual(['ATCRA', 'ATCRA']); // not acknowledged: repeated once, and the header stays
     failRestore = false;
     sent.length = 0;
     await expect(connector.send(Buffer.from([0x22, 0x00, 0x93]))).resolves.toEqual(Buffer.from([0x62, 0x00, 0x93]));

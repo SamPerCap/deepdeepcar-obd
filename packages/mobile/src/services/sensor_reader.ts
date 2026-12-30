@@ -625,6 +625,8 @@ function failed(session: VgateStack, { ref, key, def }: Checked, error: unknown)
   // SPEC 0062: only the engine going quiet means «ignition off»; a gateway unit that stops answering
   // (asleep, gateway busy) fails that read alone and never pauses the rest of the telemetry.
   if (isNoData(error) && isEngine(ref) && (silentProbeBySession.has(session) || answered?.has(key))) {
+    // Or the adapter is addressing another unit: the next probe sets its header and filter again.
+    session.connector.invalidateAdapterState();
     setEcuSilent(session, true, key); // a known code went silent: ignition off, not «unsupported»
     return new EcuSilentError();
   }

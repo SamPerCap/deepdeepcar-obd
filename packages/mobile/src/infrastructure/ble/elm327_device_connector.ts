@@ -101,6 +101,8 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   private unitTarget: string | null = null;
   /** true while AT FC SM 1 is active on the adapter. */
   private flowControlOn = false;
+  /** true when a reply was lost or came late: header, filter and flow control of the adapter are no longer known. */
+  private adapterStateUnknown = false;
   /** When each ECU (request address) last answered a 0x22: that traffic keeps its UDS session open. */
   private readonly lastReadAt = new Map<string, number>();
 
@@ -145,6 +147,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     this.flowControlOn = false;
     await this.runAtCommand('ATSH' + this.options.header);
     this.currentHeader = this.options.header;
+    this.adapterStateUnknown = false;
     this.connected = true;
   }
 
@@ -236,6 +239,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
     const requestLine = hint === undefined ? plainLine : Buffer.from(encodeUdsToElm327(data).replace(ELM327_CR, hint.toString(16).toUpperCase() + ELM327_CR), 'ascii');
     const physical = target ?? this.options.header;
     const unit = !FUNCTIONAL_SERVICES.has(data[0]) && isGatewayUnit(physical) ? physical.toUpperCase() : null;
+    if (this.adapterStateUnknown) await this.resyncAdapter();
     if (unit !== null && !this.capabilitiesProbed) await this.probeCapabilities();
     if (unit !== null && !this.canFilter) {
       throw new AdapterUnsupportedError(`ELM327: the adapter cannot filter responses from unit ${unit} (AT CRA rejected).`);
@@ -272,6 +276,42 @@ export class Elm327DeviceConnector implements IDeviceConnector {
       }
     }
     throw lastError;
+  }
+
+  /**
+   * The caller suspects the adapter is not addressing what this connector believes (the engine gives
+   * NO DATA to codes it answers): the next request sets filter, flow control and header again.
+   */
+  invalidateAdapterState(): void {
+    this.adapterStateUnknown = true;
+  }
+
+  /**
+   * After a timeout the adapter may have obeyed a command whose OK was lost, or dropped one because it
+   * was still busy. Trusting the remembered header/filter then sends engine requests to a unit, or
+   * filters out the engine's answers: NO DATA to everything until another unit is read (trip of
+   * 2026-12-30: 28 s). Back to the defaults, whatever the adapter had.
+   */
+  private async resyncAdapter(): Promise<void> {
+    logInfo('elm327_connector', 'adapter state unknown; setting filter and header again', { header: this.currentHeader, unit: this.unitTarget });
+    await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs); // the late reply, if it is already here
+    if (this.canFilter) await this.runAtCommand('ATCRA');
+    if (this.canFlowControl || this.flowControlOn) await this.runAtCommand('ATFCSM0');
+    this.unitTarget = null;
+    this.flowControlOn = false;
+    await this.runAtCommand('ATSH' + this.options.header);
+    this.currentHeader = this.options.header;
+    this.adapterStateUnknown = false;
+  }
+
+  /** Every exchange with the adapter; a timeout leaves its state unknown. */
+  private async exchange(line: Buffer, timeoutMs?: number): Promise<Buffer> {
+    try {
+      return await this.pipe.writeAndRead(line, timeoutMs);
+    } catch (error) {
+      if (error instanceof TimeoutError) this.adapterStateUnknown = true;
+      throw error;
+    }
   }
 
   /** Time since `target` (default: the engine) last answered a 0x22 on this connection; null = never. */
@@ -334,11 +374,11 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   }
 
   private async sendOnce(data: Buffer, requestLine: Buffer): Promise<EcuMessage[]> {
-    let raw = await this.pipe.writeAndRead(requestLine);
+    let raw = await this.exchange(requestLine);
     if (isStatusEcho(raw.toString('ascii'))) {
       await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs);
       logInfo('elm327_connector', 'status echo OK; drain and resend once', { request: data.toString('hex') });
-      raw = await this.pipe.writeAndRead(requestLine); // re-emite UNA vez
+      raw = await this.exchange(requestLine); // re-emite UNA vez
       if (isStatusEcho(raw.toString('ascii'))) {
         // SPEC 0045: the 0037 resync is already spent; not transient, not retried.
         logWarn('elm327_connector', 'persistent status echo after resync', { request: data.toString('hex') });
@@ -368,7 +408,7 @@ export class Elm327DeviceConnector implements IDeviceConnector {
    */
   async readSupplyVoltage(): Promise<number> {
     if (!this.connected) throw new ConnectionError('Elm327DeviceConnector.readSupplyVoltage() called before connect().');
-    const text = (await this.pipe.writeAndRead(Buffer.from('ATRV' + ELM327_CR, 'ascii'))).toString('ascii').toUpperCase();
+    const text = (await this.exchange(Buffer.from('ATRV' + ELM327_CR, 'ascii'))).toString('ascii').toUpperCase();
     // Echo was switched off at connect: the banner, or the command coming back, means the setup is lost.
     if (/ELM327|ATRV/.test(text)) throw new Elm327Error('ELM327: adapter reset (it lost its setup).');
     const token = findElm327ErrorToken(text);
@@ -381,9 +421,23 @@ export class Elm327DeviceConnector implements IDeviceConnector {
   private async runAtCommand(cmd: string): Promise<void> {
     const line = cmd + ELM327_CR;
     const timeoutMs = cmd === 'ATZ' ? this.options.resetTimeoutMs : undefined;
-    const raw = await this.pipe.writeAndRead(Buffer.from(line, 'ascii'), timeoutMs);
-    const text = raw.toString('ascii').toUpperCase();
-    const token = findElm327ErrorToken(text);
+    const run = async (): Promise<string> => (await this.exchange(Buffer.from(line, 'ascii'), timeoutMs)).toString('ascii').toUpperCase();
+    let text = await run();
+    let token = findElm327ErrorToken(text);
+    // Once connected every AT command answers OK or '?'. Anything else is the late reply of an earlier
+    // request, and the adapter may have dropped this command while it was busy: repeat it once.
+    const outOfStep = (): boolean => this.connected && token !== '?' && !/OK/.test(text);
+    if (outOfStep()) {
+      logWarn('elm327_connector', 'AT command not acknowledged; repeating it', { cmd, rawText: text });
+      await this.pipe.drain(this.options.drainQuietMs, this.options.drainMaxMs);
+      text = await run();
+      token = findElm327ErrorToken(text);
+      if (outOfStep()) {
+        this.adapterStateUnknown = true;
+        // Without the token: a NO DATA here would be read as the ECU going silent.
+        throw new Elm327Error(`ELM327: command "${cmd}" not acknowledged.`);
+      }
+    }
     if (token !== null) {
       logWarn('elm327_connector', 'AT command failed', { cmd, token, rawText: text });
       throw new Elm327Error(`ELM327: init command "${cmd}" failed (${token}).`);

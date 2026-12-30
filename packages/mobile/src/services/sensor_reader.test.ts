@@ -15,7 +15,8 @@
  * - IDE00202: BITFIELD, bitPosition 0 -> raw 0x01 -> bit 0 set -> 1 (ON).
  */
 const mockReadDataByIdentifier = jest.fn();
-let mockActiveSession: { handler: { readDataByIdentifier: jest.Mock } } | null = null;
+const mockInvalidateAdapterState = jest.fn();
+let mockActiveSession: { handler: { readDataByIdentifier: jest.Mock }; connector?: unknown } | null = null;
 
 jest.mock('@/lib/logger', () => ({ logWarn: jest.fn(), logError: jest.fn(), logInfo: jest.fn(), logDebug: jest.fn() }));
 
@@ -41,7 +42,10 @@ import { Elm327Error } from '@/infrastructure/ble/elm327_errors';
 describe('sensor_reader (SPEC 0026)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockActiveSession = { handler: { readDataByIdentifier: mockReadDataByIdentifier } };
+    mockActiveSession = {
+      handler: { readDataByIdentifier: mockReadDataByIdentifier },
+      connector: { invalidateAdapterState: mockInvalidateAdapterState }
+    };
   });
 
   describe('readCodeByRef with legacy odxId (CA4 — no active session)', () => {
@@ -156,6 +160,7 @@ describe('sensor_reader (SPEC 0026)', () => {
       mockReadDataByIdentifier.mockRejectedValue(noData());
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
       expect(mockSetEcuSilent).toHaveBeenLastCalledWith(true);
+      expect(mockInvalidateAdapterState).toHaveBeenCalledTimes(1); // the probe sets header and filter again
 
       // Between probes no code touches the bus, not even one never read before.
       await expect(readCodeByRef('IDE00193')).rejects.toBeInstanceOf(EcuSilentError);
