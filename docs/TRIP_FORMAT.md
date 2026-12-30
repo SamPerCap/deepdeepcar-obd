@@ -46,12 +46,12 @@ Since SPEC 0080, «Exportar nuevo/todo» also carries these files in the diagnos
 | `valid` | Decode validity range `[min, max]`: a decoded value outside it is a fault or a wrong formula. |
 | `display` | SPEC 0068 physical range `[min, max]` (what a gauge shows), or `null`. |
 | `tier` | `fast` / `medium` / `slow`. |
-| `bytes` | Payload length when known (from the discovery or the formula). It may exceed `decode.bytes`: the formula reads only the first ones. Recordings made before 2026-12-24 may carry the formula length here instead. |
+| `bytes` | Length of the answer, when known: from the discovery or the formula at trip start, corrected by the answers read. It may exceed `decode.bytes`: the formula reads only the first ones. Files exported before 2026-12-30 may carry the formula length here instead for PIDs, or `0`. Exporting such a trip again corrects a length its values do not fit and writes `null` for `0`. |
 
 ## `series[i]`
 
 - `t`: delta-encoded timestamps in ms. The first value is the offset from trip start, each next one the gap to the previous sample of **this** signal. Cumulative sum = time since start.
-- `v`: the **raw** payload, lossless. For a payload of 6 bytes or fewer it is the big-endian unsigned integer of the bytes after the positive response header (`41 0C` / `62 22 03`): e.g. rpm `1A F8` → `6904`. Longer payloads are uppercase hex. A payload that reads as a 17-character VIN is replaced by `"VIN-MASKED"`. The decoded value is omitted on purpose, because `decode` derives it. A decoded value outside `valid`, or a raw value that does not fit `bytes`, is an anomaly worth reporting.
+- `v`: the **raw** payload, lossless. For a payload of 6 bytes or fewer it is the big-endian unsigned integer of the bytes after the positive response header (`41 0C` / `62 22 03`): e.g. rpm `1A F8` → `6904`. Longer payloads are uppercase hex. A payload that reads as a 17-character VIN is replaced by `"VIN-MASKED"`. The decoded value is omitted on purpose, because `decode` derives it. A decoded value outside `valid` is an anomaly worth reporting. A raw value that does not fit `bytes` means a file from before 2026-12-30 (see below).
 - To decode a number, first write `v` back as `bytes` big-endian bytes, then apply `decode` to the first `decode.bytes` of them; never apply `mul` to the whole integer. Example, PID 14 (voltage in byte A, short term fuel trim in byte B): `41866` = `A3 8A` → `163 × 5` = 815 mV. In a recording whose `bytes` is too small, take the length of the largest `v` of that signal.
 - Only successful reads are samples; failures are events.
 

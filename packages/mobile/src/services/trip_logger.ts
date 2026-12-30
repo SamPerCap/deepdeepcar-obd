@@ -352,6 +352,15 @@ export class TripLogger {
     this.events.push([this.rel(), type, sig, info]);
   }
 
+  /**
+   * PID discovery only reads the support bitmaps, so a PID starts with the length its formula reads;
+   * the answers tell the real one (PID 14: two bytes, the formula reads one). Saved with the next flush.
+   */
+  private noteAnswerLength(sig: number, length: number): void {
+    const signal = this.signals[sig];
+    if (length > (signal.bytes ?? 0)) this.signals[sig] = { ...signal, bytes: length };
+  }
+
   /** Every readCode outcome, from the trip loop or a widget (RF1). */
   private readonly onTap = (key: string, outcome: ReadTapOutcome): void => {
     const sig = this.index.get(key);
@@ -360,6 +369,7 @@ export class TripLogger {
     this.scheduler.markRead(key, now - outcome.latencyMs);
     if (outcome.ok) {
       const raw = rawValue(outcome.raw);
+      this.noteAnswerLength(sig, outcome.raw.length);
       this.samples.push([sig, now - this.startedAt, raw]);
       this.scheduler.observe(key, true, raw);
       this.totalSamples++;

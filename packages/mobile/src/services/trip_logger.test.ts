@@ -19,7 +19,7 @@ class NamedError extends Error {
 const tick = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 /** Virtual clock + fake bus. `read` advances the clock by the latency and calls the taps like readCode does. */
-function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string>; clockStart?: number; latencyMs?: number } = {}) {
+function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string>; clockStart?: number; latencyMs?: number; answers?: Record<string, number[]> } = {}) {
   let clock = opts.clockStart ?? 1_000_000;
   let session = true;
   let silent = false;
@@ -28,7 +28,7 @@ function harness(opts: { idleStopMs?: number; failRefs?: Record<string, string>;
   const readLog: [string, number][] = [];
   const store = createMemoryTripStore();
   const emit = (key: string, ok: boolean, latencyMs: number, reason = ''): void => {
-    for (const tap of taps) tap(key, ok ? { ok: true, raw: [0x12], latencyMs } : { ok: false, reason, latencyMs, error: new NamedError(reason) });
+    for (const tap of taps) tap(key, ok ? { ok: true, raw: opts.answers?.[key] ?? [0x12], latencyMs } : { ok: false, reason, latencyMs, error: new NamedError(reason) });
   };
   const deps: TripLoggerDeps = {
     now: () => clock,
@@ -108,6 +108,19 @@ describe('TripLogger (SPEC 0069)', () => {
     expect(h.store.writes).toBe(writes);
     expect(h.reads.length).toBe(readCount);
     expect(logger.isActive()).toBe(false);
+  });
+
+  it('records the length of the answer, not the one the signal started with', async () => {
+    // PID discovery reads no value, so PID 14 starts with the formula's 1 byte and answers two.
+    const signals = [{ ...signal('PID:14', 'fast'), bytes: 1 }, { ...signal('PID:15', 'fast'), bytes: null }, signal('PID:05', 'fast')];
+    const h = harness({ answers: { 'PID:14': [0x00, 0x80], 'PID:15': [0x00, 0xff] } });
+    const logger = new TripLogger(h.deps);
+    const id = await logger.start(signals);
+    await runFor(h, 10_000);
+    await logger.stop();
+    const trip = await h.store.loadTrip(id);
+    expect(trip?.meta.signals.map((s) => [s.ref, s.bytes])).toEqual([['PID:14', 2], ['PID:15', 2], ['PID:05', 1]]);
+    expect(signals.map((s) => s.bytes)).toEqual([1, null, 1]); // the caller's signals stay as they were
   });
 
   it('keeps one trip id across a reconnect and records link_lost + reconnect', async () => {
