@@ -4108,6 +4108,13 @@ Screen shows the rotating 3D model
               <td>Trip comparison, simulated battery sequence, monitor guide and screen suites</td>
               <td>Delta of trip logging (0069), the guided check (0049) and the readiness monitors (0047). Two trips are compared only in the moments they were driven alike. The battery test covers rest, cranking and charging, and answers «No disponible» when the adapter was too slow to catch the start. The guide tells which monitors are missing and what driving usually completes them.</td>
             </tr>
+            <tr>
+              <td><strong>0088</strong></td>
+              <td>Driving lock: only your sensors while the car moves</td>
+              <td>Implemented 2026-12-30 (headless); the phone pending manual verification</td>
+              <td>Lock, polling, dialog, trip card and En vivo suites</td>
+              <td>Delta of co-pilot mode (0060) and the En vivo pins (0074). While driving, the whole app is covered by up to three pinned sensors and the trip start/stop button, with no navigation. Co-pilot mode lifts it for a passenger.</td>
+            </tr>
           </tbody>
         </table>
 

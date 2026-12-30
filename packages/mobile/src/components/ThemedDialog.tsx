@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, StyleSheet } from 'react-native';
 import { PressableScale } from '@/components/ui/PressableScale';
+import { useDrivingRestricted } from '@/store/driving_store';
 import { colors, spacing, radii, fonts, typography } from '@/theme/tokens';
 
 export type ThemedDialogVariant = 'success' | 'error' | 'info';
@@ -26,7 +27,8 @@ function accentFor(variant: ThemedDialogVariant): string {
  * Custom modal pop-up, using the Revlink design system (color/type tokens),
  * instead of the native `Alert` — which uses the OS theme and not the app's. Semi-transparent
  * overlay + centered card with an accent stripe per variant
- * (success/error/info). Pure presentation; state is held by the caller.
+ * (success/error/info). State is held by the caller. SPEC 0088: a native Modal draws above the
+ * driving lock, so the dialog hides while driving and comes back afterwards.
  */
 export function ThemedDialog({
   visible,
@@ -37,7 +39,8 @@ export function ThemedDialog({
   onClose
 }: ThemedDialogProps): React.JSX.Element | null {
   const accent = accentFor(variant);
-  if (!visible) {
+  const locked = useDrivingRestricted();
+  if (!visible || locked) {
     return null;
   }
   return (

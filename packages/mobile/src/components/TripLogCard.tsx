@@ -66,6 +66,8 @@ export function studyText(status: TripStatus | null): string | null {
 }
 
 export interface TripLogCardProps {
+  /** SPEC 0088: on the driving lock, only start/stop and the status (always a normal trip). */
+  readonly compact?: boolean;
   readonly onStart?: (mode: TripMode) => Promise<unknown>;
   readonly onStop?: () => Promise<unknown>;
   readonly onExport?: (tripId: number) => Promise<unknown>;
@@ -75,7 +77,7 @@ export interface TripLogCardProps {
  * SPEC 0069 — «Registro de viaje»: logs every sensor the car supports over a drive (Home).
  * Start needs a connection (and a discovery, checked by startTrip); stop always works.
  */
-export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport = exportTrip }: TripLogCardProps): React.JSX.Element {
+export function TripLogCard({ compact = false, onStart = startTrip, onStop = stopTrip, onExport = exportTrip }: TripLogCardProps): React.JSX.Element {
   const connected = useDeviceStore((s) => s.connectionStatus === 'connected');
   const status = useTripStore((s) => s.status);
   const lastTripId = useTripStore((s) => s.lastTripId);
@@ -105,7 +107,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
 
   // SPEC 0083: the choice appears once the discovery has found unknown codes (it may finish after connecting).
   useEffect(() => {
-    if (!connected || active) return undefined;
+    if (compact || !connected || active) return undefined;
     let current = true;
     void countStudyCandidates().then((n) => {
       if (current) setCanStudy(n > 0);
@@ -113,7 +115,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
     return () => {
       current = false;
     };
-  }, [connected, active, discoveryRevision]);
+  }, [compact, connected, active, discoveryRevision]);
 
   // Not remembered: every trip starts as a normal one unless the user asks again.
   useEffect(() => {
@@ -131,7 +133,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
       .finally(() => mounted.current && setBusy(false));
   };
 
-  const showModes = !active && connected && canStudy;
+  const showModes = !compact && !active && connected && canStudy;
   const startMode: TripMode = showModes ? mode : 'normal';
   const shownMode: TripMode = active ? (status?.study ? 'study' : 'normal') : startMode;
   const study = studyText(status);
@@ -158,9 +160,11 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
           ))}
         </View>
       ) : null}
-      <Text testID="trip-log-help" style={styles.muted}>
-        {MODE_TEXT[shownMode].help}
-      </Text>
+      {compact ? null : (
+        <Text testID="trip-log-help" style={styles.muted}>
+          {MODE_TEXT[shownMode].help}
+        </Text>
+      )}
       <PressableScale
         testID="trip-log-toggle"
         accessibilityRole="switch"
@@ -197,7 +201,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
           {error}
         </Text>
       ) : null}
-      {!active ? (
+      {!active && !compact ? (
         <View style={styles.row}>
           <Text style={styles.muted}>Parar solo tras</Text>
           {IDLE_STOP_OPTIONS_MIN.map((min) => (
@@ -215,7 +219,7 @@ export function TripLogCard({ onStart = startTrip, onStop = stopTrip, onExport =
           <Text style={styles.muted}>sin datos</Text>
         </View>
       ) : null}
-      {!active && lastTripId !== null ? (
+      {!active && !compact && lastTripId !== null ? (
         <PressableScale testID="trip-log-export" accessibilityRole="button" disabled={busy} onPress={() => run('export', () => onExport(lastTripId))} style={styles.secondary}>
           <Text style={styles.secondaryLabel}>Exportar viaje</Text>
         </PressableScale>

@@ -4,12 +4,21 @@
  * the show/close cycle.
  */
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import '@testing-library/react-native/extend-expect';
 import { ThemedDialog } from './ThemedDialog';
+import { useDrivingStore } from '@/store/driving_store';
 import { colors } from '@/theme/tokens';
 
 describe('ThemedDialog', () => {
+  it('SPEC 0088: hides under the driving lock and comes back', () => {
+    render(<ThemedDialog visible title="t" message="m" onClose={jest.fn()} />);
+    act(() => useDrivingStore.setState({ driving: true }));
+    expect(screen.queryByTestId('themed-dialog')).toBeNull();
+    act(() => useDrivingStore.setState({ driving: false }));
+    expect(screen.getByTestId('themed-dialog')).toBeTruthy();
+  });
+
   it('renders nothing when visible is false', () => {
     render(<ThemedDialog visible={false} title="T" message="M" onClose={jest.fn()} />);
     expect(screen.queryByTestId('themed-dialog')).toBeNull();
